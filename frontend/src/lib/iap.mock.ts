@@ -16,9 +16,9 @@
 import { api } from "./api";
 import { storage } from "@/src/utils/storage";
 
-export type Tier = "free" | "studio" | "plus" | "premium";
-
-export const TIER_ORDER: Tier[] = ["free", "studio", "plus", "premium"];
+export { TIER_ORDER } from "./tier";
+export type { Tier } from "./tier";
+import { TIER_ORDER, type Tier } from "./tier";
 
 export const TIER_INFO: Record<Tier, { name: string; priceUSD: number | null; productId: string | null }> = {
   free: { name: "Basic", priceUSD: null, productId: null },
@@ -32,7 +32,7 @@ const TRIAL_TIER_KEY = "iap.trial_tier";
 const TRIAL_STARTED_KEY = "iap.trial_started";
 const DEVICE_ID_KEY = "device.id";
 
-const TRIAL_MS = 10 * 24 * 60 * 60 * 1000; // 10 days
+const TRIAL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 async function getOrCreateDeviceId(): Promise<string> {
   const existing = await storage.getItem<string>(DEVICE_ID_KEY, "");
@@ -105,7 +105,7 @@ export const iap = {
     return { tier, endsAt };
   },
 
-  // Kick off the 10-day trial of a specific tier. Only allowed once per
+  // Kick off the 7-day trial of a specific tier. Only allowed once per
   // device (server-side); the local flag is a mirror.
   async startTrial(tier: Tier): Promise<{ ok: boolean; reason?: string; endsAt?: number }> {
     if (tier === "free") return { ok: false, reason: "invalid_tier" };

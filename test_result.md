@@ -198,15 +198,12 @@ metadata:
 
 test_plan:
   current_focus:
-    - "Documents CRUD"
-    - "Fonts catalog & license filter"
-    - "Tab navigation (Documents, Fonts, Settings)"
-    - "Documents Library screen"
-    - "Font Library with license filter"
-    - "Rich Text Editor & export"
-    - "Settings screen"
+    - "Font Preview floating card (long-press → modal)"
+    - "Preview-mode 1-template limit + alert"
+    - "Editor refactor (constants + styles + reading themes + font picker modules)"
+    - "pointerEvents deprecation cleanup"
   stuck_tasks: []
-  test_all: true
+  test_all: false
   test_priority: "high_first"
 
 agent_communication:

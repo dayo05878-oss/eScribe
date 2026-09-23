@@ -6,7 +6,7 @@ Covers:
 - Documents duplicate (Save As)
 - Fonts: 74 total, tier grouping, licenses
 - Templates: 18 total, 5 free + 4/4/5, freestyle new
-- Trials: server-side 10-day trial
+- Trials: server-side 7-day trial
 """
 import os
 import uuid
@@ -216,7 +216,7 @@ class TestTemplates:
         assert r.status_code == 404
 
 
-# ---------- Trials (server-side 10-day trial) ----------
+# ---------- Trials (server-side 7-day trial) ----------
 class TestTrials:
     device = f"itest1_{uuid.uuid4().hex[:8]}"
 
@@ -229,7 +229,7 @@ class TestTrials:
         started = dtparser.isoparse(body["started_at"])
         ends = dtparser.isoparse(body["ends_at"])
         delta = ends - started
-        assert timedelta(days=10) - timedelta(seconds=5) <= delta <= timedelta(days=10) + timedelta(seconds=5)
+        assert timedelta(days=7) - timedelta(seconds=5) <= delta <= timedelta(days=7) + timedelta(seconds=5)
 
     def test_start_trial_idempotent(self, api):
         r1 = api.post(f"{API}/trials", json={"device_id": self.device, "tier": "studio"})

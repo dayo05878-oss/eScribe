@@ -3,8 +3,10 @@
 // right. On tier upgrade the version chip briefly pulses so the bump
 // feels rewarding.
 
+import Feather from "@react-native-vector-icons/feather";
+import { useNavigation, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Image, StyleSheet, Text, View } from "react-native";
+import { Animated, Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 import { useEntitlements } from "@/src/lib/entitlements";
 import { type Tier } from "@/src/lib/iap";
@@ -25,6 +27,9 @@ export function AppHeader() {
   const styles = useStyles();
   const { colors } = useTheme();
   const ent = useEntitlements();
+  const router = useRouter();
+  const nav = useNavigation();
+  const canGoBack = typeof (nav as any)?.canGoBack === "function" ? (nav as any).canGoBack() : false;
   const version = TIER_VERSION[ent.effectiveTier];
 
   // Bump animation on tier upgrade: scale up + colour flash for ~1.6s.
@@ -79,6 +84,18 @@ export function AppHeader() {
 
   return (
     <View style={styles.wrap} testID="app-header">
+      <TouchableOpacity
+        onPress={() => {
+          if (canGoBack) router.back();
+          else router.push("/" as any);
+        }}
+        hitSlop={10}
+        style={styles.backBtn}
+        accessibilityLabel="Go back"
+        testID="app-header-back"
+      >
+        <Feather name={canGoBack ? "arrow-left" : "home"} size={18} color={colors.onSurface} />
+      </TouchableOpacity>
       <Text style={styles.brand} numberOfLines={1}>
         My Ebantic Editor
       </Text>
@@ -107,7 +124,7 @@ export function AppHeader() {
           </Animated.Text>
         </Animated.View>
         {showConfetti ? (
-          <View style={styles.confetti} pointerEvents="none">
+          <View style={[styles.confetti, styles.confettiNoTouch]}>
             <Text style={styles.confettiText}>🎉</Text>
           </View>
         ) : null}
@@ -135,6 +152,15 @@ const useStyles = makeStyles((colors) => ({
     fontWeight: "700",
     letterSpacing: -0.2,
   },
+  backBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceSecondary,
+    marginRight: 4,
+  },
   logo: {
     width: 110,
     height: 28,
@@ -159,6 +185,9 @@ const useStyles = makeStyles((colors) => ({
     position: "absolute",
     top: -12,
     right: -4,
+  },
+  confettiNoTouch: {
+    pointerEvents: "none" as any,
   },
   confettiText: {
     fontSize: 18,

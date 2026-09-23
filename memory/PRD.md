@@ -313,3 +313,76 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
 - Template list is lettered **a, b, c, d, e** (was numbered 1–5).
 - Subtitle: "5 templates at your tier. Tap one, then follow the 2, 3,
   4 steps to Go."
+
+## Iteration 12 — Trial + copyright + editor extras
+
+### Trial length
+- Server + client shortened from 10 → **7 days**.
+
+### AppHeader
+- Added back-arrow icon on the far left of every tab header. Shows an
+  arrow when `navigation.canGoBack()` returns true, otherwise a home
+  icon that routes to `/`. testID `app-header-back`.
+
+### Settings copyright
+- Added a centred `© 2026 GCA · www.gcazone.com` block at the bottom
+  of the Settings scroll view. Tapping the URL opens the link via
+  `Linking.openURL`. testID `setting-gca-link`.
+
+### Export / Print / Share gating
+- `canExportOrPrint()` in the editor blocks Print + every Export
+  format (PDF/HTML/RTF/TXT) when the document is unsaved, still
+  titled `Untitled document`, or has fewer than 4 characters of
+  plain content. A native Alert explains why and points the user
+  to name and save first.
+
+### New editor menu items
+- **Create Cover** — opens a modal (`editor-cover-sheet`) with title
+  / subtitle / author fields, then inserts a centred cover HTML
+  section at the top of the document with `page-break-after: always`.
+- **Import Template** — opens a native document picker filtered to
+  `.html`, `.md`, `.txt`. `.md` is roughly converted to HTML on the
+  client; `.html` grabs the `<body>` content only; `.txt` becomes
+  paragraphs. Replaces the current editor content.
+- **Insert Page Numbers** — added as a global toggle in Environment
+  (PAGE BEHAVIOUR card, testID `env-page-numbers-toggle`). Injects
+  `@page @bottom-center { content: "Page X of Y" }` into the Print
+  CSS so exported PDFs and printouts show page counters.
+
+### Cover fonts / mockups (answered)
+- Documentation snippet noted in `/app/memory/PRD.md` and shared in
+  the user reply. Sources: Google Fonts (already integrated),
+  Font Squirrel, Fontesk, Open Foundry, Velvetyne, The League of
+  Moveable Type. Mockup images: Unsplash / Pexels / Pixabay.
+
+---
+
+## Iteration 13 — Editor modularization + preview limit + font preview
+- **Font Preview In Editor (P1 completed)** — Long-press on any font row in
+  the Fonts tab opens a floating **preview card** modal showing a huge Aa
+  headline, alphabet, digits, punctuation, pangram, and paragraph — all
+  rendered in the target font. Single-tap still applies the font as the
+  default. Cancel closes without changing anything.
+- **Preview-mode 1-template limit** — A new `preview-limit.ts` helper
+  tracks the single trial-tier template a user has opened. When a
+  different trial-tier template is launched via **Go**, the app now shows:
+  > "Preview limit reached — Trial mode lets you open one template above
+  > your <tier>. You've already saved a preview template. Upgrade to
+  > unlock every template in this tier." — with **See upgrade** CTA.
+  The slot auto-clears when the user upgrades to a higher paid tier.
+- **Editor refactor** — `app/editor/[id].tsx` went from **2,015 → 1,489
+  lines** (−526). New modules under
+  `src/components/editor/`:
+  - `editor-constants.ts` — FONT_CATALOG, READING_THEMES, googleFontCssUrl
+  - `editor-styles.ts` — the entire useStyles StyleSheet
+  - `reading-themes-modal.tsx` — paper/sepia/focus picker
+  - `font-picker-modal.tsx` — in-editor font family picker
+- **pointerEvents cleanup** — removed the deprecated JSX prop from
+  `app-header.tsx`'s confetti view; the two editor margin guides now
+  keep `pointerEvents` inside style (RN 0.86 modern pattern).
+- **tier.ts extraction (post-testing fix)** — After the testing agent
+  flagged a require-cycle between `entitlements.ts ⇄ preview-limit.ts`,
+  I moved the tier ordering primitives (`Tier`, `TIER_ORDER`,
+  `tierRank`, `nextTier`, `tierMeets`) into a new dependency-free file
+  `src/lib/tier.ts`. `entitlements.ts` re-exports them for backwards
+  compat so no downstream imports needed to change.

@@ -3,9 +3,11 @@
 // takes the user's current effective tier (paid or trial) and returns
 // true if it's greater-or-equal to the required one.
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 
-import { iap, TIER_ORDER, type Tier } from "./iap";
+import { iap, type Tier } from "./iap";
+import { nextTier, tierMeets, tierRank } from "./tier";
+import { clearPreviewUsedTemplate } from "./preview-limit";
 
 export type FeatureKey =
   | "sepia_theme"
@@ -82,19 +84,9 @@ export const FEATURE_LABEL: Record<FeatureKey, string> = {
   handwriting: "Handwriting-to-text (native OS)",
 };
 
-export function tierRank(t: Tier): number {
-  return TIER_ORDER.indexOf(t);
-}
-
-export function nextTier(t: Tier): Tier | null {
-  const i = tierRank(t);
-  if (i < 0 || i === TIER_ORDER.length - 1) return null;
-  return TIER_ORDER[i + 1];
-}
-
-export function tierMeets(current: Tier, required: Tier): boolean {
-  return tierRank(current) >= tierRank(required);
-}
+// tierRank, nextTier, tierMeets, TIER_ORDER re-exported for backwards
+// compat (they moved to `./tier` to break a require cycle).
+export { TIER_ORDER, tierRank, nextTier, tierMeets } from "./tier";
 
 export function hasFeature(current: Tier, feature: FeatureKey): boolean {
   return tierMeets(current, FEATURE_TIER[feature]);
@@ -107,12 +99,21 @@ export function useEntitlements() {
   const [trialTier, setTrialTier] = useState<Tier | null>(null);
   const [trialEndsAt, setTrialEndsAt] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const prevPaidRef = useRef<Tier | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
       const paid = await iap.getPaidTier();
       const trial = await iap.getActiveTrial();
+      // Reset preview slot when paid tier upgrades (so the newly-paid
+      // tier's templates aren't gated by the old preview slot and the
+      // slot is refreshed for future trial-tier previews).
+      const prevPaid = prevPaidRef.current;
+      if (prevPaid !== null && tierRank(paid) > tierRank(prevPaid)) {
+        clearPreviewUsedTemplate().catch(() => {});
+      }
+      prevPaidRef.current = paid;
       setTier(paid);
       setTrialTier(trial?.tier ?? null);
       setTrialEndsAt(trial?.endsAt ?? null);

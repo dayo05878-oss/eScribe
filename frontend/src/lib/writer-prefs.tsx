@@ -20,6 +20,7 @@ const PAGE_KEY = "writer.page_size";
 const TEMPLATE_KEY = "writer.template_id";
 const LINE_KEY = "writer.line_spacing";
 const REPEAT_TITLE_KEY = "writer.repeat_title";
+const PAGE_NUMS_KEY = "writer.page_numbers";
 
 export const FONT_SIZES = [10, 11, 12, 13, 14, 15, 16, 18, 20, 24, 28, 32] as const;
 export type FontSize = typeof FONT_SIZES[number];
@@ -72,12 +73,14 @@ type WriterPrefs = {
   templateId: string; // "" means blank/freestyle
   lineSpacing: LineSpacing;
   repeatTitle: boolean;
+  pageNumbers: boolean;
   setFontFamily: (v: string) => void;
   setFontSize: (v: FontSize) => void;
   setPageSize: (v: PageSize) => void;
   setTemplateId: (v: string) => void;
   setLineSpacing: (v: LineSpacing) => void;
   setRepeatTitle: (v: boolean) => void;
+  setPageNumbers: (v: boolean) => void;
   ready: boolean;
 };
 
@@ -90,6 +93,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
   const [templateId, setTemplateIdState] = useState<string>("freestyle");
   const [lineSpacing, setLineSpacingState] = useState<LineSpacing>(1.5);
   const [repeatTitle, setRepeatTitleState] = useState<boolean>(false);
+  const [pageNumbers, setPageNumbersState] = useState<boolean>(false);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -100,6 +104,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       const t = await storage.getItem<string>(TEMPLATE_KEY, "freestyle");
       const ls = await storage.getItem<number>(LINE_KEY, 1.5);
       const rt = await storage.getItem<boolean>(REPEAT_TITLE_KEY, false);
+      const pn = await storage.getItem<boolean>(PAGE_NUMS_KEY, false);
       if (f) setFontFamilyState(f);
       if (s && (FONT_SIZES as readonly number[]).includes(s)) setFontSizeState(s as FontSize);
       if (p && (PAGE_SIZES as readonly string[]).includes(p)) setPageSizeState(p as PageSize);
@@ -107,6 +112,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       if (ls && (LINE_SPACINGS as readonly number[]).includes(ls))
         setLineSpacingState(ls as LineSpacing);
       if (typeof rt === "boolean") setRepeatTitleState(rt);
+      if (typeof pn === "boolean") setPageNumbersState(pn);
       setReady(true);
     })();
   }, []);
@@ -135,6 +141,10 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
     setRepeatTitleState(v);
     await storage.setItem(REPEAT_TITLE_KEY, v);
   }, []);
+  const setPageNumbers = useCallback(async (v: boolean) => {
+    setPageNumbersState(v);
+    await storage.setItem(PAGE_NUMS_KEY, v);
+  }, []);
 
   const value = useMemo<WriterPrefs>(
     () => ({
@@ -144,12 +154,14 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       templateId,
       lineSpacing,
       repeatTitle,
+      pageNumbers,
       setFontFamily,
       setFontSize,
       setPageSize,
       setTemplateId,
       setLineSpacing,
       setRepeatTitle,
+      setPageNumbers,
       ready,
     }),
     [
@@ -159,12 +171,14 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       templateId,
       lineSpacing,
       repeatTitle,
+      pageNumbers,
       setFontFamily,
       setFontSize,
       setPageSize,
       setTemplateId,
       setLineSpacing,
       setRepeatTitle,
+      setPageNumbers,
       ready,
     ],
   );
@@ -184,12 +198,14 @@ export function useWriterPrefs(): WriterPrefs {
       templateId: "freestyle",
       lineSpacing: 1.5,
       repeatTitle: false,
+      pageNumbers: false,
       setFontFamily: () => {},
       setFontSize: () => {},
       setPageSize: () => {},
       setTemplateId: () => {},
       setLineSpacing: () => {},
       setRepeatTitle: () => {},
+      setPageNumbers: () => {},
       ready: false,
     };
   }

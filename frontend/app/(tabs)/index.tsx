@@ -25,6 +25,10 @@ import { api } from "@/src/lib/api";
 import { useBackground } from "@/src/lib/background";
 import { tierRank, useEntitlements } from "@/src/lib/entitlements";
 import { TIER_INFO, type Tier } from "@/src/lib/iap";
+import {
+  canOpenTemplate,
+  setPreviewUsedTemplate,
+} from "@/src/lib/preview-limit";
 import { useWriterPrefs } from "@/src/lib/writer-prefs";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
@@ -73,13 +77,36 @@ export default function HomeScreen() {
     mutationFn: async () => {
       let html = "";
       let title = "Untitled document";
+      let tplTier: Tier = "free";
+      let tplIdUsed: string | null = null;
       if (prefs.templateId && prefs.templateId !== "blank") {
         try {
           const tpl = await api.getTemplate(prefs.templateId);
           html = tpl.html;
           title = tpl.name;
+          tplTier = (tpl.min_tier ?? "free") as Tier;
+          tplIdUsed = tpl.id;
         } catch {
           // Fall through to a blank doc.
+        }
+      }
+      // Preview-mode template limit: allow ONE preview-tier template per
+      // active trial. If a different template above the paid tier is
+      // attempted, block with alert and let the caller show upgrade CTA.
+      if (tplIdUsed) {
+        const check = await canOpenTemplate({
+          paidTier: ent.tier,
+          effective: ent.effectiveTier,
+          tplTier,
+          tplId: tplIdUsed,
+        });
+        if (!check.allowed) {
+          const err = new Error("preview_used");
+          (err as any).previewBlocked = true;
+          throw err;
+        }
+        if (check.consumesPreview) {
+          await setPreviewUsedTemplate(tplIdUsed);
         }
       }
       const contentText = html
@@ -97,7 +124,22 @@ export default function HomeScreen() {
       await qc.invalidateQueries({ queryKey: ["documents"] });
       router.push(`/editor/${doc.id}`);
     },
-    onError: (e: Error) => Alert.alert("Could not launch", e.message),
+    onError: (e: Error) => {
+      if ((e as any).previewBlocked) {
+        Alert.alert(
+          "Preview limit reached",
+          `Trial mode lets you open one template above your ${TIER_INFO[ent.tier].name} tier. ` +
+            `You've already saved a preview template. Upgrade to unlock every ` +
+            `template in this tier.`,
+          [
+            { text: "Not now", style: "cancel" },
+            { text: "See upgrade", onPress: () => setShowPaywall(true) },
+          ],
+        );
+        return;
+      }
+      Alert.alert("Could not launch", e.message);
+    },
   });
 
   const launchGo = async () => {

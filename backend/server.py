@@ -411,14 +411,14 @@ async def start_trial(payload: TrialIn, authorization: Optional[str] = Header(de
         return TrialOut(
             tier=existing["tier"],
             started_at=started,
-            ends_at=started + timedelta(days=10),
+            ends_at=started + timedelta(days=7),
             already_used=True,
         )
 
     now = datetime.now(timezone.utc)
     doc = {**scope, "tier": tier, "started_at": now}
     await db.trials.insert_one(doc.copy())
-    return TrialOut(tier=tier, started_at=now, ends_at=now + timedelta(days=10), already_used=False)
+    return TrialOut(tier=tier, started_at=now, ends_at=now + timedelta(days=7), already_used=False)
 
 
 @api_router.get("/trials/mine", response_model=Optional[TrialOut])
@@ -441,7 +441,7 @@ async def get_trial(device_id: str, authorization: Optional[str] = Header(defaul
     return TrialOut(
         tier=doc["tier"],
         started_at=started,
-        ends_at=started + timedelta(days=10),
+        ends_at=started + timedelta(days=7),
         already_used=True,
     )
 

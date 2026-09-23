@@ -20,7 +20,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Switch,
   Text,
   TextInput,
@@ -39,90 +38,25 @@ import { SnippetComposer } from "@/src/components/snippet-composer";
 import { DistractionTimer } from "@/src/components/distraction-timer";
 import { Paywall } from "@/src/components/paywall";
 import { WebEditor, type WebEditorHandle } from "@/src/components/web-editor";
+import {
+  AUTOSAVE_DELAY,
+  FONT_CATALOG,
+  googleFontCssUrl,
+  READING_THEME_KEY,
+  READING_THEMES,
+  type ReadingTheme,
+} from "@/src/components/editor/editor-constants";
+import { useEditorStyles } from "@/src/components/editor/editor-styles";
+import { FontPickerModal } from "@/src/components/editor/font-picker-modal";
+import { ReadingThemesModal } from "@/src/components/editor/reading-themes-modal";
 import { useEntitlements } from "@/src/lib/entitlements";
 import { useWriterPrefs } from "@/src/lib/writer-prefs";
 import { storage } from "@/src/utils/storage";
-import { makeStyles, spacing, useTheme } from "@/src/theme";
-
-const AUTOSAVE_DELAY = 800;
-const READING_THEME_KEY = "editor.reading_theme";
-
-type ReadingTheme = "paper" | "sepia" | "focus";
-
-const READING_THEMES: Record<
-  ReadingTheme,
-  { label: string; bg: string; text: string; muted: string; icon: string; scale: number; hideChrome: boolean }
-> = {
-  paper: {
-    label: "Paper",
-    bg: "#FDFCF8",
-    text: "#1C1C1A",
-    muted: "#827F76",
-    icon: "sun",
-    scale: 1,
-    hideChrome: false,
-  },
-  sepia: {
-    label: "Sepia",
-    bg: "#F5EBD9",
-    text: "#3D2817",
-    muted: "#7A6448",
-    icon: "coffee",
-    scale: 1,
-    hideChrome: false,
-  },
-  focus: {
-    label: "Focus",
-    bg: "#FDFCF8",
-    text: "#1C1C1A",
-    muted: "#827F76",
-    icon: "target",
-    scale: 1.12,
-    hideChrome: true,
-  },
-};
-
-const FONT_CATALOG = [
-  { family: "Fraunces", googleName: "Fraunces:ital,wght@0,400;0,700;1,400" },
-  { family: "Merriweather", googleName: "Merriweather:ital,wght@0,400;0,700;1,400" },
-  { family: "Playfair Display", googleName: "Playfair+Display:ital,wght@0,400;0,700;1,400" },
-  { family: "Libre Baskerville", googleName: "Libre+Baskerville:ital,wght@0,400;0,700;1,400" },
-  { family: "EB Garamond", googleName: "EB+Garamond:ital,wght@0,400;0,700;1,400" },
-  { family: "Crimson Text", googleName: "Crimson+Text:ital,wght@0,400;0,700;1,400" },
-  { family: "Inter", googleName: "Inter:wght@400;700" },
-  { family: "Roboto", googleName: "Roboto:ital,wght@0,400;0,700;1,400" },
-  { family: "Open Sans", googleName: "Open+Sans:ital,wght@0,400;0,700;1,400" },
-  { family: "Lato", googleName: "Lato:ital,wght@0,400;0,700;1,400" },
-  { family: "Montserrat", googleName: "Montserrat:ital,wght@0,400;0,700;1,400" },
-  { family: "Nunito", googleName: "Nunito:ital,wght@0,400;0,700;1,400" },
-  { family: "Poppins", googleName: "Poppins:ital,wght@0,400;0,700;1,400" },
-  { family: "Work Sans", googleName: "Work+Sans:ital,wght@0,400;0,700;1,400" },
-  { family: "Ubuntu", googleName: "Ubuntu:ital,wght@0,400;0,700;1,400" },
-  { family: "IBM Plex Sans", googleName: "IBM+Plex+Sans:ital,wght@0,400;0,700;1,400" },
-  { family: "Fira Sans", googleName: "Fira+Sans:ital,wght@0,400;0,700;1,400" },
-  { family: "Raleway", googleName: "Raleway:ital,wght@0,400;0,700;1,400" },
-  { family: "Karla", googleName: "Karla:ital,wght@0,400;0,700;1,400" },
-  { family: "JetBrains Mono", googleName: "JetBrains+Mono:wght@400;700" },
-  { family: "Fira Code", googleName: "Fira+Code:wght@400;700" },
-  { family: "Space Mono", googleName: "Space+Mono:ital,wght@0,400;0,700;1,400" },
-  { family: "Bitter", googleName: "Bitter:ital,wght@0,400;0,700;1,400" },
-  { family: "Oswald", googleName: "Oswald:wght@400;700" },
-  { family: "Bebas Neue", googleName: "Bebas+Neue" },
-  { family: "Abril Fatface", googleName: "Abril+Fatface" },
-  { family: "Cormorant Garamond", googleName: "Cormorant+Garamond:ital,wght@0,400;0,700;1,400" },
-  { family: "Caveat", googleName: "Caveat:wght@400;700" },
-  { family: "Dancing Script", googleName: "Dancing+Script:wght@400;700" },
-];
-
-function googleFontCssUrl(family: string) {
-  const found = FONT_CATALOG.find((f) => f.family === family);
-  const spec = found?.googleName ?? family.replace(/\s+/g, "+");
-  return `https://fonts.googleapis.com/css2?family=${spec}&display=swap`;
-}
+import { spacing, useTheme } from "@/src/theme";
 
 export default function EditorScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const styles = useStyles();
+  const styles = useEditorStyles();
   const { colors } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -168,6 +102,12 @@ export default function EditorScreen() {
   // ----- Save-as prompt -----
   const [showSaveAs, setShowSaveAs] = useState(false);
   const [saveAsTitle, setSaveAsTitle] = useState("");
+
+  // Cover generator
+  const [showCover, setShowCover] = useState(false);
+  const [coverTitle, setCoverTitle] = useState("");
+  const [coverSubtitle, setCoverSubtitle] = useState("");
+  const [coverAuthor, setCoverAuthor] = useState("");
 
   // ----- Now timer for "Saved · Xs ago" -----
   const [now, setNow] = useState(Date.now());
@@ -288,6 +228,28 @@ export default function EditorScreen() {
     scheduleSave({ font_family: family });
   };
 
+  // Guard: exports/prints/emails are only allowed on named + saved
+  // documents. Blank drafts (untitled, empty, unsaved) are blocked so
+  // the app can't leak a hollow template out via share/print.
+  const canExportOrPrint = (): { ok: boolean; reason?: string } => {
+    if (saving) return { ok: false, reason: "Saving in progress — try again in a moment." };
+    if (!lastSavedAt) return { ok: false, reason: "Type something and save first." };
+    const trimmedTitle = title.trim();
+    if (!trimmedTitle || trimmedTitle.toLowerCase().startsWith("untitled"))
+      return { ok: false, reason: "Give the document a proper title first." };
+    const plain = htmlToText(latestHtml.current || "").trim();
+    if (plain.length < 4)
+      return { ok: false, reason: "Add some content — blank templates can't be shared or printed." };
+    return { ok: true };
+  };
+
+  const guardExportOrPrint = (action: string): boolean => {
+    const g = canExportOrPrint();
+    if (g.ok) return true;
+    Alert.alert(`Can't ${action}`, g.reason || "Name and save the document first.");
+    return false;
+  };
+
   const onExport = async (format: ExportFormat) => {
     setShowMore(false);
     // RTF is Studio-tier.
@@ -295,6 +257,7 @@ export default function EditorScreen() {
       setShowPaywall(true);
       return;
     }
+    if (!guardExportOrPrint(`export ${format.toUpperCase()}`)) return;
     try {
       // Flush pending save before export.
       if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -331,18 +294,21 @@ export default function EditorScreen() {
 
   const onPrint = async () => {
     setShowMore(false);
+    if (!guardExportOrPrint("print")) return;
     try {
       const safeTitle = sanitiseFileName(title);
       const pageSize = prefs.pageSize; // A4, Letter, Legal, A5
       const lineHeight = prefs.lineSpacing;
       const repeatTitle = prefs.repeatTitle && title.trim().length > 0;
       const pageMargin = pageSize === "Legal" ? "22mm" : "24mm";
+      const pageNumbers = prefs.pageNumbers;
       const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${safeTitle}</title>
         <style>
           @page {
             size: ${pageSize};
             margin: ${pageMargin};
             ${repeatTitle ? `@top-center { content: "${safeTitle.replace(/"/g, '\\"')}"; font-family: "${fontFamily}", Georgia, serif; font-size: 10pt; color: #4D4B46; }` : ""}
+            ${pageNumbers ? `@bottom-center { content: "Page " counter(page) " of " counter(pages); font-family: "${fontFamily}", Georgia, serif; font-size: 9pt; color: #827F76; }` : ""}
           }
           body { font-family: "${fontFamily}", Georgia, serif; font-size: ${fontSize}pt; color: #1C1C1A; line-height: ${lineHeight}; }
           h1, h2, h3 { color: #1C1C1A; line-height: 1.2; }
@@ -453,6 +419,107 @@ export default function EditorScreen() {
         { text: "Delete", style: "destructive", onPress: () => deleteMutation.mutate() },
       ],
     );
+  };
+
+  // ---------- Import Template / Create Cover / Insert Page Numbers ----------
+
+  const onImportTemplate = async () => {
+    setShowMore(false);
+    try {
+      const pick = await DocumentPicker.getDocumentAsync({
+        type: [
+          "text/html",
+          "application/xhtml+xml",
+          "text/plain",
+          "text/markdown",
+        ],
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (pick.canceled || !pick.assets?.[0]) return;
+      const asset = pick.assets[0];
+      const raw = await FileSystem.readAsStringAsync(asset.uri);
+      const ext = (asset.name || "").toLowerCase().split(".").pop();
+      let html = raw;
+      if (ext === "md" || ext === "markdown") {
+        // Very light markdown → HTML: headings, bold, italic, lists, links,
+        // paragraphs. Enough to round-trip most template files.
+        html = raw
+          .replace(/^### (.*)$/gm, "<h3>$1</h3>")
+          .replace(/^## (.*)$/gm, "<h2>$1</h2>")
+          .replace(/^# (.*)$/gm, "<h1>$1</h1>")
+          .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+          .replace(/\*(.+?)\*/g, "<em>$1</em>")
+          .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '<a href="$2">$1</a>')
+          .replace(/^- (.*)$/gm, "<li>$1</li>")
+          .replace(/(<li>[\s\S]*?<\/li>\s*)+/g, "<ul>$&</ul>")
+          .replace(/\n\n+/g, "</p><p>")
+          .replace(/^([^<].*)$/gm, "$1");
+        html = `<p>${html}</p>`;
+      } else if (ext === "txt") {
+        html = raw
+          .split(/\n\n+/)
+          .map((p) => `<p>${p.replace(/\n/g, "<br/>")}</p>`)
+          .join("");
+      }
+      // For .html we take the raw file as-is; we insert the body only.
+      if (ext === "html" || ext === "htm" || ext === "xhtml") {
+        const m = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+        if (m) html = m[1];
+      }
+      latestHtml.current = html;
+      if (isWeb) webEditorRef.current?.setContentHTML(html);
+      else editorRef.current?.setContentHTML?.(html);
+      const text = htmlToText(html);
+      setWordCount(text.trim() ? text.trim().split(/\s+/).length : 0);
+      setCharCount(text.length);
+      scheduleSave({ content_html: html, content_text: text });
+      Alert.alert("Template imported", `Loaded "${asset.name}" as a starting point.`);
+    } catch (e) {
+      Alert.alert(
+        "Import failed",
+        e instanceof Error ? e.message : "Please try again with a .html, .md or .txt file.",
+      );
+    }
+  };
+
+  const openCreateCover = () => {
+    setShowMore(false);
+    setCoverTitle(title === "Untitled document" ? "" : title);
+    setCoverSubtitle("");
+    setCoverAuthor("");
+    setShowCover(true);
+  };
+
+  const buildCoverHtml = (t: string, sub: string, author: string): string => {
+    const esc = (s: string) =>
+      s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return `
+<section style="min-height:90vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:64px 48px;page-break-after:always;">
+  <h1 style="font-size:2.4em;letter-spacing:-0.5px;margin:0 0 12px 0;">${esc(t) || "Cover title"}</h1>
+  ${sub ? `<p style="font-size:1.15em;color:#4D4B46;margin:0 0 40px 0;font-style:italic;">${esc(sub)}</p>` : ""}
+  ${author ? `<p style="font-size:0.95em;color:#4D4B46;margin-top:auto;letter-spacing:2px;text-transform:uppercase;">${esc(author)}</p>` : ""}
+</section>
+<div style="page-break-before:always;"></div>
+`;
+  };
+
+  const onCoverConfirm = () => {
+    if (!coverTitle.trim()) {
+      Alert.alert("Cover title required", "Add a title before generating the cover.");
+      return;
+    }
+    const coverHtml = buildCoverHtml(coverTitle, coverSubtitle, coverAuthor);
+    const next = coverHtml + (latestHtml.current || "");
+    latestHtml.current = next;
+    if (isWeb) webEditorRef.current?.setContentHTML(next);
+    else editorRef.current?.setContentHTML?.(next);
+    const text = htmlToText(next);
+    setWordCount(text.trim() ? text.trim().split(/\s+/).length : 0);
+    setCharCount(text.length);
+    scheduleSave({ content_html: next, content_text: text });
+    setShowCover(false);
+    Alert.alert("Cover added", "Your cover page has been inserted at the top of the document.");
   };
 
   // Escape regex specials in the find term before building the regex.
@@ -1114,6 +1181,20 @@ export default function EditorScreen() {
                 <Text style={styles.moreRowHint}>Pick from your photo library</Text>
               </View>
             </TouchableOpacity>
+            <TouchableOpacity style={styles.moreRow} onPress={openCreateCover} testID="editor-create-cover">
+              <Feather name="bookmark" size={18} color={colors.brandPrimary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.moreRowLabel}>Create Cover</Text>
+                <Text style={styles.moreRowHint}>Insert a title / subtitle / author page at the top</Text>
+              </View>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.moreRow} onPress={onImportTemplate} testID="editor-import-template">
+              <Feather name="file-plus" size={18} color={colors.brandPrimary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.moreRowLabel}>Import Template</Text>
+                <Text style={styles.moreRowHint}>Pick an .html, .md or .txt template from your files</Text>
+              </View>
+            </TouchableOpacity>
             <TouchableOpacity
               style={styles.moreRow}
               onPress={() => {
@@ -1199,7 +1280,62 @@ export default function EditorScreen() {
         </Pressable>
       </Modal>
 
-      {/* Save As prompt */}
+      {/* Create Cover prompt */}
+      <Modal
+        visible={showCover}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowCover(false)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setShowCover(false)}>
+          <Pressable style={styles.tableSheet} onPress={() => {}} testID="editor-cover-sheet">
+            <Text style={styles.moreTitle}>Create a Cover</Text>
+            <Text style={styles.moreSubtitle}>
+              Adds a centred cover page at the top of the document.
+            </Text>
+            <TextInput
+              value={coverTitle}
+              onChangeText={(v) => setCoverTitle(v.slice(0, 100))}
+              maxLength={100}
+              placeholder="Cover title"
+              placeholderTextColor={colors.muted}
+              style={[styles.findInput, { marginTop: spacing.sm }]}
+              autoFocus
+              testID="cover-title"
+            />
+            <TextInput
+              value={coverSubtitle}
+              onChangeText={(v) => setCoverSubtitle(v.slice(0, 120))}
+              maxLength={120}
+              placeholder="Subtitle (optional)"
+              placeholderTextColor={colors.muted}
+              style={[styles.findInput, { marginTop: 6 }]}
+              testID="cover-subtitle"
+            />
+            <TextInput
+              value={coverAuthor}
+              onChangeText={(v) => setCoverAuthor(v.slice(0, 80))}
+              maxLength={80}
+              placeholder="Author (optional)"
+              placeholderTextColor={colors.muted}
+              style={[styles.findInput, { marginTop: 6 }]}
+              testID="cover-author"
+            />
+            <View style={{ flexDirection: "row", gap: spacing.md, marginTop: spacing.md, justifyContent: "flex-end" }}>
+              <TouchableOpacity onPress={() => setShowCover(false)} testID="cover-cancel">
+                <Text style={{ color: colors.muted, padding: 8 }}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.findBtn}
+                onPress={onCoverConfirm}
+                testID="cover-confirm"
+              >
+                <Text style={styles.findBtnText}>Insert cover</Text>
+              </TouchableOpacity>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
       <Modal
         visible={showSaveAs}
         transparent
@@ -1249,60 +1385,14 @@ export default function EditorScreen() {
       </Modal>
 
       {/* Reading theme picker */}
-      <Modal
+      <ReadingThemesModal
         visible={showThemePicker}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowThemePicker(false)}
-      >
-        <Pressable style={styles.modalBackdrop} onPress={() => setShowThemePicker(false)}>
-          <Pressable style={styles.themePicker} onPress={() => {}} testID="editor-theme-picker">
-            <Text style={styles.moreTitle}>Reading theme</Text>
-            <Text style={styles.moreSubtitle}>Dial in the vibe without leaving the screen.</Text>
-            {(Object.keys(READING_THEMES) as ReadingTheme[]).map((k) => {
-              const t = READING_THEMES[k];
-              const active = readingTheme === k;
-              const locked =
-                (k === "sepia" && !ent.has("sepia_theme")) ||
-                (k === "focus" && !ent.has("focus_theme"));
-              return (
-                <TouchableOpacity
-                  key={k}
-                  style={styles.themeRow}
-                  onPress={() => onPickReadingTheme(k)}
-                  testID={`editor-theme-${k}`}
-                >
-                  <View style={[styles.themeSwatch, { backgroundColor: t.bg }]}>
-                    <View style={[styles.themeSwatchDot, { backgroundColor: t.text }]} />
-                    <View style={[styles.themeSwatchLine, { backgroundColor: t.text, opacity: 0.6 }]} />
-                    <View style={[styles.themeSwatchLine, { backgroundColor: t.text, opacity: 0.35, width: "50%" }]} />
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.moreRowLabel}>{t.label}</Text>
-                    <Text style={styles.moreRowHint}>
-                      {k === "paper"
-                        ? "Warm off-white paper (default)"
-                        : k === "sepia"
-                        ? "Amber-toned, easier on the eyes"
-                        : "Minimal chrome, larger text — just you and the page"}
-                    </Text>
-                  </View>
-                  {locked ? (
-                    <View style={styles.tierChip}>
-                      <Feather name="lock" size={10} color={colors.onBrandTertiary} />
-                      <Text style={styles.tierChipText}>
-                        {k === "sepia" ? "STUDIO" : "ADVANCED"}
-                      </Text>
-                    </View>
-                  ) : active ? (
-                    <Feather name="check" size={18} color={colors.brandPrimary} />
-                  ) : null}
-                </TouchableOpacity>
-              );
-            })}
-          </Pressable>
-        </Pressable>
-      </Modal>
+        onClose={() => setShowThemePicker(false)}
+        current={readingTheme}
+        onPick={onPickReadingTheme}
+        sepiaLocked={!ent.has("sepia_theme")}
+        focusLocked={!ent.has("focus_theme")}
+      />
 
       {/* Import Markdown / Text */}
       <Modal
@@ -1387,426 +1477,13 @@ export default function EditorScreen() {
       </Modal>
 
       {/* Font picker */}
-      <Modal
+      <FontPickerModal
         visible={showFontPicker}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowFontPicker(false)}
-      >
-        <Pressable style={styles.modalBackdrop} onPress={() => setShowFontPicker(false)}>
-          <Pressable style={styles.fontPickerSheet} onPress={() => {}} testID="editor-font-picker">
-            <View style={styles.fontPickerHeader}>
-              <Text style={styles.fontPickerTitle}>Choose a font</Text>
-              <TouchableOpacity onPress={() => setShowFontPicker(false)} hitSlop={12}>
-                <Feather name="x" size={20} color={colors.onSurface} />
-              </TouchableOpacity>
-            </View>
-            <ScrollView style={{ maxHeight: 480 }}>
-              {FONT_CATALOG.map((f) => {
-                const active = f.family === fontFamily;
-                return (
-                  <TouchableOpacity
-                    key={f.family}
-                    style={styles.fontPickerRow}
-                    onPress={() => onPickFont(f.family)}
-                    testID={`editor-font-choice-${f.family}`}
-                  >
-                    <Text style={[styles.fontPickerText, active && styles.fontPickerTextActive]}>
-                      {f.family}
-                    </Text>
-                    {active ? (
-                      <Feather name="check" size={16} color={colors.brandPrimary} />
-                    ) : null}
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
+        onClose={() => setShowFontPicker(false)}
+        currentFamily={fontFamily}
+        onPick={onPickFont}
+      />
     </View>
   );
 }
 
-const useStyles = makeStyles((colors) => ({
-  container: { flex: 1, backgroundColor: colors.surface },
-  centered: { alignItems: "center", justifyContent: "center" },
-
-  topBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    gap: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.divider,
-    backgroundColor: colors.surface,
-  },
-  titleInput: {
-    flex: 1,
-    color: colors.onSurface,
-    fontSize: 17,
-    fontWeight: "600",
-    paddingVertical: 6,
-  },
-  subBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    backgroundColor: colors.surface,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.divider,
-  },
-  fontPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 5,
-    borderRadius: 999,
-    backgroundColor: colors.brandTertiary,
-  },
-  fontPillText: { color: colors.onBrandTertiary, fontSize: 12, fontWeight: "600" },
-  subBarMeta: { color: colors.muted, fontSize: 11, flex: 1 },
-  savedLabel: { color: colors.muted, fontSize: 11, fontStyle: "italic" },
-
-  editorScroll: { flex: 1, backgroundColor: colors.surface },
-  editorScrollContent: { padding: spacing.md, minHeight: "100%" },
-  editorPaper: {
-    // On landscape phones / tablets keep the paper centered at a
-    // comfortable reading width so line-length stays legible while the
-    // toolbar remains full-width.
-    width: "100%",
-    maxWidth: 820,
-    alignSelf: "center",
-  },
-  marginGuideLeft: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 24,
-    borderLeftWidth: 1,
-    borderLeftColor: colors.borderStrong,
-    borderStyle: "dashed",
-    opacity: 0.5,
-    pointerEvents: "none",
-  },
-  marginGuideRight: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    right: 24,
-    borderLeftWidth: 1,
-    borderLeftColor: colors.borderStrong,
-    borderStyle: "dashed",
-    opacity: 0.5,
-    pointerEvents: "none",
-  },
-  titleWarn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: spacing.lg,
-    paddingBottom: 6,
-  },
-  titleWarnText: { color: colors.warning, fontSize: 11, flex: 1 },
-  findBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    backgroundColor: colors.surfaceSecondary,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-    flexWrap: "wrap",
-  },
-  findInput: {
-    flex: 1,
-    minWidth: 120,
-    height: 34,
-    paddingHorizontal: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 4,
-    backgroundColor: colors.surface,
-    color: colors.onSurface,
-    fontSize: 13,
-  },
-  findBtn: {
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    borderRadius: 4,
-    backgroundColor: colors.brandPrimary,
-  },
-  findBtnText: { color: colors.onBrandPrimary, fontSize: 12, fontWeight: "600" },
-  findCount: { color: colors.muted, fontSize: 11 },
-  findCase: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-  },
-  findCaseText: { color: colors.onSurfaceSecondary, fontSize: 11 },
-  toggleRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    gap: spacing.md,
-  },
-  toggleLeft: { flexDirection: "row", alignItems: "center", gap: spacing.md, flex: 1 },
-  toggleLabel: { color: colors.onSurface, fontSize: 14, fontWeight: "500" },
-  toggleHint: { color: colors.muted, fontSize: 11 },
-  richEditor: { minHeight: 480, backgroundColor: colors.surface },
-
-  webNotice: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    marginBottom: spacing.sm,
-    borderRadius: 4,
-    backgroundColor: colors.brandTertiary,
-  },
-  webNoticeText: { color: colors.onBrandTertiary, fontSize: 11, flex: 1, lineHeight: 15 },
-
-  webToolbar: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 4,
-    backgroundColor: colors.surfaceSecondary,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
-  },
-  webToolbarBtn: {
-    minWidth: 34,
-    height: 34,
-    paddingHorizontal: 6,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 4,
-    backgroundColor: colors.surface,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  webToolbarLabel: {
-    color: colors.onSurfaceSecondary,
-    fontSize: 12,
-    fontWeight: "700",
-  },
-
-  toolbarWrap: { flexDirection: "column" },
-  tableBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 6,
-    alignSelf: "flex-start",
-    marginLeft: spacing.sm,
-    marginBottom: 4,
-    borderRadius: 4,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceSecondary,
-  },
-  tableBtnText: { color: colors.onSurfaceSecondary, fontSize: 12, fontWeight: "600" },
-
-  miniLock: {
-    position: "absolute",
-    top: -3,
-    right: -3,
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: colors.brandTertiary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  tierChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 3,
-    paddingHorizontal: 6,
-    paddingVertical: 3,
-    borderRadius: 999,
-    backgroundColor: colors.brandTertiary,
-  },
-  tierChipText: {
-    color: colors.onBrandTertiary,
-    fontSize: 9,
-    fontWeight: "700",
-    letterSpacing: 0.5,
-  },
-
-  tableSheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 12,
-    borderTopRightRadius: 12,
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.sm,
-  },
-  tableChoices: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.sm },
-  tableChoice: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-  },
-  tableChoiceText: { color: colors.onSurface, fontSize: 14, fontWeight: "600" },
-
-  toolbar: {
-    backgroundColor: colors.surfaceSecondary,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.divider,
-  },
-  headingIcon: { fontSize: 13, fontWeight: "700", color: colors.onSurfaceSecondary },
-
-  modalBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.45)",
-    justifyContent: "flex-end",
-  },
-  moreMenu: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 12,
-    borderTopRightRadius: 12,
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.sm,
-  },
-  moreTitle: { color: colors.onSurface, fontSize: 18, fontWeight: "700" },
-  moreSubtitle: { color: colors.muted, fontSize: 12, marginBottom: spacing.sm, lineHeight: 17 },
-  moreRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.sm,
-    borderRadius: 4,
-  },
-  moreRowLabel: { color: colors.onSurface, fontSize: 15, fontWeight: "600" },
-  moreRowHint: { color: colors.muted, fontSize: 12, marginTop: 2 },
-
-  fontPickerSheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 12,
-    borderTopRightRadius: 12,
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-  },
-  fontPickerHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: spacing.sm,
-  },
-  fontPickerTitle: { color: colors.onSurface, fontSize: 18, fontWeight: "700" },
-  fontPickerRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.divider,
-  },
-  fontPickerText: { color: colors.onSurface, fontSize: 15 },
-  fontPickerTextActive: { color: colors.brandPrimary, fontWeight: "700" },
-
-  iconBtn: { padding: 4 },
-  moreSectionLabel: {
-    color: colors.muted,
-    fontSize: 10,
-    letterSpacing: 2,
-    fontWeight: "700",
-    paddingHorizontal: spacing.sm,
-    marginTop: spacing.sm,
-  },
-
-  themePicker: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 12,
-    borderTopRightRadius: 12,
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.sm,
-  },
-  themeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.md,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.sm,
-  },
-  themeSwatch: {
-    width: 56,
-    height: 56,
-    borderRadius: 4,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.borderStrong,
-    padding: 8,
-    justifyContent: "space-between",
-  },
-  themeSwatchDot: { width: 8, height: 8, borderRadius: 4 },
-  themeSwatchLine: { height: 2, borderRadius: 1, width: "100%" },
-
-  importSheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 12,
-    borderTopRightRadius: 12,
-    padding: spacing.lg,
-    paddingBottom: spacing.xxl,
-    gap: spacing.md,
-    maxHeight: "88%",
-  },
-  filePickerBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.md,
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderStyle: "dashed",
-    alignSelf: "flex-start",
-  },
-  filePickerText: { color: colors.brandPrimary, fontSize: 13, fontWeight: "600" },
-  importInput: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 4,
-    padding: spacing.md,
-    minHeight: 200,
-    maxHeight: 340,
-    color: colors.onSurface,
-    fontSize: 14,
-    lineHeight: 20,
-    backgroundColor: colors.surfaceSecondary,
-  },
-  importActions: { flexDirection: "row", gap: spacing.sm, justifyContent: "flex-end" },
-  primaryBtn: {
-    backgroundColor: colors.brandPrimary,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.md,
-    borderRadius: 4,
-  },
-  primaryBtnText: { color: colors.onBrandPrimary, fontWeight: "600" },
-  secondaryBtn: {
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-    borderRadius: 4,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-  },
-  secondaryBtnText: { color: colors.onSurface, fontWeight: "500" },
-}));

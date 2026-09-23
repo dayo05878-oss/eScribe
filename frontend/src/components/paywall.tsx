@@ -1,7 +1,7 @@
 // Paywall screen — presented as a modal from any feature lock or from
 // Settings "Upgrade" row. Shows all three paid tiers with feature
 // bullets, one-time price, and a "Buy" button per tier plus a single
-// "Start 10-day free trial" CTA that unlocks the next tier above the
+// "Start 7-day free trial" CTA that unlocks the next tier above the
 // user's current one.
 
 import Feather from "@react-native-vector-icons/feather";
@@ -111,7 +111,7 @@ export function Paywall({
       if (r.ok) {
         Alert.alert(
           "Trial started",
-          `You have 10 days of ${TIER_INFO[target].name} on the house. Enjoy!`,
+          `You have 7 days of ${TIER_INFO[target].name} on the house. Enjoy!`,
         );
         onClose();
       } else if (r.reason === "already_used") {
@@ -282,7 +282,7 @@ export function Paywall({
               <Text style={styles.trialBtnText}>
                 {ent.isTrialActive
                   ? "Trial in progress"
-                  : `Start 10-day free trial of ${TIER_INFO[ent.nextTier].name}`}
+                  : `Start 7-day free trial of ${TIER_INFO[ent.nextTier].name}`}
               </Text>
             </TouchableOpacity>
           ) : null}

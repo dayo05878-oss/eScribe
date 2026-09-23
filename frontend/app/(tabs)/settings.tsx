@@ -7,6 +7,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import {
   Alert,
+  Linking,
   Modal,
   ScrollView,
   Text,
@@ -160,6 +161,17 @@ export default function SettingsScreen() {
             Word, Pages, Google Docs, LibreOffice or WordPerfect with no intermediary app.
           </Text>
         </View>
+
+        <View style={styles.copyrightBox}>
+          <Text style={styles.copyrightText}>© 2026 GCA</Text>
+          <TouchableOpacity
+            onPress={() => Linking.openURL("https://www.gcazone.com")}
+            hitSlop={8}
+            testID="setting-gca-link"
+          >
+            <Text style={styles.copyrightLink}>www.gcazone.com</Text>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
 
       <Modal
@@ -249,4 +261,23 @@ const useStyles = makeStyles((colors) => ({
   },
   aboutText: { flex: 1, color: colors.onBrandTertiary, fontSize: 13, lineHeight: 19 },
   aboutBold: { fontWeight: "700" },
+  copyrightBox: {
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: spacing.xl,
+    paddingBottom: spacing.lg,
+    gap: 4,
+  },
+  copyrightText: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: "500",
+    letterSpacing: 0.5,
+  },
+  copyrightLink: {
+    color: colors.brandPrimary,
+    fontSize: 12,
+    fontWeight: "600",
+    textDecorationLine: "underline",
+  },
 }));

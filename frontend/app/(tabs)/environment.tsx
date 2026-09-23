@@ -206,6 +206,21 @@ export default function EnvironmentScreen() {
               testID="env-repeat-title-toggle"
             />
           </View>
+          <View style={styles.rowDivider} />
+          <View style={styles.row}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Insert page numbers</Text>
+              <Text style={styles.rowValue}>
+                Adds a &ldquo;Page X of Y&rdquo; footer in the bottom-centre of every printed or PDF-exported page.
+              </Text>
+            </View>
+            <Switch
+              value={prefs.pageNumbers}
+              onValueChange={prefs.setPageNumbers}
+              trackColor={{ true: colors.brandPrimary, false: colors.borderStrong }}
+              testID="env-page-numbers-toggle"
+            />
+          </View>
         </View>
         <Text style={styles.helperText}>
           Off = title only appears once, on page one.

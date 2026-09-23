@@ -62,8 +62,8 @@ export default function FontsScreen() {
   const [selectedLicense, setSelectedLicense] = useState<LicenseDetail | null>(null);
   const [showPaywall, setShowPaywall] = useState(false);
   const [loadedTick, setLoadedTick] = useState(0);
-  // Font preview state: family currently being long-pressed for preview.
-  const [previewFamily, setPreviewFamily] = useState<string | null>(null);
+  // Floating preview modal: font currently being previewed (large sample).
+  const [previewFont, setPreviewFont] = useState<FontItem | null>(null);
 
   const { data: fonts, isLoading } = useQuery({
     queryKey: ["fonts", filter],
@@ -122,7 +122,7 @@ export default function FontsScreen() {
 
   const setAsDefault = async (family: string) => {
     await prefs.setFontFamily(family);
-    setPreviewFamily(null);
+    setPreviewFont(null);
   };
 
   const licenseMap = useMemo(() => {
@@ -140,30 +140,27 @@ export default function FontsScreen() {
     const loaded = isFontLoaded(item.family);
     const isDefault = prefs.fontFamily === item.family;
     const locked = tierRank(ent.effectiveTier) < tierRank(item.min_tier as any);
-    const isPreviewing = previewFamily === item.family;
     return (
       <Pressable
         style={({ pressed }) => [
           styles.fontRow,
           pressed && styles.fontRowPressed,
-          isPreviewing && styles.fontRowPreviewing,
         ]}
         onPress={() => {
           if (locked) {
             setShowPaywall(true);
             return;
           }
-          if (isPreviewing) {
-            // Second tap while previewing → apply as default.
-            setAsDefault(item.family);
-            return;
-          }
-          // Single tap = apply directly.
+          // Single tap = apply as default.
           setAsDefault(item.family);
         }}
         onLongPress={() => {
-          if (locked) return;
-          setPreviewFamily((p) => (p === item.family ? null : item.family));
+          if (locked) {
+            setShowPaywall(true);
+            return;
+          }
+          // Long-press = open the floating preview card.
+          setPreviewFont(item);
         }}
         delayLongPress={300}
         testID={`font-row-${item.family}`}
@@ -197,11 +194,6 @@ export default function FontsScreen() {
           <View style={styles.fontMeta}>
             <View style={styles.categoryDot} />
             <Text style={styles.fontMetaText}>{item.category}</Text>
-            {isPreviewing ? (
-              <Text style={[styles.fontMetaText, { color: colors.brandPrimary }]}>
-                · PREVIEW · tap to apply
-              </Text>
-            ) : null}
           </View>
         </View>
         <View style={styles.fontRowSide}>
@@ -239,7 +231,8 @@ export default function FontsScreen() {
         <Text style={styles.eyebrow}>STEP 3 · FONTS</Text>
         <Text style={styles.title}>Fonts, size & page</Text>
         <Text style={styles.subtitle}>
-          Set the default look for new documents. Long-press a font to preview, tap to apply.
+          Tap a font to apply it as the default. Long-press a font to open a
+          floating preview card with a full sample.
         </Text>
       </View>
 
@@ -357,7 +350,7 @@ export default function FontsScreen() {
           renderItem={renderFontRow}
           ItemSeparatorComponent={() => <View style={styles.divider} />}
           contentContainerStyle={{ paddingBottom: listBottomPad }}
-          extraData={`${prefs.fontFamily}-${loadedTick}-${search}-${previewFamily}`}
+          extraData={`${prefs.fontFamily}-${loadedTick}-${search}-${previewFont?.family ?? ""}`}
           keyboardShouldPersistTaps="handled"
           ListFooterComponent={
             displayedFonts.locked.length > 0 && ent.tier !== "premium" ? (
@@ -383,6 +376,137 @@ export default function FontsScreen() {
           testID="fonts-list"
         />
       )}
+
+      {/* Floating font preview card (long-press to open) */}
+      <Modal
+        visible={!!previewFont}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPreviewFont(null)}
+      >
+        <Pressable
+          style={styles.modalBackdrop}
+          onPress={() => setPreviewFont(null)}
+        >
+          <Pressable
+            style={styles.previewCard}
+            onPress={() => {}}
+            testID="font-preview-card"
+          >
+            {previewFont ? (
+              <>
+                <View style={styles.modalHeader}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.modalEyebrow}>FONT PREVIEW</Text>
+                    <Text style={styles.previewFamilyLabel} numberOfLines={1}>
+                      {previewFont.family}
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => setPreviewFont(null)}
+                    hitSlop={12}
+                    testID="font-preview-close"
+                  >
+                    <Feather name="x" size={20} color={colors.onSurface} />
+                  </TouchableOpacity>
+                </View>
+
+                <ScrollView
+                  style={styles.previewScroll}
+                  contentContainerStyle={{ paddingBottom: spacing.md }}
+                >
+                  {isFontLoaded(previewFont.family) ? (
+                    <>
+                      <Text
+                        style={[
+                          styles.previewHeadline,
+                          { fontFamily: previewFont.family },
+                        ]}
+                      >
+                        Aa
+                      </Text>
+                      <Text
+                        style={[
+                          styles.previewAlphabet,
+                          { fontFamily: previewFont.family },
+                        ]}
+                      >
+                        ABCDEFGHIJKLMNOPQRSTUVWXYZ{"\n"}
+                        abcdefghijklmnopqrstuvwxyz{"\n"}
+                        0123456789 &amp; !? .,;:&apos;&quot;—
+                      </Text>
+                      <Text
+                        style={[
+                          styles.previewPangram,
+                          { fontFamily: previewFont.family },
+                        ]}
+                      >
+                        The quick brown fox jumps over the lazy dog.
+                      </Text>
+                      <Text
+                        style={[
+                          styles.previewParagraph,
+                          { fontFamily: previewFont.family },
+                        ]}
+                      >
+                        A picture is worth a thousand words, but a well-chosen
+                        typeface tells the story before the reader has read a
+                        single line. Elegant, workmanlike, or bold — the letters
+                        set the tone.
+                      </Text>
+                    </>
+                  ) : (
+                    <View style={styles.previewLoading}>
+                      <ActivityIndicator color={colors.brandPrimary} />
+                      <Text style={styles.previewLoadingText}>
+                        Loading {previewFont.family}…
+                      </Text>
+                    </View>
+                  )}
+
+                  <View style={styles.previewMeta}>
+                    <View style={styles.licenseBadge}>
+                      <Text style={styles.licenseBadgeText}>
+                        {previewFont.license}
+                      </Text>
+                    </View>
+                    <Text style={styles.previewMetaText}>
+                      {previewFont.category}
+                    </Text>
+                  </View>
+                  <Text style={styles.previewDescription}>
+                    {previewFont.description}
+                  </Text>
+                </ScrollView>
+
+                <View style={styles.previewActions}>
+                  <TouchableOpacity
+                    onPress={() => setPreviewFont(null)}
+                    style={[styles.previewBtn, styles.previewBtnSecondary]}
+                    testID="font-preview-cancel"
+                  >
+                    <Text style={styles.previewBtnSecondaryText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => setAsDefault(previewFont.family)}
+                    style={[styles.previewBtn, styles.previewBtnPrimary]}
+                    testID="font-preview-apply"
+                  >
+                    <Feather
+                      name="check"
+                      size={14}
+                      color={colors.onBrandPrimary}
+                    />
+                    <Text style={styles.previewBtnPrimaryText}>
+                      Set as default
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </>
+            ) : null}
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* License detail modal */}
       <Modal
@@ -675,4 +799,109 @@ const useStyles = makeStyles((colors) => ({
   modalActions: { flexDirection: "row", gap: spacing.lg, marginTop: spacing.sm, flexWrap: "wrap" },
   modalLink: { flexDirection: "row", alignItems: "center", gap: 6 },
   modalLinkText: { color: colors.brandPrimary, fontSize: 14, fontWeight: "500" },
+
+  // Floating font preview card
+  previewCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 10,
+    padding: spacing.xl,
+    width: "100%",
+    maxWidth: 460,
+    maxHeight: "82%",
+    gap: spacing.md,
+  },
+  previewFamilyLabel: {
+    color: colors.onSurface,
+    fontSize: 20,
+    fontWeight: "700",
+    letterSpacing: -0.3,
+    marginTop: 2,
+  },
+  previewScroll: {
+    flexGrow: 0,
+  },
+  previewHeadline: {
+    color: colors.onSurface,
+    fontSize: 84,
+    lineHeight: 96,
+    marginBottom: spacing.sm,
+  },
+  previewAlphabet: {
+    color: colors.onSurfaceSecondary,
+    fontSize: 16,
+    lineHeight: 26,
+    marginBottom: spacing.md,
+  },
+  previewPangram: {
+    color: colors.onSurface,
+    fontSize: 22,
+    lineHeight: 30,
+    marginBottom: spacing.md,
+    fontWeight: "500",
+  },
+  previewParagraph: {
+    color: colors.onSurfaceSecondary,
+    fontSize: 15,
+    lineHeight: 22,
+    marginBottom: spacing.lg,
+  },
+  previewMeta: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginBottom: 6,
+  },
+  previewMetaText: {
+    color: colors.muted,
+    fontSize: 11,
+    textTransform: "uppercase",
+    letterSpacing: 1,
+    fontWeight: "600",
+  },
+  previewDescription: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  previewLoading: {
+    alignItems: "center",
+    gap: spacing.sm,
+    padding: spacing.xl,
+  },
+  previewLoadingText: {
+    color: colors.muted,
+    fontSize: 12,
+  },
+  previewActions: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  previewBtn: {
+    flex: 1,
+    height: 44,
+    borderRadius: 6,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+  },
+  previewBtnPrimary: {
+    backgroundColor: colors.brandPrimary,
+  },
+  previewBtnPrimaryText: {
+    color: colors.onBrandPrimary,
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  previewBtnSecondary: {
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  previewBtnSecondaryText: {
+    color: colors.onSurfaceSecondary,
+    fontSize: 14,
+    fontWeight: "600",
+  },
 }));
