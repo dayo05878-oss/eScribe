@@ -7,7 +7,6 @@
 import Feather from "@react-native-vector-icons/feather";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system";
-import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import {
@@ -25,6 +24,16 @@ import {
 import { api } from "@/src/lib/api";
 import { htmlToText } from "@/src/lib/exporters";
 import { markdownToHtml, looksLikeMarkdown, plainTextToHtml } from "@/src/lib/markdown";
+import {
+  buildCoverHtml,
+  buildFiguresHtml,
+  pickAndProcessPhotos,
+  type ProcessedPhoto,
+} from "@/src/lib/photo-import";
+import {
+  PhotoInsertOptions,
+  type PhotoInsertStyle,
+} from "@/src/components/photo-insert-options";
 import { useWriterPrefs } from "@/src/lib/writer-prefs";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
@@ -81,6 +90,8 @@ export function ImportSheet({ visible, onClose }: Props) {
   const [busy, setBusy] = useState<Source | null>(null);
   const [expanded, setExpanded] = useState<Source | null>(null);
   const [showWebWarn, setShowWebWarn] = useState(false);
+  // Photo insert-style chooser (single-photo case).
+  const [pendingPhoto, setPendingPhoto] = useState<ProcessedPhoto | null>(null);
 
   const doDevicePick = async () => {
     setBusy("device");
@@ -189,60 +200,20 @@ export function ImportSheet({ visible, onClose }: Props) {
   const pickPhoto = async () => {
     setBusy("photo");
     try {
-      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm.granted) {
-        if (!perm.canAskAgain) {
-          Alert.alert(
-            "Photos permission needed",
-            "Open Settings to allow access so we can import photos.",
-          );
-        } else {
-          Alert.alert(
-            "Photos access needed",
-            "We need permission to your photo library to import a photo.",
-          );
-        }
+      const photos = await pickAndProcessPhotos({ multiple: true });
+      if (!photos || photos.length === 0) return;
+      if (photos.length === 1) {
+        // Ask the user whether this should be a figure or a full-page cover.
+        setPendingPhoto(photos[0]);
         return;
       }
-      const res = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        base64: true,
-        quality: 0.85,
-      });
-      if (res.canceled || !res.assets?.[0]) return;
-      const asset = res.assets[0];
-      // Restrict to safe cross-platform formats.
-      const SAFE_MIMES = new Set([
-        "image/jpeg",
-        "image/jpg",
-        "image/png",
-        "image/gif",
-        "image/webp",
-      ]);
-      const mime = (asset.mimeType || "").toLowerCase();
-      if (mime && !SAFE_MIMES.has(mime)) {
-        Alert.alert(
-          "Unsupported photo format",
-          "Only JPG, PNG, GIF and WebP images are supported to keep your document readable everywhere. Convert the photo and try again.",
-        );
-        return;
-      }
-      const finalMime = mime || "image/jpeg";
-      const dataUri = asset.base64
-        ? `data:${finalMime};base64,${asset.base64}`
-        : asset.uri;
-      const baseName =
-        (asset.fileName ?? "").replace(/\.[^.]+$/, "").slice(0, 80) ||
-        "Imported photo";
-      const html =
-        `<figure style="text-align:center;margin:0 0 1em 0;">` +
-        `<img src="${dataUri}" style="max-width:100%;height:auto;" alt="${baseName.replace(/"/g, "&quot;")}" />` +
-        `<figcaption style="color:#4D4B46;font-size:12px;margin-top:6px;">${baseName}</figcaption>` +
-        `</figure>`;
+      // Multi-photo import: each on its own page.
+      const html = buildFiguresHtml(photos);
+      const title = `Photo album · ${photos.length} images`;
       const doc = await api.createDocument({
-        title: baseName,
+        title,
         content_html: html,
-        content_text: baseName,
+        content_text: photos.map((p) => p.caption).join(" · "),
         font_family: prefs.fontFamily,
         font_size: prefs.fontSize,
       });
@@ -252,6 +223,29 @@ export function ImportSheet({ visible, onClose }: Props) {
       Alert.alert("Photo import failed", e?.message ?? "Unknown error");
     } finally {
       setBusy(null);
+    }
+  };
+
+  // Finalise a single-photo import after the user picks Figure vs Cover.
+  const commitSinglePhoto = async (
+    photo: ProcessedPhoto,
+    style: PhotoInsertStyle,
+  ) => {
+    setPendingPhoto(null);
+    try {
+      const html =
+        style === "cover" ? buildCoverHtml(photo) : buildFiguresHtml([photo]);
+      const doc = await api.createDocument({
+        title: photo.caption,
+        content_html: html,
+        content_text: photo.caption,
+        font_family: prefs.fontFamily,
+        font_size: prefs.fontSize,
+      });
+      onClose();
+      router.push(`/editor/${doc.id}`);
+    } catch (e: any) {
+      Alert.alert("Photo import failed", e?.message ?? "Unknown error");
     }
   };
 
@@ -386,6 +380,13 @@ export function ImportSheet({ visible, onClose }: Props) {
           </Pressable>
         </Pressable>
       </Modal>
+
+      <PhotoInsertOptions
+        visible={pendingPhoto !== null}
+        photo={pendingPhoto}
+        onClose={() => setPendingPhoto(null)}
+        onConfirm={commitSinglePhoto}
+      />
     </Modal>
   );
 }

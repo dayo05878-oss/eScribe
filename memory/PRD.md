@@ -436,3 +436,28 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
   `src/lib/editor-commands.ts` (marker HTML + slash parser),
   `src/components/editor/command-menus.tsx` (RotationMenu +
   NumberingMenu bottom sheets).
+
+## Iteration 17 — Photo import extras
+- **Auto-compression** — all photos passed through `expo-image-manipulator`
+  before embedding. Longest edge is capped at **1600 px** and JPEG
+  quality set to **0.85** (PNG re-encoded at max quality, GIF passed
+  through untouched to preserve animation). Ends the 4K-photo-bloat
+  problem entirely.
+- **Multi-image import** — `ImagePicker.launchImageLibraryAsync` now
+  runs with `allowsMultipleSelection: true` (up to 20). If two or more
+  photos are chosen, each becomes its own `<figure>` separated by a
+  `page-break-after: always` divider so PDF export prints each on its
+  own page.
+- **Editable captions** — the auto-caption (`<figcaption class="mee-
+  photo-caption">`) now renders with a subtle dashed underline. Because
+  the Rich Text Editor's contenteditable body wraps it, users just tap
+  and rename inline. Printed CSS hides the guideline.
+- **Cover from Photo** — after a single-photo pick, a new
+  `PhotoInsertOptions` sheet offers **Figure** (inline) or **Cover**
+  (full-page title layout with the caption underneath) — one tap for a
+  polished cover.
+- **New shared modules** —
+  `src/lib/photo-import.ts` (pick + compress + HTML builders) and
+  `src/components/photo-insert-options.tsx` (chooser sheet). Both the
+  Import Sheet's Photo source and the editor's More → Insert Image
+  route through the same helpers so behaviour stays consistent.

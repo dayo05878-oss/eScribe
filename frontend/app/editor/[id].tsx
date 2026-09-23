@@ -8,7 +8,6 @@ import Feather from "@react-native-vector-icons/feather";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system";
-import * as ImagePicker from "expo-image-picker";
 import * as Print from "expo-print";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -52,7 +51,17 @@ import { FontPickerModal } from "@/src/components/editor/font-picker-modal";
 import { NumberingMenu, RotationMenu } from "@/src/components/editor/command-menus";
 import { ReadingThemesModal } from "@/src/components/editor/reading-themes-modal";
 import { SpellcheckModal } from "@/src/components/editor/spellcheck-modal";
+import {
+  PhotoInsertOptions,
+  type PhotoInsertStyle,
+} from "@/src/components/photo-insert-options";
 import { parseSlashCommands } from "@/src/lib/editor-commands";
+import {
+  buildCoverHtml,
+  buildFiguresHtml,
+  pickAndProcessPhotos,
+  type ProcessedPhoto,
+} from "@/src/lib/photo-import";
 import { useEntitlements } from "@/src/lib/entitlements";
 import { useWriterPrefs } from "@/src/lib/writer-prefs";
 import { storage } from "@/src/utils/storage";
@@ -88,6 +97,7 @@ export default function EditorScreen() {
   const [showRotationMenu, setShowRotationMenu] = useState(false);
   const [showNumberingMenu, setShowNumberingMenu] = useState(false);
   const [showSpellcheck, setShowSpellcheck] = useState(false);
+  const [pendingInsertPhoto, setPendingInsertPhoto] = useState<ProcessedPhoto | null>(null);
   const [showImport, setShowImport] = useState(false);
   const [importText, setImportText] = useState("");
   const [showSnippet, setShowSnippet] = useState(false);
@@ -395,55 +405,25 @@ export default function EditorScreen() {
   const onInsertImage = async () => {
     setShowMore(false);
     try {
-      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-      if (!perm.granted) {
-        if (!perm.canAskAgain) {
-          Alert.alert(
-            "Photos permission needed",
-            "Open Settings to allow access so we can insert images.",
-          );
-          return;
-        }
-        Alert.alert("Photos access needed", "We need permission to your photo library to insert images.");
+      const photos = await pickAndProcessPhotos({ multiple: true });
+      if (!photos || photos.length === 0) return;
+      if (photos.length === 1) {
+        // Show the Figure vs Cover chooser.
+        setPendingInsertPhoto(photos[0]);
         return;
       }
-      const res = await ImagePicker.launchImageLibraryAsync({
-        mediaTypes: ["images"],
-        base64: true,
-        quality: 0.8,
-      });
-      if (res.canceled || !res.assets?.[0]) return;
-      const asset = res.assets[0];
-      // Restrict to safe cross-platform formats. HEIC / TIFF / BMP won't
-      // render in RN <Image>, print PDF, or web preview reliably.
-      const SAFE_MIMES = new Set([
-        "image/jpeg",
-        "image/jpg",
-        "image/png",
-        "image/gif",
-        "image/webp",
-      ]);
-      const mime = (asset.mimeType || "").toLowerCase();
-      if (mime && !SAFE_MIMES.has(mime)) {
-        Alert.alert(
-          "Unsupported photo format",
-          "Only JPG, PNG, GIF and WebP images are supported to keep your document readable everywhere. Convert the photo and try again.",
-        );
-        return;
-      }
-      const finalMime = mime || "image/jpeg";
-      const dataUri = asset.base64
-        ? `data:${finalMime};base64,${asset.base64}`
-        : asset.uri;
-      const imgTag = `<img src="${dataUri}" style="max-width:100%;height:auto;" alt="inserted image" />`;
-      if (isWeb) {
-        webEditorRef.current?.insertHTML(imgTag);
-      } else {
-        editorRef.current?.insertHTML?.(imgTag);
-      }
+      // Multi-photo insert — each becomes its own page.
+      insertHtmlAtCaret(buildFiguresHtml(photos));
     } catch (e) {
       Alert.alert("Insert failed", e instanceof Error ? e.message : "Please try again.");
     }
+  };
+
+  const commitInsertPhoto = (photo: ProcessedPhoto, style: PhotoInsertStyle) => {
+    setPendingInsertPhoto(null);
+    const html =
+      style === "cover" ? buildCoverHtml(photo) : buildFiguresHtml([photo]);
+    insertHtmlAtCaret(html);
   };
 
   const deleteMutation = useMutation({
@@ -1594,6 +1574,13 @@ export default function EditorScreen() {
             scheduleSave({ content_html: after, content_text: htmlToText(after) });
           }
         }}
+      />
+
+      <PhotoInsertOptions
+        visible={pendingInsertPhoto !== null}
+        photo={pendingInsertPhoto}
+        onClose={() => setPendingInsertPhoto(null)}
+        onConfirm={commitInsertPhoto}
       />
 
       <FontPickerModal
