@@ -17,6 +17,7 @@ export type FontItem = {
   category: string;
   description: string;
   ttf: string;
+  min_tier: "free" | "studio" | "plus" | "premium";
 };
 
 export type LicenseDetail = {
@@ -101,6 +102,23 @@ export const api = {
     request<FontItem[]>(`/fonts${license && license !== "ALL" ? `?license=${license}` : ""}`),
   listLicenses: () => request<LicenseDetail[]>("/fonts/licenses"),
   searchFonts: (q: string) => request<FontItem[]>(`/fonts/search?q=${encodeURIComponent(q)}`),
+  listTemplates: () =>
+    request<Array<{ id: string; name: string; category: string; min_tier: string; icon: string; description: string }>>(
+      "/templates",
+    ),
+  getTemplate: (id: string) =>
+    request<{ id: string; name: string; category: string; min_tier: string; icon: string; description: string; html: string }>(
+      `/templates/${id}`,
+    ),
+  startTrial: (device_id: string, tier: string) =>
+    request<{ tier: string; started_at: string; ends_at: string; already_used: boolean }>("/trials", {
+      method: "POST",
+      body: JSON.stringify({ device_id, tier }),
+    }),
+  getMyTrial: (device_id: string) =>
+    request<{ tier: string; started_at: string; ends_at: string; already_used: boolean } | null>(
+      `/trials/mine?device_id=${encodeURIComponent(device_id)}`,
+    ),
 };
 
 export const authApi = {

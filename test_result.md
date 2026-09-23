@@ -212,7 +212,49 @@ test_plan:
 agent_communication:
     - agent: "main"
       message: |
-        Iteration 4 done. Delivered:
+        Iteration 5 done. Focus: no-cost feature set, tier-ladder ready.
+
+        A. **AI/translation features REMOVED**. `ai_assist` and `translate_doc` no longer exist as feature keys or paywall bullets — the app makes zero LLM calls. Multilingual UI stays via JSON files (Advanced); multilingual spell-check comes from OS-native APIs (Advanced); handwriting is native OS (Premium). All zero-cost per user.
+
+        B. **Font ladder**: catalog grew from 29 → 74 (Free 29 / Studio +15 / Advanced +15 / Premium +15). Backend returns `min_tier` per font. Frontend `Fonts` tab now shows a tier lock chip on rows above the user's effective tier and disables tap; badge lists still work; Studio-tier user sees 44 fonts unlocked, etc.
+
+        C. **Templates library** (v3.00's originally-planned feature, now available per-tier via `min_tier`):
+           - 4 categories: Agility & Plans, Business & Office, Career & HR, Data & Forms
+           - Free: Meeting Agenda, Memo, Resume, Grant or Funding Application
+           - Studio: Daily & Weekly Calendar, Meeting Minutes, Cover Letter, Project Management
+           - Advanced: Meal & Task Planner, Executive Summary, Behavioural Questionnaire, Project Risk Register
+           - Premium: Generic Checklist, Board Resolution, HR Onboarding Checklist, Time Sheet & Order Form
+           - New backend endpoints `GET /api/templates` and `GET /api/templates/{id}`
+           - Frontend: second FAB on the Documents tab opens the templates picker; tapping a free template creates a new doc from that HTML; tapping a locked template opens the paywall.
+
+        D. **Server-side trial**. Trial is now stored per device_id (and per user_id when authed) in Mongo. New endpoints `POST /api/trials` and `GET /api/trials/mine?device_id=…`. `src/lib/iap.ts` uses server as source of truth with local fallback so reinstalling the app cannot re-arm the trial.
+
+        E. **App icon = MEE tiles**. Regenerated `assets/images/icon.png`, `adaptive-icon.png`, `favicon.png`, and `splash-image.png` using Pillow — three black rounded tiles with white bold M/E/E on the cream background matching the APPEARANCE default. No more generic Expo template icon.
+
+        Regression: fonts count now 74 (was 29). Any hard-coded "29 fonts" assertion should be updated.
+
+        Preview URL: https://font-license-tool.preview.emergentagent.com. API base same host + /api.
+
+        Please verify:
+          Backend:
+            1. GET /api/fonts returns 74 items; every item has min_tier ∈ {free, studio, plus, premium}. Grouping by min_tier gives 29 / 15 / 15 / 15.
+            2. GET /api/fonts?license=OFL returns only OFL fonts, still includes new families like Source Sans 3, Cardo, Pacifico.
+            3. GET /api/templates returns 16 items. Grouping by min_tier gives 4 / 4 / 4 / 4. Every item has id, name, category ∈ {"Agility & Plans","Business & Office","Career & HR","Data & Forms"}, min_tier, icon, description.
+            4. GET /api/templates/agenda returns the full template with an `html` field containing "<h1>Meeting Agenda</h1>".
+            5. GET /api/templates/does-not-exist returns 404.
+            6. POST /api/trials with {"device_id":"testdev1","tier":"studio"} returns tier=studio, already_used=false, ends_at ~10 days ahead.
+            7. Repeating step 6 with the same device_id returns already_used=true and does NOT create a new trial.
+            8. POST /api/trials with tier="free" returns 400.
+            9. GET /api/trials/mine?device_id=testdev1 returns the stored trial.
+           10. GET /api/trials/mine?device_id=neverused returns null (200 body "null").
+
+          Frontend (390x844):
+            1. Documents tab shows TWO FABs bottom-right: a bordered grid icon (testID documents-templates-fab) then the red plus (documents-create-fab).
+            2. Tapping documents-templates-fab opens the templates picker with 4 category groups. Meeting Agenda (testID template-agenda) is unlocked; Cover Letter (template-cover_letter) has a STUDIO chip and tapping it opens the paywall (testID paywall).
+            3. Tapping the free Meeting Agenda inserts a template document and navigates to /editor/<id>.
+            4. Fonts tab header count reads "74 fonts" (not 29). Scrolling reveals rows with tier lock chips like "STUDIO" / "ADVANCED" / "PREMIUM".
+            5. Paywall taglines updated: Studio card mentions "44 fonts, tables, timer, snippet presets"; Advanced mentions "Cloud sync, multilingual UI, templates, 59 fonts total"; Premium mentions "Custom fonts, .docx export, 74 fonts, Premium templates". None of the tiers mention "AI writing assist" or "Full-document translation".
+
 
         1. **App-wide background picker** (all tiers, free feature). Four choices — Cream (default), White, Grey, Off-white — with a proper swatch picker in Settings → APPEARANCE. Persisted to storage key `settings.background`; applied to every screen (Documents, Fonts, Settings, Licenses, Editor) and to the bottom tab bar via a lightweight `BackgroundProvider` context (`src/lib/background.tsx`).
         2. **Tier rename**: v3.00 "Plus" → "Advanced" everywhere the user sees the name. Product ID stays `my_easy_editor_plus` (RevenueCat identifier is stable, only the display name changes).

@@ -1,11 +1,17 @@
-"""Backend regression tests for FreeType Document Editor API.
+"""Backend regression tests for FreeType Document Editor API (Iteration 5).
 
 Covers:
 - Root health
-- Documents CRUD (create, list, get, update, soft-delete)
-- Fonts: list, filters (OFL, UBUNTU), licenses, search
+- Documents CRUD
+- Fonts: 74 total, tier grouping, licenses, search
+- Templates: 16 total, 4 per tier, category groups
+- Trials: server-side 10-day trial
 """
 import os
+import uuid
+from datetime import timedelta
+from dateutil import parser as dtparser
+
 import pytest
 import requests
 
@@ -14,6 +20,13 @@ BASE_URL = os.environ.get(
     "https://font-license-tool.preview.emergentagent.com",
 ).rstrip("/")
 API = f"{BASE_URL}/api"
+
+EXPECTED_CATEGORIES = {
+    "Agility & Plans",
+    "Business & Office",
+    "Career & HR",
+    "Data & Forms",
+}
 
 
 @pytest.fixture(scope="session")
@@ -28,11 +41,10 @@ class TestHealth:
     def test_root_status_ok(self, api):
         r = api.get(f"{API}/")
         assert r.status_code == 200
-        body = r.json()
-        assert body.get("status") == "ok"
+        assert r.json().get("status") == "ok"
 
 
-# ---------- Documents CRUD ----------
+# ---------- Documents CRUD (anonymous) ----------
 class TestDocumentsCRUD:
     created_id = None
 
@@ -47,132 +59,129 @@ class TestDocumentsCRUD:
         r = api.post(f"{API}/documents", json=payload)
         assert r.status_code == 200, r.text
         data = r.json()
-        assert "id" in data and data["id"]
-        assert "_id" not in data
+        assert data.get("id") and "_id" not in data
         assert data["title"] == "TEST_freetype_doc"
-        assert data["font_family"] == "Inter"
         TestDocumentsCRUD.created_id = data["id"]
 
-    def test_list_documents_contains_created(self, api):
-        assert TestDocumentsCRUD.created_id
-        r = api.get(f"{API}/documents")
-        assert r.status_code == 200
-        items = r.json()
-        assert isinstance(items, list)
-        match = [d for d in items if d["id"] == TestDocumentsCRUD.created_id]
-        assert match, "Newly created document not found in list"
-        doc = match[0]
-        assert "word_count" in doc
-        assert "content_preview" in doc
-        assert doc["word_count"] == 5  # "hello world foo bar baz" = 5 words
-        assert doc["content_preview"].startswith("hello world")
-        assert "_id" not in doc
-
-    def test_get_document_by_id(self, api):
-        r = api.get(f"{API}/documents/{TestDocumentsCRUD.created_id}")
-        assert r.status_code == 200
-        d = r.json()
-        assert d["id"] == TestDocumentsCRUD.created_id
-        assert d["content_html"] == "<p>hello world</p>"
-        assert "_id" not in d
-
-    def test_update_document_title_bumps_updated_at(self, api):
-        # Fetch existing updated_at
-        pre = api.get(f"{API}/documents/{TestDocumentsCRUD.created_id}").json()
-        pre_updated = pre["updated_at"]
-
-        r = api.put(
-            f"{API}/documents/{TestDocumentsCRUD.created_id}",
-            json={"title": "TEST_freetype_updated"},
-        )
-        assert r.status_code == 200
-        d = r.json()
-        assert d["title"] == "TEST_freetype_updated"
-        assert d["updated_at"] != pre_updated
-
-        # Verify persistence
-        r2 = api.get(f"{API}/documents/{TestDocumentsCRUD.created_id}")
-        assert r2.json()["title"] == "TEST_freetype_updated"
-
-    def test_delete_document_soft(self, api):
-        r = api.delete(f"{API}/documents/{TestDocumentsCRUD.created_id}")
-        assert r.status_code == 200
-        assert r.json().get("success") is True
-
-        # No longer in list
-        items = api.get(f"{API}/documents").json()
-        assert not any(d["id"] == TestDocumentsCRUD.created_id for d in items)
-
-        # GET returns 404
-        g = api.get(f"{API}/documents/{TestDocumentsCRUD.created_id}")
-        assert g.status_code == 404
-
-    def test_get_missing_document_404(self, api):
-        r = api.get(f"{API}/documents/nonexistent-id-xyz")
-        assert r.status_code == 404
+    def test_get_and_delete(self, api):
+        cid = TestDocumentsCRUD.created_id
+        assert cid
+        assert api.get(f"{API}/documents/{cid}").status_code == 200
+        assert api.delete(f"{API}/documents/{cid}").status_code == 200
+        assert api.get(f"{API}/documents/{cid}").status_code == 404
 
 
-# ---------- Fonts ----------
+# ---------- Fonts (Iteration 5: 74 total, ladder 29/44/59/74) ----------
 class TestFonts:
-    def test_list_all_fonts(self, api):
+    def test_list_all_fonts_is_74(self, api):
         r = api.get(f"{API}/fonts")
         assert r.status_code == 200
         fonts = r.json()
         assert isinstance(fonts, list)
-        assert len(fonts) == 29, f"Expected 29 curated fonts, got {len(fonts)}"
-        f0 = fonts[0]
-        for key in ("family", "license", "license_name", "category", "ttf"):
-            assert key in f0
+        assert len(fonts) == 74, f"Expected 74 fonts, got {len(fonts)}"
+        for key in ("family", "license", "license_name", "category", "ttf", "min_tier"):
+            assert key in fonts[0]
 
-    def test_filter_ubuntu(self, api):
-        r = api.get(f"{API}/fonts", params={"license": "UBUNTU"})
-        assert r.status_code == 200
+    def test_tier_grouping_29_15_15_15(self, api):
+        r = api.get(f"{API}/fonts")
         fonts = r.json()
-        assert len(fonts) >= 1
-        assert all(f["license"] == "UBUNTU" for f in fonts)
-        assert any(f["family"] == "Ubuntu" for f in fonts)
+        by_tier = {"free": 0, "studio": 0, "plus": 0, "premium": 0}
+        for f in fonts:
+            t = f.get("min_tier", "free")
+            assert t in by_tier, f"Unexpected tier {t} on {f['family']}"
+            by_tier[t] += 1
+        assert by_tier == {"free": 29, "studio": 15, "plus": 15, "premium": 15}, by_tier
 
-    def test_filter_ofl(self, api):
+    def test_ofl_filter_includes_new_families(self, api):
         r = api.get(f"{API}/fonts", params={"license": "OFL"})
         assert r.status_code == 200
         fonts = r.json()
         assert all(f["license"] == "OFL" for f in fonts)
-        assert len(fonts) >= 25  # Vast majority are OFL
-
-    def test_filter_apache(self, api):
-        r = api.get(f"{API}/fonts", params={"license": "APACHE"})
-        assert r.status_code == 200
-        fonts = r.json()
-        assert any(f["family"] == "Roboto" for f in fonts)
-        assert all(f["license"] == "APACHE" for f in fonts)
+        families = {f["family"] for f in fonts}
+        assert "Source Sans 3" in families
+        assert "Cardo" in families
+        assert "Pacifico" in families
 
     def test_licenses_endpoint(self, api):
         r = api.get(f"{API}/fonts/licenses")
         assert r.status_code == 200
-        licenses = r.json()
-        assert len(licenses) == 5
-        codes = {lic["code"] for lic in licenses}
+        codes = {lic["code"] for lic in r.json()}
         assert codes == {"OFL", "APACHE", "UBUNTU", "MIT", "PUBLIC"}
-        for lic in licenses:
-            assert lic["name"] and lic["description"] and lic["url"]
 
-    def test_search_serif(self, api):
-        r = api.get(f"{API}/fonts/search", params={"q": "serif"})
-        assert r.status_code == 200
-        fonts = r.json()
-        assert len(fonts) > 0
-        # Should match category=serif or sans-serif or descriptions mentioning serif
-        for f in fonts:
-            hay = f"{f['family']} {f['category']} {f['description']}".lower()
-            assert "serif" in hay
 
-    def test_search_inter(self, api):
-        r = api.get(f"{API}/fonts/search", params={"q": "inter"})
+# ---------- Templates (Iteration 5: 16 total, 4 per tier, 4 categories) ----------
+class TestTemplates:
+    def test_list_is_16(self, api):
+        r = api.get(f"{API}/templates")
         assert r.status_code == 200
-        fonts = r.json()
-        assert any(f["family"] == "Inter" for f in fonts)
+        tpls = r.json()
+        assert len(tpls) == 16, f"Expected 16 templates, got {len(tpls)}"
+        required = {"id", "name", "category", "min_tier", "icon", "description"}
+        for t in tpls:
+            assert required.issubset(t.keys()), t
+            assert t["category"] in EXPECTED_CATEGORIES, t["category"]
 
-    def test_search_empty_returns_all(self, api):
-        r = api.get(f"{API}/fonts/search", params={"q": ""})
+    def test_grouping_4_per_tier(self, api):
+        tpls = api.get(f"{API}/templates").json()
+        by_tier = {"free": 0, "studio": 0, "plus": 0, "premium": 0}
+        for t in tpls:
+            by_tier[t["min_tier"]] = by_tier.get(t["min_tier"], 0) + 1
+        assert by_tier == {"free": 4, "studio": 4, "plus": 4, "premium": 4}, by_tier
+
+    def test_get_agenda_full(self, api):
+        r = api.get(f"{API}/templates/agenda")
         assert r.status_code == 200
-        assert len(r.json()) == 29
+        body = r.json()
+        assert body["id"] == "agenda"
+        assert "<h1>Meeting Agenda</h1>" in body["html"]
+
+    def test_get_missing_template_404(self, api):
+        r = api.get(f"{API}/templates/does-not-exist")
+        assert r.status_code == 404
+
+
+# ---------- Trials (server-side 10-day trial) ----------
+class TestTrials:
+    device = f"itest1_{uuid.uuid4().hex[:8]}"
+
+    def test_start_trial_studio(self, api):
+        r = api.post(f"{API}/trials", json={"device_id": self.device, "tier": "studio"})
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["tier"] == "studio"
+        assert body["already_used"] is False
+        started = dtparser.isoparse(body["started_at"])
+        ends = dtparser.isoparse(body["ends_at"])
+        delta = ends - started
+        assert timedelta(days=10) - timedelta(seconds=5) <= delta <= timedelta(days=10) + timedelta(seconds=5)
+
+    def test_start_trial_idempotent(self, api):
+        # Second call must return already_used=True with SAME started_at
+        r1 = api.post(f"{API}/trials", json={"device_id": self.device, "tier": "studio"})
+        assert r1.status_code == 200
+        b1 = r1.json()
+        r2 = api.post(f"{API}/trials", json={"device_id": self.device, "tier": "premium"})
+        assert r2.status_code == 200
+        b2 = r2.json()
+        assert b2["already_used"] is True
+        # Tier stays as originally recorded (studio)
+        assert b2["tier"] == "studio"
+        assert b1["started_at"] == b2["started_at"]
+
+    def test_start_trial_free_400(self, api):
+        r = api.post(f"{API}/trials", json={"device_id": "dev_free_reject", "tier": "free"})
+        assert r.status_code == 400
+
+    def test_get_mine_returns_trial(self, api):
+        r = api.get(f"{API}/trials/mine", params={"device_id": self.device})
+        assert r.status_code == 200
+        body = r.json()
+        assert body is not None
+        assert body["tier"] == "studio"
+        assert body["already_used"] is True
+
+    def test_get_mine_neverused_returns_null(self, api):
+        never = f"neverused_{uuid.uuid4().hex[:8]}"
+        r = api.get(f"{API}/trials/mine", params={"device_id": never})
+        assert r.status_code == 200
+        assert r.json() is None

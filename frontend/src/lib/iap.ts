@@ -13,6 +13,7 @@
 //   5. In `purchaseTier` call `Purchases.purchasePackage(pkg)` — the
 //      "mock unlock" branch below is only reached in dev preview.
 
+import { api } from "./api";
 import { storage } from "@/src/utils/storage";
 
 export type Tier = "free" | "studio" | "plus" | "premium";
@@ -29,8 +30,19 @@ export const TIER_INFO: Record<Tier, { name: string; priceUSD: number | null; pr
 const PAID_TIER_KEY = "iap.paid_tier";
 const TRIAL_TIER_KEY = "iap.trial_tier";
 const TRIAL_STARTED_KEY = "iap.trial_started";
+const DEVICE_ID_KEY = "device.id";
 
 const TRIAL_MS = 10 * 24 * 60 * 60 * 1000; // 10 days
+
+async function getOrCreateDeviceId(): Promise<string> {
+  const existing = await storage.getItem<string>(DEVICE_ID_KEY, "");
+  if (existing) return existing;
+  const gen =
+    (globalThis.crypto as any)?.randomUUID?.() ??
+    `d_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
+  await storage.setItem(DEVICE_ID_KEY, gen);
+  return gen;
+}
 
 type Listener = () => void;
 const listeners = new Set<Listener>();
@@ -68,6 +80,23 @@ export const iap = {
   },
 
   async getActiveTrial(): Promise<{ tier: Tier; endsAt: number } | null> {
+    // Prefer server truth so trials survive reinstall. Fall back to local
+    // (in case the network is down or the endpoint isn't reachable).
+    try {
+      const deviceId = await getOrCreateDeviceId();
+      const remote = await api.getMyTrial(deviceId);
+      if (remote) {
+        const started = new Date(remote.started_at).getTime();
+        const ends = started + TRIAL_MS;
+        // Cache locally too.
+        await storage.setItem(TRIAL_TIER_KEY, remote.tier);
+        await storage.setItem(TRIAL_STARTED_KEY, started);
+        if (Date.now() > ends) return null;
+        return { tier: remote.tier as Tier, endsAt: ends };
+      }
+    } catch {
+      // fall through to local cache
+    }
     const tier = (await storage.getItem<string>(TRIAL_TIER_KEY, "")) as Tier | null;
     const started = await storage.getItem<number>(TRIAL_STARTED_KEY, 0);
     if (!tier || !started || tier === "free") return null;
@@ -77,21 +106,35 @@ export const iap = {
   },
 
   // Kick off the 10-day trial of a specific tier. Only allowed once per
-  // tier (the storage flag is never cleared).
+  // device (server-side); the local flag is a mirror.
   async startTrial(tier: Tier): Promise<{ ok: boolean; reason?: string; endsAt?: number }> {
     if (tier === "free") return { ok: false, reason: "invalid_tier" };
-    const existing = await storage.getItem<string>(TRIAL_TIER_KEY, "");
-    if (existing) return { ok: false, reason: "already_used" };
-    const now = Date.now();
-    await storage.setItem(TRIAL_TIER_KEY, tier);
-    await storage.setItem(TRIAL_STARTED_KEY, now);
-    emit();
-    return { ok: true, endsAt: now + TRIAL_MS };
+    const deviceId = await getOrCreateDeviceId();
+    try {
+      const resp = await api.startTrial(deviceId, tier);
+      const started = new Date(resp.started_at).getTime();
+      await storage.setItem(TRIAL_TIER_KEY, resp.tier);
+      await storage.setItem(TRIAL_STARTED_KEY, started);
+      emit();
+      if (resp.already_used && resp.tier !== tier) {
+        return { ok: false, reason: "already_used" };
+      }
+      return { ok: !resp.already_used, reason: resp.already_used ? "already_used" : undefined, endsAt: started + TRIAL_MS };
+    } catch {
+      // Server unavailable — fall back to local trial so preview still works.
+      const existing = await storage.getItem<string>(TRIAL_TIER_KEY, "");
+      if (existing) return { ok: false, reason: "already_used" };
+      const now = Date.now();
+      await storage.setItem(TRIAL_TIER_KEY, tier);
+      await storage.setItem(TRIAL_STARTED_KEY, now);
+      emit();
+      return { ok: true, endsAt: now + TRIAL_MS };
+    }
   },
 
   async isTrialAvailable(): Promise<boolean> {
-    const existing = await storage.getItem<string>(TRIAL_TIER_KEY, "");
-    return !existing;
+    const trial = await this.getActiveTrial();
+    return !trial;
   },
 
   // Purchase a tier. In dev preview this always succeeds and locally

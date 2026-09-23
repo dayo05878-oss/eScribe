@@ -12,6 +12,8 @@ from typing import List, Optional
 from datetime import datetime, timezone, timedelta
 
 from fonts_data import CURATED_FONTS, LICENSE_INFO
+from extra_fonts import EXTRA_FONTS
+from templates_data import TEMPLATES
 
 
 ROOT_DIR = Path(__file__).parent
@@ -83,6 +85,32 @@ class Font(BaseModel):
     category: str
     description: str
     ttf: str
+    min_tier: str = "free"
+
+
+class TemplateSummary(BaseModel):
+    id: str
+    name: str
+    category: str
+    min_tier: str
+    icon: str
+    description: str
+
+
+class TemplateFull(TemplateSummary):
+    html: str
+
+
+class TrialIn(BaseModel):
+    device_id: str
+    tier: str
+
+
+class TrialOut(BaseModel):
+    tier: str
+    started_at: datetime
+    ends_at: datetime
+    already_used: bool = False
 
 
 class LicenseDetail(BaseModel):
@@ -238,9 +266,18 @@ async def delete_document(document_id: str, authorization: Optional[str] = Heade
 
 
 # ---------- Fonts ----------
+def _all_fonts():
+    result = []
+    for f in CURATED_FONTS:
+        result.append({**f, "min_tier": "free"})
+    for f in EXTRA_FONTS:
+        result.append(f)
+    return result
+
+
 @api_router.get("/fonts", response_model=List[Font])
 async def list_fonts(license: Optional[str] = None, category: Optional[str] = None):
-    fonts = CURATED_FONTS
+    fonts = _all_fonts()
     if license and license.upper() != "ALL":
         fonts = [f for f in fonts if f["license"] == license.upper()]
     if category and category.lower() != "all":
@@ -253,6 +290,7 @@ async def list_fonts(license: Optional[str] = None, category: Optional[str] = No
             category=f["category"],
             description=f["description"],
             ttf=f["ttf"],
+            min_tier=f.get("min_tier", "free"),
         )
         for f in fonts
     ]
@@ -266,14 +304,16 @@ async def list_licenses():
 @api_router.get("/fonts/search", response_model=List[Font])
 async def search_fonts(q: str = ""):
     query = q.strip().lower()
+    all_fonts = _all_fonts()
     if not query:
-        return await list_fonts()
-    matches = [
-        f for f in CURATED_FONTS
-        if query in f["family"].lower()
-        or query in f["category"].lower()
-        or query in f["description"].lower()
-    ]
+        matches = all_fonts
+    else:
+        matches = [
+            f for f in all_fonts
+            if query in f["family"].lower()
+            or query in f["category"].lower()
+            or query in f["description"].lower()
+        ]
     return [
         Font(
             family=f["family"],
@@ -282,9 +322,92 @@ async def search_fonts(q: str = ""):
             category=f["category"],
             description=f["description"],
             ttf=f["ttf"],
+            min_tier=f.get("min_tier", "free"),
         )
         for f in matches
     ]
+
+
+# ---------- Templates ----------
+@api_router.get("/templates", response_model=List[TemplateSummary])
+async def list_templates():
+    return [
+        TemplateSummary(
+            id=t["id"],
+            name=t["name"],
+            category=t["category"],
+            min_tier=t["min_tier"],
+            icon=t["icon"],
+            description=t["description"],
+        )
+        for t in TEMPLATES
+    ]
+
+
+@api_router.get("/templates/{template_id}", response_model=TemplateFull)
+async def get_template(template_id: str):
+    for t in TEMPLATES:
+        if t["id"] == template_id:
+            return TemplateFull(**t)
+    raise HTTPException(status_code=404, detail="Template not found")
+
+
+# ---------- Server-side trials ----------
+@api_router.post("/trials", response_model=TrialOut)
+async def start_trial(payload: TrialIn, authorization: Optional[str] = Header(default=None)):
+    tier = payload.tier.strip().lower()
+    if tier not in {"studio", "plus", "premium"}:
+        raise HTTPException(status_code=400, detail="Invalid tier")
+    device_id = payload.device_id.strip()
+    if not device_id:
+        raise HTTPException(status_code=400, detail="Missing device_id")
+
+    user = await get_current_user(authorization)
+    scope = {"device_id": device_id}
+    if user:
+        scope["user_id"] = user["user_id"]
+
+    existing = await db.trials.find_one(scope, {"_id": 0})
+    if existing:
+        started = existing["started_at"]
+        if isinstance(started, datetime) and started.tzinfo is None:
+            started = started.replace(tzinfo=timezone.utc)
+        return TrialOut(
+            tier=existing["tier"],
+            started_at=started,
+            ends_at=started + timedelta(days=10),
+            already_used=True,
+        )
+
+    now = datetime.now(timezone.utc)
+    doc = {**scope, "tier": tier, "started_at": now}
+    await db.trials.insert_one(doc.copy())
+    return TrialOut(tier=tier, started_at=now, ends_at=now + timedelta(days=10), already_used=False)
+
+
+@api_router.get("/trials/mine", response_model=Optional[TrialOut])
+async def get_trial(device_id: str, authorization: Optional[str] = Header(default=None)):
+    device_id = device_id.strip()
+    if not device_id:
+        raise HTTPException(status_code=400, detail="Missing device_id")
+
+    user = await get_current_user(authorization)
+    query = {"device_id": device_id}
+    if user:
+        query = {"$or": [{"device_id": device_id}, {"user_id": user["user_id"]}]}
+
+    doc = await db.trials.find_one(query, {"_id": 0})
+    if not doc:
+        return None
+    started = doc["started_at"]
+    if isinstance(started, datetime) and started.tzinfo is None:
+        started = started.replace(tzinfo=timezone.utc)
+    return TrialOut(
+        tier=doc["tier"],
+        started_at=started,
+        ends_at=started + timedelta(days=10),
+        already_used=True,
+    )
 
 
 # ---------- Auth (Emergent Google) ----------

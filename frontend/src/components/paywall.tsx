@@ -22,15 +22,15 @@ import { useEntitlements, FEATURE_LABEL, type FeatureKey } from "@/src/lib/entit
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
 const TIER_FEATURES: Record<Exclude<Tier, "free">, FeatureKey[]> = {
-  studio: ["sepia_theme", "distraction_timer", "snippet_presets", "tables", "rtf", "expanded_fonts", "custom_font_sizing"],
-  plus: ["focus_theme", "cloud_sync", "version_history_30", "multilingual_ui", "docx_import", "templates", "print_ready_pdf"],
-  premium: ["custom_font_upload", "version_history_90", "docx_export", "ai_assist", "translate_doc", "advanced_snippets", "handwriting"],
+  studio: ["sepia_theme", "distraction_timer", "snippet_presets", "tables", "rtf", "expanded_fonts", "custom_font_sizing", "templates_studio"],
+  plus: ["focus_theme", "cloud_sync", "version_history_30", "multilingual_ui", "docx_import", "templates_plus", "print_ready_pdf"],
+  premium: ["custom_font_upload", "version_history_90", "docx_export", "templates_premium", "advanced_snippets", "handwriting"],
 };
 
 const TIER_TAGLINE: Record<Exclude<Tier, "free">, string> = {
-  studio: "Everything a solo daily writer wants.",
-  plus: "Multi-device, multilingual and template-ready.",
-  premium: "Custom fonts, AI assist, translation, handwriting.",
+  studio: "44 fonts, tables, timer, snippet presets — the writer's kit.",
+  plus: "Cloud sync, multilingual UI, templates, 59 fonts total.",
+  premium: "Custom fonts, .docx export, 74 fonts, Premium templates.",
 };
 
 export function Paywall({

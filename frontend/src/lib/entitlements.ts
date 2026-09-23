@@ -16,17 +16,17 @@ export type FeatureKey =
   | "rtf"
   | "expanded_fonts"
   | "custom_font_sizing"
+  | "templates_studio"
   | "cloud_sync"
   | "version_history_30"
   | "multilingual_ui"
   | "docx_import"
-  | "templates"
+  | "templates_plus"
   | "print_ready_pdf"
   | "custom_font_upload"
   | "version_history_90"
   | "docx_export"
-  | "ai_assist"
-  | "translate_doc"
+  | "templates_premium"
   | "advanced_snippets"
   | "handwriting";
 
@@ -40,20 +40,20 @@ export const FEATURE_TIER: Record<FeatureKey, Tier> = {
   rtf: "studio",
   expanded_fonts: "studio",
   custom_font_sizing: "studio",
-  // Plus
+  templates_studio: "studio",
+  // Advanced
   focus_theme: "plus",
   cloud_sync: "plus",
   version_history_30: "plus",
   multilingual_ui: "plus",
   docx_import: "plus",
-  templates: "plus",
+  templates_plus: "plus",
   print_ready_pdf: "plus",
   // Premium
   custom_font_upload: "premium",
   version_history_90: "premium",
   docx_export: "premium",
-  ai_assist: "premium",
-  translate_doc: "premium",
+  templates_premium: "premium",
   advanced_snippets: "premium",
   handwriting: "premium",
 };
@@ -65,21 +65,21 @@ export const FEATURE_LABEL: Record<FeatureKey, string> = {
   snippet_presets: "Snippet presets",
   tables: "Tables in the editor",
   rtf: "RTF import & export",
-  expanded_fonts: "100+ fonts catalog",
+  expanded_fonts: "Expanded fonts (44 total)",
   custom_font_sizing: "Custom font size & spacing",
+  templates_studio: "Studio templates library",
   cloud_sync: "Cloud sync across devices",
   version_history_30: "30-day version history",
-  multilingual_ui: "Multilingual UI",
+  multilingual_ui: "Multilingual UI (7 languages)",
   docx_import: ".docx import",
-  templates: "Templates library",
+  templates_plus: "Advanced templates library",
   print_ready_pdf: "300 dpi print-ready PDF",
   custom_font_upload: "Custom-font upload",
   version_history_90: "90-day version history",
   docx_export: ".docx / .odt export",
-  ai_assist: "AI writing assist",
-  translate_doc: "Full-document translation",
+  templates_premium: "Premium templates library",
   advanced_snippets: "Advanced snippet exports",
-  handwriting: "Handwriting-to-text",
+  handwriting: "Handwriting-to-text (native OS)",
 };
 
 export function tierRank(t: Tier): number {

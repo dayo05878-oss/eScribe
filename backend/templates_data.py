@@ -1,0 +1,431 @@
+"""Document templates categorized by domain. Every tier unlocks 4 more
+templates. All templates use HTML content that pastes directly into the
+rich-text editor.
+
+CATEGORIES:
+  * Agility & Plans
+  * Business & Office
+  * Career & HR
+  * Data & Forms
+"""
+
+TEMPLATES = [
+    # ===== Free (v1.00) — 4 templates =====
+    {
+        "id": "agenda",
+        "name": "Meeting Agenda",
+        "category": "Agility & Plans",
+        "min_tier": "free",
+        "icon": "calendar",
+        "description": "Structured agenda with objectives, discussion items and action points.",
+        "html": """
+<h1>Meeting Agenda</h1>
+<p><strong>Date:</strong> [YYYY-MM-DD] &nbsp; <strong>Time:</strong> [HH:MM] &nbsp; <strong>Location:</strong> [Room / Video link]</p>
+<p><strong>Attendees:</strong> [Names]</p>
+<h2>Objectives</h2>
+<ul><li>[Primary outcome for this meeting]</li><li>[Secondary outcome]</li></ul>
+<h2>Discussion Items</h2>
+<ol>
+  <li>[Topic 1] &mdash; <em>Owner:</em> [Name] &mdash; <em>Duration:</em> 10 min</li>
+  <li>[Topic 2] &mdash; <em>Owner:</em> [Name] &mdash; <em>Duration:</em> 15 min</li>
+  <li>[Topic 3] &mdash; <em>Owner:</em> [Name] &mdash; <em>Duration:</em> 10 min</li>
+</ol>
+<h2>Action Items</h2>
+<ul><li>[Action] &mdash; <em>Owner:</em> [Name] &mdash; <em>Due:</em> [Date]</li></ul>
+<h2>Next Meeting</h2>
+<p>[Date / Time / Location]</p>
+""",
+    },
+    {
+        "id": "memo",
+        "name": "Memo",
+        "category": "Business & Office",
+        "min_tier": "free",
+        "icon": "file-text",
+        "description": "Classic internal memorandum: TO / FROM / DATE / SUBJECT.",
+        "html": """
+<h1>MEMORANDUM</h1>
+<p><strong>TO:</strong> [Recipient]<br/>
+<strong>FROM:</strong> [Your name]<br/>
+<strong>DATE:</strong> [YYYY-MM-DD]<br/>
+<strong>SUBJECT:</strong> [Brief subject line]</p>
+<h2>Summary</h2>
+<p>[One-paragraph executive summary of the memo.]</p>
+<h2>Background</h2>
+<p>[Context and prior events leading to this memo.]</p>
+<h2>Discussion</h2>
+<p>[Body of the memo — analysis, options, recommendations.]</p>
+<h2>Recommendation</h2>
+<p>[The recommended action or decision required.]</p>
+""",
+    },
+    {
+        "id": "resume",
+        "name": "Resume",
+        "category": "Career & HR",
+        "min_tier": "free",
+        "icon": "user",
+        "description": "One-page reverse-chronological resume with skills, experience and education.",
+        "html": """
+<h1>[Your Full Name]</h1>
+<p>[City, Country] &middot; [Email] &middot; [Phone] &middot; [LinkedIn / Portfolio URL]</p>
+<h2>Summary</h2>
+<p>[Two-sentence professional summary tailored to the role you are targeting.]</p>
+<h2>Experience</h2>
+<p><strong>[Job Title]</strong> &mdash; [Company] &mdash; <em>[Start] &ndash; [End]</em></p>
+<ul><li>[Impact bullet with a number]</li><li>[Impact bullet with a number]</li><li>[Impact bullet]</li></ul>
+<p><strong>[Job Title]</strong> &mdash; [Company] &mdash; <em>[Start] &ndash; [End]</em></p>
+<ul><li>[Impact bullet]</li><li>[Impact bullet]</li></ul>
+<h2>Education</h2>
+<p><strong>[Degree]</strong> &mdash; [Institution] &mdash; <em>[Year]</em></p>
+<h2>Skills</h2>
+<p>[Skill] &middot; [Skill] &middot; [Skill] &middot; [Skill]</p>
+""",
+    },
+    {
+        "id": "grant",
+        "name": "Grant or Funding Application",
+        "category": "Data & Forms",
+        "min_tier": "free",
+        "icon": "award",
+        "description": "Funding request template covering project, budget and outcomes.",
+        "html": """
+<h1>Grant / Funding Application</h1>
+<h2>Applicant</h2>
+<p><strong>Organisation:</strong> [Name] &nbsp; <strong>Contact:</strong> [Name / Email / Phone]</p>
+<h2>Project Title</h2>
+<p>[Concise, descriptive project name]</p>
+<h2>Executive Summary</h2>
+<p>[Two paragraphs describing the project, its beneficiaries and the impact of the funding.]</p>
+<h2>Objectives</h2>
+<ol><li>[Objective 1]</li><li>[Objective 2]</li><li>[Objective 3]</li></ol>
+<h2>Methodology</h2>
+<p>[How the project will be delivered — timeline, activities, milestones.]</p>
+<h2>Budget</h2>
+<p>[Item] &mdash; $[amount]<br/>[Item] &mdash; $[amount]<br/><strong>Total request:</strong> $[amount]</p>
+<h2>Expected Outcomes</h2>
+<ul><li>[Measurable outcome]</li><li>[Measurable outcome]</li></ul>
+<h2>Evaluation Plan</h2>
+<p>[How success will be measured and reported to the funder.]</p>
+""",
+    },
+
+    # ===== Studio (v2.00) — 4 templates =====
+    {
+        "id": "calendar_dw",
+        "name": "Daily & Weekly Calendar",
+        "category": "Agility & Plans",
+        "min_tier": "studio",
+        "icon": "grid",
+        "description": "Grid to plan the week ahead — hours across, days down.",
+        "html": """
+<h1>Weekly Plan &mdash; Week of [Monday date]</h1>
+<h2>Top 3 for the Week</h2>
+<ol><li>[Priority 1]</li><li>[Priority 2]</li><li>[Priority 3]</li></ol>
+<h2>Schedule</h2>
+<table style="border-collapse:collapse;width:100%;">
+  <thead><tr>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Time</th>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Mon</th>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Tue</th>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Wed</th>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Thu</th>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Fri</th>
+  </tr></thead>
+  <tbody>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Morning</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Afternoon</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Evening</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+  </tbody>
+</table>
+<h2>Notes</h2>
+<p>&nbsp;</p>
+""",
+    },
+    {
+        "id": "meeting_minutes",
+        "name": "Meeting Minutes",
+        "category": "Business & Office",
+        "min_tier": "studio",
+        "icon": "clipboard",
+        "description": "Post-meeting record with decisions and action items.",
+        "html": """
+<h1>Meeting Minutes</h1>
+<p><strong>Meeting:</strong> [Title] &nbsp; <strong>Date:</strong> [YYYY-MM-DD] &nbsp; <strong>Duration:</strong> [HH:MM]</p>
+<p><strong>Chair:</strong> [Name] &nbsp; <strong>Minutes:</strong> [Name]</p>
+<p><strong>Present:</strong> [Names]<br/><strong>Apologies:</strong> [Names]</p>
+<h2>Agenda Recap</h2>
+<ol><li>[Topic 1]</li><li>[Topic 2]</li></ol>
+<h2>Discussion</h2>
+<p><strong>[Topic 1]</strong> &mdash; [Summary of discussion, key points raised, decisions.]</p>
+<p><strong>[Topic 2]</strong> &mdash; [Summary of discussion, key points raised, decisions.]</p>
+<h2>Decisions</h2>
+<ul><li>[Decision recorded]</li></ul>
+<h2>Action Items</h2>
+<ul><li>[Action] &mdash; <em>Owner:</em> [Name] &mdash; <em>Due:</em> [Date]</li></ul>
+<h2>Next Meeting</h2>
+<p>[Date / Time / Location]</p>
+""",
+    },
+    {
+        "id": "cover_letter",
+        "name": "Cover Letter",
+        "category": "Career & HR",
+        "min_tier": "studio",
+        "icon": "mail",
+        "description": "Personalised cover letter tailored to a role and company.",
+        "html": """
+<p>[Your name]<br/>[Address]<br/>[Email / Phone]</p>
+<p>[Date]</p>
+<p>[Hiring manager name]<br/>[Company name]<br/>[Company address]</p>
+<p><strong>Re: [Role title]</strong></p>
+<p>Dear [Hiring manager name],</p>
+<p>I am writing to express my interest in the [Role title] position at [Company]. With [X years] of experience in [field], I bring a track record of [key achievement] and a passion for [what excites you about their mission].</p>
+<p>In my current role at [Company], I have [quantified impact]. I am particularly drawn to [specific thing about the company] because [reason].</p>
+<p>I would welcome the chance to discuss how my background aligns with your needs. Thank you for considering my application.</p>
+<p>Sincerely,<br/>[Your name]</p>
+""",
+    },
+    {
+        "id": "pm_template",
+        "name": "Project Management Template",
+        "category": "Data & Forms",
+        "min_tier": "studio",
+        "icon": "layers",
+        "description": "One-page project brief with scope, milestones and RACI.",
+        "html": """
+<h1>Project Brief &mdash; [Project name]</h1>
+<h2>Overview</h2>
+<p><strong>Sponsor:</strong> [Name] &nbsp; <strong>Manager:</strong> [Name] &nbsp; <strong>Start:</strong> [Date] &nbsp; <strong>Target end:</strong> [Date]</p>
+<h2>Objective</h2>
+<p>[Business objective in one sentence.]</p>
+<h2>Scope</h2>
+<p><strong>In scope:</strong> [Bullets]<br/><strong>Out of scope:</strong> [Bullets]</p>
+<h2>Milestones</h2>
+<ol>
+  <li>[Milestone] &mdash; <em>Target:</em> [Date]</li>
+  <li>[Milestone] &mdash; <em>Target:</em> [Date]</li>
+  <li>[Milestone] &mdash; <em>Target:</em> [Date]</li>
+</ol>
+<h2>RACI</h2>
+<p><strong>Responsible:</strong> [Names]<br/><strong>Accountable:</strong> [Name]<br/><strong>Consulted:</strong> [Names]<br/><strong>Informed:</strong> [Names]</p>
+<h2>Risks</h2>
+<ul><li>[Risk] &mdash; <em>Mitigation:</em> [Plan]</li></ul>
+<h2>Success Criteria</h2>
+<ul><li>[Measurable outcome]</li></ul>
+""",
+    },
+
+    # ===== Advanced (v3.00) — 4 templates =====
+    {
+        "id": "meal_task_planner",
+        "name": "Meal & Task Planner",
+        "category": "Agility & Plans",
+        "min_tier": "plus",
+        "icon": "coffee",
+        "description": "Weekly meals + tasks tracker, side by side.",
+        "html": """
+<h1>Weekly Meal &amp; Task Planner &mdash; [Week of]</h1>
+<h2>Meals</h2>
+<table style="border-collapse:collapse;width:100%;">
+  <thead><tr><th style="border:1px solid #C9C7BE;padding:6px 8px;">Day</th><th style="border:1px solid #C9C7BE;padding:6px 8px;">Breakfast</th><th style="border:1px solid #C9C7BE;padding:6px 8px;">Lunch</th><th style="border:1px solid #C9C7BE;padding:6px 8px;">Dinner</th></tr></thead>
+  <tbody>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Mon</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Tue</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Wed</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Thu</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Fri</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+  </tbody>
+</table>
+<h2>Weekly Tasks</h2>
+<ul><li>[Task]</li><li>[Task]</li><li>[Task]</li></ul>
+<h2>Grocery List</h2>
+<ul><li>[Item]</li><li>[Item]</li></ul>
+""",
+    },
+    {
+        "id": "exec_summary",
+        "name": "Executive Summary",
+        "category": "Business & Office",
+        "min_tier": "plus",
+        "icon": "briefcase",
+        "description": "Board-ready one-page executive summary with KPIs.",
+        "html": """
+<h1>Executive Summary &mdash; [Topic / Period]</h1>
+<p><strong>Prepared by:</strong> [Name] &nbsp; <strong>For:</strong> [Recipient] &nbsp; <strong>Date:</strong> [YYYY-MM-DD]</p>
+<h2>Bottom Line</h2>
+<p>[Two sentences: the one thing the reader needs to know, and the decision requested.]</p>
+<h2>Context</h2>
+<p>[The situation, opportunity or problem prompting this summary.]</p>
+<h2>Analysis</h2>
+<p>[Key findings, quantified where possible. Compare options if applicable.]</p>
+<h2>Recommendation</h2>
+<p>[The recommended action, timing and required investment.]</p>
+<h2>Key Metrics</h2>
+<ul><li>[Metric] &mdash; [Current] &rarr; [Target]</li><li>[Metric] &mdash; [Current] &rarr; [Target]</li></ul>
+<h2>Next Steps</h2>
+<ol><li>[Step]</li><li>[Step]</li></ol>
+""",
+    },
+    {
+        "id": "behavioural",
+        "name": "Behavioural Questionnaire",
+        "category": "Career & HR",
+        "min_tier": "plus",
+        "icon": "help-circle",
+        "description": "STAR-format behavioural interview questionnaire.",
+        "html": """
+<h1>Behavioural Interview Questionnaire</h1>
+<p><strong>Candidate:</strong> [Name] &nbsp; <strong>Interviewer:</strong> [Name] &nbsp; <strong>Date:</strong> [YYYY-MM-DD]</p>
+<p>Please answer each question in the <strong>STAR</strong> format — Situation, Task, Action, Result.</p>
+<h2>1. Tell me about a time you led a team through a difficult change.</h2>
+<p><strong>Situation:</strong><br/><strong>Task:</strong><br/><strong>Action:</strong><br/><strong>Result:</strong></p>
+<h2>2. Describe a decision you made with incomplete information.</h2>
+<p><strong>Situation:</strong><br/><strong>Task:</strong><br/><strong>Action:</strong><br/><strong>Result:</strong></p>
+<h2>3. When did you disagree with a colleague, and how did you resolve it?</h2>
+<p><strong>Situation:</strong><br/><strong>Task:</strong><br/><strong>Action:</strong><br/><strong>Result:</strong></p>
+<h2>4. Give an example of a goal you set and missed. What did you learn?</h2>
+<p><strong>Situation:</strong><br/><strong>Task:</strong><br/><strong>Action:</strong><br/><strong>Result:</strong></p>
+<h2>5. Tell me about a time you influenced someone without authority.</h2>
+<p><strong>Situation:</strong><br/><strong>Task:</strong><br/><strong>Action:</strong><br/><strong>Result:</strong></p>
+""",
+    },
+    {
+        "id": "risk_register",
+        "name": "Project Risk Register",
+        "category": "Data & Forms",
+        "min_tier": "plus",
+        "icon": "alert-triangle",
+        "description": "Track project risks with likelihood, impact and mitigation.",
+        "html": """
+<h1>Project Risk Register &mdash; [Project name]</h1>
+<p><strong>Owner:</strong> [Name] &nbsp; <strong>Last updated:</strong> [Date]</p>
+<table style="border-collapse:collapse;width:100%;">
+  <thead><tr>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">#</th>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Risk</th>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Likelihood</th>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Impact</th>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Mitigation</th>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Owner</th>
+  </tr></thead>
+  <tbody>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">1</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">[Risk]</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">L / M / H</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">L / M / H</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">[Action]</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">[Name]</td></tr>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">2</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">3</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+  </tbody>
+</table>
+""",
+    },
+
+    # ===== Premium (v4.00) — 4 templates =====
+    {
+        "id": "generic_checklist",
+        "name": "Generic Checklist",
+        "category": "Agility & Plans",
+        "min_tier": "premium",
+        "icon": "check-square",
+        "description": "Clean checklist template for any repeatable process.",
+        "html": """
+<h1>[Process Name] Checklist</h1>
+<p><strong>Version:</strong> [X.Y] &nbsp; <strong>Owner:</strong> [Name] &nbsp; <strong>Last updated:</strong> [Date]</p>
+<h2>Before starting</h2>
+<ul><li>[Prerequisite]</li><li>[Prerequisite]</li></ul>
+<h2>Steps</h2>
+<ol>
+  <li>[Step] &mdash; <em>Estimated time:</em> [min]</li>
+  <li>[Step] &mdash; <em>Estimated time:</em> [min]</li>
+  <li>[Step] &mdash; <em>Estimated time:</em> [min]</li>
+  <li>[Step] &mdash; <em>Estimated time:</em> [min]</li>
+  <li>[Step] &mdash; <em>Estimated time:</em> [min]</li>
+</ol>
+<h2>Verification</h2>
+<ul><li>[How to confirm the process was completed correctly]</li></ul>
+""",
+    },
+    {
+        "id": "board_resolution",
+        "name": "Board Resolution",
+        "category": "Business & Office",
+        "min_tier": "premium",
+        "icon": "flag",
+        "description": "Formal board resolution suitable for corporate records.",
+        "html": """
+<h1>BOARD RESOLUTION</h1>
+<p><strong>Company:</strong> [Legal name]<br/>
+<strong>Resolution No.:</strong> [YYYY-###]<br/>
+<strong>Date:</strong> [YYYY-MM-DD]</p>
+<p><strong>WHEREAS</strong> the Board of Directors of [Company] has considered [matter]; and</p>
+<p><strong>WHEREAS</strong> it is in the best interests of the Company to [rationale];</p>
+<p><strong>NOW, THEREFORE, BE IT RESOLVED THAT</strong> the Board hereby [action taken, authority delegated, or decision recorded].</p>
+<p><strong>FURTHER RESOLVED THAT</strong> the officers of the Company are authorised and directed to take all actions necessary to give effect to this resolution.</p>
+<p>Adopted by unanimous / majority vote of the Board on the date first above written.</p>
+<p><br/>_________________________<br/>[Chair] &mdash; Chair of the Board</p>
+<p>_________________________<br/>[Secretary] &mdash; Corporate Secretary</p>
+""",
+    },
+    {
+        "id": "hr_checklist",
+        "name": "HR Onboarding Checklist",
+        "category": "Career & HR",
+        "min_tier": "premium",
+        "icon": "user-check",
+        "description": "New-hire onboarding checklist across paperwork, systems and culture.",
+        "html": """
+<h1>Onboarding Checklist &mdash; [Employee name]</h1>
+<p><strong>Start date:</strong> [YYYY-MM-DD] &nbsp; <strong>Role:</strong> [Title] &nbsp; <strong>Manager:</strong> [Name]</p>
+<h2>Before Day 1</h2>
+<ul><li>Signed offer letter on file</li><li>Payroll setup complete</li><li>Equipment provisioned</li><li>System accounts created (email, calendar, VPN)</li><li>Welcome message sent</li></ul>
+<h2>Day 1</h2>
+<ul><li>Office / remote workspace tour</li><li>Team introductions</li><li>Access badge / MFA setup</li><li>Review role expectations and 30-60-90 day plan</li></ul>
+<h2>Week 1</h2>
+<ul><li>Complete required training modules</li><li>1:1 with manager scheduled recurring</li><li>Meet key stakeholders across teams</li><li>Documentation review complete</li></ul>
+<h2>Month 1</h2>
+<ul><li>First project or contribution shipped</li><li>Performance objectives set</li><li>Feedback session with manager</li><li>Buddy / mentor pairing active</li></ul>
+""",
+    },
+    {
+        "id": "timesheet_order",
+        "name": "Time Sheet and Order Form",
+        "category": "Data & Forms",
+        "min_tier": "premium",
+        "icon": "clock",
+        "description": "Weekly time entry combined with a purchase-order form.",
+        "html": """
+<h1>Time Sheet &amp; Order Form</h1>
+<p><strong>Employee:</strong> [Name] &nbsp; <strong>ID:</strong> [####] &nbsp; <strong>Week ending:</strong> [Date]</p>
+<h2>Time Sheet</h2>
+<table style="border-collapse:collapse;width:100%;">
+  <thead><tr>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Day</th>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Start</th>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">End</th>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Break</th>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Total</th>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Notes</th>
+  </tr></thead>
+  <tbody>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Mon</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Tue</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Wed</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Thu</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Fri</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+  </tbody>
+</table>
+<h2>Order Form</h2>
+<p><strong>PO #:</strong> [####] &nbsp; <strong>Vendor:</strong> [Name] &nbsp; <strong>Date required:</strong> [Date]</p>
+<table style="border-collapse:collapse;width:100%;">
+  <thead><tr>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Item</th>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Qty</th>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Unit price</th>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Total</th>
+  </tr></thead>
+  <tbody>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+  </tbody>
+</table>
+""",
+    },
+]

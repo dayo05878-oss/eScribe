@@ -5,17 +5,8 @@
 import Feather from "@react-native-vector-icons/feather";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  Image,
-  Pressable,
-  RefreshControl,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { useState } from "react";
+import { Alert, FlatList, Image, Modal, Pressable, RefreshControl, Text, TouchableOpacity, View, ActivityIndicator } from "react-native";
 import { useBottomTabBarHeight } from "expo-router/build/react-navigation/bottom-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -23,6 +14,8 @@ import { api, DocumentListItem } from "@/src/lib/api";
 import { useAuth } from "@/src/lib/auth";
 import { useBackground } from "@/src/lib/background";
 import { usesNativeTabs } from "@/src/navigation";
+import { Paywall } from "@/src/components/paywall";
+import { TemplatesPicker } from "@/src/components/templates-picker";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
 function formatDate(iso: string): string {
@@ -49,6 +42,8 @@ export default function DocumentsScreen() {
   const bottomChrome = usesNativeTabs ? insets.bottom : 0;
   const auth = useAuth();
   const { bg } = useBackground();
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [showPaywall, setShowPaywall] = useState(false);
 
   const { data, isLoading, isRefetching, refetch, error } = useQuery({
     queryKey: ["documents", auth.user?.user_id ?? null],
@@ -77,6 +72,24 @@ export default function DocumentsScreen() {
     mutationFn: (id: string) => api.deleteDocument(id),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["documents"] }),
   });
+
+  const createFromTemplate = async (templateId: string) => {
+    try {
+      const tpl = await api.getTemplate(templateId);
+      const doc = await api.createDocument({
+        title: tpl.name,
+        content_html: tpl.html,
+        content_text: tpl.html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(),
+        font_family: "Fraunces",
+        font_size: 16,
+      });
+      qc.invalidateQueries({ queryKey: ["documents"] });
+      setShowTemplates(false);
+      router.push(`/editor/${doc.id}`);
+    } catch (e) {
+      Alert.alert("Couldn't open template", e instanceof Error ? e.message : "Please try again.");
+    }
+  };
 
   const confirmDelete = (item: DocumentListItem) => {
     Alert.alert(
@@ -185,6 +198,15 @@ export default function DocumentsScreen() {
       )}
 
       <TouchableOpacity
+        style={[styles.fabSecondary, { bottom: bottomChrome + spacing.lg }]}
+        onPress={() => setShowTemplates(true)}
+        testID="documents-templates-fab"
+        accessibilityLabel="New from template"
+      >
+        <Feather name="grid" size={20} color={colors.brandPrimary} />
+      </TouchableOpacity>
+
+      <TouchableOpacity
         style={[styles.fab, { bottom: bottomChrome + spacing.lg }]}
         onPress={() => createMutation.mutate()}
         disabled={createMutation.isPending}
@@ -197,6 +219,32 @@ export default function DocumentsScreen() {
           <Feather name="plus" size={22} color={colors.onBrandPrimary} />
         )}
       </TouchableOpacity>
+
+      <Modal
+        visible={showTemplates}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowTemplates(false)}
+      >
+        <TemplatesPicker
+          visible={showTemplates}
+          onClose={() => setShowTemplates(false)}
+          onPick={createFromTemplate}
+          onUpgrade={() => {
+            setShowTemplates(false);
+            setShowPaywall(true);
+          }}
+        />
+      </Modal>
+
+      <Modal
+        visible={showPaywall}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowPaywall(false)}
+      >
+        <Paywall visible={showPaywall} onClose={() => setShowPaywall(false)} />
+      </Modal>
     </View>
   );
 }
@@ -311,5 +359,22 @@ const useStyles = makeStyles((colors) => ({
     shadowOpacity: 0.15,
     shadowRadius: 8,
     elevation: 4,
+  },
+  fabSecondary: {
+    position: "absolute",
+    right: spacing.xl + 64,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 2,
   },
 }));

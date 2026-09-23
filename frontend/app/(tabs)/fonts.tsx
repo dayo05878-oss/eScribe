@@ -26,6 +26,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, FontItem, FontLicense, LicenseDetail } from "@/src/lib/api";
 import { useBackground } from "@/src/lib/background";
+import { useEntitlements, tierRank } from "@/src/lib/entitlements";
+import { TIER_INFO } from "@/src/lib/iap";
 import { isFontLoaded, loadGoogleFont } from "@/src/lib/font-loader";
 import { usesNativeTabs } from "@/src/navigation";
 import { storage } from "@/src/utils/storage";
@@ -58,6 +60,7 @@ export default function FontsScreen() {
   const [selectedLicense, setSelectedLicense] = useState<LicenseDetail | null>(null);
   const [defaultFont, setDefaultFont] = useState<string>("Fraunces");
   const [loadedTick, setLoadedTick] = useState(0);
+  const ent = useEntitlements();
 
   const { data: fonts, isLoading } = useQuery({
     queryKey: ["fonts", filter],
@@ -132,21 +135,21 @@ export default function FontsScreen() {
   const renderFontRow = ({ item }: { item: FontItem }) => {
     const loaded = isFontLoaded(item.family);
     const isDefault = defaultFont === item.family;
+    const locked = tierRank(ent.effectiveTier) < tierRank(item.min_tier as any);
     return (
       <Pressable
         style={({ pressed }) => [styles.fontRow, pressed && styles.fontRowPressed]}
-        onPress={() => setAsDefault(item.family)}
+        onPress={() => (locked ? undefined : setAsDefault(item.family))}
         testID={`font-row-${item.family}`}
       >
         <View style={styles.fontRowMain}>
           <Text
             style={[
               styles.fontName,
-              loaded ? { fontFamily: item.family } : undefined,
+              loaded && !locked ? { fontFamily: item.family } : undefined,
+              locked && { opacity: 0.55 },
             ]}
             numberOfLines={1}
-            // Key ensures re-render when the loaded tick changes so the
-            // freshly-loaded family is picked up.
             key={`${item.family}-${loadedTick}`}
           >
             {item.family}
@@ -167,7 +170,14 @@ export default function FontsScreen() {
           >
             <Text style={styles.licenseBadgeText}>{item.license}</Text>
           </TouchableOpacity>
-          {isDefault ? (
+          {locked ? (
+            <View style={styles.tierLockChip}>
+              <Feather name="lock" size={10} color={colors.onBrandTertiary} />
+              <Text style={styles.tierLockChipText}>
+                {TIER_INFO[item.min_tier as "studio" | "plus" | "premium"].name.toUpperCase()}
+              </Text>
+            </View>
+          ) : isDefault ? (
             <View style={styles.defaultBadge}>
               <Feather name="check" size={11} color={colors.onSuccess} />
               <Text style={styles.defaultBadgeText}>Default</Text>
@@ -453,6 +463,21 @@ const useStyles = makeStyles((colors) => ({
     backgroundColor: colors.success,
   },
   defaultBadgeText: { color: colors.onSuccess, fontSize: 10, fontWeight: "600" },
+  tierLockChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: colors.brandTertiary,
+  },
+  tierLockChipText: {
+    color: colors.onBrandTertiary,
+    fontSize: 9,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+  },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.divider, marginLeft: spacing.xl },
 
   centered: { flex: 1, alignItems: "center", justifyContent: "center" },
