@@ -414,9 +414,26 @@ export default function EditorScreen() {
       });
       if (res.canceled || !res.assets?.[0]) return;
       const asset = res.assets[0];
-      const mime = asset.mimeType || "image/jpeg";
+      // Restrict to safe cross-platform formats. HEIC / TIFF / BMP won't
+      // render in RN <Image>, print PDF, or web preview reliably.
+      const SAFE_MIMES = new Set([
+        "image/jpeg",
+        "image/jpg",
+        "image/png",
+        "image/gif",
+        "image/webp",
+      ]);
+      const mime = (asset.mimeType || "").toLowerCase();
+      if (mime && !SAFE_MIMES.has(mime)) {
+        Alert.alert(
+          "Unsupported photo format",
+          "Only JPG, PNG, GIF and WebP images are supported to keep your document readable everywhere. Convert the photo and try again.",
+        );
+        return;
+      }
+      const finalMime = mime || "image/jpeg";
       const dataUri = asset.base64
-        ? `data:${mime};base64,${asset.base64}`
+        ? `data:${finalMime};base64,${asset.base64}`
         : asset.uri;
       const imgTag = `<img src="${dataUri}" style="max-width:100%;height:auto;" alt="inserted image" />`;
       if (isWeb) {

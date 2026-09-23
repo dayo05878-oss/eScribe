@@ -7,6 +7,7 @@
 import Feather from "@react-native-vector-icons/feather";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system";
+import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import {
@@ -32,7 +33,7 @@ interface Props {
   onClose: () => void;
 }
 
-type Source = "device" | "drive" | "email" | "whatsapp";
+type Source = "device" | "photo" | "drive" | "email" | "whatsapp";
 
 const SOURCES: {
   key: Source;
@@ -45,6 +46,12 @@ const SOURCES: {
     icon: "smartphone",
     label: "Device storage",
     hint: "Pick a .txt, .md, .rtf or .docx file already saved on this device.",
+  },
+  {
+    key: "photo",
+    icon: "image",
+    label: "Photo",
+    hint: "Import a JPG, PNG, GIF or WebP image as a new document.",
   },
   {
     key: "drive",
@@ -167,12 +174,85 @@ export function ImportSheet({ visible, onClose }: Props) {
       pickFromDevice();
       return;
     }
+    if (src === "photo") {
+      pickPhoto();
+      return;
+    }
     if (src === "drive") {
       openDrive();
       return;
     }
     // Email + WhatsApp: expand instructions inline.
     setExpanded((cur) => (cur === src ? null : src));
+  };
+
+  const pickPhoto = async () => {
+    setBusy("photo");
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        if (!perm.canAskAgain) {
+          Alert.alert(
+            "Photos permission needed",
+            "Open Settings to allow access so we can import photos.",
+          );
+        } else {
+          Alert.alert(
+            "Photos access needed",
+            "We need permission to your photo library to import a photo.",
+          );
+        }
+        return;
+      }
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        base64: true,
+        quality: 0.85,
+      });
+      if (res.canceled || !res.assets?.[0]) return;
+      const asset = res.assets[0];
+      // Restrict to safe cross-platform formats.
+      const SAFE_MIMES = new Set([
+        "image/jpeg",
+        "image/jpg",
+        "image/png",
+        "image/gif",
+        "image/webp",
+      ]);
+      const mime = (asset.mimeType || "").toLowerCase();
+      if (mime && !SAFE_MIMES.has(mime)) {
+        Alert.alert(
+          "Unsupported photo format",
+          "Only JPG, PNG, GIF and WebP images are supported to keep your document readable everywhere. Convert the photo and try again.",
+        );
+        return;
+      }
+      const finalMime = mime || "image/jpeg";
+      const dataUri = asset.base64
+        ? `data:${finalMime};base64,${asset.base64}`
+        : asset.uri;
+      const baseName =
+        (asset.fileName ?? "").replace(/\.[^.]+$/, "").slice(0, 80) ||
+        "Imported photo";
+      const html =
+        `<figure style="text-align:center;margin:0 0 1em 0;">` +
+        `<img src="${dataUri}" style="max-width:100%;height:auto;" alt="${baseName.replace(/"/g, "&quot;")}" />` +
+        `<figcaption style="color:#4D4B46;font-size:12px;margin-top:6px;">${baseName}</figcaption>` +
+        `</figure>`;
+      const doc = await api.createDocument({
+        title: baseName,
+        content_html: html,
+        content_text: baseName,
+        font_family: prefs.fontFamily,
+        font_size: prefs.fontSize,
+      });
+      onClose();
+      router.push(`/editor/${doc.id}`);
+    } catch (e: any) {
+      Alert.alert("Photo import failed", e?.message ?? "Unknown error");
+    } finally {
+      setBusy(null);
+    }
   };
 
   return (
