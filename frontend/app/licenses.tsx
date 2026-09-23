@@ -21,6 +21,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, FontLicense, LicenseDetail } from "@/src/lib/api";
+import { useBackground } from "@/src/lib/background";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
 const SOFTWARE_LIBRARIES: {
@@ -52,6 +53,7 @@ export default function LicensesScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
+  const { bg } = useBackground();
 
   const { data: fonts, isLoading: fontsLoading } = useQuery({
     queryKey: ["fonts", "ALL"],
@@ -102,7 +104,7 @@ export default function LicensesScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={[styles.container, { backgroundColor: bg, paddingTop: insets.top }]}>
       <View style={styles.topBar}>
         <TouchableOpacity onPress={() => router.back()} hitSlop={12} testID="licenses-back">
           <Feather name="chevron-left" size={26} color={colors.onSurface} />

@@ -2,9 +2,11 @@ import Feather from "@react-native-vector-icons/feather";
 import { Tabs } from "expo-router";
 import { Platform } from "react-native";
 
+import { useBackground } from "@/src/lib/background";
 import { colors } from "@/src/theme";
 
 export default function TabLayout() {
+  const { tabBar } = useBackground();
   return (
     <Tabs
       screenOptions={{
@@ -12,7 +14,7 @@ export default function TabLayout() {
         tabBarActiveTintColor: colors.brandPrimary,
         tabBarInactiveTintColor: colors.muted,
         tabBarStyle: {
-          backgroundColor: colors.surface,
+          backgroundColor: tabBar,
           borderTopColor: colors.border,
           borderTopWidth: 0.5,
           ...(Platform.OS === "web" ? { height: 64 } : {}),

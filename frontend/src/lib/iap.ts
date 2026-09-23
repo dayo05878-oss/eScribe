@@ -22,7 +22,7 @@ export const TIER_ORDER: Tier[] = ["free", "studio", "plus", "premium"];
 export const TIER_INFO: Record<Tier, { name: string; priceUSD: number | null; productId: string | null }> = {
   free: { name: "My Easy Editor", priceUSD: null, productId: null },
   studio: { name: "Studio", priceUSD: 19.99, productId: "my_easy_editor_studio" },
-  plus: { name: "Plus", priceUSD: 49.99, productId: "my_easy_editor_plus" },
+  plus: { name: "Advanced", priceUSD: 49.99, productId: "my_easy_editor_plus" },
   premium: { name: "Premium", priceUSD: 69.99, productId: "my_easy_editor_premium" },
 };
 

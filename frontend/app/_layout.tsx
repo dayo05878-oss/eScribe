@@ -7,6 +7,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/src/components/error-boundary";
 import { AuthProvider } from "@/src/lib/auth";
+import { BackgroundProvider } from "@/src/lib/background";
 import { queryClient } from "@/src/query-client";
 
 LogBox.ignoreAllLogs(true);
@@ -17,17 +18,18 @@ export default function RootLayout() {
       <GestureHandlerRootView style={{ flex: 1 }}>
         <SafeAreaProvider>
           <QueryClientProvider client={queryClient}>
-            <AuthProvider>
-              <KeyboardProvider>
-                <StatusBar barStyle="dark-content" backgroundColor="#FDFCF8" />
-                <Stack
-                  screenOptions={{
-                    headerShown: false,
-                    contentStyle: { backgroundColor: "#FDFCF8" },
-                  }}
-                />
-              </KeyboardProvider>
-            </AuthProvider>
+            <BackgroundProvider>
+              <AuthProvider>
+                <KeyboardProvider>
+                  <StatusBar barStyle="dark-content" />
+                  <Stack
+                    screenOptions={{
+                      headerShown: false,
+                    }}
+                  />
+                </KeyboardProvider>
+              </AuthProvider>
+            </BackgroundProvider>
           </QueryClientProvider>
         </SafeAreaProvider>
       </GestureHandlerRootView>

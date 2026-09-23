@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Paywall } from "@/src/components/paywall";
 import { useAuth } from "@/src/lib/auth";
+import { useBackground, BACKGROUNDS, type BackgroundKey } from "@/src/lib/background";
 import { useEntitlements } from "@/src/lib/entitlements";
 import { iap, TIER_INFO } from "@/src/lib/iap";
 import { storage } from "@/src/utils/storage";
@@ -69,6 +70,7 @@ export default function SettingsScreen() {
   const ent = useEntitlements();
   const [showPaywall, setShowPaywall] = useState(false);
   const cloudSyncUnlocked = ent.has("cloud_sync");
+  const background = useBackground();
 
   const [defaultFont, setDefaultFont] = useState<string>("Fraunces");
   const [defaultSize, setDefaultSize] = useState<number>(16);
@@ -121,7 +123,7 @@ export default function SettingsScreen() {
   };
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={[styles.container, { backgroundColor: background.bg, paddingTop: insets.top }]}>
       <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
         <View style={styles.header}>
           <Text style={styles.eyebrow}>SETTINGS</Text>
@@ -209,7 +211,7 @@ export default function SettingsScreen() {
             >
               <Feather name="lock" size={16} color={colors.muted} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.rowLabel}>Requires Plus or higher</Text>
+                <Text style={styles.rowLabel}>Requires Advanced or higher</Text>
                 <Text style={styles.rowValue}>Sign in with Google to sync across devices</Text>
               </View>
               <Feather name="chevron-right" size={16} color={colors.muted} />
@@ -266,6 +268,45 @@ export default function SettingsScreen() {
         <Text style={styles.helperText}>
           Cloud sync scopes your documents to your Google account so they follow you across
           devices. Existing anonymous documents stay on this device.
+        </Text>
+
+        <Text style={styles.sectionTitle}>APPEARANCE</Text>
+        <View style={styles.card}>
+          <View style={[styles.row, { alignItems: "flex-start" }]}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Background</Text>
+              <Text style={styles.rowValue}>
+                {BACKGROUNDS[background.key].label} · {BACKGROUNDS[background.key].description}
+              </Text>
+              <View style={styles.swatchRow}>
+                {(Object.keys(BACKGROUNDS) as BackgroundKey[]).map((k) => {
+                  const info = BACKGROUNDS[k];
+                  const active = background.key === k;
+                  return (
+                    <TouchableOpacity
+                      key={k}
+                      onPress={() => background.setKey(k)}
+                      style={[
+                        styles.swatch,
+                        { backgroundColor: info.bg, borderColor: active ? colors.brandPrimary : colors.borderStrong },
+                        active && styles.swatchActive,
+                      ]}
+                      testID={`bg-swatch-${k}`}
+                      accessibilityLabel={`Set background to ${info.label}`}
+                    >
+                      {active ? (
+                        <Feather name="check" size={16} color={colors.brandPrimary} />
+                      ) : null}
+                      <Text style={styles.swatchLabel}>{info.label}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          </View>
+        </View>
+        <Text style={styles.helperText}>
+          Applies to every screen across all editions.
         </Text>
 
         <Text style={styles.sectionTitle}>DEFAULTS</Text>
@@ -537,4 +578,29 @@ const useStyles = makeStyles((colors) => ({
     borderRadius: 4,
   },
   upgradeBtnText: { color: colors.onBrandPrimary, fontWeight: "700", fontSize: 12 },
+
+  swatchRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  swatch: {
+    width: 72,
+    height: 72,
+    borderRadius: 6,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "flex-end",
+    padding: 6,
+    gap: 2,
+  },
+  swatchActive: {
+    borderWidth: 2,
+  },
+  swatchLabel: {
+    color: colors.onSurface,
+    fontSize: 10,
+    fontWeight: "600",
+  },
 }));

@@ -212,7 +212,33 @@ test_plan:
 agent_communication:
     - agent: "main"
       message: |
-        Iteration 3 done. Fixes + 4 new features on top of the previous MVP.
+        Iteration 4 done. Delivered:
+
+        1. **App-wide background picker** (all tiers, free feature). Four choices — Cream (default), White, Grey, Off-white — with a proper swatch picker in Settings → APPEARANCE. Persisted to storage key `settings.background`; applied to every screen (Documents, Fonts, Settings, Licenses, Editor) and to the bottom tab bar via a lightweight `BackgroundProvider` context (`src/lib/background.tsx`).
+        2. **Tier rename**: v3.00 "Plus" → "Advanced" everywhere the user sees the name. Product ID stays `my_easy_editor_plus` (RevenueCat identifier is stable, only the display name changes).
+        3. **Licenses & Credits screen** at `/licenses` (linked from Settings → About). Fonts grouped by license (SIL OFL, Apache, Ubuntu). Software libraries listed. Copy-to-clipboard button on the top-right dumps a ready-to-publish attribution block.
+        4. **Upgraded in-fonts license modal**: now includes a "See all licenses" button that jumps to `/licenses`.
+        5. **4-tier system with paywall + feature locks + 10-day trial** (from previous iteration, still intact after the rename).
+
+        Preview URL: https://font-license-tool.preview.emergentagent.com
+        API base: same host + `/api`.
+
+        Please verify (frontend, 390x844 viewport):
+          1. Settings → APPEARANCE section is visible. Four swatches (testIDs bg-swatch-cream, -white, -grey, -offwhite) each with the label under it. Tapping Grey turns the current-screen background grey. Switching to White and back to Cream also works. Selected swatch shows a check mark.
+          2. Background change is app-wide: switch to Grey in Settings, then tap Documents tab, tap Fonts tab, tap Licenses & Credits (from Settings → About) — every screen and the tab bar should carry the grey background.
+          3. Setting persists across a reload of the preview URL.
+          4. Settings → PLAN section:
+             - `setting-upgrade` opens paywall. Paywall shows three tier cards with names "Studio", "Advanced", "Premium" (NOT "Plus"). The middle card's Buy button reads "Buy Advanced · $49.99".
+             - The Cloud Sync card in Settings, while on Free tier, shows "Requires Advanced or higher" (NOT "Requires Plus or higher").
+          5. Settings → ABOUT → "Licenses & Credits" (testID setting-licenses) navigates to the Licenses screen. Screen shows FONTS section grouped by license (SIL Open Font License 1.1 with 27 fonts, Apache 2.0 with 1 font Roboto, Ubuntu Font Licence with 1 font Ubuntu), each group has a license badge and expands the license modal on tap. Software libraries section lists React Native, Expo, Feather, etc. Top-right copy icon (testID licenses-copy) triggers an alert "Copied".
+          6. Fonts tab: tap any license badge (e.g. filter chip OFL then tap the OFL badge on Fraunces row) — the license modal now has BOTH "Read full license" AND "See all licenses" (testID license-see-all) links; the second link takes you to /licenses.
+          7. Editor (Untitled document): the Reading theme picker (editor-theme-toggle) shows Sepia and Focus rows with locked chips reading "STUDIO" and "ADVANCED" respectively (NOT "PLUS"). Tapping either locked row closes the theme picker and opens the paywall.
+
+          Regression backend spot-check:
+          1. GET /api/  still {status: ok}
+          2. GET /api/fonts still returns 29 fonts
+          3. POST /api/documents still creates a document (anonymous, backward-compatible)
+
 
         BUG FIX (P0): The user reported "clicking Untitled document gives me an error — React Native WebView does not support this platform". The editor used react-native-pell-rich-editor (WebView based) which the web preview cannot render. Added a full web fallback: `src/components/web-editor.tsx` renders a contentEditable div on Platform.OS === "web" with its own toolbar (bold/italic/underline/strike/H1-3/lists/quote/alignment/table/undo/redo). The mobile experience via Expo Go is unchanged.
 

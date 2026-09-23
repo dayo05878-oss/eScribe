@@ -1,0 +1,27 @@
+{
+  "summary": "Iteration 4 (report file iteration_3.json — prior file was iteration_2.json) frontend + backend verification on mobile viewport 390x844 via https://font-license-tool.preview.emergentagent.com. Backend regression: pytest 15/15 pass (GET /api/=ok, /api/fonts=29, /api/fonts/licenses=5 codes {OFL,APACHE,UBUNTU,MIT,PUBLIC}, POST/GET/PUT/DELETE /api/documents CRUD anonymous). Frontend: ALL 8 review-request assertions pass. (1) APPEARANCE section renders 4 swatches with testIDs bg-swatch-{cream,white,grey,offwhite}; tapping Grey applies bg #EDECEA (rgb(237,236,234)) instantly. (2) App-wide: after Grey, Documents+Fonts+Settings+Editor+Licenses screens all show rgb(237,236,234) as an ancestor bg; tab-bar tint also updates via useBackground() in (tabs)/_layout.tsx. (3) Persistence verified — after page reload, localStorage['settings.background'] === '\"grey\"' and the swatch remains selected. (4) Paywall Advanced tier: paywall-buy-plus button text EXACTLY 'Buy Advanced · $49.99' and paywall-tier-plus card title = 'Advanced' (screenshot confirms). (5) Cloud sync gate copy on Free tier reads 'Requires Advanced or higher' (no 'Plus' anywhere). (6) Editor Reading-theme picker: Focus row shows locked chip 'ADVANCED' (NOT 'PLUS'), Sepia row shows 'STUDIO'; tapping Focus while free closes the picker and opens the paywall (paywall testID visible). (7) Licenses & Credits screen loads from Settings→About→setting-licenses, shows licenses-copy top-right, license-group-OFL group, plus lib rows; screen also inherits Grey background. (8) In-fonts license modal (tapped font-license-Fraunces) contains BOTH 'Read full license' (license-link) AND 'See all licenses' (license-see-all).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_freetype_api.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "src/lib/iap.ts still exports Tier type with 'plus' key (line 18) and TIER_INFO['plus'] holds the user-facing name 'Advanced'. This is fine (product-facing string is what changed, storage/entitlement key stayed 'plus' for back-compat), but rename risk: any future paywall copy pulled from the Tier key directly (rather than TIER_INFO[key].name) would leak 'plus'. Consider a code-comment near the 'plus' key noting the intentional divergence.",
+    "app/editor/[id].tsx is 1276 lines — still exceeds the 700-line guideline; splitting the reading-theme picker (lines 800-854) and font picker (938-975) into standalone components would be a straightforward win.",
+    "BackgroundProvider default is 'cream'; when storage.getItem returns the string 'cream' the check on line 61 always sets state again to cream — cheap but slightly wasteful. Not a bug."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (15/15)", "frontend": "100% (8/8 iteration-4 assertions)"},
+  "seed_data_creation": "None. Existing TEST_ documents from prior runs left intact (soft-deleted).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Iteration 4 added: BackgroundProvider (src/lib/background.tsx) with keys cream/white/grey/offwhite, storage key 'settings.background'. Wired through app/_layout.tsx (wraps AuthProvider) and consumed via useBackground() in every tab screen + editor + licenses screen + (tabs)/_layout.tsx (for tab bar tint). New testIDs: bg-swatch-{cream|white|grey|offwhite}. Tier product-facing name 'Plus' -> 'Advanced' via TIER_INFO['plus'].name in iap.ts; storage key 'iap.paid_tier' still uses 'plus' internally. Copy updates: Settings Cloud gate label + editor theme-picker locked chip for focus. All existing testIDs from iteration_1/2 still valid.",
+  "rca_of_issue": "N/A — no failing tests."
+}

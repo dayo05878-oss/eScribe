@@ -21,6 +21,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, DocumentListItem } from "@/src/lib/api";
 import { useAuth } from "@/src/lib/auth";
+import { useBackground } from "@/src/lib/background";
 import { usesNativeTabs } from "@/src/navigation";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
@@ -47,6 +48,7 @@ export default function DocumentsScreen() {
   const tabBarHeight = useBottomTabBarHeight() ?? 0;
   const bottomChrome = usesNativeTabs ? insets.bottom : 0;
   const auth = useAuth();
+  const { bg } = useBackground();
 
   const { data, isLoading, isRefetching, refetch, error } = useQuery({
     queryKey: ["documents", auth.user?.user_id ?? null],
@@ -129,7 +131,7 @@ export default function DocumentsScreen() {
   const listBottomPad = Math.max(tabBarHeight, bottomChrome) + 96;
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={[styles.container, { backgroundColor: bg, paddingTop: insets.top }]}>
       <View style={styles.header}>
         <Text style={styles.eyebrow}>FREETYPE</Text>
         <Text style={styles.title}>Documents</Text>

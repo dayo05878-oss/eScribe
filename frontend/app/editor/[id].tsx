@@ -28,6 +28,7 @@ import { RichEditor, RichToolbar, actions } from "react-native-pell-rich-editor"
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/src/lib/api";
+import { useBackground } from "@/src/lib/background";
 import { exportDocument, htmlToText, ExportFormat } from "@/src/lib/exporters";
 import { markdownToHtml, looksLikeMarkdown, plainTextToHtml } from "@/src/lib/markdown";
 import { SnippetComposer } from "@/src/components/snippet-composer";
@@ -145,6 +146,7 @@ export default function EditorScreen() {
   const [showTableModal, setShowTableModal] = useState(false);
   const [showPaywall, setShowPaywall] = useState(false);
   const ent = useEntitlements();
+  const { bg: appBg } = useBackground();
 
   // Load persisted reading theme.
   useEffect(() => {
@@ -468,7 +470,7 @@ export default function EditorScreen() {
     : "All changes saved";
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={[styles.container, { backgroundColor: appBg, paddingTop: insets.top }]}>
       {/* Sticky top mini toolbar */}
       <View style={styles.topBar}>
         <TouchableOpacity onPress={() => router.back()} hitSlop={12} testID="editor-back">
@@ -838,7 +840,7 @@ export default function EditorScreen() {
                     <View style={styles.tierChip}>
                       <Feather name="lock" size={10} color={colors.onBrandTertiary} />
                       <Text style={styles.tierChipText}>
-                        {k === "sepia" ? "STUDIO" : "PLUS"}
+                        {k === "sepia" ? "STUDIO" : "ADVANCED"}
                       </Text>
                     </View>
                   ) : active ? (

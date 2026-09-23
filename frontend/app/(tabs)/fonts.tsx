@@ -25,6 +25,7 @@ import { useBottomTabBarHeight } from "expo-router/build/react-navigation/bottom
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, FontItem, FontLicense, LicenseDetail } from "@/src/lib/api";
+import { useBackground } from "@/src/lib/background";
 import { isFontLoaded, loadGoogleFont } from "@/src/lib/font-loader";
 import { usesNativeTabs } from "@/src/navigation";
 import { storage } from "@/src/utils/storage";
@@ -50,6 +51,7 @@ export default function FontsScreen() {
   const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight() ?? 0;
   const bottomChrome = usesNativeTabs ? insets.bottom : 0;
+  const { bg } = useBackground();
 
   const [filter, setFilter] = useState<FilterKey>("ALL");
   const [search, setSearch] = useState<string>("");
@@ -179,7 +181,7 @@ export default function FontsScreen() {
   const listBottomPad = Math.max(tabBarHeight, bottomChrome) + spacing.xxl;
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}>
+    <View style={[styles.container, { backgroundColor: bg, paddingTop: insets.top }]}>
       <View style={styles.header}>
         <Text style={styles.eyebrow}>FONT LIBRARY</Text>
         <Text style={styles.title}>Fonts, free to use.</Text>
