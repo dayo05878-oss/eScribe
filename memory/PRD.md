@@ -271,3 +271,45 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
   triggers automatically on any RC purchase (mock or real) that
   resolves to a higher tier.
 - testIDs: `app-header-version-chip`, `app-header-version`.
+
+## Iteration 11 — Editor polish + writer-prefs additions
+
+### Editor
+- Web + native toolbars now include **indent (`»`) and outdent (`«`)**
+  buttons alongside the existing bold/italic/underline/strikethrough,
+  H1–H3, bullet/ordered list, blockquote, alignment, table, undo/redo
+  buttons.
+- Copy/paste continues to use the OS-level clipboard (long-press or
+  keyboard shortcut inside the WebView editor) — no explicit buttons
+  needed on either platform.
+
+### Freestyle template
+- Now ships a completely empty HTML body — nothing on it.
+- Description updated to "Blank page — nothing on it. Start typing."
+
+### Writer preferences (`src/lib/writer-prefs.tsx`)
+- New `lineSpacing` field (0.5 → 5.0 in 0.5 increments). Persists to
+  storage. Default 1.5.
+- New `repeatTitle` field (bool). Persists to storage. Default off.
+- Both surfaced on the Environment tab:
+  - LINE SPACING horizontal chip row (`spacing-chip-<n>`).
+  - PAGE BEHAVIOUR card with "Repeat title on every page" Switch
+    (`env-repeat-title-toggle`).
+- Print flow (`onPrint` in editor) now honours both:
+  - Applies `@page { size: <A4|Letter|Legal|A5>; margin: 24mm }`.
+  - `body { line-height: <lineSpacing> }`.
+  - When `repeatTitle` is on, adds `@page @top-center` with the
+    sanitised document title so it repeats on every printed page.
+- Editor CSS also picks up `lineSpacing` — both the initial `contentCSSText`
+  and the injected reading-theme stylesheet include the current value,
+  so changing it in Environment applies live on the next reading-theme
+  refresh.
+
+### Home tab copy
+- Eyebrow now reads "MY EBANTIC EDITOR · BASIC" (or Studio / Advanced
+  / Premium). The word "Edition" was dropped everywhere.
+- Free tier's display name changed from "My Ebantic Editor" to "Basic"
+  in `iap.mock.ts` for cleaner UI copy.
+- Template list is lettered **a, b, c, d, e** (was numbered 1–5).
+- Subtitle: "5 templates at your tier. Tap one, then follow the 2, 3,
+  4 steps to Go."

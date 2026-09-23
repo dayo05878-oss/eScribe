@@ -40,6 +40,7 @@ import { DistractionTimer } from "@/src/components/distraction-timer";
 import { Paywall } from "@/src/components/paywall";
 import { WebEditor, type WebEditorHandle } from "@/src/components/web-editor";
 import { useEntitlements } from "@/src/lib/entitlements";
+import { useWriterPrefs } from "@/src/lib/writer-prefs";
 import { storage } from "@/src/utils/storage";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
@@ -127,6 +128,7 @@ export default function EditorScreen() {
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
   const { width } = useWindowDimensions();
+  const prefs = useWriterPrefs();
 
   const editorRef = useRef<RichEditor>(null);
   const webEditorRef = useRef<WebEditorHandle>(null);
@@ -331,14 +333,27 @@ export default function EditorScreen() {
     setShowMore(false);
     try {
       const safeTitle = sanitiseFileName(title);
+      const pageSize = prefs.pageSize; // A4, Letter, Legal, A5
+      const lineHeight = prefs.lineSpacing;
+      const repeatTitle = prefs.repeatTitle && title.trim().length > 0;
+      const pageMargin = pageSize === "Legal" ? "22mm" : "24mm";
       const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${safeTitle}</title>
         <style>
-          @page { margin: 24mm; }
-          body { font-family: "${fontFamily}", Georgia, serif; font-size: ${fontSize}px; color: #1C1C1A; line-height: 1.6; }
-          h1, h2, h3 { color: #1C1C1A; }
+          @page {
+            size: ${pageSize};
+            margin: ${pageMargin};
+            ${repeatTitle ? `@top-center { content: "${safeTitle.replace(/"/g, '\\"')}"; font-family: "${fontFamily}", Georgia, serif; font-size: 10pt; color: #4D4B46; }` : ""}
+          }
+          body { font-family: "${fontFamily}", Georgia, serif; font-size: ${fontSize}pt; color: #1C1C1A; line-height: ${lineHeight}; }
+          h1, h2, h3 { color: #1C1C1A; line-height: 1.2; }
+          h1 { page-break-after: avoid; }
           blockquote { border-left: 3px solid #C9C7BE; padding-left: 12px; color: #4D4B46; }
-          table { border-collapse: collapse; width: 100%; }
+          table { border-collapse: collapse; width: 100%; page-break-inside: avoid; }
           td, th { border: 1px solid #C9C7BE; padding: 6px 8px; }
+          img { max-width: 100%; height: auto; }
+          .repeat-title-header {
+            display: none;
+          }
         </style></head><body>${latestHtml.current || ""}</body></html>`;
       await Print.printAsync({ html });
     } catch (e) {
@@ -508,7 +523,7 @@ export default function EditorScreen() {
               var s = document.getElementById('freetype-theme') || document.createElement('style');
               s.id = 'freetype-theme';
               s.textContent = ${JSON.stringify(
-                `html, body { background: ${t.bg} !important; } body { color: ${t.text} !important; font-size: ${scaledSize}px !important; } blockquote { color: ${t.muted} !important; }`,
+                `html, body { background: ${t.bg} !important; } body { color: ${t.text} !important; font-size: ${scaledSize}px !important; line-height: ${prefs.lineSpacing} !important; } blockquote { color: ${t.muted} !important; }`,
               )};
               document.head.appendChild(s);
               true;
@@ -519,7 +534,7 @@ export default function EditorScreen() {
         // WebView unavailable (web preview) — non-fatal.
       }
     },
-    [fontSize],
+    [fontSize, prefs.lineSpacing],
   );
 
   const onPickReadingTheme = async (theme: ReadingTheme) => {
@@ -546,7 +561,7 @@ export default function EditorScreen() {
     // Delay so the injected script sees a mounted body.
     const h = setTimeout(() => applyReadingTheme(readingTheme), 400);
     return () => clearTimeout(h);
-  }, [doc, readingTheme, fontSize, applyReadingTheme]);
+  }, [doc, readingTheme, fontSize, prefs.lineSpacing, applyReadingTheme]);
 
   // ---------- Markdown / plain-text import ----------
   const handleImportText = () => {
@@ -637,7 +652,7 @@ export default function EditorScreen() {
         font-family: "${fontFamily}", -apple-system, Georgia, serif;
         font-size: ${fontSize}px;
         color: #1C1C1A;
-        line-height: 1.7;
+        line-height: ${prefs.lineSpacing};
         padding: 12px 4px 60px;
       }
       h1, h2, h3 { color: #1C1C1A; margin: 0.6em 0 0.3em; }
@@ -880,6 +895,8 @@ export default function EditorScreen() {
                 { cmd: "insertUnorderedList", icon: "list", label: null },
                 { cmd: "insertOrderedList", icon: "list", label: null },
                 { cmd: "formatBlock:blockquote", icon: "message-square", label: null },
+                { cmd: "indent", icon: "chevrons-right", label: null },
+                { cmd: "outdent", icon: "chevrons-left", label: null },
                 { cmd: "justifyLeft", icon: "align-left", label: null },
                 { cmd: "justifyCenter", icon: "align-center", label: null },
                 { cmd: "justifyRight", icon: "align-right", label: null },
@@ -949,6 +966,8 @@ export default function EditorScreen() {
                 actions.insertBulletsList,
                 actions.insertOrderedList,
                 actions.blockquote,
+                actions.indent,
+                actions.outdent,
                 actions.alignLeft,
                 actions.alignCenter,
                 actions.alignRight,

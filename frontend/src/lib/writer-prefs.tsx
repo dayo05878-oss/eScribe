@@ -18,12 +18,17 @@ const FONT_KEY = "writer.font_family";
 const SIZE_KEY = "writer.font_size";
 const PAGE_KEY = "writer.page_size";
 const TEMPLATE_KEY = "writer.template_id";
+const LINE_KEY = "writer.line_spacing";
+const REPEAT_TITLE_KEY = "writer.repeat_title";
 
 export const FONT_SIZES = [10, 11, 12, 13, 14, 15, 16, 18, 20, 24, 28, 32] as const;
 export type FontSize = typeof FONT_SIZES[number];
 
 export const PAGE_SIZES = ["A4", "Letter", "Legal", "A5"] as const;
 export type PageSize = typeof PAGE_SIZES[number];
+
+export const LINE_SPACINGS = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0] as const;
+export type LineSpacing = typeof LINE_SPACINGS[number];
 
 // Countries where US Letter is the default paper size.
 const LETTER_REGIONS = new Set([
@@ -65,10 +70,14 @@ type WriterPrefs = {
   fontSize: FontSize;
   pageSize: PageSize;
   templateId: string; // "" means blank/freestyle
+  lineSpacing: LineSpacing;
+  repeatTitle: boolean;
   setFontFamily: (v: string) => void;
   setFontSize: (v: FontSize) => void;
   setPageSize: (v: PageSize) => void;
   setTemplateId: (v: string) => void;
+  setLineSpacing: (v: LineSpacing) => void;
+  setRepeatTitle: (v: boolean) => void;
   ready: boolean;
 };
 
@@ -79,6 +88,8 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
   const [fontSize, setFontSizeState] = useState<FontSize>(16);
   const [pageSize, setPageSizeState] = useState<PageSize>("A4");
   const [templateId, setTemplateIdState] = useState<string>("freestyle");
+  const [lineSpacing, setLineSpacingState] = useState<LineSpacing>(1.5);
+  const [repeatTitle, setRepeatTitleState] = useState<boolean>(false);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -87,10 +98,15 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       const s = await storage.getItem<number>(SIZE_KEY, 16);
       const p = await storage.getItem<string>(PAGE_KEY, detectDefaultPageSize());
       const t = await storage.getItem<string>(TEMPLATE_KEY, "freestyle");
+      const ls = await storage.getItem<number>(LINE_KEY, 1.5);
+      const rt = await storage.getItem<boolean>(REPEAT_TITLE_KEY, false);
       if (f) setFontFamilyState(f);
       if (s && (FONT_SIZES as readonly number[]).includes(s)) setFontSizeState(s as FontSize);
       if (p && (PAGE_SIZES as readonly string[]).includes(p)) setPageSizeState(p as PageSize);
       if (t) setTemplateIdState(t);
+      if (ls && (LINE_SPACINGS as readonly number[]).includes(ls))
+        setLineSpacingState(ls as LineSpacing);
+      if (typeof rt === "boolean") setRepeatTitleState(rt);
       setReady(true);
     })();
   }, []);
@@ -111,6 +127,14 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
     setTemplateIdState(v);
     await storage.setItem(TEMPLATE_KEY, v);
   }, []);
+  const setLineSpacing = useCallback(async (v: LineSpacing) => {
+    setLineSpacingState(v);
+    await storage.setItem(LINE_KEY, v);
+  }, []);
+  const setRepeatTitle = useCallback(async (v: boolean) => {
+    setRepeatTitleState(v);
+    await storage.setItem(REPEAT_TITLE_KEY, v);
+  }, []);
 
   const value = useMemo<WriterPrefs>(
     () => ({
@@ -118,13 +142,31 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       fontSize,
       pageSize,
       templateId,
+      lineSpacing,
+      repeatTitle,
       setFontFamily,
       setFontSize,
       setPageSize,
       setTemplateId,
+      setLineSpacing,
+      setRepeatTitle,
       ready,
     }),
-    [fontFamily, fontSize, pageSize, templateId, setFontFamily, setFontSize, setPageSize, setTemplateId, ready],
+    [
+      fontFamily,
+      fontSize,
+      pageSize,
+      templateId,
+      lineSpacing,
+      repeatTitle,
+      setFontFamily,
+      setFontSize,
+      setPageSize,
+      setTemplateId,
+      setLineSpacing,
+      setRepeatTitle,
+      ready,
+    ],
   );
 
   return <WriterPrefsContext.Provider value={value}>{children}</WriterPrefsContext.Provider>;
@@ -140,10 +182,14 @@ export function useWriterPrefs(): WriterPrefs {
       fontSize: 16,
       pageSize: "A4",
       templateId: "freestyle",
+      lineSpacing: 1.5,
+      repeatTitle: false,
       setFontFamily: () => {},
       setFontSize: () => {},
       setPageSize: () => {},
       setTemplateId: () => {},
+      setLineSpacing: () => {},
+      setRepeatTitle: () => {},
       ready: false,
     };
   }

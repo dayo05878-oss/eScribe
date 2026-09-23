@@ -113,6 +113,7 @@ export default function HomeScreen() {
   const renderTemplate = ({ item, index }: { item: any; index: number }) => {
     const selected = prefs.templateId === item.id;
     const tier = item.min_tier as Tier;
+    const letter = String.fromCharCode(97 + index); // a, b, c, d, e, …
     return (
       <TouchableOpacity
         style={[styles.tplRow, selected && styles.tplRowSelected]}
@@ -120,7 +121,7 @@ export default function HomeScreen() {
         testID={`home-template-${item.id}`}
       >
         <View style={styles.tplNumWrap}>
-          <Text style={styles.tplNum}>{index + 1}</Text>
+          <Text style={styles.tplNum}>{letter}</Text>
         </View>
         <View style={styles.tplIcon}>
           <Feather name={item.icon as any} size={18} color={colors.brandPrimary} />
@@ -184,12 +185,12 @@ export default function HomeScreen() {
             ListHeaderComponent={
               <View style={styles.hero}>
                 <Text style={styles.heroEyebrow}>
-                  {TIER_INFO[ent.effectiveTier].name.toUpperCase()} EDITION
+                  MY EBANTIC EDITOR · {TIER_INFO[ent.effectiveTier].name.toUpperCase()}
                 </Text>
                 <Text style={styles.heroTitle}>Pick a starting point</Text>
                 <Text style={styles.heroSubtitle}>
                   {availableTemplates.length} template
-                  {availableTemplates.length === 1 ? "" : "s"} at your tier · tap one, then Go.
+                  {availableTemplates.length === 1 ? "" : "s"} at your tier. Tap one, then follow the 2, 3, 4 steps to Go.
                 </Text>
               </View>
             }

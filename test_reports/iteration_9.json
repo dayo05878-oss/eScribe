@@ -1,0 +1,34 @@
+{
+  "summary": "Iteration 11 verification for 'My Ebantic Editor' — all backend + frontend review points pass. Backend pytest 21/21 on https://font-license-tool.preview.emergentagent.com — updated test_get_freestyle_full to assert body.html == '' (was checking for '<h1>[Title]</h1>' which changed in iter11). GET /api/templates confirmed: 18 templates, freestyle has min_tier=free, category='Agility & Plans', html=''. Documents CRUD + duplicate all healthy. Frontend at 390x844: (1) Editor toolbar now renders web-toolbar-indent (chevrons-right icon) and web-toolbar-outdent (chevrons-left icon); tapping indent does not crash and URL stays on editor. (2) Environment tab shows env-line-spacing-chips ScrollView with exactly 10 chips spacing-chip-0.5 through spacing-chip-5 in 0.5 increments; default spacing-chip-1.5 is active with orange background and label 'Default line spacing · 1.5×'; tapping spacing-chip-2 flips label to 'Default line spacing · 2.0×'. PAGE BEHAVIOUR card renders env-repeat-title-toggle Switch labelled 'Repeat title on every page', default off. (3) Home tab eyebrow reads 'MY EBANTIC EDITOR · BASIC' — the word EDITION does NOT appear anywhere in the home tree; template rows are labelled a, b, c, d, e (verified per-row text starts with each letter); all five testIDs (home-template-freestyle/agenda/memo/resume/grant) resolve. Subtitle reads '5 templates at your tier. Tap one, then follow the 2, 3, 4 steps to Go.' Opening Freestyle via Go creates a new doc and lands on /editor/<uuid> where the editor stats display '0 words · 0 chars' — the body is truly empty. Carry-over: RN-Web console warning 'props.pointerEvents is deprecated' still emitted from marginGuide overlays in editor/[id].tsx (unchanged from iter7/8/9, not part of this review scope).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "props.pointerEvents", "issue": "Carry-over from prior iterations: RN-Web console warning 'props.pointerEvents is deprecated. Use style.pointerEvents' emitted when editor loads. Reference: /app/frontend/app/editor/[id].tsx (marginGuideLeft / marginGuideRight overlays)."}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_freetype_api.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "(Deferred, not this review) Migrate pointerEvents={'none'} on marginGuideLeft/Right in /app/frontend/app/editor/[id].tsx to style.pointerEvents to silence RN-Web deprecation warning."
+  ],
+  "critical_code_review_comments": [
+    "environment.tsx line 175: `prefs.lineSpacing === n` compares a LineSpacing (0.5..5.0 in 0.5 steps) to a number literal — floating-point equality is safe here for these exact half-integer values, but if a future value like 1.7 is ever added, comparison may miss due to JS float rounding. Consider `Math.abs(prefs.lineSpacing - n) < 1e-6` or store as integer *10.",
+    "writer-prefs.tsx line 30: LINE_SPACINGS is `readonly [0.5, ..., 5.0]`; the includes check on line 107 casts to `readonly number[]` — works but consider a Set<number> for O(1) validation on hydrate.",
+    "editor/[id].tsx line 898-899: indent/outdent are added to the WebView toolbar but the native (mobile-app) RichToolbar already had actions.indent/outdent (line 969-970). Web build now includes them too — no gap. Nothing to fix.",
+    "index.tsx line 116: `String.fromCharCode(97 + index)` will break past 26 templates on the same tier (would render '{', '|'…). Not a bug today (tier is capped at 5 templates) but leave a comment or guard when tiers grow."
+  ],
+  "updated_files": ["/app/backend/tests/test_freetype_api.py"],
+  "success_rate": {
+    "backend": "100% (21/21 pytest, JUnit XML at /app/test_reports/pytest/pytest_results.xml)",
+    "frontend": "100% — every iter11 review testID + copy string verified on 390x844 preview"
+  },
+  "seed_data_creation": "One Freestyle doc created via home-go-fab during frontend test (uuid 5b65c098-0e7d-4b48-bbbd-a448e6c99722). Pytest cleans up its own TEST_ documents.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Iter 11 delta verified: (1) Backend — templates_data.py: freestyle html is now literal empty string ''. All other 17 templates unchanged; test_get_freestyle_full updated accordingly. (2) writer-prefs.tsx exposes new state lineSpacing (LineSpacing = 0.5..5.0 in 0.5 steps, default 1.5) and repeatTitle (boolean, default false), both persisted via storage. (3) environment.tsx adds LINE SPACING card with env-line-spacing-chips ScrollView + spacing-chip-<n> chips, and PAGE BEHAVIOUR card with env-repeat-title-toggle Switch. (4) editor/[id].tsx web toolbar gains web-toolbar-indent (chevrons-right) + web-toolbar-outdent (chevrons-left) buttons; native RichToolbar already had them. (5) index.tsx home tab: eyebrow copy is now 'MY EBANTIC EDITOR · <TIER_NAME_UPPERCASE>' (no 'EDITION' word), template rows numbered with letters via String.fromCharCode(97+idx) → a,b,c,d,e. Subtitle references '2, 3, 4 steps to Go'. (6) iap.mock.ts TIER_INFO.free.name is now 'Basic' (was 'Free'). This is what powers the 'BASIC' suffix in the home eyebrow."
+}

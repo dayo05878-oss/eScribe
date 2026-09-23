@@ -7,6 +7,7 @@ import {
   ActivityIndicator,
   Modal,
   ScrollView,
+  Switch,
   Text,
   TouchableOpacity,
   View,
@@ -18,6 +19,7 @@ import { Paywall } from "@/src/components/paywall";
 import { useAuth } from "@/src/lib/auth";
 import { useBackground, BACKGROUNDS, type BackgroundKey } from "@/src/lib/background";
 import { useEntitlements } from "@/src/lib/entitlements";
+import { LINE_SPACINGS, useWriterPrefs, type LineSpacing } from "@/src/lib/writer-prefs";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
 export default function EnvironmentScreen() {
@@ -27,6 +29,7 @@ export default function EnvironmentScreen() {
   const auth = useAuth();
   const ent = useEntitlements();
   const background = useBackground();
+  const prefs = useWriterPrefs();
   const [showPaywall, setShowPaywall] = useState(false);
   const cloudSyncUnlocked = ent.has("cloud_sync");
 
@@ -151,6 +154,62 @@ export default function EnvironmentScreen() {
         <Text style={styles.helperText}>
           Applies to every screen across all editions.
         </Text>
+
+        <Text style={styles.sectionTitle}>LINE SPACING</Text>
+        <View style={styles.card}>
+          <View style={[styles.row, { alignItems: "flex-start", flexDirection: "column", gap: spacing.sm }]}>
+            <Text style={styles.rowLabel}>
+              Default line spacing · <Text style={{ color: colors.brandPrimary }}>{prefs.lineSpacing.toFixed(1)}×</Text>
+            </Text>
+            <Text style={styles.rowValue}>
+              Applies to new documents. Chippier for drafts, roomier for reading and editing.
+            </Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 6, paddingRight: spacing.md }}
+              testID="env-line-spacing-chips"
+              style={{ alignSelf: "stretch" }}
+            >
+              {LINE_SPACINGS.map((n) => {
+                const active = prefs.lineSpacing === n;
+                return (
+                  <TouchableOpacity
+                    key={n}
+                    onPress={() => prefs.setLineSpacing(n as LineSpacing)}
+                    style={[styles.spacingChip, active && styles.spacingChipActive]}
+                    testID={`spacing-chip-${n}`}
+                  >
+                    <Text style={[styles.spacingChipText, active && styles.spacingChipTextActive]}>
+                      {n.toFixed(1)}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </ScrollView>
+          </View>
+        </View>
+
+        <Text style={styles.sectionTitle}>PAGE BEHAVIOUR</Text>
+        <View style={styles.card}>
+          <View style={styles.row}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Repeat title on every page</Text>
+              <Text style={styles.rowValue}>
+                When printing or exporting a multi-page document, put the document title in the header of each page.
+              </Text>
+            </View>
+            <Switch
+              value={prefs.repeatTitle}
+              onValueChange={prefs.setRepeatTitle}
+              trackColor={{ true: colors.brandPrimary, false: colors.borderStrong }}
+              testID="env-repeat-title-toggle"
+            />
+          </View>
+        </View>
+        <Text style={styles.helperText}>
+          Off = title only appears once, on page one.
+        </Text>
       </ScrollView>
 
       <Modal
@@ -271,4 +330,26 @@ const useStyles = makeStyles((colors) => ({
     fontSize: 10,
     fontWeight: "600",
   },
+
+  spacingChip: {
+    minWidth: 44,
+    height: 32,
+    paddingHorizontal: 10,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  spacingChipActive: {
+    backgroundColor: colors.brandPrimary,
+    borderColor: colors.brandPrimary,
+  },
+  spacingChipText: {
+    color: colors.onSurfaceSecondary,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  spacingChipTextActive: { color: colors.onBrandPrimary },
 }));

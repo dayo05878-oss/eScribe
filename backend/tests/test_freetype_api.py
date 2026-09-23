@@ -202,7 +202,9 @@ class TestTemplates:
         assert body["id"] == "freestyle"
         assert body["name"] == "Freestyle Document"
         assert body["min_tier"] == "free"
-        assert "html" in body and "<h1>[Title]</h1>" in body["html"]
+        assert body["category"] == "Agility & Plans"
+        # Iter 11: Freestyle is now truly blank — html is an empty string.
+        assert "html" in body and body["html"] == ""
 
     def test_get_agenda_full_regression(self, api):
         r = api.get(f"{API}/templates/agenda")
