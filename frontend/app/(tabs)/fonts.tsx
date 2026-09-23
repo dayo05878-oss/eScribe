@@ -24,13 +24,15 @@ import {
 import { useBottomTabBarHeight } from "expo-router/build/react-navigation/bottom-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Paywall } from "@/src/components/paywall";
+import { WizardBanner } from "@/src/components/wizard-banner";
 import { api, FontItem, FontLicense, LicenseDetail } from "@/src/lib/api";
 import { useBackground } from "@/src/lib/background";
 import { useEntitlements, tierRank } from "@/src/lib/entitlements";
-import { TIER_INFO } from "@/src/lib/iap";
+import { TIER_INFO, type Tier } from "@/src/lib/iap";
 import { isFontLoaded, loadGoogleFont } from "@/src/lib/font-loader";
+import { FONT_SIZES, PAGE_SIZES, useWriterPrefs, type FontSize, type PageSize } from "@/src/lib/writer-prefs";
 import { usesNativeTabs } from "@/src/navigation";
-import { storage } from "@/src/utils/storage";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
 type FilterKey = "ALL" | FontLicense;
@@ -44,8 +46,6 @@ const FILTERS: { key: FilterKey; label: string }[] = [
   { key: "PUBLIC", label: "Public" },
 ];
 
-const DEFAULT_FONT_KEY = "settings.default_font";
-
 export default function FontsScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -54,13 +54,16 @@ export default function FontsScreen() {
   const tabBarHeight = useBottomTabBarHeight() ?? 0;
   const bottomChrome = usesNativeTabs ? insets.bottom : 0;
   const { bg } = useBackground();
+  const ent = useEntitlements();
+  const prefs = useWriterPrefs();
 
   const [filter, setFilter] = useState<FilterKey>("ALL");
   const [search, setSearch] = useState<string>("");
   const [selectedLicense, setSelectedLicense] = useState<LicenseDetail | null>(null);
-  const [defaultFont, setDefaultFont] = useState<string>("Fraunces");
+  const [showPaywall, setShowPaywall] = useState(false);
   const [loadedTick, setLoadedTick] = useState(0);
-  const ent = useEntitlements();
+  // Font preview state: family currently being long-pressed for preview.
+  const [previewFamily, setPreviewFamily] = useState<string | null>(null);
 
   const { data: fonts, isLoading } = useQuery({
     queryKey: ["fonts", filter],
@@ -69,31 +72,32 @@ export default function FontsScreen() {
 
   // Client-side search across name, category, description and license name.
   const displayedFonts = useMemo(() => {
-    if (!fonts) return [];
+    if (!fonts) return { unlocked: [] as FontItem[], locked: [] as FontItem[], all: [] as FontItem[] };
     const q = search.trim().toLowerCase();
-    if (!q) return fonts;
-    return fonts.filter(
-      (f) =>
-        f.family.toLowerCase().includes(q) ||
-        f.category.toLowerCase().includes(q) ||
-        f.description.toLowerCase().includes(q) ||
-        f.license.toLowerCase().includes(q) ||
-        f.license_name.toLowerCase().includes(q),
+    const base = q
+      ? fonts.filter(
+          (f) =>
+            f.family.toLowerCase().includes(q) ||
+            f.category.toLowerCase().includes(q) ||
+            f.description.toLowerCase().includes(q) ||
+            f.license.toLowerCase().includes(q) ||
+            f.license_name.toLowerCase().includes(q),
+        )
+      : fonts;
+    // Split into unlocked (at user's tier) then locked (upsell).
+    const unlocked = base.filter(
+      (f) => tierRank(ent.effectiveTier) >= tierRank(f.min_tier as Tier),
     );
-  }, [fonts, search]);
+    const locked = base.filter(
+      (f) => tierRank(ent.effectiveTier) < tierRank(f.min_tier as Tier),
+    );
+    return { unlocked, locked, all: [...unlocked, ...locked] };
+  }, [fonts, search, ent.effectiveTier]);
 
   const { data: licenses } = useQuery({
     queryKey: ["licenses"],
     queryFn: () => api.listLicenses(),
   });
-
-  // Load default font selection from persistent storage.
-  useEffect(() => {
-    (async () => {
-      const saved = await storage.getItem<string>(DEFAULT_FONT_KEY, "Fraunces");
-      if (saved) setDefaultFont(saved);
-    })();
-  }, []);
 
   // Progressively load the .ttf for each font as we scroll into view.
   useEffect(() => {
@@ -114,11 +118,11 @@ export default function FontsScreen() {
     };
   }, [fonts]);
 
-  const filteredCount = displayedFonts.length;
+  const filteredCount = displayedFonts.all.length;
 
   const setAsDefault = async (family: string) => {
-    setDefaultFont(family);
-    await storage.setItem(DEFAULT_FONT_KEY, family);
+    await prefs.setFontFamily(family);
+    setPreviewFamily(null);
   };
 
   const licenseMap = useMemo(() => {
@@ -134,12 +138,34 @@ export default function FontsScreen() {
 
   const renderFontRow = ({ item }: { item: FontItem }) => {
     const loaded = isFontLoaded(item.family);
-    const isDefault = defaultFont === item.family;
+    const isDefault = prefs.fontFamily === item.family;
     const locked = tierRank(ent.effectiveTier) < tierRank(item.min_tier as any);
+    const isPreviewing = previewFamily === item.family;
     return (
       <Pressable
-        style={({ pressed }) => [styles.fontRow, pressed && styles.fontRowPressed]}
-        onPress={() => (locked ? undefined : setAsDefault(item.family))}
+        style={({ pressed }) => [
+          styles.fontRow,
+          pressed && styles.fontRowPressed,
+          isPreviewing && styles.fontRowPreviewing,
+        ]}
+        onPress={() => {
+          if (locked) {
+            setShowPaywall(true);
+            return;
+          }
+          if (isPreviewing) {
+            // Second tap while previewing → apply as default.
+            setAsDefault(item.family);
+            return;
+          }
+          // Single tap = apply directly.
+          setAsDefault(item.family);
+        }}
+        onLongPress={() => {
+          if (locked) return;
+          setPreviewFamily((p) => (p === item.family ? null : item.family));
+        }}
+        delayLongPress={300}
         testID={`font-row-${item.family}`}
       >
         <View style={styles.fontRowMain}>
@@ -171,6 +197,11 @@ export default function FontsScreen() {
           <View style={styles.fontMeta}>
             <View style={styles.categoryDot} />
             <Text style={styles.fontMetaText}>{item.category}</Text>
+            {isPreviewing ? (
+              <Text style={[styles.fontMetaText, { color: colors.brandPrimary }]}>
+                · PREVIEW · tap to apply
+              </Text>
+            ) : null}
           </View>
         </View>
         <View style={styles.fontRowSide}>
@@ -203,14 +234,62 @@ export default function FontsScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: bg, paddingTop: insets.top }]}>
+      <WizardBanner current={3} />
       <View style={styles.header}>
-        <Text style={styles.eyebrow}>FONT LIBRARY</Text>
-        <Text style={styles.title}>Fonts, free to use.</Text>
+        <Text style={styles.eyebrow}>STEP 3 · FONTS</Text>
+        <Text style={styles.title}>Fonts, size & page</Text>
         <Text style={styles.subtitle}>
-          Every typeface here is open-source. Tap any font to make it the default for new documents;
-          tap a license badge to read the terms.
+          Set the default look for new documents. Long-press a font to preview, tap to apply.
         </Text>
       </View>
+
+      {/* Font size chip row */}
+      <Text style={styles.miniLabel}>DEFAULT FONT SIZE</Text>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.miniChipRow}
+        testID="fonts-size-chips"
+      >
+        {FONT_SIZES.map((n) => {
+          const active = prefs.fontSize === n;
+          return (
+            <TouchableOpacity
+              key={n}
+              onPress={() => prefs.setFontSize(n as FontSize)}
+              style={[styles.chip, active && styles.chipActive]}
+              testID={`size-chip-${n}`}
+            >
+              <Text style={[styles.chipText, active && styles.chipTextActive]}>{n} pt</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      {/* Page size chip row */}
+      <Text style={styles.miniLabel}>DEFAULT PAGE SIZE</Text>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.miniChipRow}
+        testID="fonts-page-chips"
+      >
+        {PAGE_SIZES.map((p) => {
+          const active = prefs.pageSize === p;
+          return (
+            <TouchableOpacity
+              key={p}
+              onPress={() => prefs.setPageSize(p as PageSize)}
+              style={[styles.chip, active && styles.chipActive]}
+              testID={`page-chip-${p}`}
+            >
+              <Text style={[styles.chipText, active && styles.chipTextActive]}>{p}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </ScrollView>
+
+      <Text style={styles.miniLabel}>DEFAULT FONT</Text>
 
       <View style={styles.searchWrap}>
         <Feather name="search" size={16} color={colors.muted} />
@@ -254,7 +333,7 @@ export default function FontsScreen() {
           })}
         </ScrollView>
         <Text style={styles.countText}>
-          {filteredCount} font{filteredCount === 1 ? "" : "s"}
+          {displayedFonts.unlocked.length}/{filteredCount} unlocked
         </Text>
       </View>
 
@@ -262,20 +341,41 @@ export default function FontsScreen() {
         <View style={styles.centered}>
           <ActivityIndicator color={colors.brandPrimary} />
         </View>
-      ) : displayedFonts.length === 0 ? (
+      ) : filteredCount === 0 ? (
         <View style={styles.centered} testID="fonts-empty-search">
           <Feather name="search" size={28} color={colors.muted} />
           <Text style={styles.emptyText}>No fonts match “{search}”.</Text>
         </View>
       ) : (
         <FlatList
-          data={displayedFonts}
+          data={displayedFonts.all}
           keyExtractor={(f) => f.family}
           renderItem={renderFontRow}
           ItemSeparatorComponent={() => <View style={styles.divider} />}
           contentContainerStyle={{ paddingBottom: listBottomPad }}
-          extraData={`${defaultFont}-${loadedTick}-${search}`}
+          extraData={`${prefs.fontFamily}-${loadedTick}-${search}-${previewFamily}`}
           keyboardShouldPersistTaps="handled"
+          ListFooterComponent={
+            displayedFonts.locked.length > 0 && ent.tier !== "premium" ? (
+              <TouchableOpacity
+                style={styles.upsellFooter}
+                onPress={() => setShowPaywall(true)}
+                testID="fonts-upsell-footer"
+              >
+                <Feather name="unlock" size={18} color={colors.brandPrimary} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.upsellFooterTitle}>
+                    {displayedFonts.locked.length} more font
+                    {displayedFonts.locked.length === 1 ? "" : "s"} in higher tiers
+                  </Text>
+                  <Text style={styles.upsellFooterHint}>
+                    See what you unlock in Studio, Advanced &amp; Premium.
+                  </Text>
+                </View>
+                <Feather name="chevron-right" size={18} color={colors.brandPrimary} />
+              </TouchableOpacity>
+            ) : null
+          }
           testID="fonts-list"
         />
       )}
@@ -324,6 +424,15 @@ export default function FontsScreen() {
             ) : null}
           </Pressable>
         </Pressable>
+      </Modal>
+
+      <Modal
+        visible={showPaywall}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowPaywall(false)}
+      >
+        <Paywall visible={showPaywall} onClose={() => setShowPaywall(false)} />
       </Modal>
     </View>
   );
@@ -378,6 +487,37 @@ const useStyles = makeStyles((colors) => ({
   },
   emptyText: { color: colors.muted, fontSize: 13, marginTop: spacing.sm },
 
+  miniLabel: {
+    color: colors.muted,
+    fontSize: 10,
+    letterSpacing: 1.5,
+    fontWeight: "700",
+    paddingHorizontal: spacing.xl,
+    marginTop: spacing.md,
+    marginBottom: 6,
+  },
+  miniChipRow: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.xl,
+    alignItems: "center",
+  },
+
+  upsellFooter: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    marginHorizontal: spacing.xl,
+    marginTop: spacing.lg,
+    padding: spacing.lg,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: colors.brandPrimary,
+    borderRadius: 6,
+    backgroundColor: colors.brandTertiary,
+  },
+  upsellFooterTitle: { color: colors.onSurface, fontSize: 14, fontWeight: "700" },
+  upsellFooterHint: { color: colors.muted, fontSize: 12, marginTop: 2 },
+
   chipRowWrap: {
     height: 56,
     flexDirection: "row",
@@ -424,6 +564,11 @@ const useStyles = makeStyles((colors) => ({
     backgroundColor: colors.surface,
   },
   fontRowPressed: { backgroundColor: colors.surfaceSecondary },
+  fontRowPreviewing: {
+    backgroundColor: colors.brandTertiary,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.brandPrimary,
+  },
   fontRowMain: { flex: 1 },
   fontRowSide: { alignItems: "flex-end", gap: 8 },
   fontName: {

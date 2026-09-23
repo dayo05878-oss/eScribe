@@ -159,3 +159,57 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
    as `EXPO_PUBLIC_RC_IOS_KEY` and `EXPO_PUBLIC_RC_ANDROID_KEY`.
 4. Publish + generate iOS and Android builds from the Emergent
    dashboard. Purchases will not work in Expo Go / web preview.
+
+## Iteration 8 — Wizard navigation restructure
+
+### New tab layout
+- Bottom tabs: **Documents (1) · Environment (2) · Fonts (3) · Settings**
+- Every tab shows a step-number badge on its icon.
+- Documents / Environment / Fonts also render a **WizardBanner**
+  ("1 › 2 › 3 › Go") at the top with the current step highlighted.
+
+### Documents tab (step 1)
+- RECENT strip: top 3 documents as quick-open rows.
+- "Start from a template · <Tier> Edition" strip: Freestyle Document
+  plus every template unlocked at the user's tier. Locked templates are
+  hidden in an "N more templates — Unlock with an upgrade" dashed card
+  linking to the paywall.
+- Big orange **Go/Launch (4)** FAB replaces the old + and templates FABs.
+  Tapping Go creates a document from the currently-selected template
+  using the writer-prefs font family + size, then opens the editor.
+- ALL DOCUMENTS section holds docs older than the top 3.
+
+### Environment tab (step 2)
+- Cloud Sync (Beta) — Google sign-in, gated Advanced+.
+- Appearance — background swatch picker (cream / white / grey / off-white).
+- Both moved out of Settings.
+
+### Fonts tab (step 3)
+- New DEFAULT FONT SIZE chip row (10–32 pt in 12 preset steps).
+- New DEFAULT PAGE SIZE chip row (A4 / Letter / Legal / A5).
+  Locale-aware default: Letter for US/CA/MX/CL/CO/CR/GT/NI/PA/PH/VE/DO,
+  A4 elsewhere (via `expo-localization`).
+- Font list split: unlocked fonts first, locked fonts at the bottom
+  with a dashed **Upsell footer** ("N more fonts in higher tiers").
+- Long-press a font → row switches to preview mode with a "PREVIEW ·
+  tap to apply" marker. Single tap always applies immediately.
+
+### Settings tab
+- Big **Upgrade Your Editor** orange hero card at top (paywall entry).
+- PLAN → Restore purchases + Dev reset (dev only).
+- ABOUT → Licenses & Credits + app metadata.
+
+### Editor
+- Web toolbar switches to a **horizontal ScrollView** on width ≥ 640 px
+  so every formatting button sits on one row (landscape / tablet).
+- Margin-guide overlays now use `style.pointerEvents` (RN-web compliant).
+
+### Shared state
+- `src/lib/writer-prefs.tsx` — new context storing fontFamily,
+  fontSize, pageSize (locale-detected default), and templateId. All
+  four wizard tabs read/write through this so the Go button gets a
+  consistent snapshot.
+
+### Templates picker
+- Category filter chips row: All / Agility & Plans / Business & Office
+  / Career & HR / Data & Forms.

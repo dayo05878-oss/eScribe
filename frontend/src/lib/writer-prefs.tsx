@@ -1,0 +1,151 @@
+// Writer preferences — the four wizard-step choices that flow between
+// Documents / Environment / Fonts / Go button. Persists to AsyncStorage
+// and syncs across screens via a React context.
+
+import * as Localization from "expo-localization";
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+
+import { storage } from "@/src/utils/storage";
+
+const FONT_KEY = "writer.font_family";
+const SIZE_KEY = "writer.font_size";
+const PAGE_KEY = "writer.page_size";
+const TEMPLATE_KEY = "writer.template_id";
+
+export const FONT_SIZES = [10, 11, 12, 13, 14, 15, 16, 18, 20, 24, 28, 32] as const;
+export type FontSize = typeof FONT_SIZES[number];
+
+export const PAGE_SIZES = ["A4", "Letter", "Legal", "A5"] as const;
+export type PageSize = typeof PAGE_SIZES[number];
+
+// Countries where US Letter is the default paper size.
+const LETTER_REGIONS = new Set([
+  "US", "USA",
+  "CA", "CAN",
+  "MX", "MEX",
+  "CL", "CHL",
+  "CO", "COL",
+  "CR", "CRI",
+  "GT", "GTM",
+  "NI", "NIC",
+  "PA", "PAN",
+  "PH", "PHL",
+  "VE", "VEN",
+  "DO", "DOM",
+]);
+
+function detectDefaultPageSize(): PageSize {
+  try {
+    const locales = Localization.getLocales?.();
+    const region = locales?.[0]?.regionCode?.toUpperCase();
+    if (region && LETTER_REGIONS.has(region)) return "Letter";
+  } catch {
+    // Fall through to A4 fallback.
+  }
+  try {
+    // Web/fallback via Intl.
+    const raw = typeof navigator !== "undefined" ? navigator.language : "";
+    const region = raw?.split("-")[1]?.toUpperCase();
+    if (region && LETTER_REGIONS.has(region)) return "Letter";
+  } catch {
+    // Ignore.
+  }
+  return "A4";
+}
+
+type WriterPrefs = {
+  fontFamily: string;
+  fontSize: FontSize;
+  pageSize: PageSize;
+  templateId: string; // "" means blank/freestyle
+  setFontFamily: (v: string) => void;
+  setFontSize: (v: FontSize) => void;
+  setPageSize: (v: PageSize) => void;
+  setTemplateId: (v: string) => void;
+  ready: boolean;
+};
+
+const WriterPrefsContext = createContext<WriterPrefs | null>(null);
+
+export function WriterPrefsProvider({ children }: { children: React.ReactNode }) {
+  const [fontFamily, setFontFamilyState] = useState<string>("Fraunces");
+  const [fontSize, setFontSizeState] = useState<FontSize>(16);
+  const [pageSize, setPageSizeState] = useState<PageSize>("A4");
+  const [templateId, setTemplateIdState] = useState<string>("freestyle");
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      const f = await storage.getItem<string>(FONT_KEY, "Fraunces");
+      const s = await storage.getItem<number>(SIZE_KEY, 16);
+      const p = await storage.getItem<string>(PAGE_KEY, detectDefaultPageSize());
+      const t = await storage.getItem<string>(TEMPLATE_KEY, "freestyle");
+      if (f) setFontFamilyState(f);
+      if (s && (FONT_SIZES as readonly number[]).includes(s)) setFontSizeState(s as FontSize);
+      if (p && (PAGE_SIZES as readonly string[]).includes(p)) setPageSizeState(p as PageSize);
+      if (t) setTemplateIdState(t);
+      setReady(true);
+    })();
+  }, []);
+
+  const setFontFamily = useCallback(async (v: string) => {
+    setFontFamilyState(v);
+    await storage.setItem(FONT_KEY, v);
+  }, []);
+  const setFontSize = useCallback(async (v: FontSize) => {
+    setFontSizeState(v);
+    await storage.setItem(SIZE_KEY, v);
+  }, []);
+  const setPageSize = useCallback(async (v: PageSize) => {
+    setPageSizeState(v);
+    await storage.setItem(PAGE_KEY, v);
+  }, []);
+  const setTemplateId = useCallback(async (v: string) => {
+    setTemplateIdState(v);
+    await storage.setItem(TEMPLATE_KEY, v);
+  }, []);
+
+  const value = useMemo<WriterPrefs>(
+    () => ({
+      fontFamily,
+      fontSize,
+      pageSize,
+      templateId,
+      setFontFamily,
+      setFontSize,
+      setPageSize,
+      setTemplateId,
+      ready,
+    }),
+    [fontFamily, fontSize, pageSize, templateId, setFontFamily, setFontSize, setPageSize, setTemplateId, ready],
+  );
+
+  return <WriterPrefsContext.Provider value={value}>{children}</WriterPrefsContext.Provider>;
+}
+
+export function useWriterPrefs(): WriterPrefs {
+  const ctx = useContext(WriterPrefsContext);
+  if (!ctx) {
+    // Provide safe defaults if the provider is missing so components
+    // don't crash during tree renders (e.g. Storybook).
+    return {
+      fontFamily: "Fraunces",
+      fontSize: 16,
+      pageSize: "A4",
+      templateId: "freestyle",
+      setFontFamily: () => {},
+      setFontSize: () => {},
+      setPageSize: () => {},
+      setTemplateId: () => {},
+      ready: false,
+    };
+  }
+  return ctx;
+}

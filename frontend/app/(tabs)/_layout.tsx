@@ -1,9 +1,31 @@
 import Feather from "@react-native-vector-icons/feather";
 import { Tabs } from "expo-router";
-import { Platform } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 
 import { useBackground } from "@/src/lib/background";
 import { colors } from "@/src/theme";
+
+// Custom tab icon that combines a step number badge + Feather glyph.
+function StepIcon({
+  step,
+  name,
+  color,
+  size,
+}: {
+  step: number;
+  name: string;
+  color: string;
+  size: number;
+}) {
+  return (
+    <View style={styles.iconWrap}>
+      <View style={[styles.stepBadge, { backgroundColor: color }]}>
+        <Text style={styles.stepBadgeText}>{step}</Text>
+      </View>
+      <Feather name={name as any} color={color} size={size} />
+    </View>
+  );
+}
 
 export default function TabLayout() {
   const { tabBar } = useBackground();
@@ -27,15 +49,29 @@ export default function TabLayout() {
         name="index"
         options={{
           title: "Documents",
-          tabBarIcon: ({ color, size }) => <Feather name="file-text" color={color} size={size} />,
+          tabBarIcon: ({ color, size }) => (
+            <StepIcon step={1} name="file-text" color={color} size={size} />
+          ),
           tabBarButtonTestID: "tab-documents",
+        }}
+      />
+      <Tabs.Screen
+        name="environment"
+        options={{
+          title: "Environment",
+          tabBarIcon: ({ color, size }) => (
+            <StepIcon step={2} name="layers" color={color} size={size} />
+          ),
+          tabBarButtonTestID: "tab-environment",
         }}
       />
       <Tabs.Screen
         name="fonts"
         options={{
           title: "Fonts",
-          tabBarIcon: ({ color, size }) => <Feather name="type" color={color} size={size} />,
+          tabBarIcon: ({ color, size }) => (
+            <StepIcon step={3} name="type" color={color} size={size} />
+          ),
           tabBarButtonTestID: "tab-fonts",
         }}
       />
@@ -43,10 +79,38 @@ export default function TabLayout() {
         name="settings"
         options={{
           title: "Settings",
-          tabBarIcon: ({ color, size }) => <Feather name="settings" color={color} size={size} />,
+          tabBarIcon: ({ color, size }) => (
+            <Feather name="settings" color={color} size={size} />
+          ),
           tabBarButtonTestID: "tab-settings",
         }}
       />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  iconWrap: {
+    alignItems: "center",
+    justifyContent: "center",
+    position: "relative",
+  },
+  stepBadge: {
+    position: "absolute",
+    top: -6,
+    right: -10,
+    minWidth: 14,
+    height: 14,
+    borderRadius: 7,
+    paddingHorizontal: 3,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 2,
+  },
+  stepBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 9,
+    fontWeight: "700",
+    lineHeight: 12,
+  },
+});

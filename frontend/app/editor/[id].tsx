@@ -126,6 +126,7 @@ export default function EditorScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
+  const { width } = useWindowDimensions();
 
   const editorRef = useRef<RichEditor>(null);
   const webEditorRef = useRef<WebEditorHandle>(null);
@@ -815,8 +816,8 @@ export default function EditorScreen() {
           <View style={styles.editorPaper} testID="editor-paper">
           {showGuides ? (
             <>
-              <View style={styles.marginGuideLeft} pointerEvents="none" />
-              <View style={styles.marginGuideRight} pointerEvents="none" />
+              <View style={styles.marginGuideLeft} />
+              <View style={styles.marginGuideRight} />
             </>
           ) : null}
           {isWeb ? (
@@ -860,7 +861,13 @@ export default function EditorScreen() {
 
         {showToolbar ? (
           isWeb ? (
-          <View style={styles.webToolbar} testID="editor-web-toolbar">
+          <ScrollView
+            horizontal={width >= 640}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.webToolbar}
+            style={{ flexGrow: 0 }}
+            testID="editor-web-toolbar"
+          >
             {(
               [
                 { cmd: "bold", icon: "bold", label: "B" },
@@ -910,9 +917,9 @@ export default function EditorScreen() {
                   ) : null}
                 </TouchableOpacity>
               ))}
-            </View>
+            </ScrollView>
           ) : (
-            <View style={styles.toolbarWrap}>
+            <View style={[styles.toolbarWrap, width >= 640 && { flexDirection: "row", alignItems: "center" }]}>
               <TouchableOpacity
                 style={styles.tableBtn}
                 onPress={openTableGuarded}
@@ -1465,6 +1472,7 @@ const useStyles = makeStyles((colors) => ({
     borderLeftColor: colors.borderStrong,
     borderStyle: "dashed",
     opacity: 0.5,
+    pointerEvents: "none",
   },
   marginGuideRight: {
     position: "absolute",
@@ -1475,6 +1483,7 @@ const useStyles = makeStyles((colors) => ({
     borderLeftColor: colors.borderStrong,
     borderStyle: "dashed",
     opacity: 0.5,
+    pointerEvents: "none",
   },
   titleWarn: {
     flexDirection: "row",

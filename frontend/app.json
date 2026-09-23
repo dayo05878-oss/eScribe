@@ -41,7 +41,8 @@
       "expo-status-bar",
       "expo-sharing",
       "expo-dev-client",
-      "@react-native-vector-icons/feather"
+      "@react-native-vector-icons/feather",
+      "expo-localization"
     ],
     "experiments": {
       "typedRoutes": true

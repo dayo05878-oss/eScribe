@@ -57,6 +57,7 @@ export function TemplatesPicker({
   const twoCol = width >= 720; // tablet / landscape
   const [busyId, setBusyId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [category, setCategory] = useState<string>("All");
 
   const { data, isLoading } = useQuery({
     queryKey: ["templates"],
@@ -67,6 +68,7 @@ export function TemplatesPicker({
   const grouped = useMemo(() => {
     const q = search.trim().toLowerCase();
     const items = (data ?? []).filter((t: any) => {
+      if (category !== "All" && t.category !== category) return false;
       if (!q) return true;
       return (
         t.name.toLowerCase().includes(q) ||
@@ -83,7 +85,7 @@ export function TemplatesPicker({
       map.set(t.category, arr as any);
     });
     return map;
-  }, [data, search]);
+  }, [data, search, category]);
 
   const resultCount = useMemo(() => {
     let n = 0;
@@ -157,6 +159,34 @@ export function TemplatesPicker({
             </TouchableOpacity>
           ) : null}
         </View>
+
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.catChipRow}
+          testID="templates-category-chips"
+        >
+          {(["All", ...CATEGORY_ORDER] as const).map((c) => {
+            const active = category === c;
+            return (
+              <TouchableOpacity
+                key={c}
+                onPress={() => setCategory(c)}
+                style={[styles.catChip, active && styles.catChipActive]}
+                testID={`templates-cat-${c.replace(/[^A-Za-z0-9]/g, "_")}`}
+              >
+                <Text
+                  style={[
+                    styles.catChipText,
+                    active && styles.catChipTextActive,
+                  ]}
+                >
+                  {c}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
 
         {isLoading ? (
           <View style={{ padding: spacing.xl, alignItems: "center" }}>
@@ -358,6 +388,33 @@ const useStyles = makeStyles((colors) => ({
     gap: spacing.sm,
   },
   emptyText: { color: colors.muted, fontSize: 13 },
+
+  catChipRow: {
+    flexDirection: "row",
+    gap: 6,
+    paddingBottom: spacing.sm,
+    paddingRight: spacing.md,
+  },
+  catChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  catChipActive: {
+    backgroundColor: colors.brandPrimary,
+    borderColor: colors.brandPrimary,
+  },
+  catChipText: {
+    color: colors.onSurfaceSecondary,
+    fontSize: 11,
+    fontWeight: "600",
+  },
+  catChipTextActive: {
+    color: colors.onBrandPrimary,
+  },
 
   categoryBlock: { marginTop: spacing.md },
   categoryTitle: {

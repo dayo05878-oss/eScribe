@@ -10,6 +10,7 @@ import { ErrorBoundary } from "@/src/components/error-boundary";
 import { AuthProvider } from "@/src/lib/auth";
 import { BackgroundProvider } from "@/src/lib/background";
 import { initIAP } from "@/src/lib/iap";
+import { WriterPrefsProvider } from "@/src/lib/writer-prefs";
 import { queryClient } from "@/src/query-client";
 
 LogBox.ignoreAllLogs(true);
@@ -27,16 +28,18 @@ export default function RootLayout() {
         <SafeAreaProvider>
           <QueryClientProvider client={queryClient}>
             <BackgroundProvider>
-              <AuthProvider>
-                <KeyboardProvider>
-                  <StatusBar barStyle="dark-content" />
-                  <Stack
-                    screenOptions={{
-                      headerShown: false,
-                    }}
-                  />
-                </KeyboardProvider>
-              </AuthProvider>
+              <WriterPrefsProvider>
+                <AuthProvider>
+                  <KeyboardProvider>
+                    <StatusBar barStyle="dark-content" />
+                    <Stack
+                      screenOptions={{
+                        headerShown: false,
+                      }}
+                    />
+                  </KeyboardProvider>
+                </AuthProvider>
+              </WriterPrefsProvider>
             </BackgroundProvider>
           </QueryClientProvider>
         </SafeAreaProvider>
