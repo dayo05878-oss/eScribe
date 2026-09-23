@@ -6,7 +6,7 @@ import Feather from "@react-native-vector-icons/feather";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, FlatList, Image, Modal, Pressable, RefreshControl, Text, TouchableOpacity, View, ActivityIndicator } from "react-native";
+import { Alert, FlatList, Image, Modal, Pressable, RefreshControl, Text, TouchableOpacity, useWindowDimensions, View, ActivityIndicator } from "react-native";
 import { useBottomTabBarHeight } from "expo-router/build/react-navigation/bottom-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -42,6 +42,8 @@ export default function DocumentsScreen() {
   const bottomChrome = usesNativeTabs ? insets.bottom : 0;
   const auth = useAuth();
   const { bg } = useBackground();
+  const { width } = useWindowDimensions();
+  const twoCol = width >= 720; // tablet / landscape
   const [showTemplates, setShowTemplates] = useState(false);
   const [showPaywall, setShowPaywall] = useState(false);
 
@@ -105,7 +107,11 @@ export default function DocumentsScreen() {
 
   const renderItem = ({ item }: { item: DocumentListItem }) => (
     <Pressable
-      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      style={({ pressed }) => [
+        styles.row,
+        twoCol && styles.rowGrid,
+        pressed && styles.rowPressed,
+      ]}
       onPress={() => router.push(`/editor/${item.id}`)}
       onLongPress={() => confirmDelete(item)}
       testID={`document-row-${item.id}`}
@@ -114,7 +120,7 @@ export default function DocumentsScreen() {
         <Feather name="file-text" size={20} color={colors.brandPrimary} />
       </View>
       <View style={styles.rowContent}>
-        <Text style={styles.rowTitle} numberOfLines={1}>
+        <Text style={styles.rowTitle} numberOfLines={2}>
           {item.title}
         </Text>
         <Text style={styles.rowMeta} numberOfLines={1}>
@@ -188,8 +194,14 @@ export default function DocumentsScreen() {
           data={data ?? []}
           keyExtractor={(d) => d.id}
           renderItem={renderItem}
-          ItemSeparatorComponent={() => <View style={styles.divider} />}
-          contentContainerStyle={{ paddingBottom: listBottomPad }}
+          key={twoCol ? "grid" : "list"}
+          numColumns={twoCol ? 2 : 1}
+          columnWrapperStyle={twoCol ? styles.gridRow : undefined}
+          ItemSeparatorComponent={twoCol ? undefined : () => <View style={styles.divider} />}
+          contentContainerStyle={[
+            { paddingBottom: listBottomPad },
+            twoCol && { paddingHorizontal: spacing.lg, paddingTop: spacing.sm },
+          ]}
           refreshControl={
             <RefreshControl refreshing={isRefetching} onRefresh={refetch} tintColor={colors.brandPrimary} />
           }
@@ -284,6 +296,22 @@ const useStyles = makeStyles((colors) => ({
     backgroundColor: colors.surface,
     gap: spacing.md,
   },
+  rowGrid: {
+    flex: 1,
+    minWidth: 0,
+    marginHorizontal: 6,
+    marginVertical: 6,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceSecondary,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.lg,
+  },
+  gridRow: {
+    justifyContent: "space-between",
+    paddingHorizontal: 0,
+  },
   rowPressed: { backgroundColor: colors.surfaceSecondary },
   rowIcon: {
     width: 40,
@@ -354,10 +382,7 @@ const useStyles = makeStyles((colors) => ({
     backgroundColor: colors.brandPrimary,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
+    boxShadow: "0 4px 8px rgba(0,0,0,0.15)",
     elevation: 4,
   },
   fabSecondary: {
@@ -371,10 +396,7 @@ const useStyles = makeStyles((colors) => ({
     borderColor: colors.borderStrong,
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+    boxShadow: "0 2px 4px rgba(0,0,0,0.1)",
     elevation: 2,
   },
 }));

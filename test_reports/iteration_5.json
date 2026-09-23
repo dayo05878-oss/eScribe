@@ -1,0 +1,38 @@
+{
+  "summary": "Iteration 6 verification on https://font-license-tool.preview.emergentagent.com. Backend pytest: 20/20 pass (was 16 in iter5 — 4 new template tests added for the timesheet/order_form split). Frontend: all 8 review-request UI assertions pass on mobile 390x844 and tablet 900x900. Backend: GET /api/templates returns 17 templates with tier counts {free:4, studio:4, plus:4, premium:5}; new ids 'timesheet' (Time Sheet, min_tier=premium) and 'order_form' (Purchase Order Form, min_tier=premium) both return valid HTML bodies; old id 'timesheet_order' now returns 404. Fonts endpoint still returns 74 across 29/15/15/15 tier ladder; trials endpoint still enforces 10-day idempotent trial. Frontend templates picker (documents-templates-fab → templates-picker): search input testID templates-search-input is visible; typing 'resume' filters to exactly 1 row [template-resume]; typing 'premium' filters to exactly 5 rows [template-generic_checklist, template-board_resolution, template-hr_checklist, template-timesheet, template-order_form]; clear button restores all 17 rows. Every row shows a version chip (v1.00/v2.00/v3.00/v4.00) and a tier hint text ('Free tier'/'Studio tier'/'Advanced tier'/'Premium tier'). 13 UPGRADE chips render on locked rows (matches non-Studio-and-above premium+plus+free-not-owned count once tier is Studio). Tapping template-info-agenda fires an in-DOM Alert containing 'Meeting Agenda' and 'v1.00'. Paywall (Settings → Upgrade): baseline card testID paywall-baseline reads 'Included in v1.00 · Free' with exactly the 4 free templates (Meeting Agenda, Memo, Resume, Grant / Funding Application). Studio card carries v2.00 chip and 'NEW TEMPLATES IN V2.00' with 4 names; Advanced card v3.00 chip with 4 names; Premium card v4.00 chip with **5 names** including 'Time Sheet' and 'Purchase Order Form' on separate lines. IAP mock verified — after tapping paywall-buy-studio, plan persists (Settings now shows 'Studio · Next: Advanced $49.99'); Restore Purchases alert reads 'Restored Studio.' proving iap.mock persisted the entitlement. Documents grid at width=900: 4 document rows measured at x={22, 456, 22, 456}, y={155, 155, 277, 277} → clean 2-column layout confirmed. Editor centered paper: /app/frontend/app/editor/[id].tsx style.editorPaper = {width:'100%', maxWidth:820, alignSelf:'center'} — code-verified. app.json orientation='default' confirmed; app loads normally in portrait 390x844 with tabs (Documents / Fonts / Settings) rendering. No deprecated Expo packages (expo-av/expo-barcode-scanner/expo-background-fetch) present.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "editor", "issues": ["editorPaper wrapper has no testID — code-verified centering (maxWidth 820, alignSelf center) works, but adding testID='editor-paper' would let future tests assert layout directly instead of relying on style inspection."]}
+    ],
+    "react_native_issues": [
+      {"component": "shadow* style props", "issue": "Console warning: '\"shadow*\" style props are deprecated. Use \"boxShadow\".' Emitted from FAB styling in app/(tabs)/index.tsx (styles.fab / styles.fabSecondary use shadowColor/shadowOffset/shadowOpacity/shadowRadius). RN Web 0.20+ prefers boxShadow. Non-blocking — native still respects the props via elevation."},
+      {"component": "props.pointerEvents", "issue": "Console warning: 'props.pointerEvents is deprecated. Use style.pointerEvents' — coming from an upstream library (react-native-modal/react-native-web); no direct app usage to fix. Note-only."}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_freetype_api.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "(Optional) Migrate FAB styles in app/(tabs)/index.tsx from shadowColor/shadowOffset/shadowOpacity/shadowRadius to a single `boxShadow` string for RN Web parity (keep `elevation` for Android). Non-blocking.",
+    "(Optional) Add testID='editor-paper' to the centered <View style={styles.editorPaper}> in editor/[id].tsx (~line 533) so the tablet-centering assertion can be automated in future test iterations."
+  ],
+  "critical_code_review_comments": [
+    "templates_data.py cleanly splits the previous combined 'timesheet_order' template into 'timesheet' (Weekly Time Sheet) and 'order_form' (Purchase Order Form); both remain min_tier='premium' and category='Data & Forms', keeping the Data & Forms group balanced (now 5 items in premium, still 4 categories).",
+    "paywall.tsx TIER_TEMPLATES.premium now correctly lists 5 names — verify future refactors don't reintroduce the 4-item hardcoded list.",
+    "templates-picker.tsx `grouped` useMemo returns a Map<string, typeof data>; typing on the accumulator array leans on `as any` twice. Works but could be typed as Template[] with a proper type import from api.ts.",
+    "editor/[id].tsx is still 1286 lines — carried over from iteration 3/5 review. Reading-theme picker, font picker, more-menu, table modal, and import sheet are all inline; extracting even two of them would drop the file below the 700-line guideline."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_freetype_api.py"
+  ],
+  "success_rate": {"backend": "100% (20/20)", "frontend": "100% (search filter counts, 17-row total, version chips v1.00-v4.00, tier hints, 13 UPGRADE chips, info alert, paywall baseline 4-template list, Studio v2.00 + 4 names, Advanced v3.00 + 4 names, Premium v4.00 + 5 names incl. Time Sheet & Purchase Order Form, mock IAP purchase persisted to Settings, 2-column grid at 900px)"},
+  "seed_data_creation": "Backend tests seed 2 anonymous trials (itest1_<hex>, neverused_<hex>) and 1 TEST_freetype_doc that is created and deleted in the same test class. No lingering fixtures.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Iter 6 delta over iter 5: templates count went 16 → 17 (premium tier 4 → 5). New premium ids: 'timesheet' + 'order_form' (both category 'Data & Forms'). Old id 'timesheet_order' removed → returns 404. Frontend: templates-picker now has 3 new testIDs: templates-search-input, templates-search-clear, templates-empty, plus per-row template-info-<id>. Paywall now shows a v1.00 free baseline block with testID paywall-baseline in addition to the tier cards, and per-tier version chips (v2.00/v3.00/v4.00). Documents tab renders numColumns=2 when window width >= 720 (twoCol flag). Editor paper is centered via styles.editorPaper {width:'100%', maxWidth:820, alignSelf:'center'} — no dedicated testID yet. IAP dispatcher (src/lib/iap.ts) picks iap.mock.ts on web/Expo Go / when EXPO_PUBLIC_RC_*_KEY is empty; both are currently blank in .env, so preview always exercises the mock path (verified by Restore returning 'Studio' after purchase). Two console warnings on load are upstream/style (shadow*, props.pointerEvents) — safe to ignore for now but worth migrating FAB shadow → boxShadow.",
+  "rca_of_issue": "N/A — no failing tests."
+}

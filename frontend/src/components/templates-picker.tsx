@@ -13,6 +13,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   useWindowDimensions,
   View,
@@ -55,6 +56,7 @@ export function TemplatesPicker({
   const { width } = useWindowDimensions();
   const twoCol = width >= 720; // tablet / landscape
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
 
   const { data, isLoading } = useQuery({
     queryKey: ["templates"],
@@ -63,14 +65,31 @@ export function TemplatesPicker({
   });
 
   const grouped = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const items = (data ?? []).filter((t: any) => {
+      if (!q) return true;
+      return (
+        t.name.toLowerCase().includes(q) ||
+        t.category.toLowerCase().includes(q) ||
+        t.description.toLowerCase().includes(q) ||
+        (TIER_VERSION[t.min_tier as Tier] ?? "").toLowerCase().includes(q) ||
+        (TIER_INFO[t.min_tier as Tier]?.name ?? "").toLowerCase().includes(q)
+      );
+    });
     const map = new Map<string, typeof data>();
-    (data ?? []).forEach((t) => {
+    items.forEach((t) => {
       const arr = map.get(t.category) ?? [];
       (arr as any).push(t);
       map.set(t.category, arr as any);
     });
     return map;
-  }, [data]);
+  }, [data, search]);
+
+  const resultCount = useMemo(() => {
+    let n = 0;
+    grouped.forEach((arr) => (n += (arr as any).length));
+    return n;
+  }, [grouped]);
 
   const showInfo = (t: any) => {
     const tier = t.min_tier as Tier;
@@ -115,9 +134,40 @@ export function TemplatesPicker({
           </TouchableOpacity>
         </View>
 
+        <View style={styles.searchWrap}>
+          <Feather name="search" size={16} color={colors.muted} />
+          <TextInput
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Search templates by name, category, tier…"
+            placeholderTextColor={colors.muted}
+            style={styles.searchInput}
+            returnKeyType="search"
+            autoCorrect={false}
+            autoCapitalize="none"
+            testID="templates-search-input"
+          />
+          {search.length > 0 ? (
+            <TouchableOpacity
+              onPress={() => setSearch("")}
+              hitSlop={10}
+              testID="templates-search-clear"
+            >
+              <Feather name="x" size={16} color={colors.muted} />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+
         {isLoading ? (
           <View style={{ padding: spacing.xl, alignItems: "center" }}>
             <ActivityIndicator color={colors.brandPrimary} />
+          </View>
+        ) : resultCount === 0 ? (
+          <View style={styles.emptyBox} testID="templates-empty">
+            <Feather name="search" size={22} color={colors.muted} />
+            <Text style={styles.emptyText}>
+              No templates match &ldquo;{search}&rdquo;.
+            </Text>
           </View>
         ) : (
           <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl }}>
@@ -281,6 +331,33 @@ const useStyles = makeStyles((colors) => ({
     lineHeight: 17,
     marginTop: 4,
   },
+
+  searchWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.md,
+    height: 40,
+    borderRadius: 4,
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  searchInput: {
+    flex: 1,
+    color: colors.onSurface,
+    fontSize: 14,
+    paddingVertical: 0,
+  },
+  emptyBox: {
+    alignItems: "center",
+    justifyContent: "center",
+    padding: spacing.xxl,
+    gap: spacing.sm,
+  },
+  emptyText: { color: colors.muted, fontSize: 13 },
 
   categoryBlock: { marginTop: spacing.md },
   categoryTitle: {

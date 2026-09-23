@@ -109,24 +109,40 @@ class TestFonts:
         assert codes == {"OFL", "APACHE", "UBUNTU", "MIT", "PUBLIC"}
 
 
-# ---------- Templates (Iteration 5: 16 total, 4 per tier, 4 categories) ----------
+# ---------- Templates (Iteration 6: 17 total, split premium timesheet/order_form) ----------
 class TestTemplates:
-    def test_list_is_16(self, api):
+    def test_list_is_17(self, api):
         r = api.get(f"{API}/templates")
         assert r.status_code == 200
         tpls = r.json()
-        assert len(tpls) == 16, f"Expected 16 templates, got {len(tpls)}"
+        assert len(tpls) == 17, f"Expected 17 templates, got {len(tpls)}"
         required = {"id", "name", "category", "min_tier", "icon", "description"}
         for t in tpls:
             assert required.issubset(t.keys()), t
             assert t["category"] in EXPECTED_CATEGORIES, t["category"]
 
-    def test_grouping_4_per_tier(self, api):
+    def test_grouping_free_studio_plus_premium(self, api):
         tpls = api.get(f"{API}/templates").json()
         by_tier = {"free": 0, "studio": 0, "plus": 0, "premium": 0}
         for t in tpls:
             by_tier[t["min_tier"]] = by_tier.get(t["min_tier"], 0) + 1
-        assert by_tier == {"free": 4, "studio": 4, "plus": 4, "premium": 4}, by_tier
+        # Premium now has 5 (was 4) because timesheet_order was split into
+        # timesheet + order_form.
+        assert by_tier == {"free": 4, "studio": 4, "plus": 4, "premium": 5}, by_tier
+
+    def test_new_premium_split_ids(self, api):
+        tpls = api.get(f"{API}/templates").json()
+        ids = {t["id"]: t for t in tpls}
+        # New split IDs present
+        assert "timesheet" in ids, "Missing new template id 'timesheet'"
+        assert "order_form" in ids, "Missing new template id 'order_form'"
+        # Old combined id must be gone
+        assert "timesheet_order" not in ids, "Old id 'timesheet_order' should be removed"
+        # Names / tier / category sanity
+        assert ids["timesheet"]["name"] == "Time Sheet"
+        assert ids["timesheet"]["min_tier"] == "premium"
+        assert ids["order_form"]["name"] == "Purchase Order Form"
+        assert ids["order_form"]["min_tier"] == "premium"
 
     def test_get_agenda_full(self, api):
         r = api.get(f"{API}/templates/agenda")
@@ -135,8 +151,29 @@ class TestTemplates:
         assert body["id"] == "agenda"
         assert "<h1>Meeting Agenda</h1>" in body["html"]
 
+    def test_get_timesheet_full(self, api):
+        r = api.get(f"{API}/templates/timesheet")
+        assert r.status_code == 200
+        body = r.json()
+        assert body["id"] == "timesheet"
+        assert body["name"] == "Time Sheet"
+        assert "html" in body and "<h1>Weekly Time Sheet</h1>" in body["html"]
+
+    def test_get_order_form_full(self, api):
+        r = api.get(f"{API}/templates/order_form")
+        assert r.status_code == 200
+        body = r.json()
+        assert body["id"] == "order_form"
+        assert body["name"] == "Purchase Order Form"
+        assert "html" in body and "<h1>Purchase Order</h1>" in body["html"]
+
     def test_get_missing_template_404(self, api):
         r = api.get(f"{API}/templates/does-not-exist")
+        assert r.status_code == 404
+
+    def test_old_timesheet_order_returns_404(self, api):
+        # Old combined id should no longer be reachable
+        r = api.get(f"{API}/templates/timesheet_order")
         assert r.status_code == 404
 
 

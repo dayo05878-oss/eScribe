@@ -385,16 +385,16 @@ TEMPLATES = [
 """,
     },
     {
-        "id": "timesheet_order",
-        "name": "Time Sheet and Order Form",
+        "id": "timesheet",
+        "name": "Time Sheet",
         "category": "Data & Forms",
         "min_tier": "premium",
         "icon": "clock",
-        "description": "Weekly time entry combined with a purchase-order form.",
+        "description": "Weekly time entry with start, end, break and daily totals.",
         "html": """
-<h1>Time Sheet &amp; Order Form</h1>
+<h1>Weekly Time Sheet</h1>
 <p><strong>Employee:</strong> [Name] &nbsp; <strong>ID:</strong> [####] &nbsp; <strong>Week ending:</strong> [Date]</p>
-<h2>Time Sheet</h2>
+<p><strong>Manager:</strong> [Name] &nbsp; <strong>Department:</strong> [Dept]</p>
 <table style="border-collapse:collapse;width:100%;">
   <thead><tr>
     <th style="border:1px solid #C9C7BE;padding:6px 8px;">Day</th>
@@ -410,22 +410,49 @@ TEMPLATES = [
     <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Wed</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
     <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Thu</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
     <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Fri</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Sat</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Sun</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
   </tbody>
 </table>
-<h2>Order Form</h2>
-<p><strong>PO #:</strong> [####] &nbsp; <strong>Vendor:</strong> [Name] &nbsp; <strong>Date required:</strong> [Date]</p>
+<p><strong>Week total (hours):</strong> [Total] &nbsp; <strong>Overtime:</strong> [Hours]</p>
+<p><strong>Employee signature:</strong> _______________________ &nbsp; <strong>Date:</strong> _______</p>
+<p><strong>Manager signature:</strong> ________________________ &nbsp; <strong>Date:</strong> _______</p>
+""",
+    },
+    {
+        "id": "order_form",
+        "name": "Purchase Order Form",
+        "category": "Data & Forms",
+        "min_tier": "premium",
+        "icon": "shopping-cart",
+        "description": "Purchase-order form with line items, quantities, unit prices and totals.",
+        "html": """
+<h1>Purchase Order</h1>
+<p><strong>PO #:</strong> [####] &nbsp; <strong>Date:</strong> [YYYY-MM-DD] &nbsp; <strong>Date required:</strong> [Date]</p>
+<h2>Buyer</h2>
+<p><strong>Company:</strong> [Name]<br/><strong>Contact:</strong> [Name]<br/><strong>Address:</strong> [Address]<br/><strong>Email / Phone:</strong> [Contact]</p>
+<h2>Vendor</h2>
+<p><strong>Company:</strong> [Name]<br/><strong>Contact:</strong> [Name]<br/><strong>Address:</strong> [Address]<br/><strong>Email / Phone:</strong> [Contact]</p>
+<h2>Items</h2>
 <table style="border-collapse:collapse;width:100%;">
   <thead><tr>
     <th style="border:1px solid #C9C7BE;padding:6px 8px;">Item</th>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Description</th>
     <th style="border:1px solid #C9C7BE;padding:6px 8px;">Qty</th>
     <th style="border:1px solid #C9C7BE;padding:6px 8px;">Unit price</th>
     <th style="border:1px solid #C9C7BE;padding:6px 8px;">Total</th>
   </tr></thead>
   <tbody>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
   </tbody>
 </table>
+<p><strong>Subtotal:</strong> $[amount]<br/><strong>Tax:</strong> $[amount]<br/><strong>Shipping:</strong> $[amount]<br/><strong>Total:</strong> $[amount]</p>
+<h2>Terms &amp; Notes</h2>
+<p>[Payment terms, delivery instructions, special conditions.]</p>
+<p><strong>Authorised by:</strong> _______________________ &nbsp; <strong>Date:</strong> _______</p>
 """,
     },
 ]

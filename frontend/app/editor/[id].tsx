@@ -530,6 +530,7 @@ export default function EditorScreen() {
           contentContainerStyle={styles.editorScrollContent}
           testID="editor-scroll"
         >
+          <View style={styles.editorPaper} testID="editor-paper">
           {isWeb ? (
             <>
               <View style={styles.webNotice} testID="editor-web-notice">
@@ -566,6 +567,7 @@ export default function EditorScreen() {
               style={styles.richEditor}
             />
           )}
+          </View>
         </ScrollView>
 
         {isWeb ? (
@@ -1023,6 +1025,14 @@ const useStyles = makeStyles((colors) => ({
 
   editorScroll: { flex: 1, backgroundColor: colors.surface },
   editorScrollContent: { padding: spacing.md, minHeight: "100%" },
+  editorPaper: {
+    // On landscape phones / tablets keep the paper centered at a
+    // comfortable reading width so line-length stays legible while the
+    // toolbar remains full-width.
+    width: "100%",
+    maxWidth: 820,
+    alignSelf: "center",
+  },
   richEditor: { minHeight: 480, backgroundColor: colors.surface },
 
   webNotice: {

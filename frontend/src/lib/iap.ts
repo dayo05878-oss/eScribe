@@ -1,178 +1,196 @@
-// In-App Purchase wrapper. In production this delegates to RevenueCat
-// (react-native-purchases). In preview / Expo Go / web the SDK is not
-// available, so we fall back to a local-storage-backed mock so the UI
-// (paywall, tier badges, feature locks, trial CTA) can be built and
-// tested end-to-end.
+// In-App Purchase wrapper — dispatches to real RevenueCat on native
+// production/development builds, or to the local mock in Expo Go / web
+// preview / when RevenueCat keys aren't configured.
 //
-// SWAP FOR REAL REVENUECAT (production, once eas build is running):
-//   1. yarn expo install react-native-purchases
-//   2. Uncomment the `import Purchases` block below.
-//   3. Fill in EXPO_PUBLIC_RC_IOS_KEY / EXPO_PUBLIC_RC_ANDROID_KEY.
-//   4. In `getPaidTier` return the highest active entitlement from
-//      `Purchases.getCustomerInfo().entitlements.active`.
-//   5. In `purchaseTier` call `Purchases.purchasePackage(pkg)` — the
-//      "mock unlock" branch below is only reached in dev preview.
+// Consumers keep using `iap.getPaidTier()`, `iap.purchaseTier()`, etc.
+// The dispatch is transparent.
+//
+// Configuration (production builds only):
+//   1. Add products in App Store Connect + Google Play Console with IDs
+//      my_easy_editor_studio / my_easy_editor_plus / my_easy_editor_premium
+//   2. In RevenueCat, create matching entitlements (studio_access,
+//      plus_access, premium_access) and add all three products to the
+//      "default" offering.
+//   3. Set EXPO_PUBLIC_RC_IOS_KEY + EXPO_PUBLIC_RC_ANDROID_KEY (public
+//      SDK keys) in frontend/.env, then rebuild via EAS.
 
-import { api } from "./api";
-import { storage } from "@/src/utils/storage";
+import Constants from "expo-constants";
+import { Platform } from "react-native";
 
-export type Tier = "free" | "studio" | "plus" | "premium";
+import { iap as mockIap, TIER_ORDER, type Tier } from "./iap.mock";
 
-export const TIER_ORDER: Tier[] = ["free", "studio", "plus", "premium"];
+export { TIER_INFO, TIER_ORDER } from "./iap.mock";
+export type { Tier } from "./iap.mock";
 
-export const TIER_INFO: Record<Tier, { name: string; priceUSD: number | null; productId: string | null }> = {
-  free: { name: "My Easy Editor", priceUSD: null, productId: null },
-  studio: { name: "Studio", priceUSD: 19.99, productId: "my_easy_editor_studio" },
-  plus: { name: "Advanced", priceUSD: 49.99, productId: "my_easy_editor_plus" },
-  premium: { name: "Premium", priceUSD: 69.99, productId: "my_easy_editor_premium" },
+const ENTITLEMENTS: Record<Exclude<Tier, "free">, string> = {
+  studio: "studio_access",
+  plus: "plus_access",
+  premium: "premium_access",
 };
 
-const PAID_TIER_KEY = "iap.paid_tier";
-const TRIAL_TIER_KEY = "iap.trial_tier";
-const TRIAL_STARTED_KEY = "iap.trial_started";
-const DEVICE_ID_KEY = "device.id";
+const PRODUCT_TO_TIER: Record<string, Exclude<Tier, "free">> = {
+  my_easy_editor_studio: "studio",
+  my_easy_editor_plus: "plus",
+  my_easy_editor_premium: "premium",
+};
 
-const TRIAL_MS = 10 * 24 * 60 * 60 * 1000; // 10 days
-
-async function getOrCreateDeviceId(): Promise<string> {
-  const existing = await storage.getItem<string>(DEVICE_ID_KEY, "");
-  if (existing) return existing;
-  const gen =
-    (globalThis.crypto as any)?.randomUUID?.() ??
-    `d_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`;
-  await storage.setItem(DEVICE_ID_KEY, gen);
-  return gen;
-}
+// Runtime state ---------------------------------------------------------------
 
 type Listener = () => void;
 const listeners = new Set<Listener>();
-
 function emit() {
   for (const l of listeners) l();
 }
 
-async function getStoredTier(): Promise<Tier> {
-  const v = (await storage.getItem<string>(PAID_TIER_KEY, "free")) as Tier | null;
-  if (v && TIER_ORDER.includes(v)) return v;
+let rcEnabled = false;
+let rcInitialized = false;
+let rcInitPromise: Promise<boolean> | undefined;
+// Lazily-imported SDK — never imported on web to keep bundler happy.
+let Purchases: any = null;
+
+function isExpoGo(): boolean {
+  return Constants.appOwnership === "expo";
+}
+
+function shouldTryRC(): boolean {
+  if (Platform.OS === "web") return false;
+  if (isExpoGo()) return false;
+  const key =
+    Platform.OS === "ios"
+      ? process.env.EXPO_PUBLIC_RC_IOS_KEY
+      : process.env.EXPO_PUBLIC_RC_ANDROID_KEY;
+  return !!key && key.length > 0;
+}
+
+/**
+ * Initialise RevenueCat if this is a native build with valid keys.
+ * Safe to call multiple times; resolves to `true` when RC is active.
+ * Call once from the root layout.
+ */
+export async function initIAP(): Promise<boolean> {
+  if (rcInitialized) return rcEnabled;
+  if (rcInitPromise) return rcInitPromise;
+
+  rcInitPromise = (async () => {
+    rcInitialized = true;
+    if (!shouldTryRC()) return false;
+
+    try {
+      // Dynamic import so the web bundle never touches the native module.
+      const mod = await import("react-native-purchases");
+      Purchases = mod.default ?? mod;
+      const key =
+        Platform.OS === "ios"
+          ? process.env.EXPO_PUBLIC_RC_IOS_KEY
+          : process.env.EXPO_PUBLIC_RC_ANDROID_KEY;
+      if (!key) return false;
+
+      Purchases.setLogLevel(
+        __DEV__ ? mod.LOG_LEVEL.DEBUG : mod.LOG_LEVEL.ERROR,
+      );
+      Purchases.configure({ apiKey: key });
+      rcEnabled = true;
+
+      // Push entitlement changes into our listeners so React re-renders.
+      Purchases.addCustomerInfoUpdateListener(() => emit());
+      return true;
+    } catch (err) {
+      // Bundled without the native module (Expo Go, web fallback path).
+      // Fall back to the mock silently.
+      console.warn("[iap] RevenueCat unavailable — using mock IAP.", err);
+      rcEnabled = false;
+      return false;
+    }
+  })();
+  return rcInitPromise;
+}
+
+async function rcActive(): Promise<boolean> {
+  return (await initIAP()) && rcEnabled;
+}
+
+function tierFromCustomerInfo(info: any): Tier {
+  const active = info?.entitlements?.active ?? {};
+  if (active[ENTITLEMENTS.premium]?.isActive) return "premium";
+  if (active[ENTITLEMENTS.plus]?.isActive) return "plus";
+  if (active[ENTITLEMENTS.studio]?.isActive) return "studio";
   return "free";
 }
 
-async function setStoredTier(t: Tier): Promise<void> {
-  await storage.setItem(PAID_TIER_KEY, t);
-}
-
-// ---------- Public API ----------
+// ---------- Public API (matches iap.mock.ts exactly) ----------
 
 export const iap = {
   onChange(listener: Listener): () => void {
     listeners.add(listener);
-    return () => listeners.delete(listener);
+    const off = mockIap.onChange(listener);
+    return () => {
+      listeners.delete(listener);
+      off();
+    };
   },
 
   async getPaidTier(): Promise<Tier> {
-    // TODO: real RevenueCat:
-    //   const info = await Purchases.getCustomerInfo();
-    //   if (info.entitlements.active["premium_access"]?.isActive) return "premium";
-    //   if (info.entitlements.active["plus_access"]?.isActive) return "plus";
-    //   if (info.entitlements.active["studio_access"]?.isActive) return "studio";
-    //   return "free";
-    return getStoredTier();
+    if (!(await rcActive())) return mockIap.getPaidTier();
+    try {
+      const info = await Purchases.getCustomerInfo();
+      return tierFromCustomerInfo(info);
+    } catch {
+      return mockIap.getPaidTier();
+    }
   },
 
-  async getActiveTrial(): Promise<{ tier: Tier; endsAt: number } | null> {
-    // Prefer server truth so trials survive reinstall. Fall back to local
-    // (in case the network is down or the endpoint isn't reachable).
-    try {
-      const deviceId = await getOrCreateDeviceId();
-      const remote = await api.getMyTrial(deviceId);
-      if (remote) {
-        const started = new Date(remote.started_at).getTime();
-        const ends = started + TRIAL_MS;
-        // Cache locally too.
-        await storage.setItem(TRIAL_TIER_KEY, remote.tier);
-        await storage.setItem(TRIAL_STARTED_KEY, started);
-        if (Date.now() > ends) return null;
-        return { tier: remote.tier as Tier, endsAt: ends };
-      }
-    } catch {
-      // fall through to local cache
-    }
-    const tier = (await storage.getItem<string>(TRIAL_TIER_KEY, "")) as Tier | null;
-    const started = await storage.getItem<number>(TRIAL_STARTED_KEY, 0);
-    if (!tier || !started || tier === "free") return null;
-    const endsAt = started + TRIAL_MS;
-    if (Date.now() > endsAt) return null;
-    return { tier, endsAt };
+  async getActiveTrial(): ReturnType<typeof mockIap.getActiveTrial> {
+    // Trials are server-side (see backend /api/trials/*), so the mock
+    // handles this even when RC is live.
+    return mockIap.getActiveTrial();
   },
 
-  // Kick off the 10-day trial of a specific tier. Only allowed once per
-  // device (server-side); the local flag is a mirror.
-  async startTrial(tier: Tier): Promise<{ ok: boolean; reason?: string; endsAt?: number }> {
-    if (tier === "free") return { ok: false, reason: "invalid_tier" };
-    const deviceId = await getOrCreateDeviceId();
-    try {
-      const resp = await api.startTrial(deviceId, tier);
-      const started = new Date(resp.started_at).getTime();
-      await storage.setItem(TRIAL_TIER_KEY, resp.tier);
-      await storage.setItem(TRIAL_STARTED_KEY, started);
-      emit();
-      if (resp.already_used && resp.tier !== tier) {
-        return { ok: false, reason: "already_used" };
-      }
-      return { ok: !resp.already_used, reason: resp.already_used ? "already_used" : undefined, endsAt: started + TRIAL_MS };
-    } catch {
-      // Server unavailable — fall back to local trial so preview still works.
-      const existing = await storage.getItem<string>(TRIAL_TIER_KEY, "");
-      if (existing) return { ok: false, reason: "already_used" };
-      const now = Date.now();
-      await storage.setItem(TRIAL_TIER_KEY, tier);
-      await storage.setItem(TRIAL_STARTED_KEY, now);
-      emit();
-      return { ok: true, endsAt: now + TRIAL_MS };
-    }
+  async startTrial(tier: Tier) {
+    return mockIap.startTrial(tier);
   },
 
   async isTrialAvailable(): Promise<boolean> {
-    const trial = await this.getActiveTrial();
-    return !trial;
+    return mockIap.isTrialAvailable();
   },
 
-  // Purchase a tier. In dev preview this always succeeds and locally
-  // stores the tier. In production this will call
-  // Purchases.purchasePackage() and read the resulting entitlement.
   async purchaseTier(tier: Tier): Promise<{ ok: boolean; reason?: string }> {
     if (tier === "free") return { ok: false, reason: "invalid_tier" };
-    // TODO: real RevenueCat:
-    //   const offerings = await Purchases.getOfferings();
-    //   const pkg = offerings.current?.availablePackages.find(p => p.identifier === tier);
-    //   if (!pkg) return { ok: false, reason: "product_unavailable" };
-    //   const { customerInfo } = await Purchases.purchasePackage(pkg);
-    //   const key = tier === "premium" ? "premium_access" : tier === "plus" ? "plus_access" : "studio_access";
-    //   if (!customerInfo.entitlements.active[key]?.isActive) return { ok: false, reason: "entitlement_missing" };
+    if (!(await rcActive())) return mockIap.purchaseTier(tier);
 
-    // Preview / mock: always keep the highest tier the user has bought.
-    const current = await getStoredTier();
-    const next = TIER_ORDER.indexOf(tier) > TIER_ORDER.indexOf(current) ? tier : current;
-    await setStoredTier(next);
-    emit();
-    return { ok: true };
+    try {
+      const offerings = await Purchases.getOfferings();
+      const offering = offerings.current;
+      if (!offering) return { ok: false, reason: "no_offering" };
+      const pkg = offering.availablePackages.find(
+        (p: any) => PRODUCT_TO_TIER[p.product.identifier] === tier,
+      );
+      if (!pkg) return { ok: false, reason: "product_unavailable" };
+
+      const { customerInfo } = await Purchases.purchasePackage(pkg);
+      const gotTier = tierFromCustomerInfo(customerInfo);
+      const gotRank = TIER_ORDER.indexOf(gotTier);
+      const wantRank = TIER_ORDER.indexOf(tier);
+      emit();
+      if (gotRank < wantRank) return { ok: false, reason: "entitlement_missing" };
+      return { ok: true };
+    } catch (err: any) {
+      if (err?.userCancelled) return { ok: false, reason: "user_cancelled" };
+      return { ok: false, reason: err?.message ?? "unknown_error" };
+    }
   },
 
   async restorePurchases(): Promise<{ ok: boolean; tier: Tier }> {
-    // TODO: real RevenueCat:
-    //   const info = await Purchases.restorePurchases();
-    //   return highest active entitlement -> tier.
-    const t = await getStoredTier();
-    emit();
-    return { ok: true, tier: t };
+    if (!(await rcActive())) return mockIap.restorePurchases();
+    try {
+      const info = await Purchases.restorePurchases();
+      emit();
+      return { ok: true, tier: tierFromCustomerInfo(info) };
+    } catch {
+      return { ok: false, tier: "free" };
+    }
   },
 
-  // Dev-only helper to reset local state so the paywall demo can be
-  // replayed. Wired to a hidden button in Settings when __DEV__.
   async _devReset(): Promise<void> {
-    await storage.removeItem(PAID_TIER_KEY);
-    await storage.removeItem(TRIAL_TIER_KEY);
-    await storage.removeItem(TRIAL_STARTED_KEY);
-    emit();
+    return mockIap._devReset();
   },
 };

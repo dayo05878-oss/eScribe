@@ -62,7 +62,8 @@ const TIER_TEMPLATES: Record<Tier, string[]> = {
     "Generic Checklist",
     "Board Resolution",
     "HR Onboarding Checklist",
-    "Time Sheet & Order Form",
+    "Time Sheet",
+    "Purchase Order Form",
   ],
 };
 

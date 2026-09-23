@@ -123,3 +123,39 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
     the 4 templates that tier adds, plus a "Requires upgrade" hint when
     the tier isn't owned.
   - Tier headings now include a version chip.
+
+## Session update — 2026-06 refinements
+
+### Templates
+- Split `timesheet_order` into two premium templates: `timesheet` (weekly
+  hours) and `order_form` (purchase order). Total templates: 17.
+- Paywall Premium (v4.00) card now lists 5 templates.
+- Templates picker has a search box (name/category/tier) with empty state.
+
+### Layout
+- Documents list uses 2 columns when window ≥ 720 px.
+- Editor content wraps in a max-width 820 px "paper" that centers on
+  landscape / tablet; toolbar stays full width.
+
+### Payments (real RevenueCat wired, mock fallback)
+- `src/lib/iap.mock.ts` — original mock, unchanged interface.
+- `src/lib/iap.ts` — dispatcher: dynamic import of
+  `react-native-purchases` on native builds when
+  `EXPO_PUBLIC_RC_IOS_KEY` / `EXPO_PUBLIC_RC_ANDROID_KEY` are set;
+  falls back to mock otherwise (web / Expo Go / missing keys).
+- Entitlement map: studio_access / plus_access / premium_access.
+- Product IDs: my_easy_editor_studio / _plus / _premium.
+- Trials remain server-side via `/api/trials/*`.
+- `_layout.tsx` calls `initIAP()` once on mount.
+- `expo-dev-client` added; keys must be set before running EAS build.
+
+### Production checklist for user
+1. Create products in App Store Connect + Google Play Console with the
+   three product IDs above (non-consumable, matching prices).
+2. Configure RevenueCat: import products, create entitlements
+   `studio_access` / `plus_access` / `premium_access`, and a `default`
+   offering containing all three packages.
+3. Paste the platform-specific public SDK keys into `frontend/.env`
+   as `EXPO_PUBLIC_RC_IOS_KEY` and `EXPO_PUBLIC_RC_ANDROID_KEY`.
+4. Publish + generate iOS and Android builds from the Emergent
+   dashboard. Purchases will not work in Expo Go / web preview.
