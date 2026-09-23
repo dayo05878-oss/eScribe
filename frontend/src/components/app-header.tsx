@@ -1,8 +1,10 @@
 // App header — top of every tab. Shows the brand name on the left,
-// a small MEE logo in the middle, and the current version chip on
-// the right (the version tracks the user's paid tier).
+// the MEE logo in the middle, and the current version chip on the
+// right. On tier upgrade the version chip briefly pulses so the bump
+// feels rewarding.
 
-import { StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Animated, Image, StyleSheet, Text, View } from "react-native";
 
 import { useEntitlements } from "@/src/lib/entitlements";
 import { type Tier } from "@/src/lib/iap";
@@ -15,11 +17,65 @@ const TIER_VERSION: Record<Tier, string> = {
   premium: "4.00",
 };
 
+const TIER_RANK: Record<Tier, number> = { free: 0, studio: 1, plus: 2, premium: 3 };
+
+const MEE_LOGO = require("@/assets/images/mee-logo.jpg");
+
 export function AppHeader() {
   const styles = useStyles();
   const { colors } = useTheme();
   const ent = useEntitlements();
   const version = TIER_VERSION[ent.effectiveTier];
+
+  // Bump animation on tier upgrade: scale up + colour flash for ~1.6s.
+  const scale = useRef(new Animated.Value(1)).current;
+  const flash = useRef(new Animated.Value(0)).current;
+  const prevRank = useRef<number>(TIER_RANK[ent.effectiveTier]);
+  const [showConfetti, setShowConfetti] = useState(false);
+
+  useEffect(() => {
+    const nextRank = TIER_RANK[ent.effectiveTier];
+    if (nextRank > prevRank.current) {
+      setShowConfetti(true);
+      Animated.sequence([
+        Animated.parallel([
+          Animated.timing(scale, {
+            toValue: 1.35,
+            duration: 220,
+            useNativeDriver: true,
+          }),
+          Animated.timing(flash, {
+            toValue: 1,
+            duration: 220,
+            useNativeDriver: false,
+          }),
+        ]),
+        Animated.delay(600),
+        Animated.parallel([
+          Animated.spring(scale, {
+            toValue: 1,
+            damping: 6,
+            useNativeDriver: true,
+          }),
+          Animated.timing(flash, {
+            toValue: 0,
+            duration: 500,
+            useNativeDriver: false,
+          }),
+        ]),
+      ]).start(() => setShowConfetti(false));
+    }
+    prevRank.current = nextRank;
+  }, [ent.effectiveTier, scale, flash]);
+
+  const flashBg = flash.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["rgba(0,0,0,0)", colors.brandPrimary],
+  });
+  const flashText = flash.interpolate({
+    inputRange: [0, 1],
+    outputRange: [colors.muted, colors.onBrandPrimary],
+  });
 
   return (
     <View style={styles.wrap} testID="app-header">
@@ -27,24 +83,35 @@ export function AppHeader() {
         My Ebantic Editor
       </Text>
 
-      {/* MEE zebra mark — three vertical stripes emblem */}
-      <View style={styles.logo} accessibilityLabel="MEE logo">
-        <View style={styles.stripesRow}>
-          <View style={[styles.stripe, { backgroundColor: colors.onSurface }]} />
-          <View style={[styles.stripe, { backgroundColor: colors.surface, opacity: 0.6 }]} />
-          <View style={[styles.stripe, { backgroundColor: colors.onSurface }]} />
-          <View style={[styles.stripe, { backgroundColor: colors.surface, opacity: 0.6 }]} />
-          <View style={[styles.stripe, { backgroundColor: colors.onSurface }]} />
-          <View style={[styles.stripe, { backgroundColor: colors.surface, opacity: 0.6 }]} />
-        </View>
-        <View style={styles.logoOverlay}>
-          <Text style={styles.logoText}>MEE</Text>
-        </View>
-      </View>
+      <Image
+        source={MEE_LOGO}
+        style={styles.logo}
+        resizeMode="contain"
+        accessibilityLabel="MEE logo"
+      />
 
-      <Text style={styles.version} numberOfLines={1} testID="app-header-version">
-        Ver. {version}
-      </Text>
+      <View style={styles.versionWrap}>
+        <Animated.View
+          style={[
+            styles.versionChip,
+            { transform: [{ scale }], backgroundColor: flashBg },
+          ]}
+          testID="app-header-version-chip"
+        >
+          <Animated.Text
+            style={[styles.versionText, { color: flashText }]}
+            numberOfLines={1}
+            testID="app-header-version"
+          >
+            Ver. {version}
+          </Animated.Text>
+        </Animated.View>
+        {showConfetti ? (
+          <View style={styles.confetti} pointerEvents="none">
+            <Text style={styles.confettiText}>🎉</Text>
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -69,38 +136,31 @@ const useStyles = makeStyles((colors) => ({
     letterSpacing: -0.2,
   },
   logo: {
-    height: 26,
-    minWidth: 56,
-    paddingHorizontal: 6,
-    borderRadius: 4,
-    backgroundColor: colors.brandTertiary,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 2,
-    position: "relative",
-    overflow: "hidden",
+    width: 110,
+    height: 28,
   },
-  stripe: {
-    position: "absolute",
-    top: 3,
-    bottom: 3,
-    width: 3,
-    borderRadius: 1,
-    opacity: 0.18,
-  },
-  logoText: {
-    color: colors.onBrandTertiary,
-    fontSize: 12,
-    fontWeight: "800",
-    letterSpacing: 2,
-    zIndex: 2,
-  },
-  version: {
+  versionWrap: {
     flex: 1,
-    textAlign: "right",
-    color: colors.muted,
+    alignItems: "flex-end",
+    justifyContent: "center",
+    position: "relative",
+  },
+  versionChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 6,
+  },
+  versionText: {
     fontSize: 12,
-    fontWeight: "600",
+    fontWeight: "700",
+    letterSpacing: 0.3,
+  },
+  confetti: {
+    position: "absolute",
+    top: -12,
+    right: -4,
+  },
+  confettiText: {
+    fontSize: 18,
   },
 }));

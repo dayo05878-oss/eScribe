@@ -248,3 +248,26 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
 - Parked filter surfaces higher-tier templates as list rows; tap opens
   paywall.
 - Empty state has a "Go to Home" button that jumps to `/`.
+
+## Iteration 10 — Real MEE logo + version bump celebration
+
+### Real MEE logo
+- User-provided artwork saved to `assets/images/mee-logo.jpg`.
+- `AppHeader` renders it via `<Image resizeMode="contain" />`,
+  110×28 px in the header centre.
+- Same asset copied to `assets/images/splash-mee.jpg` and wired into
+  the expo-splash-screen plugin config in `app.json`
+  (backgroundColor `#FBF6E9`, contain, imageWidth 260).
+- Native builds will now show the MEE stripe logo on the cold-start
+  splash instead of the old placeholder.
+
+### Version bump celebration on upgrade
+- `AppHeader` tracks the previous tier rank via a ref; when the new
+  tier rank exceeds the old one, it runs a 1.6 s animation:
+  scale-up 1×→1.35×, background flash to brand primary + text
+  swap to `onBrandPrimary`, followed by a spring settle back and a
+  transient 🎉 confetti glyph in the top-right corner.
+- Because `useEntitlements` subscribes to `iap.onChange`, the flash
+  triggers automatically on any RC purchase (mock or real) that
+  resolves to a higher tier.
+- testIDs: `app-header-version-chip`, `app-header-version`.
