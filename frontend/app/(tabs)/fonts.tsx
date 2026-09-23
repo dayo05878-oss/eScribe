@@ -16,6 +16,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -49,6 +50,7 @@ export default function FontsScreen() {
   const bottomChrome = usesNativeTabs ? insets.bottom : 0;
 
   const [filter, setFilter] = useState<FilterKey>("ALL");
+  const [search, setSearch] = useState<string>("");
   const [selectedLicense, setSelectedLicense] = useState<LicenseDetail | null>(null);
   const [defaultFont, setDefaultFont] = useState<string>("Fraunces");
   const [loadedTick, setLoadedTick] = useState(0);
@@ -57,6 +59,21 @@ export default function FontsScreen() {
     queryKey: ["fonts", filter],
     queryFn: () => api.listFonts(filter === "ALL" ? undefined : filter),
   });
+
+  // Client-side search across name, category, description and license name.
+  const displayedFonts = useMemo(() => {
+    if (!fonts) return [];
+    const q = search.trim().toLowerCase();
+    if (!q) return fonts;
+    return fonts.filter(
+      (f) =>
+        f.family.toLowerCase().includes(q) ||
+        f.category.toLowerCase().includes(q) ||
+        f.description.toLowerCase().includes(q) ||
+        f.license.toLowerCase().includes(q) ||
+        f.license_name.toLowerCase().includes(q),
+    );
+  }, [fonts, search]);
 
   const { data: licenses } = useQuery({
     queryKey: ["licenses"],
@@ -90,7 +107,7 @@ export default function FontsScreen() {
     };
   }, [fonts]);
 
-  const filteredCount = fonts?.length ?? 0;
+  const filteredCount = displayedFonts.length;
 
   const setAsDefault = async (family: string) => {
     setDefaultFont(family);
@@ -170,6 +187,26 @@ export default function FontsScreen() {
         </Text>
       </View>
 
+      <View style={styles.searchWrap}>
+        <Feather name="search" size={16} color={colors.muted} />
+        <TextInput
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Search by name, category or license…"
+          placeholderTextColor={colors.muted}
+          style={styles.searchInput}
+          returnKeyType="search"
+          autoCorrect={false}
+          autoCapitalize="none"
+          testID="fonts-search-input"
+        />
+        {search.length > 0 ? (
+          <TouchableOpacity onPress={() => setSearch("")} hitSlop={10} testID="fonts-search-clear">
+            <Feather name="x" size={16} color={colors.muted} />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+
       <View style={styles.chipRowWrap}>
         <ScrollView
           horizontal
@@ -200,14 +237,20 @@ export default function FontsScreen() {
         <View style={styles.centered}>
           <ActivityIndicator color={colors.brandPrimary} />
         </View>
+      ) : displayedFonts.length === 0 ? (
+        <View style={styles.centered} testID="fonts-empty-search">
+          <Feather name="search" size={28} color={colors.muted} />
+          <Text style={styles.emptyText}>No fonts match “{search}”.</Text>
+        </View>
       ) : (
         <FlatList
-          data={fonts ?? []}
+          data={displayedFonts}
           keyExtractor={(f) => f.family}
           renderItem={renderFontRow}
           ItemSeparatorComponent={() => <View style={styles.divider} />}
           contentContainerStyle={{ paddingBottom: listBottomPad }}
-          extraData={`${defaultFont}-${loadedTick}`}
+          extraData={`${defaultFont}-${loadedTick}-${search}`}
+          keyboardShouldPersistTaps="handled"
           testID="fonts-list"
         />
       )}
@@ -274,6 +317,28 @@ const useStyles = makeStyles((colors) => ({
     lineHeight: 19,
     marginTop: 8,
   },
+
+  searchWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    marginHorizontal: spacing.xl,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.md,
+    height: 42,
+    borderRadius: 4,
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  searchInput: {
+    flex: 1,
+    color: colors.onSurface,
+    fontSize: 14,
+    paddingVertical: 0,
+  },
+  emptyText: { color: colors.muted, fontSize: 13, marginTop: spacing.sm },
 
   chipRowWrap: {
     height: 56,

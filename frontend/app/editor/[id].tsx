@@ -6,6 +6,8 @@
 
 import Feather from "@react-native-vector-icons/feather";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import * as DocumentPicker from "expo-document-picker";
+import * as FileSystem from "expo-file-system";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -27,9 +29,48 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/src/lib/api";
 import { exportDocument, htmlToText, ExportFormat } from "@/src/lib/exporters";
+import { markdownToHtml, looksLikeMarkdown, plainTextToHtml } from "@/src/lib/markdown";
+import { SnippetComposer } from "@/src/components/snippet-composer";
+import { storage } from "@/src/utils/storage";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
 const AUTOSAVE_DELAY = 800;
+const READING_THEME_KEY = "editor.reading_theme";
+
+type ReadingTheme = "paper" | "sepia" | "focus";
+
+const READING_THEMES: Record<
+  ReadingTheme,
+  { label: string; bg: string; text: string; muted: string; icon: string; scale: number; hideChrome: boolean }
+> = {
+  paper: {
+    label: "Paper",
+    bg: "#FDFCF8",
+    text: "#1C1C1A",
+    muted: "#827F76",
+    icon: "sun",
+    scale: 1,
+    hideChrome: false,
+  },
+  sepia: {
+    label: "Sepia",
+    bg: "#F5EBD9",
+    text: "#3D2817",
+    muted: "#7A6448",
+    icon: "coffee",
+    scale: 1,
+    hideChrome: false,
+  },
+  focus: {
+    label: "Focus",
+    bg: "#FDFCF8",
+    text: "#1C1C1A",
+    muted: "#827F76",
+    icon: "target",
+    scale: 1.12,
+    hideChrome: true,
+  },
+};
 
 const FONT_CATALOG = [
   { family: "Fraunces", googleName: "Fraunces:ital,wght@0,400;0,700;1,400" },
@@ -90,6 +131,19 @@ export default function EditorScreen() {
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   const [showMore, setShowMore] = useState(false);
   const [showFontPicker, setShowFontPicker] = useState(false);
+  const [readingTheme, setReadingTheme] = useState<ReadingTheme>("paper");
+  const [showThemePicker, setShowThemePicker] = useState(false);
+  const [showImport, setShowImport] = useState(false);
+  const [importText, setImportText] = useState("");
+  const [showSnippet, setShowSnippet] = useState(false);
+
+  // Load persisted reading theme.
+  useEffect(() => {
+    (async () => {
+      const t = (await storage.getItem<string>(READING_THEME_KEY, "paper")) as ReadingTheme | null;
+      if (t && READING_THEMES[t]) setReadingTheme(t);
+    })();
+  }, []);
 
   const { data: doc, isLoading } = useQuery({
     queryKey: ["document", id],
@@ -167,21 +221,25 @@ export default function EditorScreen() {
     setShowFontPicker(false);
     // Update editor CSS live by re-injecting a font-face link and body rule.
     const url = googleFontCssUrl(family);
-    editorRef.current?.injectJavascript?.(
-      `(() => {
-        try {
-          document.querySelectorAll('link[data-freetype]').forEach(e => e.remove());
-          var l = document.createElement('link');
-          l.rel = 'stylesheet';
-          l.setAttribute('data-freetype', '1');
-          l.href = ${JSON.stringify(url)};
-          document.head.appendChild(l);
-          document.body.style.fontFamily = ${JSON.stringify(`"${family}", -apple-system, Georgia, serif`)};
-          document.body.style.fontSize = ${JSON.stringify(`${fontSize}px`)};
-          true;
-        } catch (e) { console.log(e); }
-      })();`,
-    );
+    try {
+      editorRef.current?.injectJavascript?.(
+        `(() => {
+          try {
+            document.querySelectorAll('link[data-freetype]').forEach(e => e.remove());
+            var l = document.createElement('link');
+            l.rel = 'stylesheet';
+            l.setAttribute('data-freetype', '1');
+            l.href = ${JSON.stringify(url)};
+            document.head.appendChild(l);
+            document.body.style.fontFamily = ${JSON.stringify(`"${family}", -apple-system, Georgia, serif`)};
+            document.body.style.fontSize = ${JSON.stringify(`${fontSize}px`)};
+            true;
+          } catch (e) { console.log(e); }
+        })();`,
+      );
+    } catch {
+      // WebView not available (e.g. web preview). Non-fatal.
+    }
     scheduleSave({ font_family: family });
   };
 
@@ -200,6 +258,94 @@ export default function EditorScreen() {
     } catch (e) {
       Alert.alert("Export failed", e instanceof Error ? e.message : "Please try again.");
     }
+  };
+
+  // Apply the reading theme to the WebView editor body via injected CSS.
+  const applyReadingTheme = useCallback(
+    (theme: ReadingTheme) => {
+      const t = READING_THEMES[theme];
+      const scaledSize = Math.round(fontSize * t.scale);
+      try {
+        editorRef.current?.injectJavascript?.(
+          `(() => {
+            try {
+              var s = document.getElementById('freetype-theme') || document.createElement('style');
+              s.id = 'freetype-theme';
+              s.textContent = ${JSON.stringify(
+                `html, body { background: ${t.bg} !important; } body { color: ${t.text} !important; font-size: ${scaledSize}px !important; } blockquote { color: ${t.muted} !important; }`,
+              )};
+              document.head.appendChild(s);
+              true;
+            } catch (e) { console.log(e); }
+          })();`,
+        );
+      } catch {
+        // WebView unavailable (web preview) — non-fatal.
+      }
+    },
+    [fontSize],
+  );
+
+  const onPickReadingTheme = async (theme: ReadingTheme) => {
+    setReadingTheme(theme);
+    setShowThemePicker(false);
+    await storage.setItem(READING_THEME_KEY, theme);
+    applyReadingTheme(theme);
+  };
+
+  // Re-apply theme when the underlying WebView re-mounts or font size changes.
+  useEffect(() => {
+    if (!doc) return;
+    // Delay so the injected script sees a mounted body.
+    const h = setTimeout(() => applyReadingTheme(readingTheme), 400);
+    return () => clearTimeout(h);
+  }, [doc, readingTheme, fontSize, applyReadingTheme]);
+
+  // ---------- Markdown / plain-text import ----------
+  const handleImportText = () => {
+    const text = importText;
+    if (!text.trim()) {
+      setShowImport(false);
+      return;
+    }
+    const html = looksLikeMarkdown(text) ? markdownToHtml(text) : plainTextToHtml(text);
+    // Append at end, or replace empty document.
+    const combined = latestHtml.current && latestHtml.current.replace(/<p><br?\/?><\/p>/gi, "").trim()
+      ? `${latestHtml.current}<hr/>${html}`
+      : html;
+    latestHtml.current = combined;
+    editorRef.current?.setContentHTML(combined);
+    setImportText("");
+    setShowImport(false);
+    const plain = htmlToText(combined);
+    setCharCount(plain.length);
+    setWordCount(plain.trim() ? plain.trim().split(/\s+/).length : 0);
+    scheduleSave({ content_html: combined, content_text: plain });
+    // Re-apply theme on freshly injected content.
+    setTimeout(() => applyReadingTheme(readingTheme), 250);
+  };
+
+  const openFilePicker = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ["text/plain", "text/markdown", "text/*", "application/octet-stream"],
+        multiple: false,
+        copyToCacheDirectory: true,
+      });
+      if (result.canceled) return;
+      const asset = result.assets?.[0];
+      if (!asset?.uri) return;
+      const content = await FileSystem.readAsStringAsync(asset.uri, { encoding: "utf8" as any });
+      setImportText(content);
+    } catch (e) {
+      Alert.alert("Import failed", e instanceof Error ? e.message : "Could not open file.");
+    }
+  };
+
+  // ---------- Snippet share ----------
+  const openSnippetComposer = () => {
+    setShowMore(false);
+    setShowSnippet(true);
   };
 
   // Custom initial CSS for the editor body — paper look with the chosen font.
@@ -261,28 +407,39 @@ export default function EditorScreen() {
           testID="editor-title"
         />
         <TouchableOpacity
+          onPress={() => setShowThemePicker(true)}
+          hitSlop={12}
+          style={styles.iconBtn}
+          testID="editor-theme-toggle"
+        >
+          <Feather name={READING_THEMES[readingTheme].icon as any} size={20} color={colors.onSurface} />
+        </TouchableOpacity>
+        <TouchableOpacity
           onPress={() => setShowMore(true)}
           hitSlop={12}
+          style={styles.iconBtn}
           testID="editor-more"
         >
           <Feather name="more-vertical" size={22} color={colors.onSurface} />
         </TouchableOpacity>
       </View>
 
-      <View style={styles.subBar}>
-        <TouchableOpacity
-          onPress={() => setShowFontPicker(true)}
-          style={styles.fontPill}
-          testID="editor-font-pill"
-        >
-          <Feather name="type" size={12} color={colors.onBrandTertiary} />
-          <Text style={styles.fontPillText}>{fontFamily}</Text>
-        </TouchableOpacity>
-        <Text style={styles.subBarMeta}>
-          {wordCount} words · {charCount} chars
-        </Text>
-        <Text style={styles.savedLabel}>{savedLabel}</Text>
-      </View>
+      {!READING_THEMES[readingTheme].hideChrome ? (
+        <View style={styles.subBar}>
+          <TouchableOpacity
+            onPress={() => setShowFontPicker(true)}
+            style={styles.fontPill}
+            testID="editor-font-pill"
+          >
+            <Feather name="type" size={12} color={colors.onBrandTertiary} />
+            <Text style={styles.fontPillText}>{fontFamily}</Text>
+          </TouchableOpacity>
+          <Text style={styles.subBarMeta}>
+            {wordCount} words · {charCount} chars
+          </Text>
+          <Text style={styles.savedLabel}>{savedLabel}</Text>
+        </View>
+      ) : null}
 
       <KeyboardAvoidingView
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -353,10 +510,37 @@ export default function EditorScreen() {
       >
         <Pressable style={styles.modalBackdrop} onPress={() => setShowMore(false)}>
           <Pressable style={styles.moreMenu} onPress={() => {}} testID="editor-more-menu">
-            <Text style={styles.moreTitle}>Export document</Text>
+            <Text style={styles.moreSectionLabel}>DOCUMENT</Text>
+            <TouchableOpacity
+              style={styles.moreRow}
+              onPress={() => {
+                setShowMore(false);
+                setImportText("");
+                setShowImport(true);
+              }}
+              testID="editor-import-open"
+            >
+              <Feather name="download" size={18} color={colors.brandPrimary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.moreRowLabel}>Import Markdown / Text</Text>
+                <Text style={styles.moreRowHint}>Paste .md or .txt to keep the formatting</Text>
+              </View>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.moreRow}
+              onPress={openSnippetComposer}
+              testID="editor-snippet-open"
+            >
+              <Feather name="image" size={18} color={colors.brandPrimary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.moreRowLabel}>Share Snippet</Text>
+                <Text style={styles.moreRowHint}>Turn a passage into a shareable card</Text>
+              </View>
+            </TouchableOpacity>
+
+            <Text style={styles.moreSectionLabel}>EXPORT</Text>
             <Text style={styles.moreSubtitle}>
-              Choose a format. All are open, non-proprietary and open natively in Word, Pages,
-              LibreOffice or WordPerfect.
+              All formats open natively in Word, Pages, LibreOffice or WordPerfect.
             </Text>
             {(
               [
@@ -402,6 +586,122 @@ export default function EditorScreen() {
             ))}
           </Pressable>
         </Pressable>
+      </Modal>
+
+      {/* Reading theme picker */}
+      <Modal
+        visible={showThemePicker}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowThemePicker(false)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setShowThemePicker(false)}>
+          <Pressable style={styles.themePicker} onPress={() => {}} testID="editor-theme-picker">
+            <Text style={styles.moreTitle}>Reading theme</Text>
+            <Text style={styles.moreSubtitle}>Dial in the vibe without leaving the screen.</Text>
+            {(Object.keys(READING_THEMES) as ReadingTheme[]).map((k) => {
+              const t = READING_THEMES[k];
+              const active = readingTheme === k;
+              return (
+                <TouchableOpacity
+                  key={k}
+                  style={styles.themeRow}
+                  onPress={() => onPickReadingTheme(k)}
+                  testID={`editor-theme-${k}`}
+                >
+                  <View style={[styles.themeSwatch, { backgroundColor: t.bg }]}>
+                    <View style={[styles.themeSwatchDot, { backgroundColor: t.text }]} />
+                    <View style={[styles.themeSwatchLine, { backgroundColor: t.text, opacity: 0.6 }]} />
+                    <View style={[styles.themeSwatchLine, { backgroundColor: t.text, opacity: 0.35, width: "50%" }]} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.moreRowLabel}>{t.label}</Text>
+                    <Text style={styles.moreRowHint}>
+                      {k === "paper"
+                        ? "Warm off-white paper (default)"
+                        : k === "sepia"
+                        ? "Amber-toned, easier on the eyes"
+                        : "Minimal chrome, larger text — just you and the page"}
+                    </Text>
+                  </View>
+                  {active ? <Feather name="check" size={18} color={colors.brandPrimary} /> : null}
+                </TouchableOpacity>
+              );
+            })}
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Import Markdown / Text */}
+      <Modal
+        visible={showImport}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowImport(false)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setShowImport(false)}>
+          <Pressable style={styles.importSheet} onPress={() => {}} testID="editor-import-sheet">
+            <View style={styles.fontPickerHeader}>
+              <Text style={styles.fontPickerTitle}>Import Markdown / Text</Text>
+              <TouchableOpacity onPress={() => setShowImport(false)} hitSlop={12}>
+                <Feather name="x" size={20} color={colors.onSurface} />
+              </TouchableOpacity>
+            </View>
+            <Text style={styles.moreSubtitle}>
+              Paste your writing below, or open a .md/.txt file. Markdown formatting is preserved.
+            </Text>
+            <TouchableOpacity
+              onPress={openFilePicker}
+              style={styles.filePickerBtn}
+              testID="editor-import-file"
+            >
+              <Feather name="folder" size={16} color={colors.brandPrimary} />
+              <Text style={styles.filePickerText}>Open .md or .txt file</Text>
+            </TouchableOpacity>
+            <TextInput
+              value={importText}
+              onChangeText={setImportText}
+              multiline
+              placeholder="# Paste markdown here&#10;&#10;**Bold**, *italic*, - lists, > quotes…"
+              placeholderTextColor={colors.muted}
+              style={styles.importInput}
+              textAlignVertical="top"
+              testID="editor-import-input"
+            />
+            <View style={styles.importActions}>
+              <TouchableOpacity
+                style={styles.secondaryBtn}
+                onPress={() => setShowImport(false)}
+                testID="editor-import-cancel"
+              >
+                <Text style={styles.secondaryBtnText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.primaryBtn}
+                onPress={handleImportText}
+                disabled={!importText.trim()}
+                testID="editor-import-confirm"
+              >
+                <Text style={styles.primaryBtnText}>Import</Text>
+              </TouchableOpacity>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Shareable snippet composer */}
+      <Modal
+        visible={showSnippet}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowSnippet(false)}
+      >
+        <SnippetComposer
+          visible={showSnippet}
+          initialText={htmlToText(latestHtml.current)}
+          fontFamily={fontFamily}
+          onClose={() => setShowSnippet(false)}
+        />
       </Modal>
 
       {/* Font picker */}
@@ -552,4 +852,92 @@ const useStyles = makeStyles((colors) => ({
   },
   fontPickerText: { color: colors.onSurface, fontSize: 15 },
   fontPickerTextActive: { color: colors.brandPrimary, fontWeight: "700" },
+
+  iconBtn: { padding: 4 },
+  moreSectionLabel: {
+    color: colors.muted,
+    fontSize: 10,
+    letterSpacing: 2,
+    fontWeight: "700",
+    paddingHorizontal: spacing.sm,
+    marginTop: spacing.sm,
+  },
+
+  themePicker: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 12,
+    borderTopRightRadius: 12,
+    padding: spacing.lg,
+    paddingBottom: spacing.xxl,
+    gap: spacing.sm,
+  },
+  themeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.sm,
+  },
+  themeSwatch: {
+    width: 56,
+    height: 56,
+    borderRadius: 4,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.borderStrong,
+    padding: 8,
+    justifyContent: "space-between",
+  },
+  themeSwatchDot: { width: 8, height: 8, borderRadius: 4 },
+  themeSwatchLine: { height: 2, borderRadius: 1, width: "100%" },
+
+  importSheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 12,
+    borderTopRightRadius: 12,
+    padding: spacing.lg,
+    paddingBottom: spacing.xxl,
+    gap: spacing.md,
+    maxHeight: "88%",
+  },
+  filePickerBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderStyle: "dashed",
+    alignSelf: "flex-start",
+  },
+  filePickerText: { color: colors.brandPrimary, fontSize: 13, fontWeight: "600" },
+  importInput: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 4,
+    padding: spacing.md,
+    minHeight: 200,
+    maxHeight: 340,
+    color: colors.onSurface,
+    fontSize: 14,
+    lineHeight: 20,
+    backgroundColor: colors.surfaceSecondary,
+  },
+  importActions: { flexDirection: "row", gap: spacing.sm, justifyContent: "flex-end" },
+  primaryBtn: {
+    backgroundColor: colors.brandPrimary,
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.md,
+    borderRadius: 4,
+  },
+  primaryBtnText: { color: colors.onBrandPrimary, fontWeight: "600" },
+  secondaryBtn: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+  },
+  secondaryBtnText: { color: colors.onSurface, fontWeight: "500" },
 }));
