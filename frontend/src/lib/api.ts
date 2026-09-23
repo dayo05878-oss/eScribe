@@ -47,14 +47,29 @@ export type DocumentFull = {
   updated_at: string;
 };
 
+export type AuthUser = {
+  user_id: string;
+  email: string;
+  name: string;
+  picture?: string;
+};
+
+// Bearer token held in module scope so every request can attach it.
+// Setter is called by the auth context on sign-in / sign-out.
+let bearerToken: string | null = null;
+
+export function setBearerToken(token: string | null) {
+  bearerToken = token;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${BASE}/api${path}`, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
-    },
-  });
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    ...((init?.headers as Record<string, string>) ?? {}),
+  };
+  if (bearerToken) headers["Authorization"] = `Bearer ${bearerToken}`;
+
+  const res = await fetch(`${BASE}/api${path}`, { ...init, headers });
   if (!res.ok) {
     let msg = `Request failed: ${res.status}`;
     try {
@@ -63,6 +78,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {}
     throw new Error(msg);
   }
+  if (res.status === 204) return undefined as unknown as T;
   return res.json();
 }
 
@@ -85,4 +101,14 @@ export const api = {
     request<FontItem[]>(`/fonts${license && license !== "ALL" ? `?license=${license}` : ""}`),
   listLicenses: () => request<LicenseDetail[]>("/fonts/licenses"),
   searchFonts: (q: string) => request<FontItem[]>(`/fonts/search?q=${encodeURIComponent(q)}`),
+};
+
+export const authApi = {
+  exchangeSession: (session_id: string) =>
+    request<{ session_token: string; user: AuthUser }>("/auth/session", {
+      method: "POST",
+      body: JSON.stringify({ session_id }),
+    }),
+  me: () => request<AuthUser>("/auth/me"),
+  logout: () => request<{ success: boolean }>("/auth/logout", { method: "POST" }),
 };

@@ -31,6 +31,8 @@ import { api } from "@/src/lib/api";
 import { exportDocument, htmlToText, ExportFormat } from "@/src/lib/exporters";
 import { markdownToHtml, looksLikeMarkdown, plainTextToHtml } from "@/src/lib/markdown";
 import { SnippetComposer } from "@/src/components/snippet-composer";
+import { DistractionTimer } from "@/src/components/distraction-timer";
+import { WebEditor, type WebEditorHandle } from "@/src/components/web-editor";
 import { storage } from "@/src/utils/storage";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
@@ -119,8 +121,10 @@ export default function EditorScreen() {
   const qc = useQueryClient();
 
   const editorRef = useRef<RichEditor>(null);
+  const webEditorRef = useRef<WebEditorHandle>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latestHtml = useRef<string>("");
+  const isWeb = Platform.OS === "web";
 
   const [title, setTitle] = useState("Untitled document");
   const [fontFamily, setFontFamily] = useState<string>("Fraunces");
@@ -136,6 +140,7 @@ export default function EditorScreen() {
   const [showImport, setShowImport] = useState(false);
   const [importText, setImportText] = useState("");
   const [showSnippet, setShowSnippet] = useState(false);
+  const [showTableModal, setShowTableModal] = useState(false);
 
   // Load persisted reading theme.
   useEffect(() => {
@@ -161,10 +166,14 @@ export default function EditorScreen() {
     const text = doc.content_text || htmlToText(doc.content_html || "");
     setCharCount(text.length);
     setWordCount(text.trim() ? text.trim().split(/\s+/).length : 0);
-    // Push HTML into the WebView editor.
-    const tryPush = () => editorRef.current?.setContentHTML(doc.content_html || "");
-    // Small delay to ensure the WebView is mounted.
+    // Push HTML into the active editor (native RichEditor or web fallback).
+    const tryPush = () => {
+      if (isWeb) webEditorRef.current?.setContentHTML(doc.content_html || "");
+      else editorRef.current?.setContentHTML(doc.content_html || "");
+    };
+    // Small delay to ensure the surface is mounted.
     setTimeout(tryPush, 250);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doc]);
 
   const saveMutation = useMutation({
@@ -314,7 +323,8 @@ export default function EditorScreen() {
       ? `${latestHtml.current}<hr/>${html}`
       : html;
     latestHtml.current = combined;
-    editorRef.current?.setContentHTML(combined);
+    if (isWeb) webEditorRef.current?.setContentHTML(combined);
+    else editorRef.current?.setContentHTML(combined);
     setImportText("");
     setShowImport(false);
     const plain = htmlToText(combined);
@@ -346,6 +356,40 @@ export default function EditorScreen() {
   const openSnippetComposer = () => {
     setShowMore(false);
     setShowSnippet(true);
+  };
+
+  // ---------- Insert Table ----------
+  const insertTable = (rows: number, cols: number) => {
+    setShowTableModal(false);
+    const r = Math.max(1, Math.min(rows, 8));
+    const c = Math.max(1, Math.min(cols, 6));
+    const cell = (tag: "th" | "td", content: string) =>
+      `<${tag} style="border:1px solid #C9C7BE;padding:6px 8px;min-width:60px;">${content}</${tag}>`;
+    let html = `<table style="border-collapse:collapse;margin:8px 0;"><thead><tr>`;
+    for (let j = 0; j < c; j++) html += cell("th", `Header ${j + 1}`);
+    html += `</tr></thead><tbody>`;
+    for (let i = 0; i < r - 1; i++) {
+      html += "<tr>";
+      for (let j = 0; j < c; j++) html += cell("td", "&nbsp;");
+      html += "</tr>";
+    }
+    html += `</tbody></table><p><br/></p>`;
+    if (isWeb) {
+      webEditorRef.current?.insertHTML(html);
+      // After insertion the DOM change fires onInput so state syncs naturally.
+    } else {
+      try {
+        (editorRef.current as any)?.insertHTML?.(html);
+      } catch {}
+    }
+    // Update local state
+    setTimeout(() => {
+      const nextHtml = latestHtml.current + (latestHtml.current.includes("<table") ? "" : html);
+      // Trust the editor to emit onChange with authoritative HTML.
+      const plain = htmlToText(nextHtml);
+      setCharCount(plain.length);
+      setWordCount(plain.trim() ? plain.trim().split(/\s+/).length : 0);
+    }, 300);
   };
 
   // Custom initial CSS for the editor body — paper look with the chosen font.
@@ -447,59 +491,182 @@ export default function EditorScreen() {
         keyboardVerticalOffset={0}
       >
         <ScrollView
-          style={styles.editorScroll}
+          style={[styles.editorScroll, { backgroundColor: READING_THEMES[readingTheme].bg }]}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.editorScrollContent}
           testID="editor-scroll"
         >
-          <RichEditor
-            ref={editorRef}
-            initialContentHTML={doc.content_html || ""}
-            onChange={onEditorChange}
-            placeholder="Start writing…"
-            useContainer={false}
-            initialHeight={480}
-            editorStyle={{
-              backgroundColor: "#FDFCF8",
-              color: "#1C1C1A",
-              placeholderColor: "#827F76",
-              contentCSSText: initialCss,
-            }}
-            style={styles.richEditor}
-          />
+          {isWeb ? (
+            <>
+              <View style={styles.webNotice} testID="editor-web-notice">
+                <Feather name="smartphone" size={12} color={colors.brandPrimary} />
+                <Text style={styles.webNoticeText}>
+                  Preview & light edit. Scan the QR to open in Expo Go for the full rich editor.
+                </Text>
+              </View>
+              <WebEditor
+                ref={webEditorRef}
+                initialContentHTML={doc.content_html || ""}
+                onChange={onEditorChange}
+                fontFamily={fontFamily}
+                fontSize={Math.round(fontSize * READING_THEMES[readingTheme].scale)}
+                bg={READING_THEMES[readingTheme].bg}
+                text={READING_THEMES[readingTheme].text}
+                placeholder="Start writing…"
+              />
+            </>
+          ) : (
+            <RichEditor
+              ref={editorRef}
+              initialContentHTML={doc.content_html || ""}
+              onChange={onEditorChange}
+              placeholder="Start writing…"
+              useContainer={false}
+              initialHeight={480}
+              editorStyle={{
+                backgroundColor: "#FDFCF8",
+                color: "#1C1C1A",
+                placeholderColor: "#827F76",
+                contentCSSText: initialCss,
+              }}
+              style={styles.richEditor}
+            />
+          )}
         </ScrollView>
 
-        <RichToolbar
-          editor={editorRef}
-          selectedIconTint={colors.brandPrimary}
-          iconTint={colors.onSurfaceSecondary}
-          style={styles.toolbar}
-          actions={[
-            actions.undo,
-            actions.redo,
-            actions.setBold,
-            actions.setItalic,
-            actions.setUnderline,
-            actions.setStrikethrough,
-            actions.heading1,
-            actions.heading2,
-            actions.heading3,
-            actions.insertBulletsList,
-            actions.insertOrderedList,
-            actions.blockquote,
-            actions.alignLeft,
-            actions.alignCenter,
-            actions.alignRight,
-            actions.alignFull,
-            actions.removeFormat,
-          ]}
-          iconMap={{
-            [actions.heading1]: () => <Text style={styles.headingIcon}>H1</Text>,
-            [actions.heading2]: () => <Text style={styles.headingIcon}>H2</Text>,
-            [actions.heading3]: () => <Text style={styles.headingIcon}>H3</Text>,
-          }}
-        />
+        {isWeb ? (
+          <View style={styles.webToolbar} testID="editor-web-toolbar">
+            {(
+              [
+                { cmd: "bold", icon: "bold", label: "B" },
+                { cmd: "italic", icon: "italic", label: "I" },
+                { cmd: "underline", icon: "underline", label: "U" },
+                { cmd: "strikeThrough", icon: "type", label: "S" },
+                { cmd: "formatBlock:h1", icon: null, label: "H1" },
+                { cmd: "formatBlock:h2", icon: null, label: "H2" },
+                { cmd: "formatBlock:h3", icon: null, label: "H3" },
+                { cmd: "insertUnorderedList", icon: "list", label: null },
+                { cmd: "insertOrderedList", icon: "list", label: null },
+                { cmd: "formatBlock:blockquote", icon: "message-square", label: null },
+                { cmd: "justifyLeft", icon: "align-left", label: null },
+                { cmd: "justifyCenter", icon: "align-center", label: null },
+                { cmd: "justifyRight", icon: "align-right", label: null },
+                { cmd: "table", icon: "grid", label: null },
+                { cmd: "undo", icon: "corner-up-left", label: null },
+                { cmd: "redo", icon: "corner-up-right", label: null },
+              ] as const
+            ).map((btn) => (
+              <TouchableOpacity
+                key={btn.cmd + (btn.label ?? "")}
+                style={styles.webToolbarBtn}
+                testID={`web-toolbar-${btn.cmd}`}
+                onPress={() => {
+                  if (btn.cmd === "table") {
+                    setShowTableModal(true);
+                    return;
+                  }
+                  if (btn.cmd.startsWith("formatBlock:")) {
+                    const tag = btn.cmd.split(":")[1];
+                    webEditorRef.current?.command("formatBlock", tag);
+                  } else {
+                    webEditorRef.current?.command(btn.cmd);
+                  }
+                }}
+              >
+                {btn.label ? (
+                  <Text style={styles.webToolbarLabel}>{btn.label}</Text>
+                ) : (
+                  <Feather name={btn.icon as any} size={16} color={colors.onSurfaceSecondary} />
+                )}
+              </TouchableOpacity>
+            ))}
+          </View>
+        ) : (
+          <View style={styles.toolbarWrap}>
+            <TouchableOpacity
+              style={styles.tableBtn}
+              onPress={() => setShowTableModal(true)}
+              testID="editor-insert-table"
+            >
+              <Feather name="grid" size={16} color={colors.onSurfaceSecondary} />
+              <Text style={styles.tableBtnText}>Table</Text>
+            </TouchableOpacity>
+            <RichToolbar
+              editor={editorRef}
+              selectedIconTint={colors.brandPrimary}
+              iconTint={colors.onSurfaceSecondary}
+              style={styles.toolbar}
+              actions={[
+                actions.undo,
+                actions.redo,
+                actions.setBold,
+                actions.setItalic,
+                actions.setUnderline,
+                actions.setStrikethrough,
+                actions.heading1,
+                actions.heading2,
+                actions.heading3,
+                actions.insertBulletsList,
+                actions.insertOrderedList,
+                actions.blockquote,
+                actions.alignLeft,
+                actions.alignCenter,
+                actions.alignRight,
+                actions.alignFull,
+                actions.removeFormat,
+              ]}
+              iconMap={{
+                [actions.heading1]: () => <Text style={styles.headingIcon}>H1</Text>,
+                [actions.heading2]: () => <Text style={styles.headingIcon}>H2</Text>,
+                [actions.heading3]: () => <Text style={styles.headingIcon}>H3</Text>,
+              }}
+            />
+          </View>
+        )}
       </KeyboardAvoidingView>
+
+      {/* Distraction timer (only in Focus reading theme) */}
+      <DistractionTimer
+        visible={readingTheme === "focus"}
+        textColor={READING_THEMES[readingTheme].text}
+      />
+
+      {/* Table picker */}
+      <Modal
+        visible={showTableModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowTableModal(false)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setShowTableModal(false)}>
+          <Pressable style={styles.tableSheet} onPress={() => {}} testID="editor-table-modal">
+            <Text style={styles.moreTitle}>Insert table</Text>
+            <Text style={styles.moreSubtitle}>Pick a size — you can edit cells afterwards.</Text>
+            <View style={styles.tableChoices}>
+              {(
+                [
+                  { r: 2, c: 2 },
+                  { r: 3, c: 3 },
+                  { r: 4, c: 3 },
+                  { r: 5, c: 4 },
+                  { r: 6, c: 5 },
+                ] as const
+              ).map((size) => (
+                <TouchableOpacity
+                  key={`${size.r}x${size.c}`}
+                  style={styles.tableChoice}
+                  onPress={() => insertTable(size.r, size.c)}
+                  testID={`table-size-${size.r}x${size.c}`}
+                >
+                  <Text style={styles.tableChoiceText}>
+                    {size.r} × {size.c}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
 
       {/* More menu (export) */}
       <Modal
@@ -793,6 +960,80 @@ const useStyles = makeStyles((colors) => ({
   editorScroll: { flex: 1, backgroundColor: colors.surface },
   editorScrollContent: { padding: spacing.md, minHeight: "100%" },
   richEditor: { minHeight: 480, backgroundColor: colors.surface },
+
+  webNotice: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    marginBottom: spacing.sm,
+    borderRadius: 4,
+    backgroundColor: colors.brandTertiary,
+  },
+  webNoticeText: { color: colors.onBrandTertiary, fontSize: 11, flex: 1, lineHeight: 15 },
+
+  webToolbar: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 4,
+    backgroundColor: colors.surfaceSecondary,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.divider,
+  },
+  webToolbarBtn: {
+    minWidth: 34,
+    height: 34,
+    paddingHorizontal: 6,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 4,
+    backgroundColor: colors.surface,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  webToolbarLabel: {
+    color: colors.onSurfaceSecondary,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+
+  toolbarWrap: { flexDirection: "column" },
+  tableBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    alignSelf: "flex-start",
+    marginLeft: spacing.sm,
+    marginBottom: 4,
+    borderRadius: 4,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceSecondary,
+  },
+  tableBtnText: { color: colors.onSurfaceSecondary, fontSize: 12, fontWeight: "600" },
+
+  tableSheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 12,
+    borderTopRightRadius: 12,
+    padding: spacing.lg,
+    paddingBottom: spacing.xxl,
+    gap: spacing.sm,
+  },
+  tableChoices: { flexDirection: "row", flexWrap: "wrap", gap: spacing.sm, marginTop: spacing.sm },
+  tableChoice: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+  },
+  tableChoiceText: { color: colors.onSurface, fontSize: 14, fontWeight: "600" },
 
   toolbar: {
     backgroundColor: colors.surfaceSecondary,

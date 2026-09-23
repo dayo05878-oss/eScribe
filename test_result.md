@@ -212,32 +212,38 @@ test_plan:
 agent_communication:
     - agent: "main"
       message: |
-        MVP complete. Backend has document CRUD (soft delete) and a curated open-source fonts
-        catalog with license filter. Frontend has 3 tabs + editor route.
+        Iteration 3 done. Fixes + 4 new features on top of the previous MVP.
 
-        Preview URLs (both resolve to the same app):
-          - https://font-license-tool.preview.emergentagent.com  (recommended, CORS-friendly)
-          - https://537485f5-8a37-4fd5-b28f-b60bc7ad058c.preview.emergentagent.com
+        BUG FIX (P0): The user reported "clicking Untitled document gives me an error — React Native WebView does not support this platform". The editor used react-native-pell-rich-editor (WebView based) which the web preview cannot render. Added a full web fallback: `src/components/web-editor.tsx` renders a contentEditable div on Platform.OS === "web" with its own toolbar (bold/italic/underline/strike/H1-3/lists/quote/alignment/table/undo/redo). The mobile experience via Expo Go is unchanged.
 
-        Backend base for curl tests: https://font-license-tool.preview.emergentagent.com/api
+        NEW FEATURES:
+        1. Table Support — 5 preset sizes (2×2, 3×3, 4×3, 5×4, 6×5) via a bottom sheet. Works on both native (inserts HTML into RichEditor) and web (inserts into WebEditor via execCommand).
+        2. Snippet Presets — snippet composer now has a "Save current" button that persists a preset (style + font family) via storage key `snippet.presets` (JSON array). Presets appear as chips below the styles; tap to load, long-press to delete.
+        3. Distraction Timer — appears only when the reading theme is Focus. 25-minute pomodoro with start/pause/reset. Completed sessions bump stats (streak + sessions + minutes). Persisted via `focus.total_minutes`, `focus.streak_days`, `focus.last_day`, `focus.total_sessions`.
+        4. Cloud Sync Beta — Emergent Google Auth wired up per playbook.
+           New backend endpoints: POST /api/auth/session, GET /api/auth/me, POST /api/auth/logout.
+           Documents are user-scoped: when authenticated, list/get/create/update/delete only touch documents where user_id matches the current user; when anonymous, only documents with user_id null are visible (backward-compatible with existing anonymous docs).
+           Frontend: `src/lib/auth.tsx` provides AuthProvider + useAuth. Settings tab has a new "CLOUD SYNC · BETA" card with Google sign-in / signed-in state / sign-out.
+
+        Preview URL: https://font-license-tool.preview.emergentagent.com (API base: same host + /api).
 
         Please verify:
-          Backend:
-            1. GET /api/  → status ok
-            2. POST /api/documents with {title, content_html, content_text, font_family, font_size}
-               → 200 + Document, no `_id` in payload
-            3. GET /api/documents → list contains new doc with word_count and content_preview
-            4. GET /api/documents/{id} → same doc
-            5. PUT /api/documents/{id} with {title} → updates title & updated_at bumps
-            6. DELETE /api/documents/{id} → success:true, disappears from list
-            7. GET /api/fonts → 29 fonts, each has family/license/license_name/category/ttf
-            8. GET /api/fonts?license=UBUNTU → only Ubuntu-licensed fonts
-            9. GET /api/fonts/licenses → 5 license summaries
-           10. GET /api/fonts/search?q=serif → matches any font whose family/desc/category contains "serif"
-          Frontend (web preview, mobile viewport 390x844):
-            1. Documents tab renders empty state with typewriter image
-            2. Tapping "New document" FAB creates a doc via API and routes to /editor/{id}
-            3. Editor: title editable, font pill opens picker with 29 fonts, more menu shows export options
-            4. Fonts tab: chip filter switches list; OFL badge on Fraunces; tapping badge opens license modal
-            5. Settings: default size/PDF page size pickers persist across reloads
-        Do NOT test WebView-only concerns (the RichEditor body message on web is expected).
+          Backend (regression + auth):
+            1. GET /api/  still returns {status: ok}
+            2. GET /api/documents  works without auth (anonymous docs)
+            3. POST /api/documents  without auth creates a doc with user_id=null (do not assert on user_id, but new doc appears in the anonymous list)
+            4. Full CRUD flow anonymous (create → get → put → delete)
+            5. GET /api/fonts still returns 29 fonts; UBUNTU filter still returns 1
+            6. GET /api/auth/me without Authorization → 401 detail "Not authenticated"
+            7. POST /api/auth/session with body {"session_id":"bogus"} → 401 detail "Invalid session"
+            8. POST /api/auth/session with body {"session_id":""} → 401 detail "Missing session_id"
+            9. POST /api/auth/logout without Authorization → 200 {success: true}
+           10. Sending an Authorization header with an invalid token to GET /api/documents still lists the anonymous docs (invalid token is treated as anonymous), NOT 401.
+          Frontend (web preview 390x844):
+            1. Opening any Untitled document from the Documents list navigates to the editor which now shows a paper-tone canvas with the banner "Preview & light edit. Scan the QR to open in Expo Go…" and a functional contentEditable surface (testID web-editor-surface). No "WebView not supported" text.
+            2. Typing in the surface updates the header word/char counter and triggers autosave (Saved timestamp).
+            3. Web toolbar (below editor) has 16 buttons including B/I/U/S, H1/H2/H3, list icons, quote, alignment, table (testID web-toolbar-table), undo/redo. Tapping table opens the table modal (editor-table-modal) with 5 size choices; picking 3×3 inserts a table into the editor.
+            4. Reading theme picker (editor-theme-toggle) → Focus (editor-theme-focus) hides the sub-bar AND mounts the distraction-timer (testID distraction-timer) with timer-start / timer-stats / timer-reset. Timer stats modal (timer-stats-modal) renders 3 stat boxes.
+            5. Snippet composer (editor-more → editor-snippet-open): save preset (snippet-save-preset → snippet-preset-name + snippet-preset-confirm) creates a chip in the PRESETS row; tapping a preset chip loads it (style + font). Long-press deletes.
+            6. Settings tab shows a "CLOUD SYNC · BETA" section with a "Sign in with Google" button (setting-sign-in). Do NOT complete the OAuth flow — just verify the button + copy render.
+

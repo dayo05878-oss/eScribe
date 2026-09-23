@@ -20,6 +20,7 @@ import { useBottomTabBarHeight } from "expo-router/build/react-navigation/bottom
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, DocumentListItem } from "@/src/lib/api";
+import { useAuth } from "@/src/lib/auth";
 import { usesNativeTabs } from "@/src/navigation";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
@@ -45,9 +46,10 @@ export default function DocumentsScreen() {
   const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight() ?? 0;
   const bottomChrome = usesNativeTabs ? insets.bottom : 0;
+  const auth = useAuth();
 
   const { data, isLoading, isRefetching, refetch, error } = useQuery({
-    queryKey: ["documents"],
+    queryKey: ["documents", auth.user?.user_id ?? null],
     queryFn: () => api.listDocuments(),
   });
 

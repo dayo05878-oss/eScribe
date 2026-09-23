@@ -1,14 +1,15 @@
-from fastapi import FastAPI, APIRouter, HTTPException
+from fastapi import FastAPI, APIRouter, HTTPException, Header, Request
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
+import uuid
+import httpx
 from pathlib import Path
 from pydantic import BaseModel, Field
 from typing import List, Optional
-import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 from fonts_data import CURATED_FONTS, LICENSE_INFO
 
@@ -22,6 +23,20 @@ db = client[os.environ['DB_NAME']]
 
 app = FastAPI(title="FreeType Document Editor API")
 api_router = APIRouter(prefix="/api")
+
+
+# ---------- Startup / indexes ----------
+@app.on_event("startup")
+async def startup_indexes():
+    try:
+        await db.users.create_index("email", unique=True)
+        await db.users.create_index("user_id", unique=True)
+        await db.user_sessions.create_index("session_token", unique=True)
+        await db.user_sessions.create_index("user_id")
+        # TTL: remove docs whose expires_at is in the past.
+        await db.user_sessions.create_index("expires_at", expireAfterSeconds=0)
+    except Exception as e:
+        logging.warning("Index creation failed (may already exist): %s", e)
 
 
 # ---------- Models ----------
@@ -77,10 +92,56 @@ class LicenseDetail(BaseModel):
     url: str
 
 
-# ---------- Documents CRUD ----------
+class SessionExchangeIn(BaseModel):
+    session_id: str
+
+
+class AuthUser(BaseModel):
+    user_id: str
+    email: str
+    name: str
+    picture: Optional[str] = None
+
+
+class SessionExchangeOut(BaseModel):
+    session_token: str
+    user: AuthUser
+
+
+# ---------- Auth helpers ----------
+async def get_current_user(authorization: Optional[str] = Header(default=None)) -> Optional[dict]:
+    """Return the user dict if the request has a valid session token,
+    else None. Never raises — anonymous access is allowed for most
+    endpoints, and each endpoint decides whether to require auth."""
+    if not authorization or not authorization.startswith("Bearer "):
+        return None
+    token = authorization[len("Bearer "):].strip()
+    if not token:
+        return None
+    session = await db.user_sessions.find_one({"session_token": token}, {"_id": 0})
+    if not session:
+        return None
+    expires_at = session.get("expires_at")
+    if isinstance(expires_at, datetime):
+        if expires_at.tzinfo is None:
+            expires_at = expires_at.replace(tzinfo=timezone.utc)
+        if expires_at < datetime.now(timezone.utc):
+            return None
+    user = await db.users.find_one({"user_id": session["user_id"]}, {"_id": 0})
+    return user
+
+
+async def require_current_user(authorization: Optional[str] = Header(default=None)) -> dict:
+    user = await get_current_user(authorization)
+    if not user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    return user
+
+
+# ---------- Documents CRUD (user-scoped when authenticated) ----------
 def _to_document(doc: dict) -> Document:
     doc.pop("_id", None)
-    return Document(**doc)
+    return Document(**{k: v for k, v in doc.items() if k in Document.model_fields})
 
 
 def _to_list_item(doc: dict) -> DocumentListItem:
@@ -98,31 +159,43 @@ def _to_list_item(doc: dict) -> DocumentListItem:
     )
 
 
+def _owner_filter(user: Optional[dict]) -> dict:
+    if user:
+        return {"user_id": user["user_id"]}
+    # Anonymous documents (no user_id or explicit None).
+    return {"$or": [{"user_id": None}, {"user_id": {"$exists": False}}]}
+
+
 @api_router.get("/")
 async def root():
     return {"message": "FreeType Document Editor API", "status": "ok"}
 
 
 @api_router.get("/documents", response_model=List[DocumentListItem])
-async def list_documents():
-    cursor = db.documents.find({"deleted_at": {"$in": [None, False]}}, {"_id": 0}).sort("updated_at", -1)
+async def list_documents(authorization: Optional[str] = Header(default=None)):
+    user = await get_current_user(authorization)
+    query = {"deleted_at": {"$in": [None, False]}, **_owner_filter(user)}
+    cursor = db.documents.find(query, {"_id": 0}).sort("updated_at", -1)
     docs = await cursor.to_list(1000)
     return [_to_list_item(d) for d in docs]
 
 
 @api_router.post("/documents", response_model=Document)
-async def create_document(payload: DocumentCreate):
+async def create_document(payload: DocumentCreate, authorization: Optional[str] = Header(default=None)):
+    user = await get_current_user(authorization)
     document = Document(**payload.model_dump())
     doc_dict = document.model_dump()
     doc_dict["deleted_at"] = None
+    doc_dict["user_id"] = user["user_id"] if user else None
     await db.documents.insert_one(doc_dict.copy())
     return document
 
 
 @api_router.get("/documents/{document_id}", response_model=Document)
-async def get_document(document_id: str):
+async def get_document(document_id: str, authorization: Optional[str] = Header(default=None)):
+    user = await get_current_user(authorization)
     doc = await db.documents.find_one(
-        {"id": document_id, "deleted_at": {"$in": [None, False]}},
+        {"id": document_id, "deleted_at": {"$in": [None, False]}, **_owner_filter(user)},
         {"_id": 0},
     )
     if not doc:
@@ -131,9 +204,14 @@ async def get_document(document_id: str):
 
 
 @api_router.put("/documents/{document_id}", response_model=Document)
-async def update_document(document_id: str, payload: DocumentUpdate):
+async def update_document(
+    document_id: str,
+    payload: DocumentUpdate,
+    authorization: Optional[str] = Header(default=None),
+):
+    user = await get_current_user(authorization)
     existing = await db.documents.find_one(
-        {"id": document_id, "deleted_at": {"$in": [None, False]}},
+        {"id": document_id, "deleted_at": {"$in": [None, False]}, **_owner_filter(user)},
         {"_id": 0},
     )
     if not existing:
@@ -148,10 +226,10 @@ async def update_document(document_id: str, payload: DocumentUpdate):
 
 
 @api_router.delete("/documents/{document_id}")
-async def delete_document(document_id: str):
-    # Soft-delete
+async def delete_document(document_id: str, authorization: Optional[str] = Header(default=None)):
+    user = await get_current_user(authorization)
     result = await db.documents.update_one(
-        {"id": document_id, "deleted_at": {"$in": [None, False]}},
+        {"id": document_id, "deleted_at": {"$in": [None, False]}, **_owner_filter(user)},
         {"$set": {"deleted_at": datetime.now(timezone.utc)}},
     )
     if result.matched_count == 0:
@@ -207,6 +285,92 @@ async def search_fonts(q: str = ""):
         )
         for f in matches
     ]
+
+
+# ---------- Auth (Emergent Google) ----------
+@api_router.post("/auth/session", response_model=SessionExchangeOut)
+async def exchange_session(payload: SessionExchangeIn):
+    session_id = payload.session_id.strip()
+    if not session_id:
+        raise HTTPException(status_code=401, detail="Missing session_id")
+
+    async with httpx.AsyncClient(timeout=15.0) as hc:
+        try:
+            r = await hc.get(
+                "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
+                headers={"X-Session-ID": session_id},
+            )
+        except httpx.HTTPError:
+            raise HTTPException(status_code=401, detail="Auth provider unreachable")
+
+    if r.status_code != 200:
+        raise HTTPException(status_code=401, detail="Invalid session")
+
+    data = r.json()
+    email = data.get("email")
+    name = data.get("name") or email
+    picture = data.get("picture")
+    session_token = data.get("session_token")
+    if not email or not session_token:
+        raise HTTPException(status_code=401, detail="Malformed session payload")
+
+    # Upsert user (by email).
+    existing = await db.users.find_one({"email": email}, {"_id": 0})
+    if existing:
+        user_id = existing["user_id"]
+        await db.users.update_one(
+            {"user_id": user_id},
+            {"$set": {"name": name, "picture": picture}},
+        )
+        user = {**existing, "name": name, "picture": picture}
+    else:
+        user_id = f"user_{uuid.uuid4().hex[:12]}"
+        user = {
+            "user_id": user_id,
+            "email": email,
+            "name": name,
+            "picture": picture,
+            "created_at": datetime.now(timezone.utc),
+        }
+        await db.users.insert_one(user.copy())
+
+    # Persist session.
+    session_doc = {
+        "session_token": session_token,
+        "user_id": user_id,
+        "created_at": datetime.now(timezone.utc),
+        "expires_at": datetime.now(timezone.utc) + timedelta(days=7),
+    }
+    await db.user_sessions.update_one(
+        {"session_token": session_token},
+        {"$set": session_doc},
+        upsert=True,
+    )
+
+    return SessionExchangeOut(
+        session_token=session_token,
+        user=AuthUser(user_id=user_id, email=email, name=name, picture=picture),
+    )
+
+
+@api_router.get("/auth/me", response_model=AuthUser)
+async def me(authorization: Optional[str] = Header(default=None)):
+    user = await require_current_user(authorization)
+    return AuthUser(
+        user_id=user["user_id"],
+        email=user["email"],
+        name=user.get("name", ""),
+        picture=user.get("picture"),
+    )
+
+
+@api_router.post("/auth/logout")
+async def logout(authorization: Optional[str] = Header(default=None)):
+    if authorization and authorization.startswith("Bearer "):
+        token = authorization[len("Bearer "):].strip()
+        if token:
+            await db.user_sessions.delete_one({"session_token": token})
+    return {"success": True}
 
 
 app.include_router(api_router)

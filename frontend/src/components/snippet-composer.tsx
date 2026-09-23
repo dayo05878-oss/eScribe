@@ -6,7 +6,7 @@
 import Feather from "@react-native-vector-icons/feather";
 import * as FileSystem from "expo-file-system";
 import * as Sharing from "expo-sharing";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Platform,
@@ -20,6 +20,7 @@ import {
 } from "react-native";
 import { captureRef } from "react-native-view-shot";
 
+import { storage } from "@/src/utils/storage";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
 const CARD_STYLES = [
@@ -59,7 +60,15 @@ const CARD_STYLES = [
 
 type CardStyle = (typeof CARD_STYLES)[number];
 
+type Preset = {
+  id: string;
+  name: string;
+  style_key: string;
+  font_family: string;
+};
+
 const MAX_LEN = 320;
+const PRESETS_KEY = "snippet.presets";
 
 export function SnippetComposer({
   visible,
@@ -77,10 +86,55 @@ export function SnippetComposer({
   const [text, setText] = useState(() => (initialText || "").slice(0, MAX_LEN));
   const [author, setAuthor] = useState("");
   const [styleIdx, setStyleIdx] = useState(0);
+  const [activeFont, setActiveFont] = useState<string>(fontFamily);
   const [sharing, setSharing] = useState(false);
+  const [presets, setPresets] = useState<Preset[]>([]);
+  const [showSaveName, setShowSaveName] = useState(false);
+  const [presetName, setPresetName] = useState("");
   const cardRef = useRef<View>(null);
 
   const style: CardStyle = CARD_STYLES[styleIdx];
+
+  // Load saved presets on mount / when visible flips true.
+  useEffect(() => {
+    if (!visible) return;
+    (async () => {
+      const raw = await storage.getItem<string>(PRESETS_KEY, "[]");
+      try {
+        const parsed = JSON.parse(raw ?? "[]") as Preset[];
+        setPresets(Array.isArray(parsed) ? parsed : []);
+      } catch {
+        setPresets([]);
+      }
+    })();
+    setActiveFont(fontFamily);
+  }, [visible, fontFamily]);
+
+  const applyPreset = (p: Preset) => {
+    const idx = CARD_STYLES.findIndex((c) => c.key === p.style_key);
+    if (idx >= 0) setStyleIdx(idx);
+    setActiveFont(p.font_family);
+  };
+
+  const savePreset = async (name: string) => {
+    const preset: Preset = {
+      id: `p_${Date.now()}`,
+      name: (name || CARD_STYLES[styleIdx].label).slice(0, 24),
+      style_key: CARD_STYLES[styleIdx].key,
+      font_family: activeFont,
+    };
+    const next = [preset, ...presets].slice(0, 8); // cap at 8
+    setPresets(next);
+    await storage.setItem(PRESETS_KEY, JSON.stringify(next));
+    setShowSaveName(false);
+    setPresetName("");
+  };
+
+  const removePreset = async (id: string) => {
+    const next = presets.filter((p) => p.id !== id);
+    setPresets(next);
+    await storage.setItem(PRESETS_KEY, JSON.stringify(next));
+  };
 
   const share = async () => {
     if (!text.trim()) {
@@ -144,7 +198,7 @@ export function SnippetComposer({
               <Text
                 style={[
                   styles.cardQuote,
-                  { color: style.text, fontFamily },
+                  { color: style.text, fontFamily: activeFont },
                 ]}
               >
                 “{text.trim() || "Your passage will appear here."}”
@@ -204,6 +258,98 @@ export function SnippetComposer({
               );
             })}
           </ScrollView>
+
+          <View style={styles.presetsHeader}>
+            <Text style={styles.fieldLabel}>PRESETS</Text>
+            <TouchableOpacity
+              onPress={() => {
+                setPresetName(CARD_STYLES[styleIdx].label);
+                setShowSaveName(true);
+              }}
+              testID="snippet-save-preset"
+              style={styles.savePresetBtn}
+            >
+              <Feather name="bookmark" size={12} color={colors.brandPrimary} />
+              <Text style={styles.savePresetText}>Save current</Text>
+            </TouchableOpacity>
+          </View>
+
+          {showSaveName ? (
+            <View style={styles.saveNameRow}>
+              <TextInput
+                value={presetName}
+                onChangeText={(t) => setPresetName(t.slice(0, 24))}
+                placeholder="Preset name"
+                placeholderTextColor={colors.muted}
+                style={styles.saveNameInput}
+                autoFocus
+                testID="snippet-preset-name"
+              />
+              <TouchableOpacity
+                onPress={() => savePreset(presetName)}
+                style={styles.saveNameBtn}
+                testID="snippet-preset-confirm"
+              >
+                <Feather name="check" size={14} color={colors.onBrandPrimary} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => {
+                  setShowSaveName(false);
+                  setPresetName("");
+                }}
+                style={styles.saveNameCancel}
+              >
+                <Feather name="x" size={14} color={colors.muted} />
+              </TouchableOpacity>
+            </View>
+          ) : null}
+
+          {presets.length > 0 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.presetsRow}
+              testID="snippet-presets"
+            >
+              {presets.map((p) => {
+                const s = CARD_STYLES.find((c) => c.key === p.style_key) ?? CARD_STYLES[0];
+                return (
+                  <Pressable
+                    key={p.id}
+                    onPress={() => applyPreset(p)}
+                    onLongPress={() =>
+                      Alert.alert(
+                        "Delete preset",
+                        `Remove "${p.name}"?`,
+                        [
+                          { text: "Cancel", style: "cancel" },
+                          { text: "Delete", style: "destructive", onPress: () => removePreset(p.id) },
+                        ],
+                      )
+                    }
+                    style={styles.presetChip}
+                    testID={`snippet-preset-${p.id}`}
+                  >
+                    <View style={[styles.presetSwatch, { backgroundColor: s.bg }]}>
+                      <View style={[styles.presetSwatchAccent, { backgroundColor: s.accent }]} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.presetName} numberOfLines={1}>
+                        {p.name}
+                      </Text>
+                      <Text style={styles.presetFont} numberOfLines={1}>
+                        {p.font_family}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          ) : (
+            <Text style={styles.presetsEmpty}>
+              Save a look with the bookmark to reuse it later.
+            </Text>
+          )}
         </ScrollView>
 
         <View style={styles.actions}>
@@ -325,6 +471,85 @@ const useStyles = makeStyles((colors) => ({
   styleSwatchAccent: { width: 20, height: 3, borderRadius: 1 },
   styleLabel: { color: colors.onSurfaceSecondary, fontSize: 11 },
   styleLabelActive: { color: colors.onBrandTertiary, fontWeight: "700" },
+
+  presetsHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  savePresetBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: colors.brandTertiary,
+  },
+  savePresetText: { color: colors.onBrandTertiary, fontSize: 11, fontWeight: "600" },
+  saveNameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: spacing.xs,
+  },
+  saveNameInput: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 4,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+    color: colors.onSurface,
+    fontSize: 13,
+    backgroundColor: colors.surfaceSecondary,
+  },
+  saveNameBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 4,
+    backgroundColor: colors.brandPrimary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  saveNameCancel: {
+    width: 32,
+    height: 32,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  presetsRow: { gap: spacing.sm, paddingVertical: spacing.sm },
+  presetChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceSecondary,
+    minWidth: 140,
+    maxWidth: 200,
+  },
+  presetSwatch: {
+    width: 24,
+    height: 24,
+    borderRadius: 3,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.borderStrong,
+    padding: 4,
+    justifyContent: "flex-end",
+  },
+  presetSwatchAccent: { width: 10, height: 2, borderRadius: 1 },
+  presetName: { color: colors.onSurface, fontSize: 12, fontWeight: "600" },
+  presetFont: { color: colors.muted, fontSize: 10 },
+  presetsEmpty: {
+    color: colors.muted,
+    fontSize: 11,
+    fontStyle: "italic",
+    marginVertical: spacing.sm,
+  },
 
   actions: {
     flexDirection: "row",

@@ -4,9 +4,18 @@
 
 import Feather from "@react-native-vector-icons/feather";
 import { useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import {
+  ActivityIndicator,
+  Modal,
+  Pressable,
+  ScrollView,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useAuth } from "@/src/lib/auth";
 import { storage } from "@/src/utils/storage";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
@@ -51,6 +60,7 @@ export default function SettingsScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const auth = useAuth();
 
   const [defaultFont, setDefaultFont] = useState<string>("Fraunces");
   const [defaultSize, setDefaultSize] = useState<number>(16);
@@ -109,6 +119,62 @@ export default function SettingsScreen() {
           <Text style={styles.eyebrow}>SETTINGS</Text>
           <Text style={styles.title}>Preferences</Text>
         </View>
+
+        <Text style={styles.sectionTitle}>CLOUD SYNC · BETA</Text>
+        <View style={styles.card}>
+          {auth.loading ? (
+            <View style={styles.row}>
+              <ActivityIndicator color={colors.brandPrimary} />
+              <Text style={styles.rowLabel}>Checking session…</Text>
+            </View>
+          ) : auth.user ? (
+            <>
+              <View style={styles.row}>
+                <View style={styles.avatarBadge}>
+                  <Text style={styles.avatarInitial}>
+                    {(auth.user.name || auth.user.email).charAt(0).toUpperCase()}
+                  </Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowLabel}>{auth.user.name || auth.user.email}</Text>
+                  <Text style={styles.rowValue}>{auth.user.email}</Text>
+                </View>
+                <View style={styles.syncBadge}>
+                  <Feather name="cloud" size={11} color={colors.onSuccess} />
+                  <Text style={styles.syncBadgeText}>Synced</Text>
+                </View>
+              </View>
+              <View style={styles.rowDivider} />
+              <TouchableOpacity
+                style={styles.row}
+                onPress={auth.signOut}
+                testID="setting-sign-out"
+              >
+                <Feather name="log-out" size={16} color={colors.error} />
+                <Text style={[styles.rowLabel, { color: colors.error }]}>Sign out</Text>
+              </TouchableOpacity>
+            </>
+          ) : (
+            <TouchableOpacity
+              style={styles.googleBtn}
+              onPress={auth.signIn}
+              testID="setting-sign-in"
+            >
+              <View style={styles.googleG}>
+                <Text style={styles.googleGText}>G</Text>
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rowLabel}>Sign in with Google</Text>
+                <Text style={styles.rowValue}>Pick up your writing on another device</Text>
+              </View>
+              <Feather name="chevron-right" size={18} color={colors.muted} />
+            </TouchableOpacity>
+          )}
+        </View>
+        <Text style={styles.helperText}>
+          Sign-in scopes your documents to your Google account so they follow you across devices.
+          Existing anonymous documents stay on this device.
+        </Text>
 
         <Text style={styles.sectionTitle}>DEFAULTS</Text>
         <View style={styles.card}>
@@ -299,4 +365,40 @@ const useStyles = makeStyles((colors) => ({
   },
   pickerRowText: { color: colors.onSurface, fontSize: 15 },
   pickerRowTextSelected: { color: colors.brandPrimary, fontWeight: "600" },
+
+  googleBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md + 2,
+  },
+  googleG: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#4285F4",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  googleGText: { color: "#FFFFFF", fontWeight: "700", fontSize: 15 },
+  avatarBadge: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: colors.brandTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarInitial: { color: colors.onBrandTertiary, fontSize: 15, fontWeight: "700" },
+  syncBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: colors.success,
+  },
+  syncBadgeText: { color: colors.onSuccess, fontSize: 10, fontWeight: "700" },
 }));
