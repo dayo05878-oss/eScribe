@@ -1,0 +1,32 @@
+{
+  "summary": "MVP end-to-end test for FreeType Document Editor. Backend: 15/15 pytest tests pass on public URL (health, full Documents CRUD with persistence & soft-delete, Fonts list=29, license filters OFL/APACHE/UBUNTU, licenses=5, search). Frontend (mobile viewport 390x844): 18/18 interactive checks pass — Documents tab renders list + FAB, FAB creates a document and navigates to /editor/{id}, editor top bar shows editable title, font pill opens picker with all 29 fonts, more menu shows 4 export options (PDF/HTML/RTF/TXT), Fonts tab shows all 6 license filter chips (All/OFL/Apache/Ubuntu/MIT/Public), UBUNTU filter correctly reduces list to 1 (Ubuntu) and hides Inter, OFL filter hides Roboto (Apache), tapping license badge opens the license modal with 'Read full license' link, Settings shows Default font=Fraunces / 16 pt / A4, size picker opens & selecting 18 pt persists to '18 pt', page picker shows A4/Letter/Legal/A5. The 'React Native WebView does not support this platform' note appears in the editor content area as expected (documented in agent context) — DOM chrome around it is fully testable.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_freetype_api.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py:229 uses deprecated FastAPI @app.on_event('shutdown'). Consider migrating to the lifespan context manager (non-blocking, not a bug).",
+    "Console warnings observed in web preview: 'shadow* style props are deprecated (use boxShadow)', 'props.pointerEvents is deprecated', 'Image style.tintColor is deprecated'. These are RN-Web deprecation notices coming from library usage (e.g., FAB shadow* in index.tsx:305-308). Not blocking; can be cleaned up later.",
+    "editor/[id].tsx maintains its own FONT_CATALOG hard-coded list of 29 fonts, duplicating backend fonts_data.py. Consider fetching from /api/fonts to keep a single source of truth."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_freetype_api.py (new)"
+  ],
+  "success_rate": {"backend": "100% (15/15)", "frontend": "100% (18/18 UI checks across 2 runs)"},
+  "seed_data_creation": "None — tests create-and-clean their own TEST_ prefixed documents via soft-delete.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Backend base URL: https://font-license-tool.preview.emergentagent.com (use /api). Frontend served from same host, mobile viewport 390x844. All key elements have testIDs: tab-documents/fonts/settings, documents-create-fab, documents-empty/list, document-row-{id}, editor-title, editor-font-pill, editor-more, editor-more-menu, export-pdf/html/rtf/txt, editor-font-picker, editor-font-choice-{family}, filter-chip-{ALL|OFL|APACHE|UBUNTU|MIT|PUBLIC}, font-row-{family}, font-license-{family}, license-modal, license-link, setting-default-font/default-size/page-size, setting-picker, picker-choice-{value}. Storage keys: settings.default_font, settings.default_size, settings.page_size. The WebView 'not supported on web' notice inside the editor is expected — do not treat as a bug.",
+  "rca_of_issue": "N/A — no issues found."
+}

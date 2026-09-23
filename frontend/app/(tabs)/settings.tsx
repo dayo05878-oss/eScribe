@@ -1,0 +1,302 @@
+// Settings — configure default font & size for new documents and PDF
+// export page size. Simple key-value list backed by AsyncStorage via
+// @/src/utils/storage.
+
+import Feather from "@react-native-vector-icons/feather";
+import { useEffect, useState } from "react";
+import { Modal, Pressable, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { storage } from "@/src/utils/storage";
+import { makeStyles, spacing, useTheme } from "@/src/theme";
+
+const DEFAULT_FONT_KEY = "settings.default_font";
+const DEFAULT_SIZE_KEY = "settings.default_size";
+const PAGE_SIZE_KEY = "settings.page_size";
+
+const FONT_SIZES = [12, 14, 16, 18, 20, 24, 28] as const;
+const PAGE_SIZES = ["A4", "Letter", "Legal", "A5"] as const;
+
+type Choice = { label: string; value: string | number };
+
+function SettingRow({
+  label,
+  value,
+  onPress,
+  testID,
+}: {
+  label: string;
+  value: string;
+  onPress: () => void;
+  testID?: string;
+}) {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+      onPress={onPress}
+      testID={testID}
+    >
+      <View style={{ flex: 1 }}>
+        <Text style={styles.rowLabel}>{label}</Text>
+        <Text style={styles.rowValue}>{value}</Text>
+      </View>
+      <Feather name="chevron-right" size={18} color={colors.muted} />
+    </Pressable>
+  );
+}
+
+export default function SettingsScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+
+  const [defaultFont, setDefaultFont] = useState<string>("Fraunces");
+  const [defaultSize, setDefaultSize] = useState<number>(16);
+  const [pageSize, setPageSize] = useState<string>("A4");
+
+  const [picker, setPicker] = useState<{
+    title: string;
+    choices: Choice[];
+    onSelect: (value: string | number) => void;
+    current: string | number;
+  } | null>(null);
+
+  useEffect(() => {
+    (async () => {
+      const f = await storage.getItem<string>(DEFAULT_FONT_KEY, "Fraunces");
+      const s = await storage.getItem<number>(DEFAULT_SIZE_KEY, 16);
+      const p = await storage.getItem<string>(PAGE_SIZE_KEY, "A4");
+      if (f) setDefaultFont(f);
+      if (s) setDefaultSize(s);
+      if (p) setPageSize(p);
+    })();
+  }, []);
+
+  const openSizePicker = () => {
+    setPicker({
+      title: "Default font size",
+      choices: FONT_SIZES.map((n) => ({ label: `${n} pt`, value: n })),
+      current: defaultSize,
+      onSelect: async (v) => {
+        const n = Number(v);
+        setDefaultSize(n);
+        await storage.setItem(DEFAULT_SIZE_KEY, n);
+        setPicker(null);
+      },
+    });
+  };
+
+  const openPagePicker = () => {
+    setPicker({
+      title: "PDF page size",
+      choices: PAGE_SIZES.map((p) => ({ label: p, value: p })),
+      current: pageSize,
+      onSelect: async (v) => {
+        const s = String(v);
+        setPageSize(s);
+        await storage.setItem(PAGE_SIZE_KEY, s);
+        setPicker(null);
+      },
+    });
+  };
+
+  return (
+    <View style={[styles.container, { paddingTop: insets.top }]}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
+        <View style={styles.header}>
+          <Text style={styles.eyebrow}>SETTINGS</Text>
+          <Text style={styles.title}>Preferences</Text>
+        </View>
+
+        <Text style={styles.sectionTitle}>DEFAULTS</Text>
+        <View style={styles.card}>
+          <SettingRow
+            label="Default font"
+            value={defaultFont}
+            onPress={() => {}}
+            testID="setting-default-font"
+          />
+          <View style={styles.rowDivider} />
+          <SettingRow
+            label="Default font size"
+            value={`${defaultSize} pt`}
+            onPress={openSizePicker}
+            testID="setting-default-size"
+          />
+          <View style={styles.rowDivider} />
+          <SettingRow
+            label="PDF page size"
+            value={pageSize}
+            onPress={openPagePicker}
+            testID="setting-page-size"
+          />
+        </View>
+        <Text style={styles.helperText}>
+          Pick your default font from the Fonts tab. It applies to new documents.
+        </Text>
+
+        <Text style={styles.sectionTitle}>ABOUT</Text>
+        <View style={styles.card}>
+          <View style={styles.row}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>App</Text>
+              <Text style={styles.rowValue}>FreeType Document Editor</Text>
+            </View>
+          </View>
+          <View style={styles.rowDivider} />
+          <View style={styles.row}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Version</Text>
+              <Text style={styles.rowValue}>1.0.0</Text>
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.aboutBox}>
+          <Feather name="info" size={16} color={colors.brandPrimary} />
+          <Text style={styles.aboutText}>
+            Free to circulate — documents can be exported as{" "}
+            <Text style={styles.aboutBold}>.txt, .html, .rtf, or .pdf</Text> and opened directly in
+            Word, Pages, Google Docs, LibreOffice or WordPerfect with no intermediary app.
+          </Text>
+        </View>
+      </ScrollView>
+
+      {/* Picker Modal */}
+      <Modal
+        visible={!!picker}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPicker(null)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setPicker(null)}>
+          <Pressable style={styles.pickerCard} onPress={() => {}} testID="setting-picker">
+            <Text style={styles.pickerTitle}>{picker?.title}</Text>
+            {picker?.choices.map((c) => {
+              const selected = c.value === picker.current;
+              return (
+                <TouchableOpacity
+                  key={String(c.value)}
+                  style={styles.pickerRow}
+                  onPress={() => picker.onSelect(c.value)}
+                  testID={`picker-choice-${c.value}`}
+                >
+                  <Text style={[styles.pickerRowText, selected && styles.pickerRowTextSelected]}>
+                    {c.label}
+                  </Text>
+                  {selected ? (
+                    <Feather name="check" size={16} color={colors.brandPrimary} />
+                  ) : null}
+                </TouchableOpacity>
+              );
+            })}
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((colors) => ({
+  container: { flex: 1, backgroundColor: colors.surface },
+  header: {
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.xl,
+    paddingBottom: spacing.lg,
+  },
+  eyebrow: {
+    color: colors.brandPrimary,
+    fontSize: 11,
+    letterSpacing: 2,
+    fontWeight: "600",
+    marginBottom: 6,
+  },
+  title: {
+    color: colors.onSurface,
+    fontSize: 30,
+    fontWeight: "700",
+    letterSpacing: -0.5,
+  },
+  sectionTitle: {
+    color: colors.muted,
+    fontSize: 11,
+    letterSpacing: 2,
+    fontWeight: "600",
+    paddingHorizontal: spacing.xl,
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
+  },
+  card: {
+    backgroundColor: colors.surfaceSecondary,
+    marginHorizontal: spacing.xl,
+    borderRadius: 4,
+    overflow: "hidden",
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md + 2,
+    gap: spacing.md,
+  },
+  rowPressed: { backgroundColor: colors.surfaceTertiary },
+  rowDivider: { height: 0.5, backgroundColor: colors.divider, marginLeft: spacing.lg },
+  rowLabel: { color: colors.onSurface, fontSize: 15, fontWeight: "500" },
+  rowValue: { color: colors.muted, fontSize: 13, marginTop: 2 },
+
+  helperText: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 17,
+    paddingHorizontal: spacing.xl,
+    marginTop: spacing.sm,
+  },
+
+  aboutBox: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginHorizontal: spacing.xl,
+    marginTop: spacing.xl,
+    padding: spacing.lg,
+    borderRadius: 4,
+    borderLeftWidth: 3,
+    borderLeftColor: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
+  },
+  aboutText: { flex: 1, color: colors.onBrandTertiary, fontSize: 13, lineHeight: 19 },
+  aboutBold: { fontWeight: "700" },
+
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: spacing.xl,
+  },
+  pickerCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 8,
+    padding: spacing.lg,
+    width: "100%",
+    maxWidth: 340,
+    gap: 2,
+  },
+  pickerTitle: {
+    color: colors.onSurface,
+    fontSize: 15,
+    fontWeight: "700",
+    marginBottom: spacing.sm,
+    paddingHorizontal: spacing.sm,
+  },
+  pickerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: spacing.md,
+    paddingHorizontal: spacing.sm,
+  },
+  pickerRowText: { color: colors.onSurface, fontSize: 15 },
+  pickerRowTextSelected: { color: colors.brandPrimary, fontWeight: "600" },
+}));

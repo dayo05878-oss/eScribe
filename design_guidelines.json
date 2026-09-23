@@ -1,0 +1,146 @@
+{
+  "app_name": "FreeType Document Editor",
+  "personality": "3 Editorial Mobile LIGHT",
+  "personality_one_liner": "A clean, paper-inspired editorial canvas where typography is the hero and distractions fade away.",
+  "color": {
+    "surface": "#FDFCF8",
+    "onSurface": "#1C1C1A",
+    "surfaceSecondary": "#F5F4EE",
+    "onSurfaceSecondary": "#3A3935",
+    "surfaceTertiary": "#EBE9E2",
+    "onSurfaceTertiary": "#4D4B46",
+    "surfaceInverse": "#1C1C1A",
+    "onSurfaceInverse": "#FDFCF8",
+    "brand": "#A44D33",
+    "onBrand": "#FFFFFF",
+    "brandPrimary": "#A44D33",
+    "onBrandPrimary": "#FFFFFF",
+    "brandSecondary": "#C26347",
+    "onBrandSecondary": "#FFFFFF",
+    "brandTertiary": "#EFE0D9",
+    "onBrandTertiary": "#863C26",
+    "success": "#3E6649",
+    "onSuccess": "#FFFFFF",
+    "warning": "#B8823A",
+    "onWarning": "#FFFFFF",
+    "error": "#963B34",
+    "onError": "#FFFFFF",
+    "info": "#466073",
+    "onInfo": "#FFFFFF",
+    "border": "#E5E3DB",
+    "borderStrong": "#C9C7BE",
+    "divider": "#E5E3DB",
+    "muted": "#827F76"
+  },
+  "typography": {
+    "displayFontFamily": "Fraunces",
+    "textFontFamily": "Geist",
+    "scale": {
+      "sm": 12,
+      "base": 14,
+      "lg": 16,
+      "xl": 20,
+      "2xl": 24
+    }
+  },
+  "spacing": {
+    "rule": "Generous magazine-like margins, letting the content breathe. Use large vertical spacing between distinct blocks. Don't crowd edges.",
+    "xs": 4,
+    "sm": 8,
+    "md": 12,
+    "lg": 16,
+    "xl": 24,
+    "2xl": 32,
+    "3xl": 48
+  },
+  "radius_tokens": {
+    "sm": 0,
+    "md": 4,
+    "lg": 8,
+    "pill": 999
+  },
+  "shadow_tier": 0,
+  "navigation": "bottom_tabs",
+  "icon_set": "Feather",
+  "glassmorphism": {
+    "enabled": false,
+    "do's": [],
+    "dont's": ["Do not use blur or glass. Keep interfaces stark and paper-like with solid surface colors."]
+  },
+  "platform_libraries": {
+    "glass": {
+      "ios": "solid surfaceSecondary",
+      "android": "solid surfaceSecondary",
+      "low_end_android_fallback": "solid surfaceSecondary"
+    },
+    "image": "expo-image",
+    "blur": "expo-blur",
+    "bottom_sheet": "@gorhom/bottom-sheet",
+    "animation": "react-native-reanimated",
+    "gesture": "react-native-gesture-handler"
+  },
+  "screens": [
+    {
+      "name": "Documents Library (Home)",
+      "purpose": "List of user documents with a prominent action to create a new one.",
+      "states": {
+        "loading": "Centered minimalist spinner.",
+        "empty": "A vintage typewriter image with a gentle prompt: 'Your canvas awaits. Create a new document.'",
+        "error": "Readable text with a simple 'Retry' button."
+      },
+      "layout": "Left-aligned list items, each showing document title (Fraunces) and modified date (Geist, muted). Subtle 1px dividers between rows. Generous padding. A prominent floating '+' FAB (brandPrimary background) positioned bottom right (above tab bar). Stick to a minimal 1-column list."
+    },
+    {
+      "name": "Rich Text Editor",
+      "purpose": "A full-screen focused canvas for writing and formatting documents.",
+      "states": {
+        "loading": "Skeleton of text lines.",
+        "empty": "N/A - Editor is a blank canvas by default.",
+        "error": "Failed to load/save document message with retry."
+      },
+      "layout": "Sticky top mini-toolbar (solid surface background) with Back, Doc Title (editable), and More (export/settings). The main scrollable area is purely for text entry, resembling a piece of paper. Sticky bottom formatting toolbar (bold, italic, lists, align) that stays above the keyboard (using expo-keyboard-experience). No distracting UI elements inside the writing area."
+    },
+    {
+      "name": "Font Library",
+      "purpose": "Browse, preview, and filter available free/open-source fonts.",
+      "states": {
+        "loading": "Skeleton rows indicating font list loading.",
+        "empty": "No fonts found for the selected filter.",
+        "error": "Failed to fetch Google Fonts API."
+      },
+      "layout": "Top sticky row with horizontally scrolling filter chips (All, OFL, Apache, MIT, Ubuntu). Below, a vertical list of fonts. Each row has two lines: the top line is the font name rendered *in* that specific font to act as a preview. The right side features a small badge (brandTertiary bg, onBrandTertiary text) indicating the license type (e.g., OFL, MIT). Left alignment, hairline dividers."
+    },
+    {
+      "name": "Settings",
+      "purpose": "Configure default font, sizes, themes, and PDF export page size.",
+      "states": {
+        "loading": "N/A",
+        "empty": "N/A",
+        "error": "N/A"
+      },
+      "layout": "Clean, left-aligned settings menu. Single column list with labels above inputs or chevron rights for sub-menus. Minimalist hairline dividers."
+    }
+  ],
+  "images": {
+    "documents_empty_state": {
+      "url": "https://images.unsplash.com/reserve/LJIZlzHgQ7WPSh5KVTCB_Typewriter.jpg?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1MTN8MHwxfHNlYXJjaHwxfHxmb3VudGFpbiUyMHBlbiUyMG9yJTIwdHlwZXdyaXRlciUyMG1pbmltYWwlMjB2aW50YWdlfGVufDB8fHx8MTc5MDE2Mjk1NHww&ixlib=rb-4.1.0&q=85",
+      "dark": "https://images.pexels.com/photos/15055063/pexels-photo-15055063.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "alt": "Minimalist vintage typewriter representing writing and creation"
+    }
+  },
+  "haptics": {
+    "tab_press": "light",
+    "fab_press": "medium",
+    "toolbar_action": "light",
+    "font_filter_select": "light",
+    "export_success": "success"
+  },
+  "instructions_to_main_agent": [
+    "Strictly adhere to the '3 Editorial Mobile LIGHT' personality. The UI must feel like crisp paper, minimalist, with no heavy gradients, shadows, or rounded bubble shapes.",
+    "Use 'Fraunces' for screen titles/headers and 'Geist' for systemic UI, but the Rich Text Editor text MUST render in the font chosen by the user from the Font Library.",
+    "Ensure the bottom formatting toolbar in the Rich Text Editor adapts perfectly to keyboard visibility using 'expo-keyboard-experience' so formatting tools are always reachable.",
+    "For the Font Library, explicitly render the list item title using the font family it represents. Use `brandTertiary` background for the license badges to give a refined editorial accent.",
+    "Maintain high-contrast readability (WCAG AA). Do NOT use blue/purple/indigo colors anywhere; use the provided terracotta/rust (`brand`) and ink (`onSurface`) tokens.",
+    "Implement a true offline, no-intermediary export system for the required formats (.docx, .rtf, .html, .txt, .pdf) natively on the device as per problem statement constraints."
+  ]
+}

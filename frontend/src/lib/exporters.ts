@@ -1,0 +1,197 @@
+// Offline document exporters. Convert the editor's HTML output to plain
+// text, RTF, and PDF and share them via the OS share sheet. .html and .txt
+// are the two mainstream, universally readable formats; MS Word, Pages,
+// Google Docs, LibreOffice and Corel WordPerfect can all open them natively.
+// RTF is the classic interchange format between word processors. PDF is a
+// final delivery format.
+
+import * as FileSystem from "expo-file-system";
+import * as Print from "expo-print";
+import * as Sharing from "expo-sharing";
+
+export type ExportFormat = "html" | "txt" | "rtf" | "pdf";
+
+const documentsDir = (): string => {
+  // Cache directory is fine for a share-and-forget file. Documents dir
+  // keeps it around for the user if they cancel the share sheet.
+  return (FileSystem as any).documentDirectory ?? (FileSystem as any).cacheDirectory ?? "";
+};
+
+const sanitize = (name: string) =>
+  name.replace(/[^a-z0-9\-_. ]/gi, "").replace(/\s+/g, "_").slice(0, 80) || "document";
+
+// ---------- HTML → plain text ----------
+export function htmlToText(html: string): string {
+  return html
+    .replace(/<br\s*\/?>/gi, "\n")
+    .replace(/<\/(p|div|h[1-6]|li|blockquote)>/gi, "\n")
+    .replace(/<li[^>]*>/gi, "• ")
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+// ---------- HTML → RTF ----------
+// A small hand-rolled HTML→RTF converter. Covers the formatting our editor
+// produces: bold, italic, underline, strike, headings, paragraphs, lists,
+// alignment. RTF that any word processor can open.
+export function htmlToRtf(html: string, fontFamily: string): string {
+  let rtf = html;
+
+  // Normalise whitespace and line breaks
+  rtf = rtf.replace(/\r?\n/g, "");
+  rtf = rtf.replace(/<br\s*\/?>/gi, "\\line ");
+
+  // Headings → bold + size
+  rtf = rtf.replace(/<h1[^>]*>([\s\S]*?)<\/h1>/gi, "\\pard\\fs40\\b $1\\b0\\fs24\\par ");
+  rtf = rtf.replace(/<h2[^>]*>([\s\S]*?)<\/h2>/gi, "\\pard\\fs32\\b $1\\b0\\fs24\\par ");
+  rtf = rtf.replace(/<h3[^>]*>([\s\S]*?)<\/h3>/gi, "\\pard\\fs28\\b $1\\b0\\fs24\\par ");
+
+  // Alignment via style attributes
+  rtf = rtf.replace(/<p[^>]*style="[^"]*text-align:\s*center[^"]*"[^>]*>([\s\S]*?)<\/p>/gi, "\\pard\\qc $1\\par ");
+  rtf = rtf.replace(/<p[^>]*style="[^"]*text-align:\s*right[^"]*"[^>]*>([\s\S]*?)<\/p>/gi, "\\pard\\qr $1\\par ");
+  rtf = rtf.replace(/<p[^>]*style="[^"]*text-align:\s*justify[^"]*"[^>]*>([\s\S]*?)<\/p>/gi, "\\pard\\qj $1\\par ");
+  rtf = rtf.replace(/<p[^>]*>([\s\S]*?)<\/p>/gi, "\\pard\\ql $1\\par ");
+  rtf = rtf.replace(/<div[^>]*>([\s\S]*?)<\/div>/gi, "$1\\par ");
+  rtf = rtf.replace(/<blockquote[^>]*>([\s\S]*?)<\/blockquote>/gi, "\\pard\\li360 $1\\par\\pard ");
+
+  // Lists
+  rtf = rtf.replace(/<ul[^>]*>/gi, "");
+  rtf = rtf.replace(/<\/ul>/gi, "");
+  rtf = rtf.replace(/<ol[^>]*>/gi, "");
+  rtf = rtf.replace(/<\/ol>/gi, "");
+  rtf = rtf.replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, "\\pard{\\pntext\\bullet\\tab}$1\\par ");
+
+  // Inline styles
+  rtf = rtf.replace(/<(strong|b)[^>]*>([\s\S]*?)<\/\1>/gi, "{\\b $2}");
+  rtf = rtf.replace(/<(em|i)[^>]*>([\s\S]*?)<\/\1>/gi, "{\\i $2}");
+  rtf = rtf.replace(/<u[^>]*>([\s\S]*?)<\/u>/gi, "{\\ul $1}");
+  rtf = rtf.replace(/<(s|strike|del)[^>]*>([\s\S]*?)<\/\1>/gi, "{\\strike $2}");
+
+  // Strip remaining tags
+  rtf = rtf.replace(/<[^>]+>/g, "");
+
+  // Decode common HTML entities
+  rtf = rtf
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'");
+
+  // Escape RTF special characters after HTML processing.
+  // Curly braces and backslashes must be escaped; we've already inserted
+  // legitimate RTF control words, so only escape leftover ones by using a
+  // simple heuristic: escape { and } that don't belong to \\control{…}.
+  rtf = rtf.replace(/([^\\])([{}])/g, "$1\\$2");
+
+  // Escape non-ASCII with unicode fallback
+  rtf = rtf.replace(/[\u0080-\uFFFF]/g, (ch) => `\\u${ch.charCodeAt(0)}?`);
+
+  const header = `{\\rtf1\\ansi\\deff0{\\fonttbl{\\f0\\fnil ${fontFamily};}}\\viewkind4\\uc1\\pard\\f0\\fs24 `;
+  const footer = `}`;
+
+  return header + rtf + footer;
+}
+
+// ---------- Build a printable HTML shell ----------
+function buildPrintableHtml(title: string, html: string, fontFamily: string, fontSize: number): string {
+  const safeFamily = fontFamily.replace(/"/g, "");
+  const googleFamily = safeFamily.replace(/\s+/g, "+");
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>${title.replace(/</g, "&lt;")}</title>
+<link href="https://fonts.googleapis.com/css2?family=${googleFamily}:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet" />
+<style>
+  @page { margin: 40px; }
+  body {
+    font-family: "${safeFamily}", -apple-system, BlinkMacSystemFont, Georgia, serif;
+    font-size: ${fontSize}px;
+    line-height: 1.6;
+    color: #1C1C1A;
+    padding: 24px 32px;
+  }
+  h1, h2, h3 { color: #1C1C1A; }
+  h1 { font-size: ${fontSize * 2.0}px; margin: 0.5em 0 0.4em; }
+  h2 { font-size: ${fontSize * 1.6}px; margin: 0.5em 0 0.4em; }
+  h3 { font-size: ${fontSize * 1.3}px; margin: 0.5em 0 0.4em; }
+  p { margin: 0.5em 0; }
+  ul, ol { padding-left: 1.4em; }
+  blockquote { margin: 0.5em 0; padding-left: 1em; border-left: 3px solid #C9C7BE; color: #4D4B46; }
+</style>
+</head>
+<body>
+${html || "<p></p>"}
+</body>
+</html>`;
+}
+
+async function writeFile(filename: string, content: string): Promise<string> {
+  const uri = documentsDir() + filename;
+  await FileSystem.writeAsStringAsync(uri, content, {
+    encoding: (FileSystem as any).EncodingType?.UTF8 ?? "utf8",
+  });
+  return uri;
+}
+
+export async function exportDocument(params: {
+  title: string;
+  html: string;
+  fontFamily: string;
+  fontSize: number;
+  format: ExportFormat;
+}): Promise<string> {
+  const { title, html, fontFamily, fontSize, format } = params;
+  const base = sanitize(title);
+
+  let uri = "";
+  let mime = "";
+
+  switch (format) {
+    case "html": {
+      uri = await writeFile(`${base}.html`, buildPrintableHtml(title, html, fontFamily, fontSize));
+      mime = "text/html";
+      break;
+    }
+    case "txt": {
+      uri = await writeFile(`${base}.txt`, htmlToText(html));
+      mime = "text/plain";
+      break;
+    }
+    case "rtf": {
+      uri = await writeFile(`${base}.rtf`, htmlToRtf(html, fontFamily));
+      mime = "application/rtf";
+      break;
+    }
+    case "pdf": {
+      const printable = buildPrintableHtml(title, html, fontFamily, fontSize);
+      const result = await Print.printToFileAsync({ html: printable, base64: false });
+      // Copy to a nicer filename
+      const nicer = documentsDir() + `${base}.pdf`;
+      try {
+        await FileSystem.copyAsync({ from: result.uri, to: nicer });
+        uri = nicer;
+      } catch {
+        uri = result.uri;
+      }
+      mime = "application/pdf";
+      break;
+    }
+  }
+
+  const canShare = await Sharing.isAvailableAsync();
+  if (canShare) {
+    await Sharing.shareAsync(uri, { mimeType: mime, dialogTitle: `Export ${title}` });
+  }
+  return uri;
+}

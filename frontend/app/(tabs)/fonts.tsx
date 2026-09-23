@@ -1,0 +1,404 @@
+// Font Library — browse all bundled free/open-source fonts. Filter by
+// license using the sticky chip row at the top. Each row previews the font
+// name rendered *in* that font by loading the .ttf on the fly via
+// expo-font. Tapping a row sets that font as the app default for new
+// documents (persisted in local storage).
+
+import Feather from "@react-native-vector-icons/feather";
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import {
+  ActivityIndicator,
+  FlatList,
+  Linking,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { useBottomTabBarHeight } from "expo-router/build/react-navigation/bottom-tabs";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { api, FontItem, FontLicense, LicenseDetail } from "@/src/lib/api";
+import { isFontLoaded, loadGoogleFont } from "@/src/lib/font-loader";
+import { usesNativeTabs } from "@/src/navigation";
+import { storage } from "@/src/utils/storage";
+import { makeStyles, spacing, useTheme } from "@/src/theme";
+
+type FilterKey = "ALL" | FontLicense;
+
+const FILTERS: { key: FilterKey; label: string }[] = [
+  { key: "ALL", label: "All" },
+  { key: "OFL", label: "OFL" },
+  { key: "APACHE", label: "Apache" },
+  { key: "UBUNTU", label: "Ubuntu" },
+  { key: "MIT", label: "MIT" },
+  { key: "PUBLIC", label: "Public" },
+];
+
+const DEFAULT_FONT_KEY = "settings.default_font";
+
+export default function FontsScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const tabBarHeight = useBottomTabBarHeight() ?? 0;
+  const bottomChrome = usesNativeTabs ? insets.bottom : 0;
+
+  const [filter, setFilter] = useState<FilterKey>("ALL");
+  const [selectedLicense, setSelectedLicense] = useState<LicenseDetail | null>(null);
+  const [defaultFont, setDefaultFont] = useState<string>("Fraunces");
+  const [loadedTick, setLoadedTick] = useState(0);
+
+  const { data: fonts, isLoading } = useQuery({
+    queryKey: ["fonts", filter],
+    queryFn: () => api.listFonts(filter === "ALL" ? undefined : filter),
+  });
+
+  const { data: licenses } = useQuery({
+    queryKey: ["licenses"],
+    queryFn: () => api.listLicenses(),
+  });
+
+  // Load default font selection from persistent storage.
+  useEffect(() => {
+    (async () => {
+      const saved = await storage.getItem<string>(DEFAULT_FONT_KEY, "Fraunces");
+      if (saved) setDefaultFont(saved);
+    })();
+  }, []);
+
+  // Progressively load the .ttf for each font as we scroll into view.
+  useEffect(() => {
+    if (!fonts) return;
+    let cancelled = false;
+    (async () => {
+      // Load 5 at a time to avoid slamming the network.
+      const chunkSize = 5;
+      for (let i = 0; i < fonts.length; i += chunkSize) {
+        if (cancelled) return;
+        const chunk = fonts.slice(i, i + chunkSize);
+        await Promise.all(chunk.map((f) => loadGoogleFont(f.family, f.ttf)));
+        if (!cancelled) setLoadedTick((t) => t + 1);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [fonts]);
+
+  const filteredCount = fonts?.length ?? 0;
+
+  const setAsDefault = async (family: string) => {
+    setDefaultFont(family);
+    await storage.setItem(DEFAULT_FONT_KEY, family);
+  };
+
+  const licenseMap = useMemo(() => {
+    const m = new Map<string, LicenseDetail>();
+    (licenses ?? []).forEach((l) => m.set(l.code, l));
+    return m;
+  }, [licenses]);
+
+  const openLicense = (code: FontLicense) => {
+    const detail = licenseMap.get(code);
+    if (detail) setSelectedLicense(detail);
+  };
+
+  const renderFontRow = ({ item }: { item: FontItem }) => {
+    const loaded = isFontLoaded(item.family);
+    const isDefault = defaultFont === item.family;
+    return (
+      <Pressable
+        style={({ pressed }) => [styles.fontRow, pressed && styles.fontRowPressed]}
+        onPress={() => setAsDefault(item.family)}
+        testID={`font-row-${item.family}`}
+      >
+        <View style={styles.fontRowMain}>
+          <Text
+            style={[
+              styles.fontName,
+              loaded ? { fontFamily: item.family } : undefined,
+            ]}
+            numberOfLines={1}
+            // Key ensures re-render when the loaded tick changes so the
+            // freshly-loaded family is picked up.
+            key={`${item.family}-${loadedTick}`}
+          >
+            {item.family}
+          </Text>
+          <Text style={styles.fontDescription} numberOfLines={2}>
+            {item.description}
+          </Text>
+          <View style={styles.fontMeta}>
+            <View style={styles.categoryDot} />
+            <Text style={styles.fontMetaText}>{item.category}</Text>
+          </View>
+        </View>
+        <View style={styles.fontRowSide}>
+          <TouchableOpacity
+            onPress={() => openLicense(item.license)}
+            style={styles.licenseBadge}
+            testID={`font-license-${item.family}`}
+          >
+            <Text style={styles.licenseBadgeText}>{item.license}</Text>
+          </TouchableOpacity>
+          {isDefault ? (
+            <View style={styles.defaultBadge}>
+              <Feather name="check" size={11} color={colors.onSuccess} />
+              <Text style={styles.defaultBadgeText}>Default</Text>
+            </View>
+          ) : null}
+        </View>
+      </Pressable>
+    );
+  };
+
+  const listBottomPad = Math.max(tabBarHeight, bottomChrome) + spacing.xxl;
+
+  return (
+    <View style={[styles.container, { paddingTop: insets.top }]}>
+      <View style={styles.header}>
+        <Text style={styles.eyebrow}>FONT LIBRARY</Text>
+        <Text style={styles.title}>Fonts, free to use.</Text>
+        <Text style={styles.subtitle}>
+          Every typeface here is open-source. Tap any font to make it the default for new documents;
+          tap a license badge to read the terms.
+        </Text>
+      </View>
+
+      <View style={styles.chipRowWrap}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.chipRow}
+          testID="fonts-license-filter"
+        >
+          {FILTERS.map((f) => {
+            const active = filter === f.key;
+            return (
+              <TouchableOpacity
+                key={f.key}
+                onPress={() => setFilter(f.key)}
+                style={[styles.chip, active && styles.chipActive]}
+                testID={`filter-chip-${f.key}`}
+              >
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>{f.label}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+        <Text style={styles.countText}>
+          {filteredCount} font{filteredCount === 1 ? "" : "s"}
+        </Text>
+      </View>
+
+      {isLoading ? (
+        <View style={styles.centered}>
+          <ActivityIndicator color={colors.brandPrimary} />
+        </View>
+      ) : (
+        <FlatList
+          data={fonts ?? []}
+          keyExtractor={(f) => f.family}
+          renderItem={renderFontRow}
+          ItemSeparatorComponent={() => <View style={styles.divider} />}
+          contentContainerStyle={{ paddingBottom: listBottomPad }}
+          extraData={`${defaultFont}-${loadedTick}`}
+          testID="fonts-list"
+        />
+      )}
+
+      {/* License detail modal */}
+      <Modal
+        visible={!!selectedLicense}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setSelectedLicense(null)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setSelectedLicense(null)}>
+          <Pressable style={styles.modalCard} onPress={() => {}} testID="license-modal">
+            {selectedLicense ? (
+              <>
+                <View style={styles.modalHeader}>
+                  <Text style={styles.modalEyebrow}>LICENSE</Text>
+                  <TouchableOpacity onPress={() => setSelectedLicense(null)} hitSlop={12}>
+                    <Feather name="x" size={20} color={colors.onSurface} />
+                  </TouchableOpacity>
+                </View>
+                <Text style={styles.modalTitle}>{selectedLicense.name}</Text>
+                <Text style={styles.modalDescription}>{selectedLicense.description}</Text>
+                <TouchableOpacity
+                  onPress={() => Linking.openURL(selectedLicense.url)}
+                  style={styles.modalLink}
+                  testID="license-link"
+                >
+                  <Feather name="external-link" size={14} color={colors.brandPrimary} />
+                  <Text style={styles.modalLinkText}>Read full license</Text>
+                </TouchableOpacity>
+              </>
+            ) : null}
+          </Pressable>
+        </Pressable>
+      </Modal>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((colors) => ({
+  container: { flex: 1, backgroundColor: colors.surface },
+  header: {
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.xl,
+    paddingBottom: spacing.md,
+  },
+  eyebrow: {
+    color: colors.brandPrimary,
+    fontSize: 11,
+    letterSpacing: 2,
+    fontWeight: "600",
+    marginBottom: 6,
+  },
+  title: {
+    color: colors.onSurface,
+    fontSize: 30,
+    fontWeight: "700",
+    letterSpacing: -0.5,
+  },
+  subtitle: {
+    color: colors.muted,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 8,
+  },
+
+  chipRowWrap: {
+    height: 56,
+    flexDirection: "row",
+    alignItems: "center",
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.divider,
+    backgroundColor: colors.surface,
+  },
+  chipRow: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.xl,
+    alignItems: "center",
+  },
+  chip: {
+    height: 36,
+    flexShrink: 0,
+    paddingHorizontal: spacing.lg,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surface,
+  },
+  chipActive: {
+    backgroundColor: colors.brandPrimary,
+    borderColor: colors.brandPrimary,
+  },
+  chipText: { color: colors.onSurfaceSecondary, fontSize: 13, fontWeight: "500" },
+  chipTextActive: { color: colors.onBrandPrimary },
+  countText: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: "500",
+    paddingHorizontal: spacing.lg,
+  },
+
+  fontRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: spacing.xl,
+    paddingVertical: spacing.lg,
+    gap: spacing.md,
+    backgroundColor: colors.surface,
+  },
+  fontRowPressed: { backgroundColor: colors.surfaceSecondary },
+  fontRowMain: { flex: 1 },
+  fontRowSide: { alignItems: "flex-end", gap: 8 },
+  fontName: {
+    color: colors.onSurface,
+    fontSize: 24,
+    lineHeight: 32,
+    marginBottom: 4,
+  },
+  fontDescription: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 17,
+    marginBottom: 6,
+  },
+  fontMeta: { flexDirection: "row", alignItems: "center", gap: 6 },
+  categoryDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.brandPrimary,
+  },
+  fontMetaText: {
+    color: colors.onSurfaceTertiary,
+    fontSize: 11,
+    textTransform: "uppercase",
+    letterSpacing: 1,
+    fontWeight: "500",
+  },
+  licenseBadge: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: colors.brandTertiary,
+  },
+  licenseBadgeText: {
+    color: colors.onBrandTertiary,
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+  },
+  defaultBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: colors.success,
+  },
+  defaultBadgeText: { color: colors.onSuccess, fontSize: 10, fontWeight: "600" },
+  divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.divider, marginLeft: spacing.xl },
+
+  centered: { flex: 1, alignItems: "center", justifyContent: "center" },
+
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: spacing.xl,
+  },
+  modalCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 8,
+    padding: spacing.xl,
+    width: "100%",
+    maxWidth: 400,
+    gap: spacing.md,
+  },
+  modalHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  modalEyebrow: {
+    color: colors.brandPrimary,
+    fontSize: 10,
+    letterSpacing: 2,
+    fontWeight: "700",
+  },
+  modalTitle: { color: colors.onSurface, fontSize: 20, fontWeight: "700" },
+  modalDescription: { color: colors.onSurfaceSecondary, fontSize: 14, lineHeight: 21 },
+  modalLink: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: spacing.sm },
+  modalLinkText: { color: colors.brandPrimary, fontSize: 14, fontWeight: "500" },
+}));
