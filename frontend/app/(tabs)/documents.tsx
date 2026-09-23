@@ -80,6 +80,7 @@ export default function DocumentsScreen() {
   const [filter, setFilter] = useState<Filter>("saved");
   const [showPaywall, setShowPaywall] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [sortMode, setSortMode] = useState<"version" | "category">("version");
 
   const { data, isRefetching, refetch } = useQuery({
     queryKey: ["documents", auth.user?.user_id ?? null],
@@ -91,13 +92,57 @@ export default function DocumentsScreen() {
     queryFn: () => api.listTemplates(),
   });
 
-  const parkedTemplates = useMemo(
-    () =>
-      (templates ?? []).filter(
-        (t) => tierRank(t.min_tier as Tier) > tierRank(ent.effectiveTier),
-      ),
-    [templates, ent.effectiveTier],
-  );
+  const parkedTemplates = useMemo(() => {
+    const list = (templates ?? []).filter(
+      (t) => tierRank(t.min_tier as Tier) > tierRank(ent.effectiveTier),
+    );
+    const sorted = [...list];
+    if (sortMode === "version") {
+      sorted.sort((a, b) => {
+        const ra = tierRank(a.min_tier as Tier);
+        const rb = tierRank(b.min_tier as Tier);
+        if (ra !== rb) return ra - rb;
+        return a.name.localeCompare(b.name);
+      });
+    } else {
+      sorted.sort((a, b) => {
+        const ca = (a as any).category ?? "";
+        const cb = (b as any).category ?? "";
+        if (ca !== cb) return ca.localeCompare(cb);
+        return a.name.localeCompare(b.name);
+      });
+    }
+    return sorted;
+  }, [templates, ent.effectiveTier, sortMode]);
+
+  // Build a flat list with group headers when sorted by category so we
+  // don't need SectionList (keeps letter numbering + row rendering
+  // simple).
+  type ParkedRow =
+    | { kind: "header"; label: string; key: string }
+    | { kind: "template"; template: any; index: number };
+  const parkedRows = useMemo<ParkedRow[]>(() => {
+    if (sortMode !== "category") {
+      return parkedTemplates.map((t, index) => ({
+        kind: "template" as const,
+        template: t,
+        index,
+      }));
+    }
+    const rows: ParkedRow[] = [];
+    let lastCategory = "";
+    let idx = 0;
+    for (const t of parkedTemplates) {
+      const cat = (t as any).category ?? "Uncategorised";
+      if (cat !== lastCategory) {
+        rows.push({ kind: "header", label: cat, key: `hdr-${cat}` });
+        lastCategory = cat;
+      }
+      rows.push({ kind: "template", template: t, index: idx });
+      idx += 1;
+    }
+    return rows;
+  }, [parkedTemplates, sortMode]);
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => api.deleteDocument(id),
@@ -243,9 +288,20 @@ export default function DocumentsScreen() {
 
       {filter === "view-others" ? (
         <FlatList
-          data={parkedTemplates}
-          keyExtractor={(t: any) => t.id}
-          renderItem={renderParkedRow}
+          data={parkedRows}
+          keyExtractor={(r: ParkedRow) =>
+            r.kind === "header" ? r.key : (r as any).template.id
+          }
+          renderItem={({ item }: { item: ParkedRow }) => {
+            if (item.kind === "header") {
+              return (
+                <View style={styles.categoryHeader}>
+                  <Text style={styles.categoryHeaderText}>{item.label}</Text>
+                </View>
+              );
+            }
+            return renderParkedRow({ item: item.template, index: item.index });
+          }}
           ItemSeparatorComponent={() => <View style={styles.divider} />}
           contentContainerStyle={{ paddingBottom: listBottomPad }}
           ListEmptyComponent={
@@ -258,12 +314,69 @@ export default function DocumentsScreen() {
           }
           ListHeaderComponent={
             parkedTemplates.length > 0 ? (
-              <View style={styles.parkedBanner}>
-                <Feather name="info" size={13} color={colors.brandPrimary} />
-                <Text style={styles.parkedBannerText}>
-                  Higher-tier templates waiting for an upgrade. Tap any to see the plan
-                  that unlocks it.
-                </Text>
+              <View>
+                <View style={styles.parkedBanner}>
+                  <Feather name="info" size={13} color={colors.brandPrimary} />
+                  <Text style={styles.parkedBannerText}>
+                    Higher-tier templates waiting for an upgrade. Tap any to
+                    see the plan that unlocks it.
+                  </Text>
+                </View>
+                <View style={styles.sortRow} testID="view-others-sort-row">
+                  <Text style={styles.sortLabel}>SORT BY</Text>
+                  <TouchableOpacity
+                    onPress={() => setSortMode("version")}
+                    style={[
+                      styles.sortChip,
+                      sortMode === "version" && styles.sortChipActive,
+                    ]}
+                    testID="sort-by-version"
+                  >
+                    <Feather
+                      name="layers"
+                      size={11}
+                      color={
+                        sortMode === "version"
+                          ? colors.onBrandPrimary
+                          : colors.onSurfaceSecondary
+                      }
+                    />
+                    <Text
+                      style={[
+                        styles.sortChipText,
+                        sortMode === "version" && styles.sortChipTextActive,
+                      ]}
+                    >
+                      Version
+                    </Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => setSortMode("category")}
+                    style={[
+                      styles.sortChip,
+                      sortMode === "category" && styles.sortChipActive,
+                    ]}
+                    testID="sort-by-category"
+                  >
+                    <Feather
+                      name="folder"
+                      size={11}
+                      color={
+                        sortMode === "category"
+                          ? colors.onBrandPrimary
+                          : colors.onSurfaceSecondary
+                      }
+                    />
+                    <Text
+                      style={[
+                        styles.sortChipText,
+                        sortMode === "category" && styles.sortChipTextActive,
+                      ]}
+                    >
+                      Category
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             ) : null
           }
@@ -463,6 +576,56 @@ const useStyles = makeStyles((colors) => ({
     fontSize: 12,
     lineHeight: 17,
     flex: 1,
+  },
+
+  sortRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: spacing.xl,
+    paddingBottom: spacing.sm,
+  },
+  sortLabel: {
+    color: colors.muted,
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 1.5,
+    marginRight: 4,
+  },
+  sortChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  sortChipActive: {
+    backgroundColor: colors.brandPrimary,
+    borderColor: colors.brandPrimary,
+  },
+  sortChipText: {
+    color: colors.onSurfaceSecondary,
+    fontSize: 11,
+    fontWeight: "600",
+    letterSpacing: 0.3,
+  },
+  sortChipTextActive: { color: colors.onBrandPrimary },
+  categoryHeader: {
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.sm,
+    backgroundColor: colors.surface,
+  },
+  categoryHeaderText: {
+    color: colors.brandPrimary,
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 2,
+    textTransform: "uppercase",
   },
   parkedChip: {
     flexDirection: "row",

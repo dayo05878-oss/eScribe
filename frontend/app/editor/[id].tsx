@@ -33,6 +33,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { api } from "@/src/lib/api";
 import { useBackground } from "@/src/lib/background";
 import { exportDocument, htmlToText, ExportFormat } from "@/src/lib/exporters";
+import { renderPrintableHtml } from "@/src/lib/print-renderer";
 import { markdownToHtml, looksLikeMarkdown, plainTextToHtml } from "@/src/lib/markdown";
 import { SnippetComposer } from "@/src/components/snippet-composer";
 import { DistractionTimer } from "@/src/components/distraction-timer";
@@ -50,6 +51,7 @@ import { useEditorStyles } from "@/src/components/editor/editor-styles";
 import { FontPickerModal } from "@/src/components/editor/font-picker-modal";
 import { NumberingMenu, RotationMenu } from "@/src/components/editor/command-menus";
 import { ReadingThemesModal } from "@/src/components/editor/reading-themes-modal";
+import { SpellcheckModal } from "@/src/components/editor/spellcheck-modal";
 import { parseSlashCommands } from "@/src/lib/editor-commands";
 import { useEntitlements } from "@/src/lib/entitlements";
 import { useWriterPrefs } from "@/src/lib/writer-prefs";
@@ -85,6 +87,7 @@ export default function EditorScreen() {
   const [showThemePicker, setShowThemePicker] = useState(false);
   const [showRotationMenu, setShowRotationMenu] = useState(false);
   const [showNumberingMenu, setShowNumberingMenu] = useState(false);
+  const [showSpellcheck, setShowSpellcheck] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [importText, setImportText] = useState("");
   const [showSnippet, setShowSnippet] = useState(false);
@@ -294,6 +297,13 @@ export default function EditorScreen() {
         fontFamily,
         fontSize,
         format,
+        print: {
+          pageSize: prefs.pageSize,
+          defaultRotation: "portrait",
+          pageNumbers: prefs.pageNumbers,
+          pageNumLocation: prefs.pageNumLocation,
+          margins: prefs.pageSize === "Legal" ? 60 : 40,
+        },
       });
     } catch (e) {
       Alert.alert("Export failed", e instanceof Error ? e.message : "Please try again.");
@@ -323,31 +333,25 @@ export default function EditorScreen() {
     setShowMore(false);
     if (!guardExportOrPrint("print")) return;
     try {
+      // Route through renderPrintableHtml so rotation + numbering pills
+      // are honoured. Wrap the doc with an optional repeated title
+      // header (still requested by prefs.repeatTitle).
       const safeTitle = sanitiseFileName(title);
-      const pageSize = prefs.pageSize; // A4, Letter, Legal, A5
-      const lineHeight = prefs.lineSpacing;
       const repeatTitle = prefs.repeatTitle && title.trim().length > 0;
-      const pageMargin = pageSize === "Legal" ? "22mm" : "24mm";
-      const pageNumbers = prefs.pageNumbers;
-      const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${safeTitle}</title>
-        <style>
-          @page {
-            size: ${pageSize};
-            margin: ${pageMargin};
-            ${repeatTitle ? `@top-center { content: "${safeTitle.replace(/"/g, '\\"')}"; font-family: "${fontFamily}", Georgia, serif; font-size: 10pt; color: #4D4B46; }` : ""}
-            ${pageNumbers ? `@bottom-center { content: "Page " counter(page) " of " counter(pages); font-family: "${fontFamily}", Georgia, serif; font-size: 9pt; color: #827F76; }` : ""}
-          }
-          body { font-family: "${fontFamily}", Georgia, serif; font-size: ${fontSize}pt; color: #1C1C1A; line-height: ${lineHeight}; }
-          h1, h2, h3 { color: #1C1C1A; line-height: 1.2; }
-          h1 { page-break-after: avoid; }
-          blockquote { border-left: 3px solid #C9C7BE; padding-left: 12px; color: #4D4B46; }
-          table { border-collapse: collapse; width: 100%; page-break-inside: avoid; }
-          td, th { border: 1px solid #C9C7BE; padding: 6px 8px; }
-          img { max-width: 100%; height: auto; }
-          .repeat-title-header {
-            display: none;
-          }
-        </style></head><body>${latestHtml.current || ""}</body></html>`;
+      const bodyHtml = repeatTitle
+        ? `<div class="mee-title-header">${safeTitle}</div>${latestHtml.current || ""}`
+        : latestHtml.current || "";
+      const html = renderPrintableHtml({
+        html: bodyHtml,
+        title: safeTitle,
+        fontFamily,
+        fontSize,
+        pageSize: prefs.pageSize,
+        defaultRotation: "portrait",
+        pageNumbers: prefs.pageNumbers,
+        pageNumLocation: prefs.pageNumLocation,
+        margins: prefs.pageSize === "Legal" ? 60 : 40,
+      });
       await Print.printAsync({ html });
     } catch (e) {
       Alert.alert("Print failed", e instanceof Error ? e.message : "Please try again.");
@@ -1205,6 +1209,23 @@ export default function EditorScreen() {
               ) : null}
             </TouchableOpacity>
 
+            <TouchableOpacity
+              style={styles.moreRow}
+              onPress={() => {
+                setShowMore(false);
+                setShowSpellcheck(true);
+              }}
+              testID="editor-spellcheck-open"
+            >
+              <Feather name="check-square" size={18} color={colors.brandPrimary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.moreRowLabel}>Spellcheck (English)</Text>
+                <Text style={styles.moreRowHint}>
+                  Offline squiggles powered by a bundled 48k-word English dictionary.
+                </Text>
+              </View>
+            </TouchableOpacity>
+
             {/* ---------- FILE ---------- */}
             <Text style={styles.moreSectionLabel}>FILE</Text>
             <TouchableOpacity style={styles.moreRow} onPress={onPrint} testID="editor-print">
@@ -1533,6 +1554,29 @@ export default function EditorScreen() {
         visible={showNumberingMenu}
         onClose={() => setShowNumberingMenu(false)}
         onInsert={insertHtmlAtCaret}
+      />
+
+      <SpellcheckModal
+        visible={showSpellcheck}
+        onClose={() => setShowSpellcheck(false)}
+        getHtml={() => latestHtml.current}
+        onReplace={(word, replacement) => {
+          // Replace ALL occurrences of the exact word in the doc HTML,
+          // preserving surrounding whitespace / punctuation. Word boundary
+          // regex keeps us from mangling substrings.
+          const safeSrc = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+          const re = new RegExp(`\\b${safeSrc}\\b`, "g");
+          const before = latestHtml.current || "";
+          const after = before.replace(re, replacement);
+          if (after !== before) {
+            latestHtml.current = after;
+            try {
+              if (isWeb) webEditorRef.current?.setContentHTML?.(after);
+              else editorRef.current?.setContentHTML?.(after);
+            } catch {}
+            scheduleSave({ content_html: after, content_text: htmlToText(after) });
+          }
+        }}
       />
 
       <FontPickerModal

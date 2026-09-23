@@ -9,6 +9,9 @@ import * as FileSystem from "expo-file-system";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 
+import { renderPrintableHtml } from "./print-renderer";
+import { stripCommandPills } from "./print-renderer";
+
 export type ExportFormat = "html" | "txt" | "rtf" | "pdf";
 
 const documentsDir = (): string => {
@@ -103,37 +106,18 @@ export function htmlToRtf(html: string, fontFamily: string): string {
 
 // ---------- Build a printable HTML shell ----------
 function buildPrintableHtml(title: string, html: string, fontFamily: string, fontSize: number): string {
-  const safeFamily = fontFamily.replace(/"/g, "");
-  const googleFamily = safeFamily.replace(/\s+/g, "+");
-  return `<!doctype html>
-<html>
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>${title.replace(/</g, "&lt;")}</title>
-<link href="https://fonts.googleapis.com/css2?family=${googleFamily}:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet" />
-<style>
-  @page { margin: 40px; }
-  body {
-    font-family: "${safeFamily}", -apple-system, BlinkMacSystemFont, Georgia, serif;
-    font-size: ${fontSize}px;
-    line-height: 1.6;
-    color: #1C1C1A;
-    padding: 24px 32px;
-  }
-  h1, h2, h3 { color: #1C1C1A; }
-  h1 { font-size: ${fontSize * 2.0}px; margin: 0.5em 0 0.4em; }
-  h2 { font-size: ${fontSize * 1.6}px; margin: 0.5em 0 0.4em; }
-  h3 { font-size: ${fontSize * 1.3}px; margin: 0.5em 0 0.4em; }
-  p { margin: 0.5em 0; }
-  ul, ol { padding-left: 1.4em; }
-  blockquote { margin: 0.5em 0; padding-left: 1em; border-left: 3px solid #C9C7BE; color: #4D4B46; }
-</style>
-</head>
-<body>
-${html || "<p></p>"}
-</body>
-</html>`;
+  // Strip any command pills so plain HTML export is clean too.
+  return renderPrintableHtml({
+    html: stripCommandPills(html),
+    title,
+    fontFamily,
+    fontSize,
+    pageSize: "A4",
+    defaultRotation: "portrait",
+    pageNumbers: false,
+    pageNumLocation: "bottomCenter",
+    margins: 40,
+  });
 }
 
 async function writeFile(filename: string, content: string): Promise<string> {
@@ -144,14 +128,23 @@ async function writeFile(filename: string, content: string): Promise<string> {
   return uri;
 }
 
+export interface PrintSettings {
+  pageSize?: string; // "A4" | "Letter" | ...
+  defaultRotation?: "portrait" | "landscape";
+  pageNumbers?: boolean;
+  pageNumLocation?: string;
+  margins?: number;
+}
+
 export async function exportDocument(params: {
   title: string;
   html: string;
   fontFamily: string;
   fontSize: number;
   format: ExportFormat;
+  print?: PrintSettings;
 }): Promise<string> {
-  const { title, html, fontFamily, fontSize, format } = params;
+  const { title, html, fontFamily, fontSize, format, print } = params;
   const base = sanitize(title);
 
   let uri = "";
@@ -164,17 +157,29 @@ export async function exportDocument(params: {
       break;
     }
     case "txt": {
-      uri = await writeFile(`${base}.txt`, htmlToText(html));
+      // Strip command pills so exported text is clean.
+      uri = await writeFile(`${base}.txt`, htmlToText(stripCommandPills(html)));
       mime = "text/plain";
       break;
     }
     case "rtf": {
-      uri = await writeFile(`${base}.rtf`, htmlToRtf(html, fontFamily));
+      uri = await writeFile(`${base}.rtf`, htmlToRtf(stripCommandPills(html), fontFamily));
       mime = "application/rtf";
       break;
     }
     case "pdf": {
-      const printable = buildPrintableHtml(title, html, fontFamily, fontSize);
+      // Honour rotation + numbering pill markers when producing the PDF.
+      const printable = renderPrintableHtml({
+        html,
+        title,
+        fontFamily,
+        fontSize,
+        pageSize: print?.pageSize ?? "A4",
+        defaultRotation: print?.defaultRotation ?? "portrait",
+        pageNumbers: print?.pageNumbers ?? false,
+        pageNumLocation: print?.pageNumLocation ?? "bottomCenter",
+        margins: print?.margins ?? 40,
+      });
       const result = await Print.printToFileAsync({ html: printable, base64: false });
       // Copy to a nicer filename
       const nicer = documentsDir() + `${base}.pdf`;
