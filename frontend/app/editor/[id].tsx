@@ -48,7 +48,9 @@ import {
 } from "@/src/components/editor/editor-constants";
 import { useEditorStyles } from "@/src/components/editor/editor-styles";
 import { FontPickerModal } from "@/src/components/editor/font-picker-modal";
+import { NumberingMenu, RotationMenu } from "@/src/components/editor/command-menus";
 import { ReadingThemesModal } from "@/src/components/editor/reading-themes-modal";
+import { parseSlashCommands } from "@/src/lib/editor-commands";
 import { useEntitlements } from "@/src/lib/entitlements";
 import { useWriterPrefs } from "@/src/lib/writer-prefs";
 import { storage } from "@/src/utils/storage";
@@ -81,6 +83,8 @@ export default function EditorScreen() {
   const [showFontPicker, setShowFontPicker] = useState(false);
   const [readingTheme, setReadingTheme] = useState<ReadingTheme>("paper");
   const [showThemePicker, setShowThemePicker] = useState(false);
+  const [showRotationMenu, setShowRotationMenu] = useState(false);
+  const [showNumberingMenu, setShowNumberingMenu] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [importText, setImportText] = useState("");
   const [showSnippet, setShowSnippet] = useState(false);
@@ -187,14 +191,37 @@ export default function EditorScreen() {
 
   const onEditorChange = useCallback(
     (html: string) => {
-      latestHtml.current = html;
-      const text = htmlToText(html);
+      // Detect typed slash commands and rewrite them to marker pills.
+      const parsed = parseSlashCommands(html);
+      const finalHtml = parsed.changed ? parsed.html : html;
+      if (parsed.changed) {
+        // Push the transformed HTML back into the editor so the pill
+        // renders in place of the typed slash.
+        try {
+          if (isWeb) webEditorRef.current?.setContentHTML?.(finalHtml);
+          else editorRef.current?.setContentHTML?.(finalHtml);
+        } catch {}
+      }
+      latestHtml.current = finalHtml;
+      const text = htmlToText(finalHtml);
       setCharCount(text.length);
       setWordCount(text.trim() ? text.trim().split(/\s+/).length : 0);
-      scheduleSave({ content_html: html, content_text: text });
+      scheduleSave({ content_html: finalHtml, content_text: text });
     },
     [scheduleSave],
   );
+
+  // Insert a piece of HTML at the current caret. Shared by tables, cover
+  // insertion and the command markers below.
+  const insertHtmlAtCaret = useCallback((html: string) => {
+    if (isWeb) {
+      webEditorRef.current?.insertHTML(html);
+      return;
+    }
+    try {
+      (editorRef.current as any)?.insertHTML?.(html);
+    } catch {}
+  }, []);
 
   const onTitleChange = (t: string) => {
     setTitle(t);
@@ -811,6 +838,26 @@ export default function EditorScreen() {
             ) : (
               <View style={{ flex: 0 }} />
             )}
+            {prefs.pageRotation ? (
+              <TouchableOpacity
+                onPress={() => setShowRotationMenu(true)}
+                style={styles.cmdPill}
+                testID="editor-rotation-pill"
+              >
+                <Feather name="rotate-cw" size={12} color={colors.onBrandTertiary} />
+                <Text style={styles.cmdPillText}>Rotation</Text>
+              </TouchableOpacity>
+            ) : null}
+            {prefs.pageNumbers ? (
+              <TouchableOpacity
+                onPress={() => setShowNumberingMenu(true)}
+                style={styles.cmdPill}
+                testID="editor-numbering-pill"
+              >
+                <Feather name="hash" size={12} color={colors.onBrandTertiary} />
+                <Text style={styles.cmdPillText}>Numbering</Text>
+              </TouchableOpacity>
+            ) : null}
             {showWordCount ? (
               <Text style={styles.subBarMeta}>
                 {wordCount} words · {charCount} chars
@@ -1477,6 +1524,17 @@ export default function EditorScreen() {
       </Modal>
 
       {/* Font picker */}
+      <RotationMenu
+        visible={showRotationMenu}
+        onClose={() => setShowRotationMenu(false)}
+        onInsert={insertHtmlAtCaret}
+      />
+      <NumberingMenu
+        visible={showNumberingMenu}
+        onClose={() => setShowNumberingMenu(false)}
+        onInsert={insertHtmlAtCaret}
+      />
+
       <FontPickerModal
         visible={showFontPicker}
         onClose={() => setShowFontPicker(false)}

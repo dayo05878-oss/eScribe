@@ -122,7 +122,7 @@ export default function DocumentsScreen() {
 
   const onPickFilter = (key: Filter) => {
     if (key === "new-here") {
-      router.push("/(tabs)/home" as any);
+      router.push("/(tabs)" as any);
       return;
     }
     if (key === "import") {
@@ -295,7 +295,7 @@ export default function DocumentsScreen() {
               <View style={styles.emptyBtnRow}>
                 <TouchableOpacity
                   style={styles.emptyBtn}
-                  onPress={() => router.push("/(tabs)/home" as any)}
+                  onPress={() => router.push("/(tabs)" as any)}
                   testID="documents-go-home"
                 >
                   <Feather name="home" size={12} color={colors.onBrandPrimary} />

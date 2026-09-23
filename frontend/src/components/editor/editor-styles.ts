@@ -46,6 +46,21 @@ export const useEditorStyles = makeStyles((colors) => ({
     backgroundColor: colors.brandTertiary,
   },
   fontPillText: { color: colors.onBrandTertiary, fontSize: 12, fontWeight: "600" },
+  cmdPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: colors.brandTertiary,
+  },
+  cmdPillText: {
+    color: colors.onBrandTertiary,
+    fontSize: 11,
+    fontWeight: "600",
+    letterSpacing: 0.3,
+  },
   subBarMeta: { color: colors.muted, fontSize: 11, flex: 1 },
   savedLabel: { color: colors.muted, fontSize: 11, fontStyle: "italic" },
 

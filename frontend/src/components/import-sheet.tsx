@@ -73,8 +73,9 @@ export function ImportSheet({ visible, onClose }: Props) {
   const prefs = useWriterPrefs();
   const [busy, setBusy] = useState<Source | null>(null);
   const [expanded, setExpanded] = useState<Source | null>(null);
+  const [showWebWarn, setShowWebWarn] = useState(false);
 
-  const pickFromDevice = async () => {
+  const doDevicePick = async () => {
     setBusy("device");
     try {
       const res = await DocumentPicker.getDocumentAsync({
@@ -92,7 +93,7 @@ export function ImportSheet({ visible, onClose }: Props) {
       let raw = "";
       try {
         raw = await FileSystem.readAsStringAsync(file.uri);
-      } catch (e) {
+      } catch {
         Alert.alert(
           "Import failed",
           "Could not read that file. Only text-based formats are supported right now.",
@@ -122,6 +123,28 @@ export function ImportSheet({ visible, onClose }: Props) {
     } finally {
       setBusy(null);
     }
+  };
+
+  const pickFromDevice = async () => {
+    // On react-native-web, Alert.alert with multiple buttons is unreliable —
+    // fall back to an in-sheet Modal. On native, use the native Alert.
+    if (Platform.OS === "web") {
+      setShowWebWarn(true);
+      return;
+    }
+    const confirmed = await new Promise<boolean>((resolve) => {
+      Alert.alert(
+        "Heads up — settings may be lost",
+        "Imported documents come in as plain text (or Markdown). Fonts, sizes, colours, margins, headers/footers, page numbers and rotation settings from the source file will not carry over. Reapply them in the editor after import.\n\nContinue?",
+        [
+          { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
+          { text: "Import anyway", onPress: () => resolve(true) },
+        ],
+        { cancelable: true, onDismiss: () => resolve(false) },
+      );
+    });
+    if (!confirmed) return;
+    await doDevicePick();
   };
 
   const openDrive = async () => {
@@ -234,6 +257,55 @@ export function ImportSheet({ visible, onClose }: Props) {
           </TouchableOpacity>
         </Pressable>
       </Pressable>
+
+      {/* Web fallback for the "Heads up" warning (react-native-web
+          multi-button Alert isn't reliable). */}
+      <Modal
+        visible={showWebWarn}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowWebWarn(false)}
+      >
+        <Pressable
+          style={styles.backdrop}
+          onPress={() => setShowWebWarn(false)}
+        >
+          <Pressable
+            style={[styles.sheet, { alignSelf: "center", maxWidth: 420 }]}
+            onPress={() => {}}
+            testID="import-web-warn"
+          >
+            <Text style={styles.title}>Heads up — settings may be lost</Text>
+            <Text style={styles.subtitle}>
+              Imported documents come in as plain text or Markdown. Fonts,
+              sizes, colours, margins, headers/footers, page numbers and
+              rotation settings from the source file will not carry over.
+              Reapply them in the editor after import.
+            </Text>
+            <View style={{ flexDirection: "row", gap: spacing.sm }}>
+              <TouchableOpacity
+                style={[styles.closeBtn, { flex: 1, backgroundColor: colors.surfaceSecondary }]}
+                onPress={() => setShowWebWarn(false)}
+                testID="import-web-warn-cancel"
+              >
+                <Text style={[styles.closeBtnText, { color: colors.onSurface }]}>
+                  Cancel
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.closeBtn, { flex: 1 }]}
+                onPress={() => {
+                  setShowWebWarn(false);
+                  doDevicePick();
+                }}
+                testID="import-web-warn-confirm"
+              >
+                <Text style={styles.closeBtnText}>Import anyway</Text>
+              </TouchableOpacity>
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </Modal>
   );
 }

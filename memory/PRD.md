@@ -408,3 +408,31 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
     editor in Phase B.
 - **writer-prefs** gained `pageNumLocation` (`PageNumLocation`) and
   `pageRotation` (boolean), both persisted to AsyncStorage.
+
+## Iteration 15 — Phase B1: Import warning + Editor rotation + numbering commands
+- **Import warning** — the ImportSheet now shows a "Heads up — settings may
+  be lost" prompt before opening the DocumentPicker. Explains that
+  imported files come in as plain text/Markdown, so fonts, colours,
+  margins, page numbers and rotation settings from the source file will
+  not carry over. Uses native Alert on mobile and a themed Modal on
+  react-native-web.
+- **Editor rotation commands** — when Environment > Enable Page Rotation
+  is ON, the editor sub-bar shows a **Rotation** pill. Tapping opens a
+  menu with three anchors: **↺ Landscape lock**, **↺ Portrait lock**,
+  **⇌ Rotate unlock**. Each inserts a pill marker into the document
+  that later renders the rotation on subsequent pages during print /
+  PDF export. Slash-typed forms `/rotate-lock`, `/rotate-lock-portrait`
+  and `/rotate-unlock` automatically transform into the same pill via
+  `parseSlashCommands()` on every onChange.
+- **Editor page-numbering commands** — when Environment > Enable Page
+  Numbers is ON, the sub-bar shows a **Numbering** pill. The menu
+  offers five styles (**1**, **i**, **I**, **a**, **A**) and four
+  commands (**Go sequential**, **Suppress**, **Change to**, **Start
+  at**). Start-at reveals a number-pad input in-modal. Confirmation
+  inserts a pill like `# Start at · A, B, C… · = 5`. Slash forms
+  supported: `/pgnum start-at A 5`, `/pgnum change-to i`,
+  `/pgnum suppress`, `/pgnum sequential`.
+- **New modules** —
+  `src/lib/editor-commands.ts` (marker HTML + slash parser),
+  `src/components/editor/command-menus.tsx` (RotationMenu +
+  NumberingMenu bottom sheets).
