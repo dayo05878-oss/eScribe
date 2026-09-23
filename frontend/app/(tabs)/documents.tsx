@@ -1,10 +1,9 @@
-// Documents — the browse view (tab 1). Filter chips at top:
-// * All — every document you own
-// * Recent — last 7 days
-// * Saved — every non-deleted document (same as All for now — reserved for
-//   future starred/pinned)
-// * Parked — templates available in higher tiers than you own; tap opens
-//   the paywall.
+// Documents — the browse view (tab 1). Top chips now let the writer:
+//   * New here → jump straight to the Home / template picker
+//   * Saved   → your saved documents (default)
+//   * Import  → open the import-source sheet (device / drive / email / whatsapp)
+//   * View others → higher-tier templates parked behind an upgrade, each
+//                   numbered a/b/c… to match the Home landing screen.
 
 import Feather from "@react-native-vector-icons/feather";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,6 +25,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppHeader } from "@/src/components/app-header";
+import { ImportSheet } from "@/src/components/import-sheet";
 import { Paywall } from "@/src/components/paywall";
 import { api, DocumentListItem } from "@/src/lib/api";
 import { useAuth } from "@/src/lib/auth";
@@ -35,16 +35,16 @@ import { TIER_INFO, type Tier } from "@/src/lib/iap";
 import { usesNativeTabs } from "@/src/navigation";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
-type Filter = "all" | "recent" | "saved" | "parked";
+type Filter = "new-here" | "saved" | "import" | "view-others";
 
 const FILTERS: { key: Filter; label: string }[] = [
-  { key: "all", label: "All" },
-  { key: "recent", label: "Recent" },
+  { key: "new-here", label: "New here" },
   { key: "saved", label: "Saved" },
-  { key: "parked", label: "Parked" },
+  { key: "import", label: "Import" },
+  { key: "view-others", label: "View others" },
 ];
 
-const RECENT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+const NUMBERS = "abcdefghijklmnopqrstuvwxyz";
 
 function formatDate(iso: string): string {
   try {
@@ -77,8 +77,9 @@ export default function DocumentsScreen() {
   const { bg } = useBackground();
   const { width } = useWindowDimensions();
   const twoCol = width >= 720;
-  const [filter, setFilter] = useState<Filter>("all");
+  const [filter, setFilter] = useState<Filter>("saved");
   const [showPaywall, setShowPaywall] = useState(false);
+  const [showImport, setShowImport] = useState(false);
 
   const { data, isRefetching, refetch } = useQuery({
     queryKey: ["documents", auth.user?.user_id ?? null],
@@ -97,15 +98,6 @@ export default function DocumentsScreen() {
       ),
     [templates, ent.effectiveTier],
   );
-
-  const shownDocs = useMemo(() => {
-    const all = data ?? [];
-    if (filter === "recent") {
-      const cutoff = Date.now() - RECENT_WINDOW_MS;
-      return all.filter((d) => new Date(d.updated_at).getTime() >= cutoff);
-    }
-    return all;
-  }, [data, filter]);
 
   const deleteMutation = useMutation({
     mutationFn: (id: string) => api.deleteDocument(id),
@@ -126,6 +118,18 @@ export default function DocumentsScreen() {
       ],
       { cancelable: true },
     );
+  };
+
+  const onPickFilter = (key: Filter) => {
+    if (key === "new-here") {
+      router.push("/(tabs)/home" as any);
+      return;
+    }
+    if (key === "import") {
+      setShowImport(true);
+      return;
+    }
+    setFilter(key);
   };
 
   const listBottomPad = Math.max(tabBarHeight, bottomChrome) + 80;
@@ -163,14 +167,18 @@ export default function DocumentsScreen() {
     </Pressable>
   );
 
-  const renderParkedRow = ({ item }: { item: any }) => {
+  const renderParkedRow = ({ item, index }: { item: any; index: number }) => {
     const tier = item.min_tier as Tier;
+    const letter = NUMBERS[index] ?? `${index + 1}`;
     return (
       <TouchableOpacity
         style={[styles.row, styles.rowParked]}
         onPress={() => setShowPaywall(true)}
         testID={`parked-template-${item.id}`}
       >
+        <View style={styles.letterBadge}>
+          <Text style={styles.letterBadgeText}>{letter}</Text>
+        </View>
         <View style={[styles.rowIcon, { opacity: 0.6 }]}>
           <Feather name={item.icon as any} size={18} color={colors.muted} />
         </View>
@@ -208,33 +216,30 @@ export default function DocumentsScreen() {
         testID="documents-filter-chips"
       >
         {FILTERS.map((f) => {
-          const active = filter === f.key;
+          const active = filter === f.key && f.key !== "new-here" && f.key !== "import";
           const count =
-            f.key === "parked"
+            f.key === "view-others"
               ? parkedTemplates.length
-              : f.key === "recent"
-                ? (data ?? []).filter(
-                    (d) =>
-                      new Date(d.updated_at).getTime() >=
-                      Date.now() - RECENT_WINDOW_MS,
-                  ).length
-                : (data ?? []).length;
+              : f.key === "saved"
+                ? (data ?? []).length
+                : null;
           return (
             <TouchableOpacity
               key={f.key}
-              onPress={() => setFilter(f.key)}
+              onPress={() => onPickFilter(f.key)}
               style={[styles.chip, active && styles.chipActive]}
               testID={`docs-filter-${f.key}`}
             >
               <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                {f.label} · {count}
+                {f.label}
+                {count !== null ? ` · ${count}` : ""}
               </Text>
             </TouchableOpacity>
           );
         })}
       </ScrollView>
 
-      {filter === "parked" ? (
+      {filter === "view-others" ? (
         <FlatList
           data={parkedTemplates}
           keyExtractor={(t: any) => t.id}
@@ -264,7 +269,7 @@ export default function DocumentsScreen() {
         />
       ) : (
         <FlatList
-          data={shownDocs}
+          data={data ?? []}
           keyExtractor={(d) => d.id}
           renderItem={renderDocRow}
           key={twoCol ? "grid" : "list"}
@@ -285,18 +290,33 @@ export default function DocumentsScreen() {
             <View style={styles.emptyBox}>
               <Feather name="file-text" size={22} color={colors.muted} />
               <Text style={styles.emptyText}>
-                {filter === "recent"
-                  ? "No documents touched in the last 7 days."
-                  : "No documents yet — head to Home (H) to start one."}
+                No documents yet — tap &ldquo;New here&rdquo; to start one or &ldquo;Import&rdquo; to bring one in.
               </Text>
-              <TouchableOpacity
-                style={styles.emptyBtn}
-                onPress={() => router.push("/(tabs)" as any)}
-                testID="documents-go-home"
-              >
-                <Feather name="home" size={12} color={colors.onBrandPrimary} />
-                <Text style={styles.emptyBtnText}>Go to Home</Text>
-              </TouchableOpacity>
+              <View style={styles.emptyBtnRow}>
+                <TouchableOpacity
+                  style={styles.emptyBtn}
+                  onPress={() => router.push("/(tabs)/home" as any)}
+                  testID="documents-go-home"
+                >
+                  <Feather name="home" size={12} color={colors.onBrandPrimary} />
+                  <Text style={styles.emptyBtnText}>New here</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.emptyBtn, styles.emptyBtnSecondary]}
+                  onPress={() => setShowImport(true)}
+                  testID="documents-empty-import"
+                >
+                  <Feather name="upload" size={12} color={colors.brandPrimary} />
+                  <Text
+                    style={[
+                      styles.emptyBtnText,
+                      { color: colors.brandPrimary },
+                    ]}
+                  >
+                    Import
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </View>
           }
           testID="documents-list"
@@ -311,6 +331,8 @@ export default function DocumentsScreen() {
       >
         <Paywall visible={showPaywall} onClose={() => setShowPaywall(false)} />
       </Modal>
+
+      <ImportSheet visible={showImport} onClose={() => setShowImport(false)} />
     </View>
   );
 }
@@ -394,6 +416,20 @@ const useStyles = makeStyles((colors) => ({
     justifyContent: "center",
     marginTop: 2,
   },
+  letterBadge: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: colors.brandPrimary,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 6,
+  },
+  letterBadgeText: {
+    color: colors.onBrandPrimary,
+    fontSize: 12,
+    fontWeight: "700",
+  },
   rowContent: { flex: 1 },
   rowTitle: {
     color: colors.onSurface,
@@ -451,15 +487,24 @@ const useStyles = makeStyles((colors) => ({
     gap: spacing.sm,
   },
   emptyText: { color: colors.muted, fontSize: 13, textAlign: "center" },
+  emptyBtnRow: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
   emptyBtn: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    marginTop: spacing.md,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 4,
     backgroundColor: colors.brandPrimary,
+  },
+  emptyBtnSecondary: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
   },
   emptyBtnText: {
     color: colors.onBrandPrimary,

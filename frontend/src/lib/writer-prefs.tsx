@@ -21,6 +21,8 @@ const TEMPLATE_KEY = "writer.template_id";
 const LINE_KEY = "writer.line_spacing";
 const REPEAT_TITLE_KEY = "writer.repeat_title";
 const PAGE_NUMS_KEY = "writer.page_numbers";
+const PAGE_NUM_LOC_KEY = "writer.page_num_location";
+const PAGE_ROTATION_KEY = "writer.page_rotation";
 
 export const FONT_SIZES = [10, 11, 12, 13, 14, 15, 16, 18, 20, 24, 28, 32] as const;
 export type FontSize = typeof FONT_SIZES[number];
@@ -30,6 +32,25 @@ export type PageSize = typeof PAGE_SIZES[number];
 
 export const LINE_SPACINGS = [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0] as const;
 export type LineSpacing = typeof LINE_SPACINGS[number];
+
+export const PAGE_NUM_LOCATIONS = [
+  "topLeft",
+  "topCenter",
+  "topRight",
+  "bottomLeft",
+  "bottomCenter",
+  "bottomRight",
+] as const;
+export type PageNumLocation = typeof PAGE_NUM_LOCATIONS[number];
+
+export const PAGE_NUM_LOCATION_LABEL: Record<PageNumLocation, string> = {
+  topLeft: "Top-left",
+  topCenter: "Top-centre",
+  topRight: "Top-right",
+  bottomLeft: "Bottom-left",
+  bottomCenter: "Bottom-centre",
+  bottomRight: "Bottom-right",
+};
 
 // Countries where US Letter is the default paper size.
 const LETTER_REGIONS = new Set([
@@ -74,6 +95,8 @@ type WriterPrefs = {
   lineSpacing: LineSpacing;
   repeatTitle: boolean;
   pageNumbers: boolean;
+  pageNumLocation: PageNumLocation;
+  pageRotation: boolean;
   setFontFamily: (v: string) => void;
   setFontSize: (v: FontSize) => void;
   setPageSize: (v: PageSize) => void;
@@ -81,6 +104,8 @@ type WriterPrefs = {
   setLineSpacing: (v: LineSpacing) => void;
   setRepeatTitle: (v: boolean) => void;
   setPageNumbers: (v: boolean) => void;
+  setPageNumLocation: (v: PageNumLocation) => void;
+  setPageRotation: (v: boolean) => void;
   ready: boolean;
 };
 
@@ -94,6 +119,9 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
   const [lineSpacing, setLineSpacingState] = useState<LineSpacing>(1.5);
   const [repeatTitle, setRepeatTitleState] = useState<boolean>(false);
   const [pageNumbers, setPageNumbersState] = useState<boolean>(false);
+  const [pageNumLocation, setPageNumLocationState] =
+    useState<PageNumLocation>("bottomCenter");
+  const [pageRotation, setPageRotationState] = useState<boolean>(false);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -105,6 +133,8 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       const ls = await storage.getItem<number>(LINE_KEY, 1.5);
       const rt = await storage.getItem<boolean>(REPEAT_TITLE_KEY, false);
       const pn = await storage.getItem<boolean>(PAGE_NUMS_KEY, false);
+      const pl = await storage.getItem<string>(PAGE_NUM_LOC_KEY, "bottomCenter");
+      const pr = await storage.getItem<boolean>(PAGE_ROTATION_KEY, false);
       if (f) setFontFamilyState(f);
       if (s && (FONT_SIZES as readonly number[]).includes(s)) setFontSizeState(s as FontSize);
       if (p && (PAGE_SIZES as readonly string[]).includes(p)) setPageSizeState(p as PageSize);
@@ -113,6 +143,9 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
         setLineSpacingState(ls as LineSpacing);
       if (typeof rt === "boolean") setRepeatTitleState(rt);
       if (typeof pn === "boolean") setPageNumbersState(pn);
+      if (pl && (PAGE_NUM_LOCATIONS as readonly string[]).includes(pl))
+        setPageNumLocationState(pl as PageNumLocation);
+      if (typeof pr === "boolean") setPageRotationState(pr);
       setReady(true);
     })();
   }, []);
@@ -145,6 +178,14 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
     setPageNumbersState(v);
     await storage.setItem(PAGE_NUMS_KEY, v);
   }, []);
+  const setPageNumLocation = useCallback(async (v: PageNumLocation) => {
+    setPageNumLocationState(v);
+    await storage.setItem(PAGE_NUM_LOC_KEY, v);
+  }, []);
+  const setPageRotation = useCallback(async (v: boolean) => {
+    setPageRotationState(v);
+    await storage.setItem(PAGE_ROTATION_KEY, v);
+  }, []);
 
   const value = useMemo<WriterPrefs>(
     () => ({
@@ -155,6 +196,8 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       lineSpacing,
       repeatTitle,
       pageNumbers,
+      pageNumLocation,
+      pageRotation,
       setFontFamily,
       setFontSize,
       setPageSize,
@@ -162,6 +205,8 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       setLineSpacing,
       setRepeatTitle,
       setPageNumbers,
+      setPageNumLocation,
+      setPageRotation,
       ready,
     }),
     [
@@ -172,6 +217,8 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       lineSpacing,
       repeatTitle,
       pageNumbers,
+      pageNumLocation,
+      pageRotation,
       setFontFamily,
       setFontSize,
       setPageSize,
@@ -179,6 +226,8 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       setLineSpacing,
       setRepeatTitle,
       setPageNumbers,
+      setPageNumLocation,
+      setPageRotation,
       ready,
     ],
   );
@@ -199,6 +248,8 @@ export function useWriterPrefs(): WriterPrefs {
       lineSpacing: 1.5,
       repeatTitle: false,
       pageNumbers: false,
+      pageNumLocation: "bottomCenter",
+      pageRotation: false,
       setFontFamily: () => {},
       setFontSize: () => {},
       setPageSize: () => {},
@@ -206,6 +257,8 @@ export function useWriterPrefs(): WriterPrefs {
       setLineSpacing: () => {},
       setRepeatTitle: () => {},
       setPageNumbers: () => {},
+      setPageNumLocation: () => {},
+      setPageRotation: () => {},
       ready: false,
     };
   }

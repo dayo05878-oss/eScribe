@@ -386,3 +386,25 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
   `tierRank`, `nextTier`, `tierMeets`) into a new dependency-free file
   `src/lib/tier.ts`. `entitlements.ts` re-exports them for backwards
   compat so no downstream imports needed to change.
+
+## Iteration 14 — Phase A: Documents tabs, environment page controls
+- **Documents tabs restructured** to: New here / Saved / Import / View others
+  - "New here" routes straight to Home tab so people can pick a template
+  - "Saved" is the default view of the user's documents
+  - "Import" opens a new **ImportSheet** modal offering four sources:
+    device storage (real DocumentPicker), Google Drive (opens the Drive
+    app if installed else drive.google.com), email attachment and
+    WhatsApp attachment (info cards with plain-language steps for the
+    Share → My Ebantic Editor flow).
+  - "View others" lists parked/higher-tier templates each now stamped
+    with an a/b/c/… letter badge that matches the Home landing screen.
+- **Environment tab** page-behaviour section reshaped:
+  - "Insert page numbers" renamed to **"Enable page numbers"**.
+  - When on, a fresh 3×2 grid picks the location (top-left, top-centre,
+    top-right, bottom-left, bottom-centre, bottom-right). Default =
+    bottom-centre.
+  - New **"Enable page rotation"** toggle. Copy explains the inline
+    commands (rotate & lock, rotate & unlock) that will land in the
+    editor in Phase B.
+- **writer-prefs** gained `pageNumLocation` (`PageNumLocation`) and
+  `pageRotation` (boolean), both persisted to AsyncStorage.

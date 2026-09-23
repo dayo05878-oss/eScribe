@@ -19,7 +19,14 @@ import { Paywall } from "@/src/components/paywall";
 import { useAuth } from "@/src/lib/auth";
 import { useBackground, BACKGROUNDS, type BackgroundKey } from "@/src/lib/background";
 import { useEntitlements } from "@/src/lib/entitlements";
-import { LINE_SPACINGS, useWriterPrefs, type LineSpacing } from "@/src/lib/writer-prefs";
+import {
+  LINE_SPACINGS,
+  PAGE_NUM_LOCATIONS,
+  PAGE_NUM_LOCATION_LABEL,
+  useWriterPrefs,
+  type LineSpacing,
+  type PageNumLocation,
+} from "@/src/lib/writer-prefs";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
 export default function EnvironmentScreen() {
@@ -209,9 +216,9 @@ export default function EnvironmentScreen() {
           <View style={styles.rowDivider} />
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowLabel}>Insert page numbers</Text>
+              <Text style={styles.rowLabel}>Enable page numbers</Text>
               <Text style={styles.rowValue}>
-                Adds a &ldquo;Page X of Y&rdquo; footer in the bottom-centre of every printed or PDF-exported page.
+                Adds a page number to every printed or PDF-exported page. Pick a location below.
               </Text>
             </View>
             <Switch
@@ -219,6 +226,70 @@ export default function EnvironmentScreen() {
               onValueChange={prefs.setPageNumbers}
               trackColor={{ true: colors.brandPrimary, false: colors.borderStrong }}
               testID="env-page-numbers-toggle"
+            />
+          </View>
+          {prefs.pageNumbers ? (
+            <View style={styles.locationGrid} testID="env-page-num-location-grid">
+              {(["topLeft", "topCenter", "topRight"] as PageNumLocation[]).map(
+                (loc) => {
+                  const active = prefs.pageNumLocation === loc;
+                  return (
+                    <TouchableOpacity
+                      key={loc}
+                      onPress={() => prefs.setPageNumLocation(loc)}
+                      style={[styles.locationCell, active && styles.locationCellActive]}
+                      testID={`env-page-loc-${loc}`}
+                    >
+                      <Text
+                        style={[
+                          styles.locationCellText,
+                          active && styles.locationCellTextActive,
+                        ]}
+                      >
+                        {PAGE_NUM_LOCATION_LABEL[loc]}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                },
+              )}
+              {(["bottomLeft", "bottomCenter", "bottomRight"] as PageNumLocation[]).map(
+                (loc) => {
+                  const active = prefs.pageNumLocation === loc;
+                  return (
+                    <TouchableOpacity
+                      key={loc}
+                      onPress={() => prefs.setPageNumLocation(loc)}
+                      style={[styles.locationCell, active && styles.locationCellActive]}
+                      testID={`env-page-loc-${loc}`}
+                    >
+                      <Text
+                        style={[
+                          styles.locationCellText,
+                          active && styles.locationCellTextActive,
+                        ]}
+                      >
+                        {PAGE_NUM_LOCATION_LABEL[loc]}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                },
+              )}
+            </View>
+          ) : null}
+          <View style={styles.rowDivider} />
+          <View style={styles.row}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Enable page rotation</Text>
+              <Text style={styles.rowValue}>
+                Let the writer flip pages between portrait &amp; landscape mid-document
+                using inline commands (rotate &amp; lock, rotate &amp; unlock).
+              </Text>
+            </View>
+            <Switch
+              value={prefs.pageRotation}
+              onValueChange={prefs.setPageRotation}
+              trackColor={{ true: colors.brandPrimary, false: colors.borderStrong }}
+              testID="env-page-rotation-toggle"
             />
           </View>
         </View>
@@ -367,4 +438,32 @@ const useStyles = makeStyles((colors) => ({
     fontWeight: "700",
   },
   spacingChipTextActive: { color: colors.onBrandPrimary },
+
+  locationGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    marginHorizontal: spacing.md,
+    marginBottom: spacing.sm,
+    gap: 4,
+  },
+  locationCell: {
+    width: "32%",
+    paddingVertical: spacing.md,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  locationCellActive: {
+    backgroundColor: colors.brandPrimary,
+    borderColor: colors.brandPrimary,
+  },
+  locationCellText: {
+    color: colors.onSurfaceSecondary,
+    fontSize: 11,
+    fontWeight: "600",
+  },
+  locationCellTextActive: { color: colors.onBrandPrimary },
 }));
