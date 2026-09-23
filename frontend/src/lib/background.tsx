@@ -18,7 +18,7 @@ export const BACKGROUNDS: Record<
     label: "Cream",
     bg: "#FBF6E9",
     tabBar: "#F5EFD8",
-    description: "Warm creamy paper — the original My Easy Editor look",
+    description: "Warm creamy paper — the original My Ebantic Editor look",
   },
   white: {
     label: "White",

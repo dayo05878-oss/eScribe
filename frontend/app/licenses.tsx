@@ -119,7 +119,7 @@ export default function LicensesScreen() {
         <Text style={styles.eyebrow}>ABOUT</Text>
         <Text style={styles.h1}>Free by design</Text>
         <Text style={styles.body}>
-          Every font shipped inside My Easy Editor is open-source. The list below groups them by
+          Every font shipped inside My Ebantic Editor is open-source. The list below groups them by
           license and links to the plain-English summary and the full license text. Tap the copy
           icon (top right) to put a ready-to-publish attribution block on your clipboard.
         </Text>
@@ -183,7 +183,7 @@ export default function LicensesScreen() {
         </View>
 
         <Text style={styles.disclaimer}>
-          My Easy Editor is an aggregate work: paid tiers unlock features that use these fonts, but
+          My Ebantic Editor is an aggregate work: paid tiers unlock features that use these fonts, but
           the font files themselves are never sold. See each license for the exact terms.
         </Text>
       </ScrollView>

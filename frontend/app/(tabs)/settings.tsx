@@ -15,6 +15,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AppHeader } from "@/src/components/app-header";
 import { Paywall } from "@/src/components/paywall";
 import { useBackground } from "@/src/lib/background";
 import { useEntitlements } from "@/src/lib/entitlements";
@@ -36,6 +37,7 @@ export default function SettingsScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: bg, paddingTop: insets.top }]}>
+      <AppHeader />
       <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
         <View style={styles.header}>
           <Text style={styles.eyebrow}>SETTINGS</Text>
@@ -138,7 +140,7 @@ export default function SettingsScreen() {
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
               <Text style={styles.rowLabel}>App</Text>
-              <Text style={styles.rowValue}>My Easy Editor</Text>
+              <Text style={styles.rowValue}>My Ebantic Editor</Text>
             </View>
           </View>
           <View style={styles.rowDivider} />

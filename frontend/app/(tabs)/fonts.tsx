@@ -24,8 +24,8 @@ import {
 import { useBottomTabBarHeight } from "expo-router/build/react-navigation/bottom-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AppHeader } from "@/src/components/app-header";
 import { Paywall } from "@/src/components/paywall";
-import { WizardBanner } from "@/src/components/wizard-banner";
 import { api, FontItem, FontLicense, LicenseDetail } from "@/src/lib/api";
 import { useBackground } from "@/src/lib/background";
 import { useEntitlements, tierRank } from "@/src/lib/entitlements";
@@ -234,7 +234,7 @@ export default function FontsScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: bg, paddingTop: insets.top }]}>
-      <WizardBanner current={3} />
+      <AppHeader />
       <View style={styles.header}>
         <Text style={styles.eyebrow}>STEP 3 · FONTS</Text>
         <Text style={styles.title}>Fonts, size & page</Text>
@@ -245,49 +245,53 @@ export default function FontsScreen() {
 
       {/* Font size chip row */}
       <Text style={styles.miniLabel}>DEFAULT FONT SIZE</Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.miniChipRow}
-        testID="fonts-size-chips"
-      >
-        {FONT_SIZES.map((n) => {
-          const active = prefs.fontSize === n;
-          return (
-            <TouchableOpacity
-              key={n}
-              onPress={() => prefs.setFontSize(n as FontSize)}
-              style={[styles.chip, active && styles.chipActive]}
-              testID={`size-chip-${n}`}
-            >
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>{n} pt</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+      <View style={{ height: 40 }}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.miniChipRow}
+          testID="fonts-size-chips"
+        >
+          {FONT_SIZES.map((n) => {
+            const active = prefs.fontSize === n;
+            return (
+              <TouchableOpacity
+                key={n}
+                onPress={() => prefs.setFontSize(n as FontSize)}
+                style={[styles.chip, active && styles.chipActive]}
+                testID={`size-chip-${n}`}
+              >
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>{n} pt</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
 
       {/* Page size chip row */}
       <Text style={styles.miniLabel}>DEFAULT PAGE SIZE</Text>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.miniChipRow}
-        testID="fonts-page-chips"
-      >
-        {PAGE_SIZES.map((p) => {
-          const active = prefs.pageSize === p;
-          return (
-            <TouchableOpacity
-              key={p}
-              onPress={() => prefs.setPageSize(p as PageSize)}
-              style={[styles.chip, active && styles.chipActive]}
-              testID={`page-chip-${p}`}
-            >
-              <Text style={[styles.chipText, active && styles.chipTextActive]}>{p}</Text>
-            </TouchableOpacity>
-          );
-        })}
-      </ScrollView>
+      <View style={{ height: 40 }}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.miniChipRow}
+          testID="fonts-page-chips"
+        >
+          {PAGE_SIZES.map((p) => {
+            const active = prefs.pageSize === p;
+            return (
+              <TouchableOpacity
+                key={p}
+                onPress={() => prefs.setPageSize(p as PageSize)}
+                style={[styles.chip, active && styles.chipActive]}
+                testID={`page-chip-${p}`}
+              >
+                <Text style={[styles.chipText, active && styles.chipTextActive]}>{p}</Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
 
       <Text style={styles.miniLabel}>DEFAULT FONT</Text>
 

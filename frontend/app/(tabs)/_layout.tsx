@@ -5,14 +5,14 @@ import { Platform, StyleSheet, Text, View } from "react-native";
 import { useBackground } from "@/src/lib/background";
 import { colors } from "@/src/theme";
 
-// Custom tab icon that combines a step number badge + Feather glyph.
+// Custom tab icon with a step-number badge for the wizard tabs.
 function StepIcon({
   step,
   name,
   color,
   size,
 }: {
-  step: number;
+  step: string;
   name: string;
   color: string;
   size: number;
@@ -46,11 +46,11 @@ export default function TabLayout() {
       }}
     >
       <Tabs.Screen
-        name="index"
+        name="documents"
         options={{
           title: "Documents",
           tabBarIcon: ({ color, size }) => (
-            <StepIcon step={1} name="file-text" color={color} size={size} />
+            <StepIcon step="1" name="file-text" color={color} size={size} />
           ),
           tabBarButtonTestID: "tab-documents",
         }}
@@ -60,7 +60,7 @@ export default function TabLayout() {
         options={{
           title: "Environment",
           tabBarIcon: ({ color, size }) => (
-            <StepIcon step={2} name="layers" color={color} size={size} />
+            <StepIcon step="2" name="layers" color={color} size={size} />
           ),
           tabBarButtonTestID: "tab-environment",
         }}
@@ -70,9 +70,19 @@ export default function TabLayout() {
         options={{
           title: "Fonts",
           tabBarIcon: ({ color, size }) => (
-            <StepIcon step={3} name="type" color={color} size={size} />
+            <StepIcon step="3" name="type" color={color} size={size} />
           ),
           tabBarButtonTestID: "tab-fonts",
+        }}
+      />
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: "Home",
+          tabBarIcon: ({ color, size }) => (
+            <StepIcon step="H" name="home" color={color} size={size} />
+          ),
+          tabBarButtonTestID: "tab-home",
         }}
       />
       <Tabs.Screen

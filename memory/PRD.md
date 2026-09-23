@@ -213,3 +213,38 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
 ### Templates picker
 - Category filter chips row: All / Agility & Plans / Business & Office
   / Career & HR / Data & Forms.
+
+## Iteration 9 — Rebrand + Home hub restructure
+
+### Rebrand
+- App name changed to **My Ebantic Editor** (acronym MEE unchanged) —
+  older "My Easy Editor" strings replaced across all source + PRD +
+  templates. IAP product IDs (`my_easy_editor_studio`, `_plus`,
+  `_premium`) intentionally left alone; those are store SKUs that
+  should be renamed at App Store Connect / Play Console setup time.
+
+### App-wide header
+- New `src/components/app-header.tsx` replaces the WizardBanner on
+  every tab. Shows brand text left, MEE zebra logo center, `Ver. X.YY`
+  right (version tracks paid tier: Free=1.00, Studio=2.00, Plus=3.00,
+  Premium=4.00). testIDs: `app-header`, `app-header-version`.
+
+### New Home hub (H)
+- New tab **Home** with badge "H" sits between Fonts (3) and Settings
+  in the bottom bar.
+- Home is registered as `index.tsx` so cold-starting the app on `/`
+  opens the Home hub directly (URL-based routing on web).
+- Home shows a simple top-down list of the templates unlocked at the
+  user's current tier — Free shows exactly 5 rows (Freestyle,
+  Agenda, Memo, Resume, Grant).
+- Big orange "Go" (step 4) button bottom-right creates a document
+  from the selected template using the writer-prefs font, size and
+  page then routes to /editor/<id>.
+- Footer "N templates parked" hint routes to the paywall.
+
+### Documents tab (1) — browse view
+- Now lives at `/documents` (`documents.tsx`).
+- Filter chip row: **All / Recent (last 7 days) / Saved / Parked**.
+- Parked filter surfaces higher-tier templates as list rows; tap opens
+  paywall.
+- Empty state has a "Go to Home" button that jumps to `/`.

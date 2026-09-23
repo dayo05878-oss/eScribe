@@ -1,0 +1,40 @@
+{
+  "summary": "Iteration 9 regression + rebrand verification on https://font-license-tool.preview.emergentagent.com. Backend pytest 21/21 pass: GET /api/templates returns 18 (free:5 / studio:4 / plus:4 / premium:5), GET /api/fonts returns 74 (tier split still 29/15/15/15 — unchanged and not part of this review), documents CRUD + duplicate + trials all healthy. Frontend at 390x844 (Mobile): all 5 bottom tabs render with correct testIDs — tab-documents(1) / tab-environment(2) / tab-fonts(3) / tab-home(H) / tab-settings — StepIcon badges display 1/2/3/H correctly. AppHeader renders on ALL FIVE tabs with brand 'My Ebantic Editor' + MEE zebra logo (center) + 'Ver. 1.00' chip (testID app-header-version). NO 'My Easy Editor' string found anywhere in /app/frontend/app, /app/frontend/src, or /app/backend source. NO 'wizard-step-*' or 'wizard-banner-step-*' testIDs render on Environment/Fonts/Settings/Home — WizardBanner fully replaced by AppHeader. Home tab (H): eyebrow reads 'MY EBANTIC EDITOR EDITION' + title 'Pick a starting point', all 5 free-tier templates render as testIDs home-template-{freestyle,agenda,memo,resume,grant} with 1..5 numbering, selecting Memo highlights the row (orange left border + check chip on right), footer card 'home-parked-hint' shows '13 templates parked' + 'home-parked-upgrade' button opens paywall, big orange 'home-go-fab' bottom-right reads '4 ▶ Go · Memo' after selection — tapping it creates a new doc and routes to /editor/<uuid> where editor-title renders correctly. Documents tab (1): AppHeader + eyebrow 'DOCUMENTS · TAB 1' + title 'Your library'. documents-filter-chips row shows all 4 chips with counts (All · 11 / Recent · 11 / Saved · 11 / Parked · 13). Parked chip renders 13 parked-template-<id> rows, tapping first opens Paywall. Recent chip filters (11 in this env are all in last 7d). All existing document-row-<id> + document-delete-<id> rows still render. Environment tab (2): AppHeader present, WizardBanner gone, env-cloud-locked + env-bg-cream/white/grey/offwhite swatches all present. Fonts tab (3): AppHeader present, fonts-size-chips + fonts-page-chips still render, no wizard-* testIDs. Settings tab: AppHeader present + setting-upgrade + setting-licenses + App/Version rows all render, 'My Ebantic Editor' body text confirmed. Full rebrand + tab-restructure verified end-to-end. Only carry-over issue is the RN Web console warning 'props.pointerEvents is deprecated' from editor/[id].tsx marginGuide overlays — logged in prior iterations, not part of this review's scope.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "props.pointerEvents", "issue": "Carry-over from iter7/8: RN-Web console warning 'props.pointerEvents is deprecated. Use style.pointerEvents' still emitted when opening the editor. Reference: /app/frontend/app/editor/[id].tsx (marginGuide overlays)."}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_freetype_api.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "(Deferred, not this review) Migrate pointerEvents={'none'} on marginGuideLeft/Right in /app/frontend/app/editor/[id].tsx to style.pointerEvents to silence RN-Web deprecation warning.",
+    "(UX consideration, not a bug) With initialRouteName='home' set in _layout.tsx, cold-loading the site at '/' still lands on Documents (Expo Router routes by URL segment on web — '/' maps to index.tsx = Documents). If the intent is for '/' to open Home on first visit, add a top-level redirect (e.g., in app/index.tsx or a root redirect) or rename home.tsx to index.tsx. If the intent was only to affect back-target behavior when deep-linking into a non-home tab, the current wiring already satisfies that."
+  ],
+  "critical_code_review_comments": [
+    "app-header.tsx: TIER_VERSION map lives in app-header.tsx *and* home.tsx (both hardcode free:'1.00', studio:'2.00', plus:'3.00', premium:'4.00'). Extract to a single constant (e.g., /src/lib/iap.ts alongside TIER_INFO) to prevent drift when a new tier lands.",
+    "home.tsx and index.tsx both compute the parkedCount / parkedTemplates from templates + tierRank in nearly identical useMemo blocks — consider a small useParkedTemplates() hook so home '13 parked' and docs 'Parked · 13' cannot drift.",
+    "home.tsx line 223: goFab bottom offset is `insets.bottom + spacing.lg + 60` — that 60px hard-coded value is likely meant to clear the tab bar. Prefer useBottomTabBarHeight() like index.tsx / fonts.tsx do, otherwise the FAB will float in the wrong spot on tablets with a taller tab bar.",
+    "index.tsx renders both a FlatList (docs) OR a FlatList (parked) inside the same View — good — but it also caches the `data` query per user_id. When the user's tier changes (trial/purchase), parkedTemplates re-computes but shownDocs doesn't need to; unchanged, non-blocking.",
+    "app-header.tsx: `Ver.` string is not localised — if the app is meant to be translatable via expo-localization (declared in app.json plugins), wrap it with i18n. Non-blocking."
+  ],
+  "updated_files": [],
+  "success_rate": {
+    "backend": "100% (21/21 pytest)",
+    "frontend": "100% — every review-request testID renders, every rebrand string flip verified, no user-facing 'My Easy Editor' remaining"
+  },
+  "seed_data_creation": "One 'Memo' doc created via home-go-fab during frontend test (uuid bd03fb5d-40c2-4128-a922-6bd65be27fc7). Pytest cleans up its own TEST_ documents. Preview DB now has 12 anonymous documents.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Iter 9 delta: (1) Rebrand — everywhere the app said 'My Easy Editor' now says 'My Ebantic Editor'. TIER_INFO.free.name changed too, so on Free tier the settings 'You're on…' line and home eyebrow both say Ebantic. (2) 5-tab layout with initialRouteName='home' — testIDs are tab-documents / tab-environment / tab-fonts / tab-home / tab-settings. StepIcon uses '1','2','3','H' as badge text. (3) NEW component src/components/app-header.tsx renders on every tab: brand text left, MEE zebra logo center, 'Ver. X.00' chip right (testID app-header-version, chip text tracks tier: free=1.00, studio=2.00, plus=3.00, premium=4.00). WizardBanner is completely gone from all four (Docs/Env/Fonts/Settings) tabs and Home never had it. (4) NEW app/(tabs)/home.tsx: numbered template rows testID home-template-{freestyle,agenda,memo,resume,grant}, footer card home-parked-hint + home-parked-upgrade, big FAB home-go-fab. Selecting a row + tapping Go calls api.createDocument with writer-prefs font/size and routes to /editor/<id>. (5) Documents (index.tsx) rewritten as browse view: eyebrow 'DOCUMENTS · TAB 1', filter chip row documents-filter-chips with 4 chips docs-filter-{all,recent,saved,parked} each showing 'Label · <count>'. Parked chip flips FlatList to render 13 parked-template-<id> rows which each open Paywall on tap. Recent uses a 7-day updated_at window. Empty state has a 'documents-go-home' button that routes to /(tabs)/home. Doc rows retain document-row-<id> + document-delete-<id> testIDs. Fonts and Environment content unchanged, they only swapped WizardBanner for AppHeader.",
+  "rca_of_issue": "N/A — no failing tests. Home does not open at '/' because Expo Router serves index.tsx (Documents) at the root URL on web regardless of initialRouteName. Documented as an UX consideration, not a bug."
+}

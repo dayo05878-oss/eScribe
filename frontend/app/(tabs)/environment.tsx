@@ -13,8 +13,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { AppHeader } from "@/src/components/app-header";
 import { Paywall } from "@/src/components/paywall";
-import { WizardBanner } from "@/src/components/wizard-banner";
 import { useAuth } from "@/src/lib/auth";
 import { useBackground, BACKGROUNDS, type BackgroundKey } from "@/src/lib/background";
 import { useEntitlements } from "@/src/lib/entitlements";
@@ -32,7 +32,7 @@ export default function EnvironmentScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: background.bg, paddingTop: insets.top }]}>
-      <WizardBanner current={2} />
+      <AppHeader />
       <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
         <View style={styles.header}>
           <Text style={styles.eyebrow}>STEP 2 · ENVIRONMENT</Text>
