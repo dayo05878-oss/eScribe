@@ -169,7 +169,9 @@ export default function DocumentsScreen() {
 
   const renderParkedRow = ({ item, index }: { item: any; index: number }) => {
     const tier = item.min_tier as Tier;
-    const letter = NUMBERS[index] ?? `${index + 1}`;
+    // Home landing screen already labels the first 5 (Basic) templates a-e,
+    // so the parked list picks up at "f" to keep the alphabet continuous.
+    const letter = NUMBERS[index + 5] ?? `${index + 6}`;
     return (
       <TouchableOpacity
         style={[styles.row, styles.rowParked]}
