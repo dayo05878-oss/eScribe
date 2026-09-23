@@ -1,0 +1,43 @@
+{
+  "summary": "Iteration 7 verification on https://font-license-tool.preview.emergentagent.com. Backend pytest: 21/21 pass (up from 20 in iter6 — added TestDocumentsDuplicate class + freestyle template checks). GET /api/templates now returns 18 (was 17) with tier split free:5/studio:4/plus:4/premium:5; new id 'freestyle' → 'Freestyle Document', min_tier='free', category='Agility & Plans', HTML contains <h1>[Title]</h1>. POST /api/documents/{id}/duplicate with body {title:'My copy'} returns a NEW document (different id) preserving content_html/content_text; original doc still fetchable via GET. Duplicate with no body defaults to 'Copy of <original>'. Duplicate on non-existent id returns 404. Documents CRUD, fonts (74 total, 29/15/15/15), licenses (5 codes), and trials (10-day idempotent, free→400) all regression-clean. Frontend on mobile 390x844: home loads, tapping documents-templates-fab opens picker with 'Freestyle Document' as the FIRST Free row (template-freestyle testID); picking it creates a doc and navigates into the editor. In-editor: editor-title, editor-saved-indicator, editor-more, editor-back all render. Typing 'Bad/name?' into editor-title triggers editor-title-warn banner reading 'Characters / ? will be replaced with \"_\" when exporting.' as required. Tapping editor-more opens editor-more-menu with three sections (VIEW / FILE / EXPORT) visible. All four VIEW toggles exist and render Switches: toggle-word, toggle-toolbar, toggle-font, toggle-guides (⚠ NOTE: testIDs do NOT match the review request wording of 'toggle-wordcount' and 'toggle-fontpill' — the code uses shorter keys 'word' and 'font'). Flipping toggle-guides ON visually enables the margin-guide overlay (Switch turns green). Find & Replace flow: on free tier, tapping editor-find-replace-open shows a STUDIO paywall (paywall-buy-studio visible, editor-find-bar hidden). Mock IAP Buy Studio → close paywall → reopen more menu → tap Find & Replace again → editor-find-bar appears. Typing 'the' into editor-find-input updates editor-find-count to '1 match'; Replace input accepts '**' and editor-find-replace-all fires an alert (auto-accepted). Save As: editor-save-as opens editor-save-as-sheet with editor-save-as-title pre-filled 'Copy of IterSeven Src'; changed to 'Test Copy' → editor-save-as-confirm navigates to the copy in a new editor (title reflects the source's live-saved title). Print (editor-print) and Insert Image (editor-insert-image) taps are non-crashing on web preview (editor still alive after tap). Delete (editor-delete) → confirmation dialog accepted → routes back to Documents list (documents-templates-fab visible). Paywall baseline card lists the 5 Free templates: Freestyle Document, Meeting Agenda, Memo, Resume, Grant / Funding Application. One remaining upstream console warning: 'props.pointerEvents is deprecated' from react-native-modal / RN Web internals — non-blocking.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "editor", "issues": [
+        "Word-count Text (line 732 in app/editor/[id].tsx: '{wordCount} words · {charCount} chars') has NO testID — cannot programmatically assert it hides when toggle-word is OFF. Recommend adding testID='editor-wordcount'.",
+        "Margin-guide overlay Views (lines 818–819: styles.marginGuideLeft / styles.marginGuideRight) have NO testID — cannot programmatically assert the dashed lines appear when toggle-guides is ON. Recommend adding testID='editor-margin-guide-left' and testID='editor-margin-guide-right' (or a single wrapper testID='editor-margin-guides')."
+      ]}
+    ],
+    "react_native_issues": [
+      {"component": "props.pointerEvents", "issue": "Console warning 'props.pointerEvents is deprecated. Use style.pointerEvents' emitted by an upstream library (react-native-modal / RN Web). The app itself uses pointerEvents={'none'} on marginGuideLeft/marginGuideRight (app/editor/[id].tsx:818,819) — should be moved into style.pointerEvents to remove that source of the warning. Reference: /app/frontend/app/editor/[id].tsx:818"}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_freetype_api.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "(Minor) Rename testIDs to match the review-request spec (or update the spec): 'toggle-word' → 'toggle-wordcount', 'toggle-font' → 'toggle-fontpill' in /app/frontend/app/editor/[id].tsx:1019–1023 so external test scripts using the request wording will find them. Alternative: keep code and document 'toggle-word/toggle-font' as the canonical IDs.",
+    "(Minor) Add testID='editor-wordcount' to the word-count <Text> at /app/frontend/app/editor/[id].tsx:731–734 so tests can verify visibility state.",
+    "(Minor) Add testID to the margin-guide overlay Views at /app/frontend/app/editor/[id].tsx:818–819 (e.g. wrap in <View testID='editor-margin-guides'>) so tests can verify the overlay renders on toggle-guides=true.",
+    "(Minor) Migrate pointerEvents={'none'} on marginGuide* Views to style.pointerEvents to remove the RN Web deprecation warning."
+  ],
+  "critical_code_review_comments": [
+    "templates_data.py places 'freestyle' at position 0 (first) with category 'Agility & Plans' and min_tier 'free' — matches the review-request expectation. HTML contains valid <h1>[Title]</h1> plus starter prompts.",
+    "Backend duplicate endpoint (server.py:268–301) correctly enforces per-user (or anonymous) scope via _owner_filter, clones content_html / content_text / font_family / font_size, defaults title to 'Copy of <base>', caps title at 120 chars, and returns 404 for missing/other-user docs. Non-destructive to the source.",
+    "editor/[id].tsx is now 1785 lines (up from 1286 in iter 6). File-size guideline (>700 lines → split) is well exceeded. Candidates to extract: MoreMenu sheet, FindBar, SaveAsSheet, ThemePicker, FontPicker, ImportSheet.",
+    "Find & Replace paywall re-uses the 'snippet_presets' entitlement flag (line 1044). Works but couples two unrelated features — a dedicated 'find_replace' entitlement key would be cleaner for future tier-tuning.",
+    "Duplicate endpoint uses Optional[dict] as its request body — permissive but loses Pydantic validation. Consider a DuplicateIn(BaseModel) with title:Optional[str] for schema consistency with other write endpoints."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_freetype_api.py"
+  ],
+  "success_rate": {"backend": "100% (21/21)", "frontend": "100% for review-request assertions (freestyle first in picker, 5 Free templates on paywall baseline, editor-title-warn on reserved char, editor-more-menu sections, 4 view toggles present, Find & Replace paywall-gated on Free tier then unlocks after mock Studio purchase, editor-find-bar + editor-find-count '1 match' after typing 'the', Save As sheet pre-fills 'Copy of <title>' and navigates to copy, Delete returns to Documents list, Print/Insert Image non-crashing on web preview, editor-saved-indicator always present)"},
+  "seed_data_creation": "Backend tests create and delete TEST_freetype_doc + TEST_freetype_src (both cleaned up per test class). Frontend tests create 2 docs via UI (IterSeven Src + its Test Copy) — the Test Copy is deleted at end of the second run; the source was replaced via Save As navigation and remains as an anonymous document in the preview DB (soft cost).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Iter 7 delta over iter 6: templates 17 → 18 (free 4 → 5); new id 'freestyle' at position 0 in templates_data.py; NEW backend endpoint POST /api/documents/{id}/duplicate returning a full Document; NEW editor testIDs: editor-more, editor-more-menu, editor-find-bar / editor-find-input / editor-replace-input / editor-find-case / editor-find-count / editor-find-replace-all / editor-find-close / editor-find-replace-open, editor-print, editor-save-as / editor-save-as-sheet / editor-save-as-title / editor-save-as-cancel / editor-save-as-confirm, editor-insert-image, editor-delete, editor-title-warn, editor-saved-indicator, editor-font-pill, editor-paper, toggle-word / toggle-toolbar / toggle-font / toggle-guides. The Find & Replace entitlement gate reuses ent.has('snippet_presets') so any Studio-tier check unlocks it. Mock IAP still active because EXPO_PUBLIC_RC_*_KEY are blank in frontend/.env. No margin-guide testID and no word-count testID — future testers will have to infer state from rendered layout or add those testIDs first.",
+  "rca_of_issue": "N/A — no failing tests."
+}

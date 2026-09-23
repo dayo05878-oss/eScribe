@@ -150,9 +150,20 @@ export default function FontsScreen() {
               locked && { opacity: 0.55 },
             ]}
             numberOfLines={1}
-            key={`${item.family}-${loadedTick}`}
+            key={`${item.family}-name-${loadedTick}`}
           >
             {item.family}
+          </Text>
+          <Text
+            style={[
+              styles.fontSample,
+              loaded && !locked ? { fontFamily: item.family } : undefined,
+              locked && { opacity: 0.55 },
+            ]}
+            numberOfLines={1}
+            key={`${item.family}-sample-${loadedTick}`}
+          >
+            AaBbCc — The quick brown fox jumps over 1234
           </Text>
           <Text style={styles.fontDescription} numberOfLines={2}>
             {item.description}
@@ -419,7 +430,13 @@ const useStyles = makeStyles((colors) => ({
     color: colors.onSurface,
     fontSize: 24,
     lineHeight: 32,
-    marginBottom: 4,
+    marginBottom: 2,
+  },
+  fontSample: {
+    color: colors.onSurfaceSecondary,
+    fontSize: 14,
+    lineHeight: 19,
+    marginBottom: 6,
   },
   fontDescription: {
     color: colors.muted,

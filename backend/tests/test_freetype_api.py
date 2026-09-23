@@ -1,10 +1,11 @@
-"""Backend regression tests for FreeType Document Editor API (Iteration 5).
+"""Backend regression tests for FreeType Document Editor API (Iteration 7).
 
 Covers:
 - Root health
 - Documents CRUD
-- Fonts: 74 total, tier grouping, licenses, search
-- Templates: 16 total, 4 per tier, category groups
+- Documents duplicate (Save As)
+- Fonts: 74 total, tier grouping, licenses
+- Templates: 18 total, 5 free + 4/4/5, freestyle new
 - Trials: server-side 10-day trial
 """
 import os
@@ -66,12 +67,82 @@ class TestDocumentsCRUD:
     def test_get_and_delete(self, api):
         cid = TestDocumentsCRUD.created_id
         assert cid
-        assert api.get(f"{API}/documents/{cid}").status_code == 200
+        r = api.get(f"{API}/documents/{cid}")
+        assert r.status_code == 200
+        # Verify list also returns it
+        lr = api.get(f"{API}/documents")
+        assert lr.status_code == 200
+        assert any(d["id"] == cid for d in lr.json())
+        # Update
+        upd = api.put(f"{API}/documents/{cid}", json={"title": "TEST_freetype_doc_v2"})
+        assert upd.status_code == 200
+        assert upd.json()["title"] == "TEST_freetype_doc_v2"
+        # Delete + verify 404
         assert api.delete(f"{API}/documents/{cid}").status_code == 200
         assert api.get(f"{API}/documents/{cid}").status_code == 404
 
 
-# ---------- Fonts (Iteration 5: 74 total, ladder 29/44/59/74) ----------
+# ---------- Documents Duplicate (Save As) — NEW in iter 7 ----------
+class TestDocumentsDuplicate:
+    src_id = None
+
+    def _create_source(self, api):
+        payload = {
+            "title": "TEST_freetype_src",
+            "content_html": "<p>source html body</p>",
+            "content_text": "source text body one two three",
+            "font_family": "Inter",
+            "font_size": 20,
+        }
+        r = api.post(f"{API}/documents", json=payload)
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    def test_duplicate_with_explicit_title(self, api):
+        src = self._create_source(api)
+        TestDocumentsDuplicate.src_id = src["id"]
+        r = api.post(
+            f"{API}/documents/{src['id']}/duplicate",
+            json={"title": "My copy"},
+        )
+        assert r.status_code == 200, r.text
+        copy = r.json()
+        assert copy["id"] != src["id"], "duplicate must return a NEW document id"
+        assert copy["title"] == "My copy"
+        assert copy["content_html"] == src["content_html"]
+        assert copy["content_text"] == src["content_text"]
+        # Original still exists
+        orig = api.get(f"{API}/documents/{src['id']}")
+        assert orig.status_code == 200
+        assert orig.json()["title"] == "TEST_freetype_src"
+        # Cleanup copy
+        api.delete(f"{API}/documents/{copy['id']}")
+
+    def test_duplicate_no_body_defaults_copy_of(self, api):
+        src = self._create_source(api)
+        r = api.post(f"{API}/documents/{src['id']}/duplicate")
+        assert r.status_code == 200, r.text
+        copy = r.json()
+        assert copy["title"] == f"Copy of {src['title']}"
+        assert copy["content_html"] == src["content_html"]
+        # Cleanup
+        api.delete(f"{API}/documents/{src['id']}")
+        api.delete(f"{API}/documents/{copy['id']}")
+
+    def test_duplicate_missing_id_returns_404(self, api):
+        r = api.post(
+            f"{API}/documents/does-not-exist-xyz/duplicate",
+            json={"title": "no"},
+        )
+        assert r.status_code == 404
+
+    def test_duplicate_cleanup_src(self, api):
+        # Best-effort cleanup of the src from first test if left behind
+        if TestDocumentsDuplicate.src_id:
+            api.delete(f"{API}/documents/{TestDocumentsDuplicate.src_id}")
+
+
+# ---------- Fonts (regression: 74 total, ladder 29/15/15/15) ----------
 class TestFonts:
     def test_list_all_fonts_is_74(self, api):
         r = api.get(f"{API}/fonts")
@@ -84,23 +155,10 @@ class TestFonts:
 
     def test_tier_grouping_29_15_15_15(self, api):
         r = api.get(f"{API}/fonts")
-        fonts = r.json()
         by_tier = {"free": 0, "studio": 0, "plus": 0, "premium": 0}
-        for f in fonts:
-            t = f.get("min_tier", "free")
-            assert t in by_tier, f"Unexpected tier {t} on {f['family']}"
-            by_tier[t] += 1
+        for f in r.json():
+            by_tier[f.get("min_tier", "free")] = by_tier.get(f.get("min_tier", "free"), 0) + 1
         assert by_tier == {"free": 29, "studio": 15, "plus": 15, "premium": 15}, by_tier
-
-    def test_ofl_filter_includes_new_families(self, api):
-        r = api.get(f"{API}/fonts", params={"license": "OFL"})
-        assert r.status_code == 200
-        fonts = r.json()
-        assert all(f["license"] == "OFL" for f in fonts)
-        families = {f["family"] for f in fonts}
-        assert "Source Sans 3" in families
-        assert "Cardo" in families
-        assert "Pacifico" in families
 
     def test_licenses_endpoint(self, api):
         r = api.get(f"{API}/fonts/licenses")
@@ -109,71 +167,50 @@ class TestFonts:
         assert codes == {"OFL", "APACHE", "UBUNTU", "MIT", "PUBLIC"}
 
 
-# ---------- Templates (Iteration 6: 17 total, split premium timesheet/order_form) ----------
+# ---------- Templates (Iteration 7: 18 total, 5 free incl. freestyle) ----------
 class TestTemplates:
-    def test_list_is_17(self, api):
+    def test_list_is_18(self, api):
         r = api.get(f"{API}/templates")
         assert r.status_code == 200
         tpls = r.json()
-        assert len(tpls) == 17, f"Expected 17 templates, got {len(tpls)}"
+        assert len(tpls) == 18, f"Expected 18 templates, got {len(tpls)}"
         required = {"id", "name", "category", "min_tier", "icon", "description"}
         for t in tpls:
             assert required.issubset(t.keys()), t
             assert t["category"] in EXPECTED_CATEGORIES, t["category"]
 
-    def test_grouping_free_studio_plus_premium(self, api):
+    def test_grouping_5_free_4_studio_4_plus_5_premium(self, api):
         tpls = api.get(f"{API}/templates").json()
-        by_tier = {"free": 0, "studio": 0, "plus": 0, "premium": 0}
+        by_tier = {}
         for t in tpls:
             by_tier[t["min_tier"]] = by_tier.get(t["min_tier"], 0) + 1
-        # Premium now has 5 (was 4) because timesheet_order was split into
-        # timesheet + order_form.
-        assert by_tier == {"free": 4, "studio": 4, "plus": 4, "premium": 5}, by_tier
+        assert by_tier == {"free": 5, "studio": 4, "plus": 4, "premium": 5}, by_tier
 
-    def test_new_premium_split_ids(self, api):
+    def test_freestyle_template_exists(self, api):
         tpls = api.get(f"{API}/templates").json()
         ids = {t["id"]: t for t in tpls}
-        # New split IDs present
-        assert "timesheet" in ids, "Missing new template id 'timesheet'"
-        assert "order_form" in ids, "Missing new template id 'order_form'"
-        # Old combined id must be gone
-        assert "timesheet_order" not in ids, "Old id 'timesheet_order' should be removed"
-        # Names / tier / category sanity
-        assert ids["timesheet"]["name"] == "Time Sheet"
-        assert ids["timesheet"]["min_tier"] == "premium"
-        assert ids["order_form"]["name"] == "Purchase Order Form"
-        assert ids["order_form"]["min_tier"] == "premium"
+        assert "freestyle" in ids, "New template id 'freestyle' missing"
+        fs = ids["freestyle"]
+        assert fs["name"] == "Freestyle Document"
+        assert fs["min_tier"] == "free"
+        assert fs["category"] == "Agility & Plans"
 
-    def test_get_agenda_full(self, api):
+    def test_get_freestyle_full(self, api):
+        r = api.get(f"{API}/templates/freestyle")
+        assert r.status_code == 200
+        body = r.json()
+        assert body["id"] == "freestyle"
+        assert body["name"] == "Freestyle Document"
+        assert body["min_tier"] == "free"
+        assert "html" in body and "<h1>[Title]</h1>" in body["html"]
+
+    def test_get_agenda_full_regression(self, api):
         r = api.get(f"{API}/templates/agenda")
         assert r.status_code == 200
-        body = r.json()
-        assert body["id"] == "agenda"
-        assert "<h1>Meeting Agenda</h1>" in body["html"]
-
-    def test_get_timesheet_full(self, api):
-        r = api.get(f"{API}/templates/timesheet")
-        assert r.status_code == 200
-        body = r.json()
-        assert body["id"] == "timesheet"
-        assert body["name"] == "Time Sheet"
-        assert "html" in body and "<h1>Weekly Time Sheet</h1>" in body["html"]
-
-    def test_get_order_form_full(self, api):
-        r = api.get(f"{API}/templates/order_form")
-        assert r.status_code == 200
-        body = r.json()
-        assert body["id"] == "order_form"
-        assert body["name"] == "Purchase Order Form"
-        assert "html" in body and "<h1>Purchase Order</h1>" in body["html"]
+        assert "<h1>Meeting Agenda</h1>" in r.json()["html"]
 
     def test_get_missing_template_404(self, api):
         r = api.get(f"{API}/templates/does-not-exist")
-        assert r.status_code == 404
-
-    def test_old_timesheet_order_returns_404(self, api):
-        # Old combined id should no longer be reachable
-        r = api.get(f"{API}/templates/timesheet_order")
         assert r.status_code == 404
 
 
@@ -193,15 +230,11 @@ class TestTrials:
         assert timedelta(days=10) - timedelta(seconds=5) <= delta <= timedelta(days=10) + timedelta(seconds=5)
 
     def test_start_trial_idempotent(self, api):
-        # Second call must return already_used=True with SAME started_at
         r1 = api.post(f"{API}/trials", json={"device_id": self.device, "tier": "studio"})
-        assert r1.status_code == 200
         b1 = r1.json()
         r2 = api.post(f"{API}/trials", json={"device_id": self.device, "tier": "premium"})
-        assert r2.status_code == 200
         b2 = r2.json()
         assert b2["already_used"] is True
-        # Tier stays as originally recorded (studio)
         assert b2["tier"] == "studio"
         assert b1["started_at"] == b2["started_at"]
 

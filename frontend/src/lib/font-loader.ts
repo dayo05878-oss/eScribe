@@ -1,22 +1,59 @@
-// Loads a Google Font family at runtime by fetching the family's public CSS
-// stylesheet, extracting the first .ttf URL, and passing it to
-// expo-font.loadAsync. Fonts loaded here become available in every
-// <Text style={{ fontFamily }} />.
+// Loads a Google Font family at runtime. On native, we first download the
+// .ttf to the document directory via expo-file-system (Expo Go has been
+// unreliable when loading fonts directly from a remote URI). On web, we
+// inject a Google Fonts <link> stylesheet.
 
+import * as FileSystem from "expo-file-system/legacy";
 import * as Font from "expo-font";
 import { Platform } from "react-native";
 
 const loaded = new Set<string>();
 const inflight = new Map<string, Promise<boolean>>();
 
-async function loadFromUrl(family: string, url: string): Promise<boolean> {
+function localPathFor(family: string, url: string): string {
+  const safe = family.replace(/[^A-Za-z0-9_-]/g, "_");
+  const ext = url.toLowerCase().includes(".otf") ? "otf" : "ttf";
+  return `${FileSystem.documentDirectory ?? ""}fonts/${safe}.${ext}`;
+}
+
+async function ensureFontDir() {
+  const dir = `${FileSystem.documentDirectory ?? ""}fonts`;
   try {
-    await Font.loadAsync({ [family]: { uri: url } });
+    const info = await FileSystem.getInfoAsync(dir);
+    if (!info.exists) {
+      await FileSystem.makeDirectoryAsync(dir, { intermediates: true });
+    }
+  } catch {
+    // Ignore — Font.loadAsync will surface a real error if the path is bad.
+  }
+}
+
+async function downloadThenLoad(family: string, url: string): Promise<boolean> {
+  try {
+    await ensureFontDir();
+    const dest = localPathFor(family, url);
+    const info = await FileSystem.getInfoAsync(dest);
+    if (!info.exists) {
+      const dl = await FileSystem.downloadAsync(url, dest);
+      if (dl.status < 200 || dl.status >= 300) {
+        console.warn("[fonts] download failed", family, dl.status);
+        return false;
+      }
+    }
+    await Font.loadAsync({ [family]: dest });
     loaded.add(family);
     return true;
   } catch (e) {
     console.warn("[fonts] failed to load", family, e);
-    return false;
+    // Second-chance: try the direct URI method as a last resort.
+    try {
+      await Font.loadAsync({ [family]: { uri: url } });
+      loaded.add(family);
+      return true;
+    } catch (e2) {
+      console.warn("[fonts] direct-uri fallback also failed", family, e2);
+      return false;
+    }
   }
 }
 
@@ -29,12 +66,9 @@ export async function loadGoogleFont(family: string, ttfUrl?: string): Promise<b
     return true;
   }
   if (inflight.has(family)) return inflight.get(family)!;
+  if (!ttfUrl) return false;
 
-  const promise = (async () => {
-    if (ttfUrl) return loadFromUrl(family, ttfUrl);
-    // Fallback: no direct URL — nothing to load.
-    return false;
-  })();
+  const promise = downloadThenLoad(family, ttfUrl);
   inflight.set(family, promise);
   try {
     return await promise;

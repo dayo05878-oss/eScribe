@@ -8,6 +8,8 @@ import Feather from "@react-native-vector-icons/feather";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system";
+import * as ImagePicker from "expo-image-picker";
+import * as Print from "expo-print";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -19,9 +21,11 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  Switch,
   Text,
   TextInput,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { RichEditor, RichToolbar, actions } from "react-native-pell-rich-editor";
@@ -145,6 +149,29 @@ export default function EditorScreen() {
   const [showSnippet, setShowSnippet] = useState(false);
   const [showTableModal, setShowTableModal] = useState(false);
   const [showPaywall, setShowPaywall] = useState(false);
+
+  // ----- View toggles (persisted per-session) -----
+  const [showWordCount, setShowWordCount] = useState(true);
+  const [showToolbar, setShowToolbar] = useState(true);
+  const [showFontSelectorPill, setShowFontSelectorPill] = useState(true);
+  const [showGuides, setShowGuides] = useState(false);
+
+  // ----- Find & Replace overlay -----
+  const [showFindReplace, setShowFindReplace] = useState(false);
+  const [findText, setFindText] = useState("");
+  const [replaceText, setReplaceText] = useState("");
+  const [findCaseSensitive, setFindCaseSensitive] = useState(false);
+
+  // ----- Save-as prompt -----
+  const [showSaveAs, setShowSaveAs] = useState(false);
+  const [saveAsTitle, setSaveAsTitle] = useState("");
+
+  // ----- Now timer for "Saved · Xs ago" -----
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 5000);
+    return () => clearInterval(t);
+  }, []);
   const ent = useEntitlements();
   const { bg: appBg } = useBackground();
 
@@ -292,6 +319,180 @@ export default function EditorScreen() {
       return;
     }
     setShowTableModal(true);
+  };
+
+  // ---------- Print / Save As / Insert Image / Delete / Find & Replace ----------
+
+  const sanitiseFileName = (s: string) =>
+    (s || "Untitled").replace(/[<>:"/\\|?*]/g, "_").slice(0, 120);
+
+  const onPrint = async () => {
+    setShowMore(false);
+    try {
+      const safeTitle = sanitiseFileName(title);
+      const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${safeTitle}</title>
+        <style>
+          @page { margin: 24mm; }
+          body { font-family: "${fontFamily}", Georgia, serif; font-size: ${fontSize}px; color: #1C1C1A; line-height: 1.6; }
+          h1, h2, h3 { color: #1C1C1A; }
+          blockquote { border-left: 3px solid #C9C7BE; padding-left: 12px; color: #4D4B46; }
+          table { border-collapse: collapse; width: 100%; }
+          td, th { border: 1px solid #C9C7BE; padding: 6px 8px; }
+        </style></head><body>${latestHtml.current || ""}</body></html>`;
+      await Print.printAsync({ html });
+    } catch (e) {
+      Alert.alert("Print failed", e instanceof Error ? e.message : "Please try again.");
+    }
+  };
+
+  const openSaveAs = () => {
+    setSaveAsTitle(`Copy of ${title}`.slice(0, 120));
+    setShowMore(false);
+    setShowSaveAs(true);
+  };
+
+  const duplicateMutation = useMutation({
+    mutationFn: (newTitle: string) => api.duplicateDocument(documentId, newTitle),
+    onSuccess: async (created) => {
+      await queryClient.invalidateQueries({ queryKey: ["documents"] });
+      setShowSaveAs(false);
+      router.replace(`/editor/${created.id}`);
+    },
+    onError: (e: Error) => {
+      Alert.alert("Save As failed", e.message || "Please try again.");
+    },
+  });
+
+  const onSaveAsConfirm = () => {
+    const clean = saveAsTitle.trim().slice(0, 120);
+    if (!clean) {
+      Alert.alert("Title required", "Please enter a title for the copy.");
+      return;
+    }
+    // Flush pending changes so the duplicate has the latest content.
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveMutation.mutate({
+      title,
+      content_html: latestHtml.current,
+      content_text: htmlToText(latestHtml.current),
+    });
+    setTimeout(() => duplicateMutation.mutate(clean), 200);
+  };
+
+  const onInsertImage = async () => {
+    setShowMore(false);
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        if (!perm.canAskAgain) {
+          Alert.alert(
+            "Photos permission needed",
+            "Open Settings to allow access so we can insert images.",
+          );
+          return;
+        }
+        Alert.alert("Photos access needed", "We need permission to your photo library to insert images.");
+        return;
+      }
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        base64: true,
+        quality: 0.8,
+      });
+      if (res.canceled || !res.assets?.[0]) return;
+      const asset = res.assets[0];
+      const mime = asset.mimeType || "image/jpeg";
+      const dataUri = asset.base64
+        ? `data:${mime};base64,${asset.base64}`
+        : asset.uri;
+      const imgTag = `<img src="${dataUri}" style="max-width:100%;height:auto;" alt="inserted image" />`;
+      if (isWeb) {
+        webEditorRef.current?.insertHTML(imgTag);
+      } else {
+        editorRef.current?.insertHTML?.(imgTag);
+      }
+    } catch (e) {
+      Alert.alert("Insert failed", e instanceof Error ? e.message : "Please try again.");
+    }
+  };
+
+  const deleteMutation = useMutation({
+    mutationFn: () => api.deleteDocument(documentId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["documents"] });
+      router.back();
+    },
+    onError: (e: Error) => {
+      Alert.alert("Delete failed", e.message || "Please try again.");
+    },
+  });
+
+  const onDelete = () => {
+    setShowMore(false);
+    Alert.alert(
+      "Delete document?",
+      `"${title}" will be moved to trash. This can't be undone from inside the app.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        { text: "Delete", style: "destructive", onPress: () => deleteMutation.mutate() },
+      ],
+    );
+  };
+
+  // Escape regex specials in the find term before building the regex.
+  const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  // Count / replace only inside text nodes (never inside HTML tag names/attrs).
+  const runInHtmlTextNodes = (
+    html: string,
+    fn: (chunk: string) => { text: string; count: number },
+  ): { html: string; count: number } => {
+    let count = 0;
+    const out = html.replace(/(<[^>]+>)|([^<]+)/g, (_m, tag, text) => {
+      if (tag) return tag;
+      const r = fn(text || "");
+      count += r.count;
+      return r.text;
+    });
+    return { html: out, count };
+  };
+
+  const findMatchCount = useMemo(() => {
+    if (!findText) return 0;
+    const flags = findCaseSensitive ? "g" : "gi";
+    const re = new RegExp(escapeRegex(findText), flags);
+    const { count } = runInHtmlTextNodes(latestHtml.current, (chunk) => ({
+      text: chunk,
+      count: (chunk.match(re) || []).length,
+    }));
+    return count;
+  }, [findText, findCaseSensitive, now]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onReplaceAll = () => {
+    if (!findText) return;
+    const flags = findCaseSensitive ? "g" : "gi";
+    const re = new RegExp(escapeRegex(findText), flags);
+    const { html: nextHtml, count } = runInHtmlTextNodes(
+      latestHtml.current,
+      (chunk) => ({ text: chunk.replace(re, replaceText), count: (chunk.match(re) || []).length }),
+    );
+    if (count === 0) {
+      Alert.alert("Nothing to replace", "No matches found.");
+      return;
+    }
+    latestHtml.current = nextHtml;
+    // Push the new content back into the editor.
+    if (isWeb) {
+      webEditorRef.current?.setContentHTML(nextHtml);
+    } else {
+      editorRef.current?.setContentHTML?.(nextHtml);
+    }
+    // Update counts & schedule save.
+    const text = htmlToText(nextHtml);
+    setWordCount(text.trim() ? text.trim().split(/\s+/).length : 0);
+    setCharCount(text.length);
+    scheduleSave({ content_html: nextHtml, content_text: text });
+    Alert.alert("Replaced", `${count} match${count === 1 ? "" : "es"} replaced.`);
   };
 
   // Apply the reading theme to the WebView editor body via injected CSS.
@@ -463,11 +664,20 @@ export default function EditorScreen() {
     );
   }
 
-  const savedLabel = saving
-    ? "Saving…"
-    : lastSavedAt
-    ? `Saved ${lastSavedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
-    : "All changes saved";
+  const savedLabel = (() => {
+    if (saving) return "Saving…";
+    if (!lastSavedAt) return "All changes saved";
+    const secs = Math.max(0, Math.floor((now - lastSavedAt.getTime()) / 1000));
+    if (secs < 5) return "Saved · just now";
+    if (secs < 60) return `Saved · ${secs}s ago`;
+    const mins = Math.floor(secs / 60);
+    if (mins < 60) return `Saved · ${mins}m ago`;
+    return `Saved ${lastSavedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+  })();
+
+  // Title validation — flag OS-reserved characters that break file export
+  const titleInvalidChars = title.match(/[<>:"/\\|?*]/g);
+  const titleTooLong = title.length > 120;
 
   return (
     <View style={[styles.container, { backgroundColor: appBg, paddingTop: insets.top }]}>
@@ -478,7 +688,8 @@ export default function EditorScreen() {
         </TouchableOpacity>
         <TextInput
           value={title}
-          onChangeText={onTitleChange}
+          onChangeText={(v) => onTitleChange(v.slice(0, 120))}
+          maxLength={120}
           style={styles.titleInput}
           placeholder="Untitled document"
           placeholderTextColor={colors.muted}
@@ -503,19 +714,90 @@ export default function EditorScreen() {
       </View>
 
       {!READING_THEMES[readingTheme].hideChrome ? (
-        <View style={styles.subBar}>
+        <>
+          <View style={styles.subBar}>
+            {showFontSelectorPill ? (
+              <TouchableOpacity
+                onPress={() => setShowFontPicker(true)}
+                style={styles.fontPill}
+                testID="editor-font-pill"
+              >
+                <Feather name="type" size={12} color={colors.onBrandTertiary} />
+                <Text style={styles.fontPillText}>{fontFamily}</Text>
+              </TouchableOpacity>
+            ) : (
+              <View style={{ flex: 0 }} />
+            )}
+            {showWordCount ? (
+              <Text style={styles.subBarMeta}>
+                {wordCount} words · {charCount} chars
+              </Text>
+            ) : (
+              <View style={{ flex: 1 }} />
+            )}
+            <Text
+              style={styles.savedLabel}
+              accessibilityLabel={savedLabel}
+              testID="editor-saved-indicator"
+            >
+              {savedLabel}
+            </Text>
+          </View>
+          {titleInvalidChars || titleTooLong ? (
+            <View style={styles.titleWarn} testID="editor-title-warn">
+              <Feather name="alert-triangle" size={12} color={colors.warning} />
+              <Text style={styles.titleWarnText}>
+                {titleTooLong
+                  ? "Title trimmed to 120 characters."
+                  : `Character${titleInvalidChars!.length > 1 ? "s" : ""} ${titleInvalidChars!.join(" ")} will be replaced with "_" when exporting.`}
+              </Text>
+            </View>
+          ) : null}
+        </>
+      ) : null}
+
+      {showFindReplace && !READING_THEMES[readingTheme].hideChrome ? (
+        <View style={styles.findBar} testID="editor-find-bar">
+          <TextInput
+            value={findText}
+            onChangeText={setFindText}
+            placeholder="Find"
+            placeholderTextColor={colors.muted}
+            style={styles.findInput}
+            autoCorrect={false}
+            testID="editor-find-input"
+          />
+          <TextInput
+            value={replaceText}
+            onChangeText={setReplaceText}
+            placeholder="Replace with"
+            placeholderTextColor={colors.muted}
+            style={styles.findInput}
+            autoCorrect={false}
+            testID="editor-replace-input"
+          />
           <TouchableOpacity
-            onPress={() => setShowFontPicker(true)}
-            style={styles.fontPill}
-            testID="editor-font-pill"
+            style={styles.findCase}
+            onPress={() => setFindCaseSensitive((v) => !v)}
+            hitSlop={8}
+            testID="editor-find-case"
           >
-            <Feather name="type" size={12} color={colors.onBrandTertiary} />
-            <Text style={styles.fontPillText}>{fontFamily}</Text>
+            <Feather
+              name={findCaseSensitive ? "check-square" : "square"}
+              size={13}
+              color={colors.onSurfaceSecondary}
+            />
+            <Text style={styles.findCaseText}>Aa</Text>
           </TouchableOpacity>
-          <Text style={styles.subBarMeta}>
-            {wordCount} words · {charCount} chars
+          <Text style={styles.findCount} testID="editor-find-count">
+            {findText ? `${findMatchCount} match${findMatchCount === 1 ? "" : "es"}` : ""}
           </Text>
-          <Text style={styles.savedLabel}>{savedLabel}</Text>
+          <TouchableOpacity style={styles.findBtn} onPress={onReplaceAll} testID="editor-find-replace-all">
+            <Text style={styles.findBtnText}>Replace all</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setShowFindReplace(false)} hitSlop={10} testID="editor-find-close">
+            <Feather name="x" size={16} color={colors.muted} />
+          </TouchableOpacity>
         </View>
       ) : null}
 
@@ -531,6 +813,12 @@ export default function EditorScreen() {
           testID="editor-scroll"
         >
           <View style={styles.editorPaper} testID="editor-paper">
+          {showGuides ? (
+            <>
+              <View style={styles.marginGuideLeft} pointerEvents="none" />
+              <View style={styles.marginGuideRight} pointerEvents="none" />
+            </>
+          ) : null}
           {isWeb ? (
             <>
               <View style={styles.webNotice} testID="editor-web-notice">
@@ -570,7 +858,8 @@ export default function EditorScreen() {
           </View>
         </ScrollView>
 
-        {isWeb ? (
+        {showToolbar ? (
+          isWeb ? (
           <View style={styles.webToolbar} testID="editor-web-toolbar">
             {(
               [
@@ -666,7 +955,8 @@ export default function EditorScreen() {
               }}
             />
           </View>
-        )}
+          )
+        ) : null}
       </KeyboardAvoidingView>
 
       {/* Distraction timer (only in Focus reading theme) */}
@@ -712,7 +1002,7 @@ export default function EditorScreen() {
         </Pressable>
       </Modal>
 
-      {/* More menu (export) */}
+      {/* More menu (View / File / Export) */}
       <Modal
         visible={showMore}
         transparent
@@ -721,7 +1011,83 @@ export default function EditorScreen() {
       >
         <Pressable style={styles.modalBackdrop} onPress={() => setShowMore(false)}>
           <Pressable style={styles.moreMenu} onPress={() => {}} testID="editor-more-menu">
-            <Text style={styles.moreSectionLabel}>DOCUMENT</Text>
+            <ScrollView showsVerticalScrollIndicator={false}>
+
+            {/* ---------- VIEW ---------- */}
+            <Text style={styles.moreSectionLabel}>VIEW</Text>
+            {(
+              [
+                { key: "word", label: "Word count", hint: "Show word / character counter", value: showWordCount, set: setShowWordCount },
+                { key: "toolbar", label: "Formatting toolbar", hint: "Show the bottom toolbar", value: showToolbar, set: setShowToolbar },
+                { key: "font", label: "Font selector pill", hint: "Show the font pill in the sub-header", value: showFontSelectorPill, set: setShowFontSelectorPill },
+                { key: "guides", label: "Margin guides", hint: "Dashed lines showing the safe margins", value: showGuides, set: setShowGuides },
+              ] as const
+            ).map((t) => (
+              <View key={t.key} style={styles.toggleRow} testID={`toggle-${t.key}`}>
+                <View style={styles.toggleLeft}>
+                  <Feather name="eye" size={16} color={colors.brandPrimary} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.toggleLabel}>{t.label}</Text>
+                    <Text style={styles.toggleHint}>{t.hint}</Text>
+                  </View>
+                </View>
+                <Switch
+                  value={t.value}
+                  onValueChange={t.set}
+                  trackColor={{ true: colors.brandPrimary, false: colors.borderStrong }}
+                />
+              </View>
+            ))}
+            <TouchableOpacity
+              style={styles.moreRow}
+              onPress={() => {
+                if (!ent.has("snippet_presets")) {
+                  // Reuse Studio-tier gate — Find & Replace is Studio-tier.
+                  setShowMore(false);
+                  setShowPaywall(true);
+                  return;
+                }
+                setShowMore(false);
+                setShowFindReplace(true);
+              }}
+              testID="editor-find-replace-open"
+            >
+              <Feather name="search" size={18} color={colors.brandPrimary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.moreRowLabel}>Find &amp; Replace</Text>
+                <Text style={styles.moreRowHint}>Search and swap text across the document</Text>
+              </View>
+              {!ent.has("snippet_presets") ? (
+                <View style={styles.tierChip}>
+                  <Feather name="lock" size={10} color={colors.onBrandTertiary} />
+                  <Text style={styles.tierChipText}>STUDIO</Text>
+                </View>
+              ) : null}
+            </TouchableOpacity>
+
+            {/* ---------- FILE ---------- */}
+            <Text style={styles.moreSectionLabel}>FILE</Text>
+            <TouchableOpacity style={styles.moreRow} onPress={onPrint} testID="editor-print">
+              <Feather name="printer" size={18} color={colors.brandPrimary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.moreRowLabel}>Print…</Text>
+                <Text style={styles.moreRowHint}>Send to a printer or save as PDF (system dialog)</Text>
+              </View>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.moreRow} onPress={openSaveAs} testID="editor-save-as">
+              <Feather name="copy" size={18} color={colors.brandPrimary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.moreRowLabel}>Save As…</Text>
+                <Text style={styles.moreRowHint}>Duplicate this document under a new title</Text>
+              </View>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.moreRow} onPress={onInsertImage} testID="editor-insert-image">
+              <Feather name="image" size={18} color={colors.brandPrimary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.moreRowLabel}>Insert Image</Text>
+                <Text style={styles.moreRowHint}>Pick from your photo library</Text>
+              </View>
+            </TouchableOpacity>
             <TouchableOpacity
               style={styles.moreRow}
               onPress={() => {
@@ -742,10 +1108,17 @@ export default function EditorScreen() {
               onPress={openSnippetComposerGuarded}
               testID="editor-snippet-open"
             >
-              <Feather name="image" size={18} color={colors.brandPrimary} />
+              <Feather name="share-2" size={18} color={colors.brandPrimary} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.moreRowLabel}>Share Snippet</Text>
                 <Text style={styles.moreRowHint}>Turn a passage into a shareable card</Text>
+              </View>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.moreRow} onPress={onDelete} testID="editor-delete">
+              <Feather name="trash-2" size={18} color={colors.warning} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.moreRowLabel, { color: colors.warning }]}>Delete document</Text>
+                <Text style={styles.moreRowHint}>Move to trash</Text>
               </View>
             </TouchableOpacity>
 
@@ -795,6 +1168,56 @@ export default function EditorScreen() {
                 <Feather name="share" size={16} color={colors.muted} />
               </TouchableOpacity>
             ))}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Save As prompt */}
+      <Modal
+        visible={showSaveAs}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowSaveAs(false)}
+      >
+        <Pressable style={styles.modalBackdrop} onPress={() => setShowSaveAs(false)}>
+          <Pressable style={styles.tableSheet} onPress={() => {}} testID="editor-save-as-sheet">
+            <Text style={styles.moreTitle}>Save As…</Text>
+            <Text style={styles.moreSubtitle}>
+              Pick a new title. This creates a copy — the original stays untouched.
+            </Text>
+            <TextInput
+              value={saveAsTitle}
+              onChangeText={(v) => setSaveAsTitle(v.slice(0, 120))}
+              maxLength={120}
+              placeholder="Copy of …"
+              placeholderTextColor={colors.muted}
+              style={styles.findInput}
+              autoFocus
+              testID="editor-save-as-title"
+            />
+            {saveAsTitle.match(/[<>:"/\\|?*]/) ? (
+              <Text style={styles.titleWarnText}>
+                Reserved characters will be replaced with &ldquo;_&rdquo; on export.
+              </Text>
+            ) : null}
+            <View style={{ flexDirection: "row", gap: spacing.md, marginTop: spacing.md, justifyContent: "flex-end" }}>
+              <TouchableOpacity onPress={() => setShowSaveAs(false)} testID="editor-save-as-cancel">
+                <Text style={{ color: colors.muted, padding: 8 }}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.findBtn}
+                onPress={onSaveAsConfirm}
+                disabled={duplicateMutation.isPending}
+                testID="editor-save-as-confirm"
+              >
+                {duplicateMutation.isPending ? (
+                  <ActivityIndicator color={colors.onBrandPrimary} />
+                ) : (
+                  <Text style={styles.findBtnText}>Save copy</Text>
+                )}
+              </TouchableOpacity>
+            </View>
           </Pressable>
         </Pressable>
       </Modal>
@@ -1033,6 +1456,82 @@ const useStyles = makeStyles((colors) => ({
     maxWidth: 820,
     alignSelf: "center",
   },
+  marginGuideLeft: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 24,
+    borderLeftWidth: 1,
+    borderLeftColor: colors.borderStrong,
+    borderStyle: "dashed",
+    opacity: 0.5,
+  },
+  marginGuideRight: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    right: 24,
+    borderLeftWidth: 1,
+    borderLeftColor: colors.borderStrong,
+    borderStyle: "dashed",
+    opacity: 0.5,
+  },
+  titleWarn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: spacing.lg,
+    paddingBottom: 6,
+  },
+  titleWarnText: { color: colors.warning, fontSize: 11, flex: 1 },
+  findBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    backgroundColor: colors.surfaceSecondary,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: colors.border,
+    flexWrap: "wrap",
+  },
+  findInput: {
+    flex: 1,
+    minWidth: 120,
+    height: 34,
+    paddingHorizontal: spacing.sm,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 4,
+    backgroundColor: colors.surface,
+    color: colors.onSurface,
+    fontSize: 13,
+  },
+  findBtn: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderRadius: 4,
+    backgroundColor: colors.brandPrimary,
+  },
+  findBtnText: { color: colors.onBrandPrimary, fontSize: 12, fontWeight: "600" },
+  findCount: { color: colors.muted, fontSize: 11 },
+  findCase: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  findCaseText: { color: colors.onSurfaceSecondary, fontSize: 11 },
+  toggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    gap: spacing.md,
+  },
+  toggleLeft: { flexDirection: "row", alignItems: "center", gap: spacing.md, flex: 1 },
+  toggleLabel: { color: colors.onSurface, fontSize: 14, fontWeight: "500" },
+  toggleHint: { color: colors.muted, fontSize: 11 },
   richEditor: { minHeight: 480, backgroundColor: colors.surface },
 
   webNotice: {

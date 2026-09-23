@@ -45,7 +45,7 @@ const TIER_VERSION: Record<Tier, string> = {
 // Template names bundled in each version. Free (v1.00) ships with every
 // install; every paid tier adds four more templates on top.
 const TIER_TEMPLATES: Record<Tier, string[]> = {
-  free: ["Meeting Agenda", "Memo", "Resume", "Grant / Funding Application"],
+  free: ["Freestyle Document", "Meeting Agenda", "Memo", "Resume", "Grant / Funding Application"],
   studio: [
     "Daily & Weekly Calendar",
     "Meeting Minutes",

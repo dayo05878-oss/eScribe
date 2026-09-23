@@ -98,6 +98,11 @@ export const api = {
     }),
   deleteDocument: (id: string) =>
     request<{ success: boolean }>(`/documents/${id}`, { method: "DELETE" }),
+  duplicateDocument: (id: string, title?: string) =>
+    request<DocumentFull>(`/documents/${id}/duplicate`, {
+      method: "POST",
+      body: JSON.stringify({ title }),
+    }),
   listFonts: (license?: string) =>
     request<FontItem[]>(`/fonts${license && license !== "ALL" ? `?license=${license}` : ""}`),
   listLicenses: () => request<LicenseDetail[]>("/fonts/licenses"),

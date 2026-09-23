@@ -10,7 +10,29 @@ CATEGORIES:
 """
 
 TEMPLATES = [
-    # ===== Free (v1.00) — 4 templates =====
+    # ===== Free (v1.00) — 5 templates =====
+    {
+        "id": "freestyle",
+        "name": "Freestyle Document",
+        "category": "Agility & Plans",
+        "min_tier": "free",
+        "icon": "edit-3",
+        "description": "Blank freestyle canvas with a title and a few starter prompts.",
+        "html": """
+<h1>[Title]</h1>
+<p><em>[Optional subtitle or one-line summary]</em></p>
+<h2>Notes</h2>
+<p>Start writing anything — freeform notes, an outline, a draft, a journal entry, or brainstorming. Delete the prompts you don&apos;t need.</p>
+<h2>Key points</h2>
+<ul>
+  <li>[Point one]</li>
+  <li>[Point two]</li>
+  <li>[Point three]</li>
+</ul>
+<h2>Next steps</h2>
+<p>[What comes after this note?]</p>
+""",
+    },
     {
         "id": "agenda",
         "name": "Meeting Agenda",

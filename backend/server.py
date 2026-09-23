@@ -265,6 +265,42 @@ async def delete_document(document_id: str, authorization: Optional[str] = Heade
     return {"success": True}
 
 
+@api_router.post("/documents/{document_id}/duplicate", response_model=Document)
+async def duplicate_document(
+    document_id: str,
+    payload: Optional[dict] = None,
+    authorization: Optional[str] = Header(default=None),
+):
+    """Save As — clone the document under a new title. Body: {title?: str}."""
+    user = await get_current_user(authorization)
+    existing = await db.documents.find_one(
+        {"id": document_id, "deleted_at": {"$in": [None, False]}, **_owner_filter(user)},
+        {"_id": 0},
+    )
+    if not existing:
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    new_title = (payload or {}).get("title") if payload else None
+    if not new_title:
+        base = existing.get("title") or "Untitled"
+        new_title = f"Copy of {base}"
+    # Soft cap on title length (matches frontend input)
+    new_title = str(new_title)[:120]
+
+    clone = Document(
+        title=new_title,
+        content_html=existing.get("content_html", ""),
+        content_text=existing.get("content_text", ""),
+        font_family=existing.get("font_family", "Fraunces"),
+        font_size=existing.get("font_size", 16),
+    )
+    doc_dict = clone.model_dump()
+    doc_dict["deleted_at"] = None
+    doc_dict["user_id"] = user["user_id"] if user else None
+    await db.documents.insert_one(doc_dict.copy())
+    return clone
+
+
 # ---------- Fonts ----------
 def _all_fonts():
     result = []
