@@ -98,3 +98,28 @@ device-local and are unaffected by sign-in.
 ## Test credentials
 Kept in `/app/memory/test_credentials.md` — no password credentials for
 Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
+
+## Landscape / Tablet Layout
+
+- `app.json` `orientation` is `default` — phones can rotate; iOS
+  `supportsTablet: true` remains.
+- Templates picker uses a 2-column grid when window width ≥ 720 px
+  (tablet or landscape), single column otherwise.
+- All template rows use flex-wrap for names, no `numberOfLines` clip.
+
+## Template Version Tags
+
+- Tier → version map:
+  - free → v1.00 (4 templates)
+  - studio → v2.00 (+4 templates)
+  - plus → v3.00 (+4 templates)
+  - premium → v4.00 (+4 templates)
+- Templates picker: version chip next to every template with tier hint;
+  info button opens an Alert with "Available in vX.YY — Tier" plus the
+  full description and an upgrade CTA if the template is locked.
+- Paywall:
+  - Baseline card "Included in v1.00 · Free" lists the 4 free templates.
+  - Each paid tier card shows a "NEW TEMPLATES IN vX.YY" section listing
+    the 4 templates that tier adds, plus a "Requires upgrade" hint when
+    the tier isn't owned.
+  - Tier headings now include a version chip.

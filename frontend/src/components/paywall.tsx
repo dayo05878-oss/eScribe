@@ -11,6 +11,7 @@ import {
   Alert,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   TouchableOpacity,
   View,
@@ -31,6 +32,38 @@ const TIER_TAGLINE: Record<Exclude<Tier, "free">, string> = {
   studio: "44 fonts, tables, timer, snippet presets — the writer's kit.",
   plus: "Cloud sync, multilingual UI, templates, 59 fonts total.",
   premium: "Custom fonts, .docx export, 74 fonts, Premium templates.",
+};
+
+// Version tag per tier. v1.00 = free base, each paid tier bumps the minor.
+const TIER_VERSION: Record<Tier, string> = {
+  free: "v1.00",
+  studio: "v2.00",
+  plus: "v3.00",
+  premium: "v4.00",
+};
+
+// Template names bundled in each version. Free (v1.00) ships with every
+// install; every paid tier adds four more templates on top.
+const TIER_TEMPLATES: Record<Tier, string[]> = {
+  free: ["Meeting Agenda", "Memo", "Resume", "Grant / Funding Application"],
+  studio: [
+    "Daily & Weekly Calendar",
+    "Meeting Minutes",
+    "Cover Letter",
+    "Project Management Template",
+  ],
+  plus: [
+    "Meal & Task Planner",
+    "Executive Summary",
+    "Behavioural Questionnaire",
+    "Project Risk Register",
+  ],
+  premium: [
+    "Generic Checklist",
+    "Board Resolution",
+    "HR Onboarding Checklist",
+    "Time Sheet & Order Form",
+  ],
 };
 
 export function Paywall({
@@ -127,9 +160,31 @@ export function Paywall({
 
         <ScrollView contentContainerStyle={{ paddingBottom: spacing.lg }}>
           <Text style={styles.currentBanner}>
-            You&apos;re on <Text style={styles.currentBannerBold}>{TIER_INFO[ent.tier].name}</Text>.
+            You&apos;re on <Text style={styles.currentBannerBold}>{TIER_INFO[ent.tier].name}</Text>
+            {" "}({TIER_VERSION[ent.tier]}).
             {ent.isTrialActive ? " Trial active." : ""}
           </Text>
+
+          {/* v1.00 free baseline — always included */}
+          <View style={styles.baselineBox} testID="paywall-baseline">
+            <View style={styles.baselineHead}>
+              <Text style={styles.baselineTitle}>Included in v1.00 · Free</Text>
+              <View style={styles.baselineChip}>
+                <Text style={styles.baselineChipText}>v1.00</Text>
+              </View>
+            </View>
+            <Text style={styles.baselineHint}>
+              Every install ships with 30 open-source fonts and these 4 templates:
+            </Text>
+            <View style={styles.templatesList}>
+              {TIER_TEMPLATES.free.map((name) => (
+                <View key={name} style={styles.templateRow}>
+                  <Feather name="check-circle" size={11} color={colors.brandPrimary} />
+                  <Text style={styles.templateText}>{name}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
 
           {(["studio", "plus", "premium"] as const).map((tier) => {
             const owned = ent.tier === tier || (ent.tier === "plus" && tier === "studio") ||
@@ -143,7 +198,12 @@ export function Paywall({
               >
                 <View style={styles.tierHead}>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.tierName}>{TIER_INFO[tier].name}</Text>
+                    <View style={styles.tierNameRow}>
+                      <Text style={styles.tierName}>{TIER_INFO[tier].name}</Text>
+                      <View style={styles.tierVersionChip}>
+                        <Text style={styles.tierVersionChipText}>{TIER_VERSION[tier]}</Text>
+                      </View>
+                    </View>
                     <Text style={styles.tierTagline}>{TIER_TAGLINE[tier]}</Text>
                   </View>
                   <View style={styles.priceBox}>
@@ -159,6 +219,30 @@ export function Paywall({
                       <Text style={styles.featureText}>{FEATURE_LABEL[f]}</Text>
                     </View>
                   ))}
+                </View>
+
+                {/* Templates included in this version */}
+                <View style={styles.templatesBox}>
+                  <Text style={styles.templatesLabel}>
+                    NEW TEMPLATES IN {TIER_VERSION[tier].toUpperCase()}
+                  </Text>
+                  <View style={styles.templatesList}>
+                    {TIER_TEMPLATES[tier].map((name) => (
+                      <View key={name} style={styles.templateRow}>
+                        <Feather
+                          name={owned ? "check-circle" : "lock"}
+                          size={11}
+                          color={owned ? colors.brandPrimary : colors.muted}
+                        />
+                        <Text style={styles.templateText}>{name}</Text>
+                      </View>
+                    ))}
+                  </View>
+                  {!owned ? (
+                    <Text style={styles.upgradeHint}>
+                      Requires upgrade to {TIER_INFO[tier].name}
+                    </Text>
+                  ) : null}
                 </View>
 
                 {owned ? (
@@ -263,14 +347,101 @@ const useStyles = makeStyles((colors) => ({
     backgroundColor: colors.surface,
   },
   tierHead: { flexDirection: "row", alignItems: "flex-start", gap: spacing.md },
+  tierNameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flexWrap: "wrap",
+  },
   tierName: { color: colors.onSurface, fontSize: 18, fontWeight: "700" },
+  tierVersionChip: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    backgroundColor: colors.brandTertiary,
+  },
+  tierVersionChipText: {
+    color: colors.onBrandTertiary,
+    fontSize: 9,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+  },
   tierTagline: { color: colors.muted, fontSize: 12, marginTop: 4, lineHeight: 17 },
   priceBox: { alignItems: "flex-end" },
   priceMain: { color: colors.onSurface, fontSize: 22, fontWeight: "700" },
   priceHint: { color: colors.muted, fontSize: 10, letterSpacing: 1 },
   featuresBox: { marginTop: spacing.md, gap: 6 },
   featureRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  featureText: { color: colors.onSurfaceSecondary, fontSize: 13 },
+  featureText: { color: colors.onSurfaceSecondary, fontSize: 13, flex: 1, flexWrap: "wrap" },
+
+  templatesBox: {
+    marginTop: spacing.md,
+    paddingTop: spacing.md,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.divider,
+  },
+  templatesLabel: {
+    color: colors.brandPrimary,
+    fontSize: 10,
+    letterSpacing: 1.5,
+    fontWeight: "700",
+    marginBottom: 6,
+  },
+  templatesList: { gap: 4 },
+  templateRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  templateText: {
+    color: colors.onSurfaceSecondary,
+    fontSize: 12,
+    flex: 1,
+    flexWrap: "wrap",
+  },
+  upgradeHint: {
+    marginTop: 6,
+    color: colors.muted,
+    fontSize: 11,
+    fontStyle: "italic",
+  },
+
+  baselineBox: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 6,
+    padding: spacing.md,
+    marginBottom: spacing.md,
+    backgroundColor: colors.surfaceSecondary,
+  },
+  baselineHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 4,
+    gap: spacing.sm,
+  },
+  baselineTitle: {
+    color: colors.onSurface,
+    fontSize: 14,
+    fontWeight: "700",
+    flex: 1,
+    flexWrap: "wrap",
+  },
+  baselineChip: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    backgroundColor: colors.success,
+  },
+  baselineChipText: {
+    color: colors.onSuccess,
+    fontSize: 9,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+  },
+  baselineHint: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 17,
+    marginBottom: 6,
+  },
   buyBtn: {
     marginTop: spacing.md,
     paddingVertical: spacing.md,

@@ -1,16 +1,20 @@
-// Templates picker bottom sheet — grouped by category, locks templates
-// above the user's effective tier.
+// Templates picker bottom sheet — grouped by category, with version tags,
+// info dialog per template, and 2-column tablet layout. Locked templates
+// above the user's effective tier show a "Requires upgrade" chip and
+// route to the paywall on tap.
 
 import Feather from "@react-native-vector-icons/feather";
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
+  useWindowDimensions,
   View,
 } from "react-native";
 
@@ -26,6 +30,14 @@ const CATEGORY_ORDER = [
   "Data & Forms",
 ];
 
+// Version tag per tier. Free = base v1.00, each paid tier adds a minor jump.
+const TIER_VERSION: Record<Tier, string> = {
+  free: "v1.00",
+  studio: "v2.00",
+  plus: "v3.00",
+  premium: "v4.00",
+};
+
 export function TemplatesPicker({
   visible,
   onClose,
@@ -40,6 +52,8 @@ export function TemplatesPicker({
   const styles = useStyles();
   const { colors } = useTheme();
   const ent = useEntitlements();
+  const { width } = useWindowDimensions();
+  const twoCol = width >= 720; // tablet / landscape
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const { data, isLoading } = useQuery({
@@ -58,15 +72,43 @@ export function TemplatesPicker({
     return map;
   }, [data]);
 
+  const showInfo = (t: any) => {
+    const tier = t.min_tier as Tier;
+    const version = TIER_VERSION[tier];
+    const tierName = TIER_INFO[tier].name;
+    const locked = tierRank(ent.effectiveTier) < tierRank(tier);
+    const tierLine =
+      tier === "free"
+        ? `Available in ${version} — free for everyone.`
+        : `Available in ${version} — ${tierName} tier.`;
+    const upgradeLine = locked
+      ? `\n\nRequires upgrade to ${tierName} to use this template.`
+      : "";
+
+    Alert.alert(
+      t.name,
+      `${tierLine}\n\n${t.description}${upgradeLine}`,
+      locked
+        ? [
+            { text: "Close", style: "cancel" },
+            { text: "See upgrade options", onPress: () => onUpgrade() },
+          ]
+        : [{ text: "OK" }],
+    );
+  };
+
   if (!visible) return null;
 
   return (
     <Pressable style={styles.backdrop} onPress={onClose}>
       <Pressable style={styles.sheet} onPress={() => {}} testID="templates-picker">
         <View style={styles.header}>
-          <View>
+          <View style={{ flex: 1 }}>
             <Text style={styles.eyebrow}>NEW FROM TEMPLATE</Text>
             <Text style={styles.title}>Ready-to-open</Text>
+            <Text style={styles.subtitle}>
+              Tap a template to open it, or tap the info icon to see which version it lives in.
+            </Text>
           </View>
           <TouchableOpacity onPress={onClose} hitSlop={12} testID="templates-close">
             <Feather name="x" size={20} color={colors.onSurface} />
@@ -85,59 +127,117 @@ export function TemplatesPicker({
               return (
                 <View key={cat} style={styles.categoryBlock}>
                   <Text style={styles.categoryTitle}>{cat}</Text>
-                  {items.map((t: any) => {
-                    const locked = tierRank(ent.effectiveTier) < tierRank(t.min_tier as Tier);
-                    const tierName = TIER_INFO[t.min_tier as Tier].name;
-                    return (
-                      <TouchableOpacity
-                        key={t.id}
-                        style={[styles.row, locked && styles.rowLocked]}
-                        onPress={async () => {
-                          if (locked) {
-                            onUpgrade();
-                            return;
-                          }
-                          setBusyId(t.id);
-                          try {
-                            await onPick(t.id);
-                          } finally {
-                            setBusyId(null);
-                          }
-                        }}
-                        testID={`template-${t.id}`}
-                      >
-                        <View style={styles.rowIcon}>
-                          <Feather
-                            name={t.icon as any}
-                            size={18}
-                            color={locked ? colors.muted : colors.brandPrimary}
-                          />
+                  <View style={twoCol ? styles.grid : undefined}>
+                    {items.map((t: any) => {
+                      const tier = t.min_tier as Tier;
+                      const version = TIER_VERSION[tier];
+                      const locked =
+                        tierRank(ent.effectiveTier) < tierRank(tier);
+                      const tierName = TIER_INFO[tier].name;
+                      return (
+                        <View
+                          key={t.id}
+                          style={twoCol ? styles.gridItem : undefined}
+                        >
+                          <TouchableOpacity
+                            style={[styles.row, locked && styles.rowLocked]}
+                            onPress={async () => {
+                              if (locked) {
+                                onUpgrade();
+                                return;
+                              }
+                              setBusyId(t.id);
+                              try {
+                                await onPick(t.id);
+                              } finally {
+                                setBusyId(null);
+                              }
+                            }}
+                            testID={`template-${t.id}`}
+                          >
+                            <View style={styles.rowIcon}>
+                              <Feather
+                                name={t.icon as any}
+                                size={18}
+                                color={
+                                  locked ? colors.muted : colors.brandPrimary
+                                }
+                              />
+                            </View>
+                            <View style={styles.rowMain}>
+                              <Text
+                                style={[
+                                  styles.rowName,
+                                  locked && { opacity: 0.6 },
+                                ]}
+                              >
+                                {t.name}
+                              </Text>
+                              <View style={styles.versionRow}>
+                                <View
+                                  style={[
+                                    styles.versionChip,
+                                    tier === "free" && styles.versionChipFree,
+                                  ]}
+                                >
+                                  <Text style={styles.versionChipText}>
+                                    {version}
+                                  </Text>
+                                </View>
+                                <Text
+                                  style={styles.versionHint}
+                                  numberOfLines={1}
+                                >
+                                  {tier === "free"
+                                    ? "Free tier"
+                                    : `${tierName} tier`}
+                                </Text>
+                              </View>
+                              <Text style={styles.rowHint}>
+                                {t.description}
+                              </Text>
+                            </View>
+                            <View style={styles.rowSide}>
+                              <TouchableOpacity
+                                onPress={() => showInfo(t)}
+                                hitSlop={10}
+                                style={styles.infoBtn}
+                                testID={`template-info-${t.id}`}
+                              >
+                                <Feather
+                                  name="info"
+                                  size={16}
+                                  color={colors.muted}
+                                />
+                              </TouchableOpacity>
+                              {busyId === t.id ? (
+                                <ActivityIndicator
+                                  color={colors.brandPrimary}
+                                />
+                              ) : locked ? (
+                                <View style={styles.tierChip}>
+                                  <Feather
+                                    name="lock"
+                                    size={10}
+                                    color={colors.onBrandTertiary}
+                                  />
+                                  <Text style={styles.tierChipText}>
+                                    UPGRADE
+                                  </Text>
+                                </View>
+                              ) : (
+                                <Feather
+                                  name="chevron-right"
+                                  size={16}
+                                  color={colors.muted}
+                                />
+                              )}
+                            </View>
+                          </TouchableOpacity>
                         </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={[styles.rowName, locked && { opacity: 0.6 }]}>
-                            {t.name}
-                          </Text>
-                          <Text style={styles.rowHint} numberOfLines={2}>
-                            {t.description}
-                          </Text>
-                        </View>
-                        {busyId === t.id ? (
-                          <ActivityIndicator color={colors.brandPrimary} />
-                        ) : locked ? (
-                          <View style={styles.tierChip}>
-                            <Feather
-                              name="lock"
-                              size={10}
-                              color={colors.onBrandTertiary}
-                            />
-                            <Text style={styles.tierChipText}>{tierName.toUpperCase()}</Text>
-                          </View>
-                        ) : (
-                          <Feather name="chevron-right" size={16} color={colors.muted} />
-                        )}
-                      </TouchableOpacity>
-                    );
-                  })}
+                      );
+                    })}
+                  </View>
                 </View>
               );
             })}
@@ -163,9 +263,10 @@ const useStyles = makeStyles((colors) => ({
   },
   header: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     justifyContent: "space-between",
     marginBottom: spacing.sm,
+    gap: spacing.md,
   },
   eyebrow: {
     color: colors.brandPrimary,
@@ -174,6 +275,12 @@ const useStyles = makeStyles((colors) => ({
     fontWeight: "700",
   },
   title: { color: colors.onSurface, fontSize: 22, fontWeight: "700", marginTop: 2 },
+  subtitle: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 4,
+  },
 
   categoryBlock: { marginTop: spacing.md },
   categoryTitle: {
@@ -184,9 +291,19 @@ const useStyles = makeStyles((colors) => ({
     marginBottom: spacing.sm,
     marginTop: spacing.sm,
   },
+  grid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    marginHorizontal: -6,
+  },
+  gridItem: {
+    width: "50%",
+    paddingHorizontal: 6,
+  },
+
   row: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     gap: spacing.md,
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.md,
@@ -209,8 +326,55 @@ const useStyles = makeStyles((colors) => ({
     alignItems: "center",
     justifyContent: "center",
   },
-  rowName: { color: colors.onSurface, fontSize: 14, fontWeight: "600" },
-  rowHint: { color: colors.muted, fontSize: 11, marginTop: 2, lineHeight: 15 },
+  rowMain: { flex: 1, minWidth: 0 },
+  rowSide: {
+    alignItems: "flex-end",
+    gap: 6,
+  },
+  rowName: {
+    color: colors.onSurface,
+    fontSize: 14,
+    fontWeight: "600",
+    flexWrap: "wrap",
+  },
+  versionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 4,
+    flexWrap: "wrap",
+  },
+  versionChip: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    backgroundColor: colors.brandTertiary,
+  },
+  versionChipFree: {
+    backgroundColor: colors.success,
+  },
+  versionChipText: {
+    color: colors.onBrandTertiary,
+    fontSize: 9,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+  },
+  versionHint: {
+    color: colors.muted,
+    fontSize: 10,
+    fontWeight: "500",
+    letterSpacing: 0.4,
+  },
+  rowHint: {
+    color: colors.muted,
+    fontSize: 11,
+    marginTop: 4,
+    lineHeight: 15,
+    flexWrap: "wrap",
+  },
+  infoBtn: {
+    padding: 4,
+  },
   tierChip: {
     flexDirection: "row",
     alignItems: "center",
