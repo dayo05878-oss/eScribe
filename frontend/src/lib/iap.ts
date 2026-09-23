@@ -1,0 +1,135 @@
+// In-App Purchase wrapper. In production this delegates to RevenueCat
+// (react-native-purchases). In preview / Expo Go / web the SDK is not
+// available, so we fall back to a local-storage-backed mock so the UI
+// (paywall, tier badges, feature locks, trial CTA) can be built and
+// tested end-to-end.
+//
+// SWAP FOR REAL REVENUECAT (production, once eas build is running):
+//   1. yarn expo install react-native-purchases
+//   2. Uncomment the `import Purchases` block below.
+//   3. Fill in EXPO_PUBLIC_RC_IOS_KEY / EXPO_PUBLIC_RC_ANDROID_KEY.
+//   4. In `getPaidTier` return the highest active entitlement from
+//      `Purchases.getCustomerInfo().entitlements.active`.
+//   5. In `purchaseTier` call `Purchases.purchasePackage(pkg)` — the
+//      "mock unlock" branch below is only reached in dev preview.
+
+import { storage } from "@/src/utils/storage";
+
+export type Tier = "free" | "studio" | "plus" | "premium";
+
+export const TIER_ORDER: Tier[] = ["free", "studio", "plus", "premium"];
+
+export const TIER_INFO: Record<Tier, { name: string; priceUSD: number | null; productId: string | null }> = {
+  free: { name: "My Easy Editor", priceUSD: null, productId: null },
+  studio: { name: "Studio", priceUSD: 19.99, productId: "my_easy_editor_studio" },
+  plus: { name: "Plus", priceUSD: 49.99, productId: "my_easy_editor_plus" },
+  premium: { name: "Premium", priceUSD: 69.99, productId: "my_easy_editor_premium" },
+};
+
+const PAID_TIER_KEY = "iap.paid_tier";
+const TRIAL_TIER_KEY = "iap.trial_tier";
+const TRIAL_STARTED_KEY = "iap.trial_started";
+
+const TRIAL_MS = 10 * 24 * 60 * 60 * 1000; // 10 days
+
+type Listener = () => void;
+const listeners = new Set<Listener>();
+
+function emit() {
+  for (const l of listeners) l();
+}
+
+async function getStoredTier(): Promise<Tier> {
+  const v = (await storage.getItem<string>(PAID_TIER_KEY, "free")) as Tier | null;
+  if (v && TIER_ORDER.includes(v)) return v;
+  return "free";
+}
+
+async function setStoredTier(t: Tier): Promise<void> {
+  await storage.setItem(PAID_TIER_KEY, t);
+}
+
+// ---------- Public API ----------
+
+export const iap = {
+  onChange(listener: Listener): () => void {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  },
+
+  async getPaidTier(): Promise<Tier> {
+    // TODO: real RevenueCat:
+    //   const info = await Purchases.getCustomerInfo();
+    //   if (info.entitlements.active["premium_access"]?.isActive) return "premium";
+    //   if (info.entitlements.active["plus_access"]?.isActive) return "plus";
+    //   if (info.entitlements.active["studio_access"]?.isActive) return "studio";
+    //   return "free";
+    return getStoredTier();
+  },
+
+  async getActiveTrial(): Promise<{ tier: Tier; endsAt: number } | null> {
+    const tier = (await storage.getItem<string>(TRIAL_TIER_KEY, "")) as Tier | null;
+    const started = await storage.getItem<number>(TRIAL_STARTED_KEY, 0);
+    if (!tier || !started || tier === "free") return null;
+    const endsAt = started + TRIAL_MS;
+    if (Date.now() > endsAt) return null;
+    return { tier, endsAt };
+  },
+
+  // Kick off the 10-day trial of a specific tier. Only allowed once per
+  // tier (the storage flag is never cleared).
+  async startTrial(tier: Tier): Promise<{ ok: boolean; reason?: string; endsAt?: number }> {
+    if (tier === "free") return { ok: false, reason: "invalid_tier" };
+    const existing = await storage.getItem<string>(TRIAL_TIER_KEY, "");
+    if (existing) return { ok: false, reason: "already_used" };
+    const now = Date.now();
+    await storage.setItem(TRIAL_TIER_KEY, tier);
+    await storage.setItem(TRIAL_STARTED_KEY, now);
+    emit();
+    return { ok: true, endsAt: now + TRIAL_MS };
+  },
+
+  async isTrialAvailable(): Promise<boolean> {
+    const existing = await storage.getItem<string>(TRIAL_TIER_KEY, "");
+    return !existing;
+  },
+
+  // Purchase a tier. In dev preview this always succeeds and locally
+  // stores the tier. In production this will call
+  // Purchases.purchasePackage() and read the resulting entitlement.
+  async purchaseTier(tier: Tier): Promise<{ ok: boolean; reason?: string }> {
+    if (tier === "free") return { ok: false, reason: "invalid_tier" };
+    // TODO: real RevenueCat:
+    //   const offerings = await Purchases.getOfferings();
+    //   const pkg = offerings.current?.availablePackages.find(p => p.identifier === tier);
+    //   if (!pkg) return { ok: false, reason: "product_unavailable" };
+    //   const { customerInfo } = await Purchases.purchasePackage(pkg);
+    //   const key = tier === "premium" ? "premium_access" : tier === "plus" ? "plus_access" : "studio_access";
+    //   if (!customerInfo.entitlements.active[key]?.isActive) return { ok: false, reason: "entitlement_missing" };
+
+    // Preview / mock: always keep the highest tier the user has bought.
+    const current = await getStoredTier();
+    const next = TIER_ORDER.indexOf(tier) > TIER_ORDER.indexOf(current) ? tier : current;
+    await setStoredTier(next);
+    emit();
+    return { ok: true };
+  },
+
+  async restorePurchases(): Promise<{ ok: boolean; tier: Tier }> {
+    // TODO: real RevenueCat:
+    //   const info = await Purchases.restorePurchases();
+    //   return highest active entitlement -> tier.
+    const t = await getStoredTier();
+    emit();
+    return { ok: true, tier: t };
+  },
+
+  // Dev-only helper to reset local state so the paywall demo can be
+  // replayed. Wired to a hidden button in Settings when __DEV__.
+  async _devReset(): Promise<void> {
+    await storage.removeItem(PAID_TIER_KEY);
+    await storage.removeItem(TRIAL_TIER_KEY);
+    await storage.removeItem(TRIAL_STARTED_KEY);
+    emit();
+  },
+};

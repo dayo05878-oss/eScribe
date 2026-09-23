@@ -32,7 +32,9 @@ import { exportDocument, htmlToText, ExportFormat } from "@/src/lib/exporters";
 import { markdownToHtml, looksLikeMarkdown, plainTextToHtml } from "@/src/lib/markdown";
 import { SnippetComposer } from "@/src/components/snippet-composer";
 import { DistractionTimer } from "@/src/components/distraction-timer";
+import { Paywall } from "@/src/components/paywall";
 import { WebEditor, type WebEditorHandle } from "@/src/components/web-editor";
+import { useEntitlements } from "@/src/lib/entitlements";
 import { storage } from "@/src/utils/storage";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
@@ -141,6 +143,8 @@ export default function EditorScreen() {
   const [importText, setImportText] = useState("");
   const [showSnippet, setShowSnippet] = useState(false);
   const [showTableModal, setShowTableModal] = useState(false);
+  const [showPaywall, setShowPaywall] = useState(false);
+  const ent = useEntitlements();
 
   // Load persisted reading theme.
   useEffect(() => {
@@ -254,6 +258,11 @@ export default function EditorScreen() {
 
   const onExport = async (format: ExportFormat) => {
     setShowMore(false);
+    // RTF is Studio-tier.
+    if (format === "rtf" && !ent.has("rtf")) {
+      setShowPaywall(true);
+      return;
+    }
     try {
       // Flush pending save before export.
       if (saveTimer.current) clearTimeout(saveTimer.current);
@@ -267,6 +276,20 @@ export default function EditorScreen() {
     } catch (e) {
       Alert.alert("Export failed", e instanceof Error ? e.message : "Please try again.");
     }
+  };
+
+  const openSnippetComposerGuarded = () => {
+    // The composer itself is free; presets inside it are Studio-tier.
+    setShowMore(false);
+    setShowSnippet(true);
+  };
+
+  const openTableGuarded = () => {
+    if (!ent.has("tables")) {
+      setShowPaywall(true);
+      return;
+    }
+    setShowTableModal(true);
   };
 
   // Apply the reading theme to the WebView editor body via injected CSS.
@@ -296,6 +319,17 @@ export default function EditorScreen() {
   );
 
   const onPickReadingTheme = async (theme: ReadingTheme) => {
+    // Gate Sepia (Studio) and Focus (Plus).
+    if (theme === "sepia" && !ent.has("sepia_theme")) {
+      setShowThemePicker(false);
+      setShowPaywall(true);
+      return;
+    }
+    if (theme === "focus" && !ent.has("focus_theme")) {
+      setShowThemePicker(false);
+      setShowPaywall(true);
+      return;
+    }
     setReadingTheme(theme);
     setShowThemePicker(false);
     await storage.setItem(READING_THEME_KEY, theme);
@@ -353,10 +387,8 @@ export default function EditorScreen() {
   };
 
   // ---------- Snippet share ----------
-  const openSnippetComposer = () => {
-    setShowMore(false);
-    setShowSnippet(true);
-  };
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const openSnippetComposer = openSnippetComposerGuarded;
 
   // ---------- Insert Table ----------
   const insertTable = (rows: number, cols: number) => {
@@ -573,24 +605,32 @@ export default function EditorScreen() {
                   }
                 }}
               >
-                {btn.label ? (
-                  <Text style={styles.webToolbarLabel}>{btn.label}</Text>
-                ) : (
-                  <Feather name={btn.icon as any} size={16} color={colors.onSurfaceSecondary} />
-                )}
+                  {btn.label ? (
+                    <Text style={styles.webToolbarLabel}>{btn.label}</Text>
+                  ) : (
+                    <Feather name={btn.icon as any} size={16} color={colors.onSurfaceSecondary} />
+                  )}
+                  {btn.cmd === "table" && !ent.has("tables") ? (
+                    <View style={styles.miniLock}>
+                      <Feather name="lock" size={9} color={colors.onSurface} />
+                    </View>
+                  ) : null}
+                </TouchableOpacity>
+              ))}
+            </View>
+          ) : (
+            <View style={styles.toolbarWrap}>
+              <TouchableOpacity
+                style={styles.tableBtn}
+                onPress={openTableGuarded}
+                testID="editor-insert-table"
+              >
+                <Feather name="grid" size={16} color={colors.onSurfaceSecondary} />
+                <Text style={styles.tableBtnText}>Table</Text>
+                {!ent.has("tables") ? (
+                  <Feather name="lock" size={11} color={colors.muted} />
+                ) : null}
               </TouchableOpacity>
-            ))}
-          </View>
-        ) : (
-          <View style={styles.toolbarWrap}>
-            <TouchableOpacity
-              style={styles.tableBtn}
-              onPress={() => setShowTableModal(true)}
-              testID="editor-insert-table"
-            >
-              <Feather name="grid" size={16} color={colors.onSurfaceSecondary} />
-              <Text style={styles.tableBtnText}>Table</Text>
-            </TouchableOpacity>
             <RichToolbar
               editor={editorRef}
               selectedIconTint={colors.brandPrimary}
@@ -695,7 +735,7 @@ export default function EditorScreen() {
             </TouchableOpacity>
             <TouchableOpacity
               style={styles.moreRow}
-              onPress={openSnippetComposer}
+              onPress={openSnippetComposerGuarded}
               testID="editor-snippet-open"
             >
               <Feather name="image" size={18} color={colors.brandPrimary} />
@@ -769,6 +809,9 @@ export default function EditorScreen() {
             {(Object.keys(READING_THEMES) as ReadingTheme[]).map((k) => {
               const t = READING_THEMES[k];
               const active = readingTheme === k;
+              const locked =
+                (k === "sepia" && !ent.has("sepia_theme")) ||
+                (k === "focus" && !ent.has("focus_theme"));
               return (
                 <TouchableOpacity
                   key={k}
@@ -791,7 +834,16 @@ export default function EditorScreen() {
                         : "Minimal chrome, larger text — just you and the page"}
                     </Text>
                   </View>
-                  {active ? <Feather name="check" size={18} color={colors.brandPrimary} /> : null}
+                  {locked ? (
+                    <View style={styles.tierChip}>
+                      <Feather name="lock" size={10} color={colors.onBrandTertiary} />
+                      <Text style={styles.tierChipText}>
+                        {k === "sepia" ? "STUDIO" : "PLUS"}
+                      </Text>
+                    </View>
+                  ) : active ? (
+                    <Feather name="check" size={18} color={colors.brandPrimary} />
+                  ) : null}
                 </TouchableOpacity>
               );
             })}
@@ -869,6 +921,16 @@ export default function EditorScreen() {
           fontFamily={fontFamily}
           onClose={() => setShowSnippet(false)}
         />
+      </Modal>
+
+      {/* Paywall */}
+      <Modal
+        visible={showPaywall}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowPaywall(false)}
+      >
+        <Paywall visible={showPaywall} onClose={() => setShowPaywall(false)} />
       </Modal>
 
       {/* Font picker */}
@@ -1016,6 +1078,33 @@ const useStyles = makeStyles((colors) => ({
     backgroundColor: colors.surfaceSecondary,
   },
   tableBtnText: { color: colors.onSurfaceSecondary, fontSize: 12, fontWeight: "600" },
+
+  miniLock: {
+    position: "absolute",
+    top: -3,
+    right: -3,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    backgroundColor: colors.brandTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tierChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: colors.brandTertiary,
+  },
+  tierChipText: {
+    color: colors.onBrandTertiary,
+    fontSize: 9,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+  },
 
   tableSheet: {
     backgroundColor: colors.surface,

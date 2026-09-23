@@ -1,0 +1,148 @@
+// Single source of truth for tier gating.
+// A feature key resolves to the MINIMUM tier that unlocks it. `hasFeature`
+// takes the user's current effective tier (paid or trial) and returns
+// true if it's greater-or-equal to the required one.
+
+import { useEffect, useState, useCallback } from "react";
+
+import { iap, TIER_ORDER, type Tier } from "./iap";
+
+export type FeatureKey =
+  | "sepia_theme"
+  | "focus_theme"
+  | "distraction_timer"
+  | "snippet_presets"
+  | "tables"
+  | "rtf"
+  | "expanded_fonts"
+  | "custom_font_sizing"
+  | "cloud_sync"
+  | "version_history_30"
+  | "multilingual_ui"
+  | "docx_import"
+  | "templates"
+  | "print_ready_pdf"
+  | "custom_font_upload"
+  | "version_history_90"
+  | "docx_export"
+  | "ai_assist"
+  | "translate_doc"
+  | "advanced_snippets"
+  | "handwriting";
+
+// Feature → minimum tier that unlocks it.
+export const FEATURE_TIER: Record<FeatureKey, Tier> = {
+  // Studio
+  sepia_theme: "studio",
+  distraction_timer: "studio",
+  snippet_presets: "studio",
+  tables: "studio",
+  rtf: "studio",
+  expanded_fonts: "studio",
+  custom_font_sizing: "studio",
+  // Plus
+  focus_theme: "plus",
+  cloud_sync: "plus",
+  version_history_30: "plus",
+  multilingual_ui: "plus",
+  docx_import: "plus",
+  templates: "plus",
+  print_ready_pdf: "plus",
+  // Premium
+  custom_font_upload: "premium",
+  version_history_90: "premium",
+  docx_export: "premium",
+  ai_assist: "premium",
+  translate_doc: "premium",
+  advanced_snippets: "premium",
+  handwriting: "premium",
+};
+
+export const FEATURE_LABEL: Record<FeatureKey, string> = {
+  sepia_theme: "Sepia reading theme",
+  focus_theme: "Focus reading theme",
+  distraction_timer: "Distraction timer + streaks",
+  snippet_presets: "Snippet presets",
+  tables: "Tables in the editor",
+  rtf: "RTF import & export",
+  expanded_fonts: "100+ fonts catalog",
+  custom_font_sizing: "Custom font size & spacing",
+  cloud_sync: "Cloud sync across devices",
+  version_history_30: "30-day version history",
+  multilingual_ui: "Multilingual UI",
+  docx_import: ".docx import",
+  templates: "Templates library",
+  print_ready_pdf: "300 dpi print-ready PDF",
+  custom_font_upload: "Custom-font upload",
+  version_history_90: "90-day version history",
+  docx_export: ".docx / .odt export",
+  ai_assist: "AI writing assist",
+  translate_doc: "Full-document translation",
+  advanced_snippets: "Advanced snippet exports",
+  handwriting: "Handwriting-to-text",
+};
+
+export function tierRank(t: Tier): number {
+  return TIER_ORDER.indexOf(t);
+}
+
+export function nextTier(t: Tier): Tier | null {
+  const i = tierRank(t);
+  if (i < 0 || i === TIER_ORDER.length - 1) return null;
+  return TIER_ORDER[i + 1];
+}
+
+export function tierMeets(current: Tier, required: Tier): boolean {
+  return tierRank(current) >= tierRank(required);
+}
+
+export function hasFeature(current: Tier, feature: FeatureKey): boolean {
+  return tierMeets(current, FEATURE_TIER[feature]);
+}
+
+// React hook — subscribes to IAP state and exposes the effective tier
+// (paid tier OR active trial tier, whichever is higher).
+export function useEntitlements() {
+  const [tier, setTier] = useState<Tier>("free");
+  const [trialTier, setTrialTier] = useState<Tier | null>(null);
+  const [trialEndsAt, setTrialEndsAt] = useState<number | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    try {
+      const paid = await iap.getPaidTier();
+      const trial = await iap.getActiveTrial();
+      setTier(paid);
+      setTrialTier(trial?.tier ?? null);
+      setTrialEndsAt(trial?.endsAt ?? null);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refresh();
+    const unsub = iap.onChange(() => refresh());
+    return unsub;
+  }, [refresh]);
+
+  const effectiveTier: Tier = (() => {
+    if (!trialTier || !trialEndsAt) return tier;
+    if (Date.now() > trialEndsAt) return tier;
+    return tierRank(trialTier) > tierRank(tier) ? trialTier : tier;
+  })();
+
+  return {
+    tier,
+    trialTier,
+    trialEndsAt,
+    effectiveTier,
+    loading,
+    refresh,
+    has: (feature: FeatureKey) => hasFeature(effectiveTier, feature),
+    // Handy computed values
+    nextTier: nextTier(tier),
+    isTrialActive: !!trialTier && !!trialEndsAt && Date.now() < trialEndsAt,
+  };
+}

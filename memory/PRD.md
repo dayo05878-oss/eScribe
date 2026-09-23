@@ -1,65 +1,100 @@
-# FreeType Document Editor — PRD
+# My Easy Editor — PRD
 
 ## Vision
-A distraction-free mobile word processor that only ships with open-source,
-free-to-redistribute fonts, so users can write and share documents without
-worrying about typeface intellectual-property restrictions. Documents export
-to universal formats (PDF, HTML, RTF, TXT) that open natively in Word,
-Pages, Google Docs, LibreOffice and WordPerfect with no intermediary app.
+A distraction-free mobile word processor with only open-source, freely
+redistributable fonts. Answers the "are these fonts IP-safe?" question
+inside the product and delivers a full non-proprietary writing tool
+that exports to any mainstream word processor without an intermediary.
 
-## Core features (MVP + iteration 2)
-1. **Documents Library** — list all documents (title, updated date, word
-   count, font), long-press or trash icon to delete (soft-delete), floating
-   `+` FAB to create a new document and jump straight into the editor.
-2. **Rich Text Editor** — WebView-based rich editor with:
-   - Sticky top mini-bar: back, editable title, **reading-theme toggle**, more menu
-   - Sub-bar (hidden in Focus theme): font pill (opens font picker), live word/char count, autosave status
-   - Formatting toolbar: undo, redo, bold, italic, underline, strike,
-     H1/H2/H3, bulleted list, numbered list, blockquote, align L/C/R/J,
-     remove formatting
-   - Autosaves every 800 ms after changes settle
-   - Editor renders in the selected free font (loaded via Google Fonts CSS)
-   - **Reading Themes**: Paper (default warm off-white), Sepia (amber, easy on eyes),
-     Focus (minimal chrome + larger text). Choice persists via storage.
-3. **Font Library** — 29 curated free/open-source fonts across serif,
-   sans-serif, monospace, display and handwriting categories. Every row
-   previews the font name rendered *in that font* (loaded on the fly with
-   `expo-font`), shows a license badge (OFL, Apache, Ubuntu, MIT, Public)
-   and a category tag. Sticky top chip row filters by license.
-   **Live search** input above the chips filters by name / category /
-   description / license (intersects with the license chip).
-4. **Settings** — default font (managed from the Fonts tab), default font
-   size, PDF page size, and an info box explaining the app's freedom.
-5. **Offline export** — one tap → `.pdf`, `.html`, `.rtf` or `.txt`,
-   shared via the OS share sheet. All conversions run on-device.
-6. **Markdown / Plain-text Import** — paste in the editor's more menu OR
-   pick a local `.md`/`.txt` file. Markdown (headings, bold/italic,
-   ordered/unordered lists, blockquote, code, links) converts to rich
-   HTML and is inserted into the current document.
-7. **Shareable Snippets** — a composer bottom sheet in the editor takes a
-   passage + optional attribution and renders a beautiful typeset image
-   card in the currently-selected font. Four card styles (Paper / Ink /
-   Sepia / Sunset). One tap captures the card as PNG (via
-   `react-native-view-shot`) and shares it via the OS share sheet.
+## Editions (one-time payments, mobile only)
 
-## Non-goals for MVP
-- Collaboration / real-time multi-user editing
-- Cloud sync between devices (single-device MongoDB only)
-- OCR, dictation, spell-check
-- Import from `.docx` (opening `.html`/`.rtf` in Word round-trips fine)
+| Edition | Product ID | Price | Positioning |
+|---|---|---|---|
+| **My Easy Editor** (v1.00) | — | Free | Baseline: answer the IP question + minimum writing tool |
+| **Studio** (v2.00) | `my_easy_editor_studio` | $19.99 | Solo daily writer power features |
+| **Plus** (v3.00) | `my_easy_editor_plus` | $49.99 | Multi-device, multilingual, templates |
+| **Premium** (v4.00) | `my_easy_editor_premium` | $69.99 | Custom fonts, AI assist, translation, handwriting |
 
-## API contract (backend)
-`GET  /api/documents` → `DocumentListItem[]`
-`POST /api/documents` → `Document`
-`GET  /api/documents/{id}` → `Document`
-`PUT  /api/documents/{id}` → `Document`
-`DELETE /api/documents/{id}` → `{success: true}` (soft delete)
-`GET  /api/fonts?license=OFL|APACHE|UBUNTU|MIT|PUBLIC` → `Font[]`
-`GET  /api/fonts/licenses` → `LicenseDetail[]`
-`GET  /api/fonts/search?q=` → `Font[]`
+Every paid tier includes everything below it (hierarchical entitlements
+via RevenueCat: `studio_access` ⊂ `plus_access` ⊂ `premium_access`).
 
-## Non-proprietary word-processor features covered
-Bold / italic / underline / strikethrough, three heading levels, ordered
-and unordered lists, blockquote, four alignment modes, undo/redo,
-font family selection (open-source only), font size, autosave, offline
-export to universal formats, plain-text word/char counts.
+Every non-Premium user can start **one 10-day free trial** of the next
+tier above their current one (client-side gate; not a RevenueCat trial).
+
+## Feature matrix (see `src/lib/entitlements.ts`)
+
+### Free (always on)
+- 29 curated open-source fonts + license badges
+- Rich editor (B/I/U/S, H1-3, lists, quote, align L/C/R/J, undo/redo)
+- Paper reading theme
+- Local documents (offline)
+- Export: PDF, HTML, TXT
+- Snippet share (4 built-in styles, no saved presets)
+- Markdown / .txt import
+- Local autosave
+- **Licenses & Credits** screen with copy-to-clipboard attribution
+- Web preview / light-edit fallback (contentEditable) for docs opened in a browser
+
+### Studio unlocks
+- Sepia reading theme
+- Distraction Timer + streaks
+- Snippet Presets (unlimited saves)
+- Tables in the editor
+- RTF import & export
+- 100+ fonts (expanded catalog — planned)
+- Custom font size & line spacing (planned)
+
+### Plus unlocks
+- Focus reading theme
+- Cloud Sync (Google Sign-in, docs follow user across devices)
+- 30-day version history (planned)
+- Multilingual UI (planned)
+- .docx import (planned)
+- Templates library (planned)
+- 300 dpi print-ready PDF (planned)
+
+### Premium unlocks
+- Custom-font upload (BYO licensed fonts) (planned)
+- 90-day version history (planned)
+- .docx / .odt export (planned)
+- AI writing assist (planned)
+- Full-document translation (planned)
+- Advanced snippet exports — story format, animated GIF (planned)
+- Handwriting-to-text via stylus (planned)
+
+## Purchases
+
+Real purchases go through **Emergent-managed RevenueCat** (Apple IAP /
+Google Play Billing). Playbook was followed for entitlement structure
+and hierarchical mapping.
+
+- `src/lib/iap.ts` — thin wrapper around `Purchases.*`. In dev preview
+  / Expo Go / web it falls back to `AsyncStorage` so the paywall,
+  feature-locks, tier badges and trial gate can all be tested end-to-end
+  in the browser. Swap the two `TODO: real RevenueCat` blocks to go live.
+- `src/lib/entitlements.ts` — single source of truth for
+  feature → minimum tier mapping, `useEntitlements()` hook, and the
+  effective-tier calculation (paid ∨ trial).
+- `src/components/paywall.tsx` — the modal shown from every locked
+  feature and from the Settings "Upgrade" row.
+
+## Licenses & Credits
+
+- Full screen at `/licenses` (linked from Settings → About).
+- Fonts grouped by license (OFL, Apache 2.0, Ubuntu, MIT, Public
+  Domain) with per-license modal + link to full license text.
+- Software libraries section (all bundled MIT / Apache-2.0 packages).
+- Copy icon puts a ready-to-publish attribution block on the clipboard.
+- The in-Fonts-tab license modal (opened from license badges) now also
+  offers a "See all licenses" jump so the discovery path is preserved.
+
+## Auth (Plus tier and above)
+
+Emergent Google Sign-in per the auth playbook. Backend endpoints:
+`POST /api/auth/session`, `GET /api/auth/me`, `POST /api/auth/logout`.
+Documents are user-scoped when authenticated; anonymous documents remain
+device-local and are unaffected by sign-in.
+
+## Test credentials
+Kept in `/app/memory/test_credentials.md` — no password credentials for
+Google Auth flows, plus backend curl checks for the paywall/auth surfaces.

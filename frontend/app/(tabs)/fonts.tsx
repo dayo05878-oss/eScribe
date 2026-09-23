@@ -6,6 +6,7 @@
 
 import Feather from "@react-native-vector-icons/feather";
 import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -45,6 +46,7 @@ const DEFAULT_FONT_KEY = "settings.default_font";
 export default function FontsScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
+  const router = useRouter();
   const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight() ?? 0;
   const bottomChrome = usesNativeTabs ? insets.bottom : 0;
@@ -274,14 +276,27 @@ export default function FontsScreen() {
                 </View>
                 <Text style={styles.modalTitle}>{selectedLicense.name}</Text>
                 <Text style={styles.modalDescription}>{selectedLicense.description}</Text>
-                <TouchableOpacity
-                  onPress={() => Linking.openURL(selectedLicense.url)}
-                  style={styles.modalLink}
-                  testID="license-link"
-                >
-                  <Feather name="external-link" size={14} color={colors.brandPrimary} />
-                  <Text style={styles.modalLinkText}>Read full license</Text>
-                </TouchableOpacity>
+                <View style={styles.modalActions}>
+                  <TouchableOpacity
+                    onPress={() => Linking.openURL(selectedLicense.url)}
+                    style={styles.modalLink}
+                    testID="license-link"
+                  >
+                    <Feather name="external-link" size={14} color={colors.brandPrimary} />
+                    <Text style={styles.modalLinkText}>Read full license</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => {
+                      setSelectedLicense(null);
+                      router.push("/licenses");
+                    }}
+                    style={styles.modalLink}
+                    testID="license-see-all"
+                  >
+                    <Feather name="list" size={14} color={colors.brandPrimary} />
+                    <Text style={styles.modalLinkText}>See all licenses</Text>
+                  </TouchableOpacity>
+                </View>
               </>
             ) : null}
           </Pressable>
@@ -464,6 +479,7 @@ const useStyles = makeStyles((colors) => ({
   },
   modalTitle: { color: colors.onSurface, fontSize: 20, fontWeight: "700" },
   modalDescription: { color: colors.onSurfaceSecondary, fontSize: 14, lineHeight: 21 },
-  modalLink: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: spacing.sm },
+  modalActions: { flexDirection: "row", gap: spacing.lg, marginTop: spacing.sm, flexWrap: "wrap" },
+  modalLink: { flexDirection: "row", alignItems: "center", gap: 6 },
   modalLinkText: { color: colors.brandPrimary, fontSize: 14, fontWeight: "500" },
 }));

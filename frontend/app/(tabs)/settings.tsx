@@ -3,6 +3,7 @@
 // @/src/utils/storage.
 
 import Feather from "@react-native-vector-icons/feather";
+import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -15,7 +16,10 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { Paywall } from "@/src/components/paywall";
 import { useAuth } from "@/src/lib/auth";
+import { useEntitlements } from "@/src/lib/entitlements";
+import { iap, TIER_INFO } from "@/src/lib/iap";
 import { storage } from "@/src/utils/storage";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
@@ -61,6 +65,10 @@ export default function SettingsScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const auth = useAuth();
+  const router = useRouter();
+  const ent = useEntitlements();
+  const [showPaywall, setShowPaywall] = useState(false);
+  const cloudSyncUnlocked = ent.has("cloud_sync");
 
   const [defaultFont, setDefaultFont] = useState<string>("Fraunces");
   const [defaultSize, setDefaultSize] = useState<number>(16);
@@ -120,9 +128,93 @@ export default function SettingsScreen() {
           <Text style={styles.title}>Preferences</Text>
         </View>
 
+        <Text style={styles.sectionTitle}>PLAN</Text>
+        <View style={styles.card}>
+          <View style={styles.row}>
+            <View style={styles.planBadge}>
+              <Feather
+                name={ent.tier === "free" ? "package" : "award"}
+                size={16}
+                color={colors.onBrandPrimary}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>
+                {TIER_INFO[ent.tier].name}
+                {ent.isTrialActive && ent.trialTier ? (
+                  <Text style={styles.trialInline}>  ·  {TIER_INFO[ent.trialTier].name} trial</Text>
+                ) : null}
+              </Text>
+              <Text style={styles.rowValue}>
+                {ent.tier === "premium"
+                  ? "Top tier — everything unlocked."
+                  : ent.nextTier
+                  ? `Next: ${TIER_INFO[ent.nextTier].name} · $${TIER_INFO[ent.nextTier].priceUSD?.toFixed(2)}`
+                  : ""}
+              </Text>
+            </View>
+            {ent.tier !== "premium" ? (
+              <TouchableOpacity
+                onPress={() => setShowPaywall(true)}
+                style={styles.upgradeBtn}
+                testID="setting-upgrade"
+              >
+                <Text style={styles.upgradeBtnText}>Upgrade</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+          <View style={styles.rowDivider} />
+          <TouchableOpacity
+            style={styles.row}
+            onPress={async () => {
+              const r = await iap.restorePurchases();
+              alert(
+                r.tier === "free"
+                  ? "No previous purchases found."
+                  : `Restored ${TIER_INFO[r.tier].name}.`,
+              );
+            }}
+            testID="setting-restore"
+          >
+            <Feather name="refresh-ccw" size={16} color={colors.onSurface} />
+            <Text style={styles.rowLabel}>Restore purchases</Text>
+          </TouchableOpacity>
+          {__DEV__ ? (
+            <>
+              <View style={styles.rowDivider} />
+              <TouchableOpacity
+                style={styles.row}
+                onPress={async () => {
+                  await iap._devReset();
+                  alert("Local plan reset. Reload the app to see effect.");
+                }}
+                testID="setting-dev-reset"
+              >
+                <Feather name="alert-triangle" size={16} color={colors.warning} />
+                <Text style={[styles.rowLabel, { color: colors.warning }]}>
+                  Dev · Reset plan
+                </Text>
+              </TouchableOpacity>
+            </>
+          ) : null}
+        </View>
+
         <Text style={styles.sectionTitle}>CLOUD SYNC · BETA</Text>
         <View style={styles.card}>
-          {auth.loading ? (
+          {!cloudSyncUnlocked ? (
+            <TouchableOpacity
+              style={styles.row}
+              onPress={() => setShowPaywall(true)}
+              testID="setting-cloud-locked"
+            >
+              <Feather name="lock" size={16} color={colors.muted} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.rowLabel}>Requires Plus or higher</Text>
+                <Text style={styles.rowValue}>Sign in with Google to sync across devices</Text>
+              </View>
+              <Feather name="chevron-right" size={16} color={colors.muted} />
+            </TouchableOpacity>
+          ) : auth.loading ? (
             <View style={styles.row}>
               <ActivityIndicator color={colors.brandPrimary} />
               <Text style={styles.rowLabel}>Checking session…</Text>
@@ -172,8 +264,8 @@ export default function SettingsScreen() {
           )}
         </View>
         <Text style={styles.helperText}>
-          Sign-in scopes your documents to your Google account so they follow you across devices.
-          Existing anonymous documents stay on this device.
+          Cloud sync scopes your documents to your Google account so they follow you across
+          devices. Existing anonymous documents stay on this device.
         </Text>
 
         <Text style={styles.sectionTitle}>DEFAULTS</Text>
@@ -205,10 +297,23 @@ export default function SettingsScreen() {
 
         <Text style={styles.sectionTitle}>ABOUT</Text>
         <View style={styles.card}>
+          <TouchableOpacity
+            style={styles.row}
+            onPress={() => router.push("/licenses")}
+            testID="setting-licenses"
+          >
+            <Feather name="file-text" size={16} color={colors.brandPrimary} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Licenses & Credits</Text>
+              <Text style={styles.rowValue}>Font & software attribution</Text>
+            </View>
+            <Feather name="chevron-right" size={18} color={colors.muted} />
+          </TouchableOpacity>
+          <View style={styles.rowDivider} />
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
               <Text style={styles.rowLabel}>App</Text>
-              <Text style={styles.rowValue}>FreeType Document Editor</Text>
+              <Text style={styles.rowValue}>My Easy Editor</Text>
             </View>
           </View>
           <View style={styles.rowDivider} />
@@ -260,6 +365,16 @@ export default function SettingsScreen() {
             })}
           </Pressable>
         </Pressable>
+      </Modal>
+
+      {/* Paywall */}
+      <Modal
+        visible={showPaywall}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowPaywall(false)}
+      >
+        <Paywall visible={showPaywall} onClose={() => setShowPaywall(false)} />
       </Modal>
     </View>
   );
@@ -401,4 +516,25 @@ const useStyles = makeStyles((colors) => ({
     backgroundColor: colors.success,
   },
   syncBadgeText: { color: colors.onSuccess, fontSize: 10, fontWeight: "700" },
+
+  planBadge: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.brandPrimary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  trialInline: {
+    color: colors.brandPrimary,
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  upgradeBtn: {
+    backgroundColor: colors.brandPrimary,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 8,
+    borderRadius: 4,
+  },
+  upgradeBtnText: { color: colors.onBrandPrimary, fontWeight: "700", fontSize: 12 },
 }));
