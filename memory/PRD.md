@@ -794,3 +794,96 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
 
 
 - Touched: `app/(tabs)/_layout.tsx`, `app/(tabs)/index.tsx`.
+
+## Iteration 26 — EULA gate + OTA updates + Recovery code + Lock chip + Recents mask + Minimise
+
+### EULA & first-run gate
+- Full EULA text lives in `src/lib/eula.ts`, versioned as **1.0.0 · 24
+  June 2026**. Publisher line reads "GCA (George Creative Advisory)"
+  in the EULA document only. Everywhere else stays "GCA".
+- New route `app/eula.tsx` supports two modes:
+  * `mode=gate` — first-run overlay. Writer must **scroll to the
+    bottom** before the Accept button un-greys ("Scroll to the end
+    to accept" → "I have read and accept"). On accept, we replace
+    into `/(tabs)`.
+  * `mode=view` — read-only viewer reachable from the Settings
+    "End-User License Agreement" hyperlink and the Start-page footer
+    link.
+- Both modes ship a **Download / share** button that writes the EULA
+  to the platform share sheet (`expo-file-system` + `expo-sharing`)
+  on native and triggers a Blob download on web.
+- Acceptance is versioned via `src/lib/eula-storage.ts`. Bumping
+  `EULA_VERSION` forces a re-accept on next launch.
+- Root layout gates on `isEulaCurrent()` after the boot splash — if
+  the writer hasn't accepted the current version, we route them to
+  `/eula?mode=gate` before the tabs mount.
+
+### OTA update polling
+- `expo-updates` added as a dep. Root layout calls
+  `Updates.checkForUpdateAsync()` on cold launch (best-effort — no-op
+  in dev/web/Expo Go). If a new bundle is available we fetch it and
+  let it apply on next open. Store submissions still cover major
+  version bumps.
+- Explained the split for the writer: **store update = version bump**
+  (Publish button), **OTA push = minor JS/asset tweaks** (auto).
+
+### Locked Preview Mask
+- When a Start-page lock is armed AND recents exist AND this session
+  is still locked, the "Pick up where you left off" block is replaced
+  with a dashed placeholder chip labelled "🔒 RECENTS HIDDEN — Unlock
+  below to reveal N recent docs".
+
+### App-wide Lock chip
+- App header now renders a small padlock chip beside the version pill
+  whenever a lock is configured (independent of unlock state — always
+  visible so writers know the app is armed).
+
+### Backup Recovery Code
+- Security screen surfaces a "Backup recovery code" card once a lock
+  is enabled. One tap generates a 16-character alphanumeric code
+  formatted as **XXXX-XXXX-XXXX-XXXX** (unambiguous alphabet, no O/0
+  or I/1). Only the hash is stored; the raw code is shown once and
+  can be selected/copied on the spot.
+- The unlock sheet on the Start page grew a new secondary action —
+  **"I have a backup recovery code"** — that reveals an input for the
+  code. Successful entry unlocks the app and single-uses the code
+  (the stored hash is deleted so a compromised code doesn't linger).
+- Regenerating a code invalidates the old.
+
+### iOS → Minimise
+- Start-page Close pill now reads "Minimise" / "Really minimise?" on
+  iOS since Apple forbids programmatic exit. Underlying commit stays
+  a no-op — the honest label is the upgrade.
+
+### Files
+- New: `app/eula.tsx`, `src/lib/eula.ts`, `src/lib/eula-storage.ts`.
+- Rewritten: `app/_layout.tsx`.
+- Touched: `app/start.tsx`, `app/security.tsx`, `app/(tabs)/settings.tsx`,
+  `src/components/app-header.tsx`, `src/lib/security.ts`.
+- Dependencies added: `expo-updates`, `expo-file-system`, `expo-sharing`.
+
+
+
+## Iteration 27 — Manual OTA "Check for updates" row + EULA export verified
+
+### Manual OTA control (Settings → About)
+- Added a **Check for updates** row (download-cloud icon) between
+  "Licenses & Credits" and "App". Tapping it calls
+  `Updates.checkForUpdateAsync()`, then either:
+    - shows *"You're up to date"* when nothing new is available,
+    - fetches the new bundle and offers **Reload now / Later** so the
+      writer isn't yanked mid-sentence,
+    - or gracefully explains *"Updates unavailable here"* when
+      `Updates.isEnabled === false` (dev / Expo Go / web preview).
+- Inline `ActivityIndicator` while the check is in flight.
+- Prior cold-launch polling in `_layout.tsx` untouched — this is
+  additive: the writer can now poke it on-demand.
+
+### EULA export — already wired, re-verified
+- `app/eula.tsx` already ships a **Download / share** button that
+  writes `mee-eula-v{version}.txt` to the cache directory and hands
+  it to `expo-sharing`. Web fallback creates a Blob URL and triggers
+  a download. No changes needed.
+
+### Files touched
+- `app/(tabs)/settings.tsx` (new row + handler).

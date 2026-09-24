@@ -36,7 +36,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LogoWithTm } from "@/src/components/logo-with-tm";
 import { api, type DocumentListItem } from "@/src/lib/api";
 import {
+  attemptRecovery,
   attemptUnlock,
+  hasRecoveryCode,
   MAX_ATTEMPTS,
   readSecurity,
   unlockWithDevice,
@@ -197,6 +199,15 @@ export default function StartScreen() {
               </TouchableOpacity>
             ))}
           </View>
+        ) : locked && recents.length > 0 ? (
+          <View style={styles.recentsMask} testID="start-recents-mask">
+            <Feather name="lock" size={13} color={colors.muted} />
+            <Text style={styles.recentsMaskText}>Recents hidden</Text>
+            <Text style={styles.recentsMaskHint}>
+              Unlock below to reveal {recents.length} recent doc
+              {recents.length === 1 ? "" : "s"}.
+            </Text>
+          </View>
         ) : null}
 
         <View style={styles.rule} />
@@ -206,6 +217,13 @@ export default function StartScreen() {
         <Text style={styles.credit}>Brought to you by GCA</Text>
         <Pressable onPress={openGca} hitSlop={8} testID="start-website">
           <Text style={styles.website}>www.gcazone.com</Text>
+        </Pressable>
+        <Pressable
+          onPress={() => router.push("/eula" as any)}
+          hitSlop={8}
+          testID="start-eula-link"
+        >
+          <Text style={styles.eulaLink}>End-User License Agreement</Text>
         </Pressable>
       </View>
 
@@ -304,6 +322,9 @@ function UnlockSheet({
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [nowTick, setNowTick] = useState(Date.now());
+  const [recoveryOpen, setRecoveryOpen] = useState(false);
+  const [recoveryInput, setRecoveryInput] = useState("");
+  const [hasRecovery, setHasRecovery] = useState(false);
 
   useEffect(() => {
     if (visible) {
@@ -312,6 +333,9 @@ function UnlockSheet({
       setLockUntil(config.lockUntil);
       setShowHint(false);
       setErrorMsg("");
+      setRecoveryOpen(false);
+      setRecoveryInput("");
+      hasRecoveryCode().then(setHasRecovery);
     }
   }, [visible, config]);
 
@@ -363,6 +387,22 @@ function UnlockSheet({
       setErrorMsg(
         "Device unlock cancelled or unavailable. Try your PIN or passcode.",
       );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const submitRecovery = async () => {
+    if (busy || !recoveryInput.trim()) return;
+    setBusy(true);
+    setErrorMsg("");
+    try {
+      const ok = await attemptRecovery(recoveryInput.trim());
+      if (ok) {
+        onUnlocked();
+        return;
+      }
+      setErrorMsg("That recovery code doesn’t match. Double-check every character.");
     } finally {
       setBusy(false);
     }
@@ -471,6 +511,48 @@ function UnlockSheet({
               Recover with device PIN / biometrics
             </Text>
           </TouchableOpacity>
+
+          {hasRecovery ? (
+            recoveryOpen ? (
+              <View style={sheetStyles.recoveryOpen}>
+                <TextInput
+                  style={sheetStyles.recoveryInput}
+                  value={recoveryInput}
+                  onChangeText={setRecoveryInput}
+                  placeholder="XXXX-XXXX-XXXX-XXXX"
+                  placeholderTextColor={colors.muted}
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  editable={!busy}
+                  onSubmitEditing={submitRecovery}
+                  testID="unlock-recovery-input"
+                />
+                <TouchableOpacity
+                  style={sheetStyles.recoverySubmit}
+                  onPress={submitRecovery}
+                  disabled={busy || !recoveryInput.trim()}
+                  testID="unlock-recovery-submit"
+                >
+                  <Feather name="check" size={13} color={colors.onBrandPrimary} />
+                  <Text style={sheetStyles.recoverySubmitText}>
+                    Use recovery code
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <TouchableOpacity
+                style={sheetStyles.deviceBtn}
+                onPress={() => setRecoveryOpen(true)}
+                disabled={busy}
+                testID="unlock-recovery-open"
+              >
+                <Feather name="key" size={13} color={colors.onSurface} />
+                <Text style={sheetStyles.deviceBtnText}>
+                  I have a backup recovery code
+                </Text>
+              </TouchableOpacity>
+            )
+          ) : null}
 
           <TouchableOpacity
             style={sheetStyles.cancel}
@@ -591,6 +673,41 @@ const styles = StyleSheet.create({
     letterSpacing: 0.4,
     marginTop: 4,
     textDecorationLine: "underline",
+  },
+  eulaLink: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.4,
+    marginTop: 6,
+    textDecorationLine: "underline",
+  },
+  recentsMask: {
+    width: "100%",
+    marginTop: 20,
+    marginBottom: 10,
+    paddingVertical: 20,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: "rgba(255,255,255,0.35)",
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: "rgba(0,0,0,0.14)",
+    alignItems: "center",
+    gap: 4,
+    opacity: 0.85,
+  },
+  recentsMaskText: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 1.4,
+    textTransform: "uppercase",
+  },
+  recentsMaskHint: {
+    color: colors.muted,
+    fontSize: 11,
+    fontStyle: "italic",
   },
   footer: {
     width: "100%",
@@ -781,6 +898,37 @@ const sheetStyles = StyleSheet.create({
   },
   deviceBtnText: {
     color: colors.onSurface,
+    fontSize: 13,
+    fontWeight: "700",
+    letterSpacing: 0.3,
+  },
+  recoveryOpen: {
+    marginTop: 8,
+    gap: 6,
+  },
+  recoveryInput: {
+    height: 44,
+    paddingHorizontal: 10,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    borderRadius: 6,
+    color: colors.onSurface,
+    backgroundColor: colors.surfaceSecondary,
+    fontSize: 15,
+    letterSpacing: 2,
+    textAlign: "center",
+  },
+  recoverySubmit: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 999,
+    backgroundColor: colors.brandPrimary,
+  },
+  recoverySubmitText: {
+    color: colors.onBrandPrimary,
     fontSize: 13,
     fontWeight: "700",
     letterSpacing: 0.3,

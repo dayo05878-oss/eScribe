@@ -11,6 +11,7 @@ import { Animated, StyleSheet, Text, TouchableOpacity, View } from "react-native
 import { LogoWithTm } from "@/src/components/logo-with-tm";
 import { useEntitlements } from "@/src/lib/entitlements";
 import { type Tier } from "@/src/lib/iap";
+import { readSecurity } from "@/src/lib/security";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
 const TIER_VERSION: Record<Tier, string> = {
@@ -36,6 +37,20 @@ export function AppHeader() {
   const flash = useRef(new Animated.Value(0)).current;
   const prevRank = useRef<number>(TIER_RANK[ent.effectiveTier]);
   const [showConfetti, setShowConfetti] = useState(false);
+  const [lockArmed, setLockArmed] = useState(false);
+
+  // Refresh the security state whenever the header remounts (each tab
+  // switch triggers a fresh AppHeader). Cheap SecureStore reads.
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      const cfg = await readSecurity();
+      if (alive) setLockArmed(cfg.mode !== "none");
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     const nextRank = TIER_RANK[ent.effectiveTier];
@@ -107,6 +122,11 @@ export function AppHeader() {
       />
 
       <View style={styles.versionWrap}>
+        {lockArmed ? (
+          <View style={styles.lockChip} testID="app-header-lock-chip">
+            <Feather name="lock" size={10} color={colors.brandPrimary} />
+          </View>
+        ) : null}
         <Animated.View
           style={[
             styles.versionChip,
@@ -166,9 +186,21 @@ const useStyles = makeStyles((colors) => ({
   },
   versionWrap: {
     flex: 1,
-    alignItems: "flex-end",
-    justifyContent: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 4,
     position: "relative",
+  },
+  lockChip: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.brandTertiary,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    alignItems: "center",
+    justifyContent: "center",
   },
   versionChip: {
     paddingHorizontal: 8,

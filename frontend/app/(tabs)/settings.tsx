@@ -4,8 +4,10 @@
 
 import Feather from "@react-native-vector-icons/feather";
 import { useRouter } from "expo-router";
+import * as Updates from "expo-updates";
 import { useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Linking,
   Modal,
@@ -31,10 +33,63 @@ export default function SettingsScreen() {
   const ent = useEntitlements();
   const { bg } = useBackground();
   const [showPaywall, setShowPaywall] = useState(false);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
 
   const currentPrice = ent.nextTier
     ? `$${TIER_INFO[ent.nextTier].priceUSD?.toFixed(2)}`
     : "";
+
+  const checkForUpdates = async () => {
+    if (checkingUpdate) return;
+    setCheckingUpdate(true);
+    try {
+      // In dev / Expo Go / web, expo-updates isn't wired to a channel.
+      // Give the writer a truthful, non-scary message rather than throwing.
+      if (!Updates.isEnabled) {
+        Alert.alert(
+          "Updates unavailable here",
+          "Over-the-air updates apply to published builds. You're running a development build, so there's nothing to fetch.",
+        );
+        return;
+      }
+      const check = await Updates.checkForUpdateAsync();
+      if (!check.isAvailable) {
+        Alert.alert(
+          "You're up to date",
+          `My Ebantic Editor v${Updates.runtimeVersion ?? "1.0.0"} — no new update available.`,
+        );
+        return;
+      }
+      await Updates.fetchUpdateAsync();
+      Alert.alert(
+        "Update ready",
+        "A new version has been downloaded. Reload now to apply it, or continue and it'll apply on next launch.",
+        [
+          { text: "Later", style: "cancel" },
+          {
+            text: "Reload now",
+            style: "default",
+            onPress: async () => {
+              try {
+                await Updates.reloadAsync();
+              } catch {
+                // reload can fail on some sim/dev environments — swallow.
+              }
+            },
+          },
+        ],
+      );
+    } catch (e: any) {
+      Alert.alert(
+        "Couldn't check for updates",
+        e?.message
+          ? String(e.message)
+          : "Something went wrong reaching the update server. Please try again later.",
+      );
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: bg, paddingTop: insets.top }]}>
@@ -156,6 +211,28 @@ export default function SettingsScreen() {
             <Feather name="chevron-right" size={18} color={colors.muted} />
           </TouchableOpacity>
           <View style={styles.rowDivider} />
+          <TouchableOpacity
+            style={styles.row}
+            onPress={checkForUpdates}
+            disabled={checkingUpdate}
+            testID="setting-check-updates"
+          >
+            <Feather name="download-cloud" size={16} color={colors.brandPrimary} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Check for updates</Text>
+              <Text style={styles.rowValue}>
+                {checkingUpdate
+                  ? "Checking the update server…"
+                  : "Fetch the latest over-the-air bundle"}
+              </Text>
+            </View>
+            {checkingUpdate ? (
+              <ActivityIndicator size="small" color={colors.brandPrimary} />
+            ) : (
+              <Feather name="chevron-right" size={18} color={colors.muted} />
+            )}
+          </TouchableOpacity>
+          <View style={styles.rowDivider} />
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
               <Text style={styles.rowLabel}>App</Text>
@@ -188,6 +265,15 @@ export default function SettingsScreen() {
             testID="setting-gca-link"
           >
             <Text style={styles.copyrightLink}>www.gcazone.com</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => router.push("/eula" as any)}
+            hitSlop={8}
+            testID="setting-eula-link"
+          >
+            <Text style={styles.copyrightEulaLink}>
+              End-User License Agreement
+            </Text>
           </TouchableOpacity>
         </View>
       </ScrollView>
@@ -297,5 +383,13 @@ const useStyles = makeStyles((colors) => ({
     fontSize: 12,
     fontWeight: "600",
     textDecorationLine: "underline",
+  },
+  copyrightEulaLink: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.4,
+    textDecorationLine: "underline",
+    marginTop: 2,
   },
 }));

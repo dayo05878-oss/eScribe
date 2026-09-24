@@ -27,6 +27,7 @@ const KEY_ATTEMPTS = "mee.sec.fails";
 const KEY_LOCK_UNTIL = "mee.sec.lock_until";
 const KEY_AUTOLOCK_ON = "mee.sec.auto_lock_on";
 const KEY_AUTOLOCK_MIN = "mee.sec.auto_lock_min";
+const KEY_RECOVERY_HASH = "mee.sec.recovery_hash";
 
 export const MAX_ATTEMPTS = 5;
 export const LOCKOUT_MS = 15 * 60 * 1000;
@@ -133,9 +134,50 @@ export async function clearSecurity(): Promise<void> {
     delItem(KEY_HINT),
     delItem(KEY_ATTEMPTS),
     delItem(KEY_LOCK_UNTIL),
+    delItem(KEY_RECOVERY_HASH),
     // Keep auto-lock preferences — they're harmless when no lock is set
     // and writers usually want them preserved for the next enable.
   ]);
+}
+
+// Generate a fresh printable recovery code, persist its hash, and
+// return the raw code so the caller can render / print / share it.
+// The recovery code lets a writer bypass the PIN entirely (single-use
+// per generation cycle). We store the hash only, and regenerating a
+// new one supersedes the old.
+export async function generateRecoveryCode(): Promise<string> {
+  // Format: 4 groups of 4 uppercase alphanumerics — 16 chars, ~74
+  // bits of entropy after O and 0 / I and 1 are folded together.
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = await Crypto.getRandomBytesAsync(16);
+  let raw = "";
+  for (let i = 0; i < 16; i++) {
+    raw += alphabet[bytes[i] % alphabet.length];
+    if (i % 4 === 3 && i !== 15) raw += "-";
+  }
+  const h = await hash(raw);
+  await setItem(KEY_RECOVERY_HASH, h);
+  return raw;
+}
+
+export async function hasRecoveryCode(): Promise<boolean> {
+  const h = await getItem(KEY_RECOVERY_HASH);
+  return !!h;
+}
+
+// Try a recovery code. On success we reset attempts AND clear the
+// stored hash so the code is single-use.
+export async function attemptRecovery(code: string): Promise<boolean> {
+  const expected = await getItem(KEY_RECOVERY_HASH);
+  if (!expected) return false;
+  const provided = await hash(code.toUpperCase().replace(/[^A-Z0-9\-]/g, ""));
+  if (provided !== expected) return false;
+  await Promise.all([
+    delItem(KEY_RECOVERY_HASH),
+    setItem(KEY_ATTEMPTS, "0"),
+    setItem(KEY_LOCK_UNTIL, "0"),
+  ]);
+  return true;
 }
 
 export interface AttemptResult {

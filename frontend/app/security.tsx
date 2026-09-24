@@ -24,6 +24,8 @@ import { AppHeader } from "@/src/components/app-header";
 import { useBackground } from "@/src/lib/background";
 import {
   clearSecurity,
+  generateRecoveryCode,
+  hasRecoveryCode,
   readSecurity,
   setAutoLock,
   setSecurity,
@@ -49,6 +51,8 @@ export default function SecurityScreen() {
   const [autoLockOn, setAutoLockOn] = useState(false);
   const [autoLockMin, setAutoLockMinState] = useState<AutoLockChoice>(10);
   const [busy, setBusy] = useState(false);
+  const [recoveryCode, setRecoveryCode] = useState("");
+  const [hasRecovery, setHasRecovery] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -59,8 +63,24 @@ export default function SecurityScreen() {
       setHint(cfg.hint ?? "");
       setAutoLockOn(cfg.autoLockOn);
       setAutoLockMinState(cfg.autoLockMin);
+      setHasRecovery(await hasRecoveryCode());
     })();
   }, []);
+
+  const makeRecovery = async () => {
+    setBusy(true);
+    try {
+      const code = await generateRecoveryCode();
+      setRecoveryCode(code);
+      setHasRecovery(true);
+      Alert.alert(
+        "Recovery code ready",
+        "Write this down or print it now. It won’t be shown again after you dismiss this screen, and generating a new one invalidates the old.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const persistAutoLock = async (on: boolean, m: AutoLockChoice) => {
     setAutoLockOn(on);
@@ -271,6 +291,55 @@ export default function SecurityScreen() {
             </Text>
           ) : null}
 
+          {/* Backup recovery code — one-tap generate a 16-char code
+              (grouped 4-4-4-4) writers can stash offline in case
+              biometrics ever fail or the device is replaced. */}
+          {savedMode !== "none" ? (
+            <View style={styles.recoveryBox} testID="security-recovery-box">
+              <Text style={styles.recoveryTitle}>Backup recovery code</Text>
+              <Text style={styles.recoveryHint}>
+                Generate a one-time code you can print or write down.
+                It unlocks the app without your PIN — keep it somewhere
+                safe. Generating a new one invalidates the old.
+              </Text>
+              {recoveryCode ? (
+                <View style={styles.recoveryCodeCard}>
+                  <Text
+                    selectable
+                    style={styles.recoveryCode}
+                    testID="security-recovery-code"
+                  >
+                    {recoveryCode}
+                  </Text>
+                  <Text style={styles.recoveryCodeHint}>
+                    Copy or print this now — it won&apos;t be shown again
+                    once you leave this screen.
+                  </Text>
+                </View>
+              ) : hasRecovery ? (
+                <Text style={styles.recoveryStatus}>
+                  ✓ A recovery code is on file. Generate a new one to
+                  replace it.
+                </Text>
+              ) : (
+                <Text style={styles.recoveryStatus}>
+                  No recovery code yet.
+                </Text>
+              )}
+              <TouchableOpacity
+                style={styles.recoveryBtn}
+                onPress={makeRecovery}
+                disabled={busy}
+                testID="security-recovery-generate"
+              >
+                <Feather name="key" size={13} color={colors.onBrandPrimary} />
+                <Text style={styles.recoveryBtnText}>
+                  {hasRecovery ? "Generate a new code" : "Generate code"}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : null}
+
           {/* Auto-lock — global toggle plus a duration picker. Kept
               simple for occasional heavy thinkers / researchers who
               sit still for hours and don't want their reading
@@ -468,6 +537,69 @@ const useStyles = makeStyles((colors) => ({
     fontSize: 12,
     marginTop: 10,
     textAlign: "center",
+  },
+  recoveryBox: {
+    marginTop: spacing.lg,
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceSecondary,
+  },
+  recoveryTitle: {
+    color: colors.onSurface,
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  recoveryHint: {
+    color: colors.muted,
+    fontSize: 11,
+    lineHeight: 15,
+    marginTop: 2,
+  },
+  recoveryCodeCard: {
+    marginTop: 10,
+    padding: 12,
+    borderRadius: 6,
+    backgroundColor: "#FBF6E9",
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    alignItems: "center",
+  },
+  recoveryCode: {
+    color: "#1B0F02",
+    fontSize: 18,
+    fontWeight: "800",
+    letterSpacing: 3,
+    fontVariant: ["tabular-nums"],
+  },
+  recoveryCodeHint: {
+    color: colors.muted,
+    fontSize: 10,
+    marginTop: 6,
+    textAlign: "center",
+  },
+  recoveryStatus: {
+    color: colors.muted,
+    fontSize: 12,
+    fontStyle: "italic",
+    marginTop: 8,
+  },
+  recoveryBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    marginTop: 10,
+    paddingVertical: 10,
+    borderRadius: 999,
+    backgroundColor: colors.brandPrimary,
+  },
+  recoveryBtnText: {
+    color: colors.onBrandPrimary,
+    fontSize: 13,
+    fontWeight: "700",
+    letterSpacing: 0.3,
   },
   autoLockRow: {
     flexDirection: "row",
