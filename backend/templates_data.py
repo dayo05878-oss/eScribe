@@ -18,7 +18,7 @@ TEMPLATES = COVER_TEMPLATES + [
         "id": "freestyle",
         "name": "Freestyle Document",
         "category": "Agility & Plans",
-        "min_tier": "free",
+        "min_tier": "basic",
         "icon": "edit-3",
         "description": "Blank page — nothing on it. Start typing.",
         "html": "",
@@ -27,7 +27,7 @@ TEMPLATES = COVER_TEMPLATES + [
         "id": "agenda",
         "name": "Meeting Agenda",
         "category": "Agility & Plans",
-        "min_tier": "free",
+        "min_tier": "basic",
         "icon": "calendar",
         "description": "Structured agenda with objectives, discussion items and action points.",
         "html": """
@@ -52,7 +52,7 @@ TEMPLATES = COVER_TEMPLATES + [
         "id": "memo",
         "name": "Memo",
         "category": "Business & Office",
-        "min_tier": "free",
+        "min_tier": "basic",
         "icon": "file-text",
         "description": "Classic internal memorandum: TO / FROM / DATE / SUBJECT.",
         "html": """
@@ -75,7 +75,7 @@ TEMPLATES = COVER_TEMPLATES + [
         "id": "resume",
         "name": "Resume",
         "category": "Career & HR",
-        "min_tier": "free",
+        "min_tier": "basic",
         "icon": "user",
         "description": "One-page reverse-chronological resume with skills, experience and education.",
         "html": """
@@ -98,7 +98,7 @@ TEMPLATES = COVER_TEMPLATES + [
         "id": "grant",
         "name": "Grant or Funding Application",
         "category": "Data & Forms",
-        "min_tier": "free",
+        "min_tier": "basic",
         "icon": "award",
         "description": "Funding request template covering project, budget and outcomes.",
         "html": """

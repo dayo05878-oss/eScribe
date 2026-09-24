@@ -2,6 +2,21 @@
 // A feature key resolves to the MINIMUM tier that unlocks it. `hasFeature`
 // takes the user's current effective tier (paid or trial) and returns
 // true if it's greater-or-equal to the required one.
+//
+// Tier layout (as of iteration 30):
+//   Basic ($9.99)   — English writer, current Paper theme, no lock
+//   Studio ($19.99) — +French/Spanish/Portuguese, +Blue/Dark theme,
+//                     PIN/Passcode + Biometric, Tables, RTF, Sepia,
+//                     Multilingual UI, User Templates library
+//   Plus ($29.99)   — +Russian/Hindi, +Yellow/Green/Red theme,
+//                     Distraction Timer, Backup Recovery Code,
+//                     Device Cover Presets, AI Writing Assist,
+//                     Cloud Sync + Google Sign-in, .docx import,
+//                     print-ready PDF, Focus theme
+//   Premium ($39.99)— +German/Chinese, +Indigo/Violet/B&W theme,
+//                     Auto-lock + Locked Recents mask, Cover Preset
+//                     backup/restore, Handwriting-to-text,
+//                     Custom-font upload, .docx export
 
 import { useEffect, useRef, useState, useCallback } from "react";
 
@@ -10,78 +25,123 @@ import { nextTier, tierMeets, tierRank } from "./tier";
 import { clearPreviewUsedTemplate } from "./preview-limit";
 
 export type FeatureKey =
+  // Studio
   | "sepia_theme"
-  | "focus_theme"
-  | "distraction_timer"
-  | "snippet_presets"
+  | "themes_studio" // Blue + Dark mode
   | "tables"
   | "rtf"
   | "expanded_fonts"
-  | "custom_font_sizing"
   | "templates_studio"
-  | "cloud_sync"
-  | "version_history_30"
   | "multilingual_ui"
+  | "user_templates" // Save-as-template / Import-as-template
+  | "app_lock" // PIN / Passcode / Biometric
+  | "spellcheck_studio" // adds FR/ES/PT
+  // Plus
+  | "focus_theme"
+  | "themes_plus" // Yellow, Green, Red
+  | "distraction_timer"
+  | "snippet_presets"
+  | "recovery_code"
+  | "cover_presets_device"
+  | "cloud_sync"
+  | "version_history_90"
   | "docx_import"
   | "templates_plus"
   | "print_ready_pdf"
+  | "ai_writing_assist"
+  | "spellcheck_plus" // adds RU/HI
+  // Premium
+  | "themes_premium" // Indigo, Violet, B&W
   | "custom_font_upload"
-  | "version_history_90"
+  | "version_history_120"
   | "docx_export"
   | "templates_premium"
   | "advanced_snippets"
-  | "handwriting";
+  | "handwriting"
+  | "auto_lock"
+  | "locked_recents_mask"
+  | "cover_preset_backup"
+  | "spellcheck_premium"; // adds DE/ZH
 
 // Feature → minimum tier that unlocks it.
 export const FEATURE_TIER: Record<FeatureKey, Tier> = {
   // Studio
   sepia_theme: "studio",
-  distraction_timer: "studio",
-  snippet_presets: "studio",
+  themes_studio: "studio",
   tables: "studio",
   rtf: "studio",
   expanded_fonts: "studio",
-  custom_font_sizing: "studio",
   templates_studio: "studio",
-  // Advanced
+  multilingual_ui: "studio",
+  user_templates: "studio",
+  app_lock: "studio",
+  spellcheck_studio: "studio",
+  // Plus
   focus_theme: "plus",
+  themes_plus: "plus",
+  distraction_timer: "plus",
+  snippet_presets: "plus",
+  recovery_code: "plus",
+  cover_presets_device: "plus",
   cloud_sync: "plus",
-  version_history_30: "plus",
-  multilingual_ui: "plus",
+  version_history_90: "plus",
   docx_import: "plus",
   templates_plus: "plus",
   print_ready_pdf: "plus",
+  ai_writing_assist: "plus",
+  spellcheck_plus: "plus",
   // Premium
+  themes_premium: "premium",
   custom_font_upload: "premium",
-  version_history_90: "premium",
+  version_history_120: "premium",
   docx_export: "premium",
   templates_premium: "premium",
   advanced_snippets: "premium",
   handwriting: "premium",
+  auto_lock: "premium",
+  locked_recents_mask: "premium",
+  cover_preset_backup: "premium",
+  spellcheck_premium: "premium",
 };
 
 export const FEATURE_LABEL: Record<FeatureKey, string> = {
+  // Studio
   sepia_theme: "Sepia reading theme",
-  focus_theme: "Focus reading theme",
-  distraction_timer: "Distraction timer + streaks",
-  snippet_presets: "Snippet presets",
+  themes_studio: "Blue + Dark mode themes",
   tables: "Tables in the editor",
   rtf: "RTF import & export",
   expanded_fonts: "Expanded fonts (44 total)",
-  custom_font_sizing: "Custom font size & spacing",
   templates_studio: "Studio templates library",
-  cloud_sync: "Cloud sync across devices",
-  version_history_30: "30-day version history",
-  multilingual_ui: "Multilingual UI (7 languages)",
+  multilingual_ui: "Multilingual UI (7 locales)",
+  user_templates: "Save & import your own templates",
+  app_lock: "App lock (PIN, Passcode, Biometric)",
+  spellcheck_studio: "Spellcheck +French, Spanish, Portuguese",
+  // Plus
+  focus_theme: "Focus reading theme",
+  themes_plus: "Yellow, Green, Red themes",
+  distraction_timer: "Distraction timer + streaks",
+  snippet_presets: "Snippet presets",
+  recovery_code: "Backup Recovery Code",
+  cover_presets_device: "Device-local Cover Presets",
+  cloud_sync: "Cloud sync + Google Sign-in",
+  version_history_90: "90-day version history",
   docx_import: ".docx import",
   templates_plus: "Advanced templates library",
   print_ready_pdf: "300 dpi print-ready PDF",
-  custom_font_upload: "Custom-font upload",
-  version_history_90: "90-day version history",
+  ai_writing_assist: "AI writing assist",
+  spellcheck_plus: "Spellcheck +Russian, Hindi",
+  // Premium
+  themes_premium: "Indigo, Violet, Black-and-White themes",
+  custom_font_upload: "Custom-font upload (BYO licensed)",
+  version_history_120: "120-day version history",
   docx_export: ".docx / .odt export",
   templates_premium: "Premium templates library",
   advanced_snippets: "Advanced snippet exports",
-  handwriting: "Handwriting-to-text (native OS)",
+  handwriting: "Handwriting-to-text (stylus)",
+  auto_lock: "Auto-lock on inactivity",
+  locked_recents_mask: "Locked Recents preview mask",
+  cover_preset_backup: "Cover Preset backup / restore",
+  spellcheck_premium: "Spellcheck +German, Chinese",
 };
 
 // tierRank, nextTier, tierMeets, TIER_ORDER re-exported for backwards
@@ -95,7 +155,7 @@ export function hasFeature(current: Tier, feature: FeatureKey): boolean {
 // React hook — subscribes to IAP state and exposes the effective tier
 // (paid tier OR active trial tier, whichever is higher).
 export function useEntitlements() {
-  const [tier, setTier] = useState<Tier>("free");
+  const [tier, setTier] = useState<Tier>("basic");
   const [trialTier, setTrialTier] = useState<Tier | null>(null);
   const [trialEndsAt, setTrialEndsAt] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);

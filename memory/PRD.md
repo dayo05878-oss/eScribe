@@ -6,61 +6,82 @@ redistributable fonts. Answers the "are these fonts IP-safe?" question
 inside the product and delivers a full non-proprietary writing tool
 that exports to any mainstream word processor without an intermediary.
 
-## Editions (one-time payments, mobile only)
+## Editions (one-time payments, mobile only) — restructured June 2026
 
 | Edition | Product ID | Price | Positioning |
 |---|---|---|---|
-| **My Easy Editor** (v1.00) | — | Free | Baseline: answer the IP question + minimum writing tool |
-| **Studio** (v2.00) | `my_easy_editor_studio` | $19.99 | Solo daily writer power features |
-| **Plus** (v3.00) | `my_easy_editor_plus` | $49.99 | Multi-device, multilingual, templates |
-| **Premium** (v4.00) | `my_easy_editor_premium` | $69.99 | Custom fonts, AI assist, translation, handwriting |
+| **Basic** (v1.00) | `my_ebantic_editor_basic` | $9.99 | English writer's kit — solo, offline, no lock |
+| **Studio** (v2.00) | `my_ebantic_editor_studio` | $19.99 | +Fr/Es/Pt spellcheck, app lock, user templates |
+| **Plus** (v3.00) | `my_ebantic_editor_plus` | $29.99 | +Ru/Hi spellcheck, AI assist, cloud sync, 3 more themes |
+| **Premium** (v4.00) | `my_ebantic_editor_premium` | $39.99 | +De/Zh spellcheck, auto-lock, handwriting, custom fonts |
 
 Every paid tier includes everything below it (hierarchical entitlements
-via RevenueCat: `studio_access` ⊂ `plus_access` ⊂ `premium_access`).
+via RevenueCat: `basic_access` ⊂ `studio_access` ⊂ `plus_access` ⊂
+`premium_access`).
 
-Every non-Premium user can start **one 10-day free trial** of the next
-tier above their current one (client-side gate; not a RevenueCat trial).
+Every user gets **one 10-day free trial** of the next tier above their
+current one (client-side gate; not a RevenueCat trial). Basic itself
+also has a 10-day trial via first-launch auto-start (Phase 1b, TBD).
 
 ## Feature matrix (see `src/lib/entitlements.ts`)
 
-### Free (always on)
+### Basic — $9.99 (v1.00 baseline)
 - 29 curated open-source fonts + license badges
 - Rich editor (B/I/U/S, H1-3, lists, quote, align L/C/R/J, undo/redo)
-- Paper reading theme
-- Local documents (offline)
-- Export: PDF, HTML, TXT
+- Paper reading theme + custom font size & spacing (universal)
+- Local documents (offline) + local autosave
+- Export: PDF, HTML, TXT · Import: Markdown, .txt
 - Snippet share (4 built-in styles, no saved presets)
-- Markdown / .txt import
-- Local autosave
+- English offline spellcheck
+- 5 templates (Freestyle Document, Meeting Agenda, Memo, Resume, Grant/Funding Application)
+- 8 Cover Templates (customisable colours/fonts/text/orientation)
+- Documents multi-select + bulk share/delete, live search
+- Startup Splash + Start page (Recents) + EULA gate + EULA export
+- OTA check + Update-ready badge
+- Insert photo (figure / cover / logo) + polaroid frames + Cover Art Studio
+- Padlock chip + iOS Minimise
 - **Licenses & Credits** screen with copy-to-clipboard attribution
 - Web preview / light-edit fallback (contentEditable) for docs opened in a browser
 
-### Studio unlocks
+### Studio — $19.99 unlocks
+- Spellcheck **+French, Spanish, Portuguese**
+- **Blue + Dark mode** themes (Phase 2)
+- **App lock**: PIN / alphanumeric passcode + Biometric recovery + Hint + 5-try/15-min lockout
 - Sepia reading theme
-- Distraction Timer + streaks
-- Snippet Presets (unlimited saves)
 - Tables in the editor
 - RTF import & export
-- 100+ fonts (expanded catalog — planned)
-- Custom font size & line spacing (planned)
+- Expanded fonts (44 total)
+- Multilingual UI (7 locales)
+- **User Templates library** — Save-as-template + Import-as-template (Phase 2)
+- Studio-tier bundled templates (Daily & Weekly Calendar, Meeting Minutes, Cover Letter, Project Management)
 
-### Plus unlocks
+### Plus — $29.99 unlocks
+- Spellcheck **+Russian, Hindi** (Phase 2)
+- **Yellow + Green + Red** themes (Phase 2)
 - Focus reading theme
-- Cloud Sync (Google Sign-in, docs follow user across devices)
-- 30-day version history (planned)
-- Multilingual UI (planned)
-- .docx import (planned)
-- Templates library (planned)
+- Distraction Timer + streaks
+- Snippet Presets (unlimited saves)
+- **Backup Recovery Code** (16-char, one-time)
+- **Device-local Cover Presets**
+- Cloud Sync + Google Sign-in (docs follow user)
+- .docx import
+- 90-day version history (Phase 2)
 - 300 dpi print-ready PDF (planned)
+- **AI writing assist** (Phase 2)
+- Plus-tier bundled templates (Meal & Task Planner, Executive Summary, Behavioural Questionnaire, Project Risk Register)
 
-### Premium unlocks
+### Premium — $39.99 unlocks
+- Spellcheck **+German, Chinese** (Phase 2)
+- **Indigo + Violet + Black-and-White** themes (Phase 2)
+- **Auto-lock on inactivity** (10 / 20 / 30 min)
+- **Locked Recents preview mask**
+- **Cover Preset backup / restore** (JSON export/import via share sheet + document picker)
 - Custom-font upload (BYO licensed fonts) (planned)
-- 90-day version history (planned)
+- 120-day version history (Phase 2)
 - .docx / .odt export (planned)
-- AI writing assist (planned)
-- Full-document translation (planned)
+- **Handwriting-to-text** via stylus (Phase 2)
 - Advanced snippet exports — story format, animated GIF (planned)
-- Handwriting-to-text via stylus (planned)
+- Premium-tier bundled templates (Generic Checklist, Board Resolution, HR Onboarding, Time Sheet, Purchase Order)
 
 ## Purchases
 
@@ -975,4 +996,66 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
   `src/components/editor/use-photo-insertion.tsx`.
 - Touched: `app/(tabs)/documents.tsx`, `app/security.tsx`,
   `app/editor/[id].tsx`.
+
+
+## Iteration 30 — Tier restructure (Free → Basic $9.99, new pricing)
+
+### The switch
+- Renamed the entry `Tier` enum from `"free"` → `"basic"` across the
+  entire codebase (frontend + backend + tests). Every literal string
+  swap was intentional; no shim / migration layer.
+- Prices: Basic **$9.99** (was $0) · Studio $19.99 · Plus **$29.99**
+  (was $49.99) · Premium **$39.99** (was $69.99).
+- Product IDs re-namespaced to `my_ebantic_editor_*` (rebranded from
+  `my_easy_editor_*`).
+- Trial duration bumped 7 → **10 days** everywhere (mock, alerts,
+  paywall CTA).
+- `iap.startTrial()` and `iap.purchaseTier()` guards changed from
+  `tier === "free"` (reject) to `!TIER_ORDER.includes(tier)` — so
+  Basic can now be trialed / purchased like any other tier.
+
+### Entitlements rewired (`src/lib/entitlements.ts`)
+Completely rewrote the `FeatureKey` list and `FEATURE_TIER` map to
+match the June 2026 tier design. Key moves:
+- **Studio (up from Basic)**: `app_lock`, `spellcheck_studio`,
+  `themes_studio`, `multilingual_ui`, `user_templates`
+- **Plus (up from universal)**: `recovery_code`,
+  `cover_presets_device`, `spellcheck_plus`, `themes_plus`,
+  `ai_writing_assist`, `distraction_timer` (moved up from Studio)
+- **Premium (up from universal)**: `auto_lock`,
+  `locked_recents_mask`, `cover_preset_backup`, `themes_premium`,
+  `spellcheck_premium`, `handwriting`, `version_history_120`
+- Retired keys that made no sense in the new layout:
+  `custom_font_sizing` (now universal, no gate needed),
+  `version_history_30` (rolled up into a new cascade), any
+  `Exclude<Tier, "free">` type constraint.
+
+### Paywall / Settings copy
+- Baseline card renamed "Included in v1.00 · **Basic**" (was Free).
+- New per-tier taglines and feature bullets — every tier now has its
+  own "specific pull" surfaced clearly:
+  - Studio: French/Spanish/Portuguese, app lock, tables, templates
+  - Plus: Russian/Hindi, AI assist, cloud sync, 3 more themes
+  - Premium: German/Chinese, auto-lock, handwriting, custom fonts
+
+### Backend
+- `templates_data.py` + `cover_templates_data.py`: `min_tier: "free"`
+  → `min_tier: "basic"` on all 13 baseline rows.
+- `server.py` trial endpoint accepts `"basic"` as a valid tier now.
+- Tests updated to assert `by_tier == {"basic": 29, ...}` on the
+  fonts count and `{"basic": 5, ...}` on the template count.
+
+### Deferred to Phase 2
+- Bundling Hindi (SIL) + Chinese (OpenCC) hunspell dictionaries.
+- Shipping the 8 new theme options (Blue, Dark, Yellow, Green, Red,
+  Indigo, Violet, Black-and-White).
+- Extending version-history retention (30/60/90/120-day cascade).
+- Save-as-template / Import-as-template flow (Studio power feature).
+- AI writing assist (Plus) + Handwriting-to-text (Premium) shells.
+
+### Deferred to Phase 1b (paywall enforcement)
+- First-launch auto-start of the 10-day Basic trial after EULA.
+- Post-trial hard paywall gate (currently the app still runs at
+  "Basic" indefinitely if nothing is purchased, matching the old
+  "free" behaviour so nothing breaks mid-review).
 

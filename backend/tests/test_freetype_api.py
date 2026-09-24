@@ -155,10 +155,10 @@ class TestFonts:
 
     def test_tier_grouping_29_15_15_15(self, api):
         r = api.get(f"{API}/fonts")
-        by_tier = {"free": 0, "studio": 0, "plus": 0, "premium": 0}
+        by_tier = {"basic": 0, "studio": 0, "plus": 0, "premium": 0}
         for f in r.json():
-            by_tier[f.get("min_tier", "free")] = by_tier.get(f.get("min_tier", "free"), 0) + 1
-        assert by_tier == {"free": 29, "studio": 15, "plus": 15, "premium": 15}, by_tier
+            by_tier[f.get("min_tier", "basic")] = by_tier.get(f.get("min_tier", "basic"), 0) + 1
+        assert by_tier == {"basic": 29, "studio": 15, "plus": 15, "premium": 15}, by_tier
 
     def test_licenses_endpoint(self, api):
         r = api.get(f"{API}/fonts/licenses")
@@ -179,12 +179,12 @@ class TestTemplates:
             assert required.issubset(t.keys()), t
             assert t["category"] in EXPECTED_CATEGORIES, t["category"]
 
-    def test_grouping_5_free_4_studio_4_plus_5_premium(self, api):
+    def test_grouping_5_basic_4_studio_4_plus_5_premium(self, api):
         tpls = api.get(f"{API}/templates").json()
         by_tier = {}
         for t in tpls:
             by_tier[t["min_tier"]] = by_tier.get(t["min_tier"], 0) + 1
-        assert by_tier == {"free": 5, "studio": 4, "plus": 4, "premium": 5}, by_tier
+        assert by_tier == {"basic": 5, "studio": 4, "plus": 4, "premium": 5}, by_tier
 
     def test_freestyle_template_exists(self, api):
         tpls = api.get(f"{API}/templates").json()
@@ -192,7 +192,7 @@ class TestTemplates:
         assert "freestyle" in ids, "New template id 'freestyle' missing"
         fs = ids["freestyle"]
         assert fs["name"] == "Freestyle Document"
-        assert fs["min_tier"] == "free"
+        assert fs["min_tier"] == "basic"
         assert fs["category"] == "Agility & Plans"
 
     def test_get_freestyle_full(self, api):
@@ -201,7 +201,7 @@ class TestTemplates:
         body = r.json()
         assert body["id"] == "freestyle"
         assert body["name"] == "Freestyle Document"
-        assert body["min_tier"] == "free"
+        assert body["min_tier"] == "basic"
         assert body["category"] == "Agility & Plans"
         # Iter 11: Freestyle is now truly blank — html is an empty string.
         assert "html" in body and body["html"] == ""
@@ -240,8 +240,10 @@ class TestTrials:
         assert b2["tier"] == "studio"
         assert b1["started_at"] == b2["started_at"]
 
-    def test_start_trial_free_400(self, api):
-        r = api.post(f"{API}/trials", json={"device_id": "dev_free_reject", "tier": "free"})
+    def test_start_trial_invalid_tier_400(self, api):
+        # After the June 2026 rebrand, Basic is a real paid tier that can
+        # be trialed. Only unknown / mistyped tiers should be rejected.
+        r = api.post(f"{API}/trials", json={"device_id": "dev_reject", "tier": "nonsense"})
         assert r.status_code == 400
 
     def test_get_mine_returns_trial(self, api):

@@ -178,7 +178,7 @@ export default function SettingsScreen() {
             onPress={async () => {
               const r = await iap.restorePurchases();
               Alert.alert(
-                r.tier === "free"
+                r.tier === "basic"
                   ? "No previous purchases found."
                   : `Restored ${TIER_INFO[r.tier].name}.`,
               );

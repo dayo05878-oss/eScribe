@@ -1,7 +1,7 @@
 // Paywall screen — presented as a modal from any feature lock or from
 // Settings "Upgrade" row. Shows all three paid tiers with feature
 // bullets, one-time price, and a "Buy" button per tier plus a single
-// "Start 7-day free trial" CTA that unlocks the next tier above the
+// "Start 10-day free trial" CTA that unlocks the next tier above the
 // user's current one.
 
 import Feather from "@react-native-vector-icons/feather";
@@ -22,30 +22,75 @@ import { iap, TIER_INFO, type Tier } from "@/src/lib/iap";
 import { useEntitlements, FEATURE_LABEL, type FeatureKey } from "@/src/lib/entitlements";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
-const TIER_FEATURES: Record<Exclude<Tier, "free">, FeatureKey[]> = {
-  studio: ["sepia_theme", "distraction_timer", "snippet_presets", "tables", "rtf", "expanded_fonts", "custom_font_sizing", "templates_studio"],
-  plus: ["focus_theme", "cloud_sync", "version_history_30", "multilingual_ui", "docx_import", "templates_plus", "print_ready_pdf"],
-  premium: ["custom_font_upload", "version_history_90", "docx_export", "templates_premium", "advanced_snippets", "handwriting"],
+const TIER_FEATURES: Record<Tier, FeatureKey[]> = {
+  basic: [], // Basic bullets are the app baseline (see TIER_BASELINES below).
+  studio: [
+    "spellcheck_studio",
+    "themes_studio",
+    "app_lock",
+    "sepia_theme",
+    "tables",
+    "rtf",
+    "expanded_fonts",
+    "templates_studio",
+    "multilingual_ui",
+    "user_templates",
+  ],
+  plus: [
+    "spellcheck_plus",
+    "themes_plus",
+    "focus_theme",
+    "distraction_timer",
+    "snippet_presets",
+    "recovery_code",
+    "cover_presets_device",
+    "cloud_sync",
+    "docx_import",
+    "templates_plus",
+    "print_ready_pdf",
+    "ai_writing_assist",
+    "version_history_90",
+  ],
+  premium: [
+    "spellcheck_premium",
+    "themes_premium",
+    "auto_lock",
+    "locked_recents_mask",
+    "cover_preset_backup",
+    "custom_font_upload",
+    "docx_export",
+    "templates_premium",
+    "advanced_snippets",
+    "handwriting",
+    "version_history_120",
+  ],
 };
 
-const TIER_TAGLINE: Record<Exclude<Tier, "free">, string> = {
-  studio: "44 fonts, tables, timer, snippet presets — the writer's kit.",
-  plus: "Cloud sync, multilingual UI, templates, 59 fonts total.",
-  premium: "Custom fonts, .docx export, 74 fonts, Premium templates.",
+const TIER_TAGLINE: Record<Tier, string> = {
+  basic: "English writer's kit. Paper theme, custom sizing, offline.",
+  studio: "Adds French/Spanish/Portuguese, app lock, tables & user templates.",
+  plus: "Adds Russian/Hindi, AI assist, cloud sync, 3 more themes.",
+  premium: "Adds German/Chinese, auto-lock, handwriting, custom fonts.",
 };
 
-// Version tag per tier. v1.00 = free base, each paid tier bumps the minor.
+// Version tag per tier. Basic = v1.00; each paid tier bumps the minor.
 const TIER_VERSION: Record<Tier, string> = {
-  free: "v1.00",
+  basic: "v1.00",
   studio: "v2.00",
   plus: "v3.00",
   premium: "v4.00",
 };
 
-// Template names bundled in each version. Free (v1.00) ships with every
+// Template names bundled in each version. Basic (v1.00) ships with every
 // install; every paid tier adds four more templates on top.
 const TIER_TEMPLATES: Record<Tier, string[]> = {
-  free: ["Freestyle Document", "Meeting Agenda", "Memo", "Resume", "Grant / Funding Application"],
+  basic: [
+    "Freestyle Document",
+    "Meeting Agenda",
+    "Memo",
+    "Resume",
+    "Grant / Funding Application",
+  ],
   studio: [
     "Daily & Weekly Calendar",
     "Meeting Minutes",
@@ -111,7 +156,7 @@ export function Paywall({
       if (r.ok) {
         Alert.alert(
           "Trial started",
-          `You have 7 days of ${TIER_INFO[target].name} on the house. Enjoy!`,
+          `You have 10 days of ${TIER_INFO[target].name} on the house. Enjoy!`,
         );
         onClose();
       } else if (r.reason === "already_used") {
@@ -126,12 +171,12 @@ export function Paywall({
   }, [ent.nextTier, onClose]);
 
   const restore = useCallback(async () => {
-    setBusyTier("free");
+    setBusyTier("basic");
     try {
       const r = await iap.restorePurchases();
       Alert.alert(
         "Restored",
-        r.tier === "free"
+        r.tier === "basic"
           ? "No previous purchases were found on this account."
           : `Restored ${TIER_INFO[r.tier].name}.`,
       );
@@ -166,19 +211,20 @@ export function Paywall({
             {ent.isTrialActive ? " Trial active." : ""}
           </Text>
 
-          {/* v1.00 free baseline — always included */}
+          {/* v1.00 basic baseline — always included with Basic */}
           <View style={styles.baselineBox} testID="paywall-baseline">
             <View style={styles.baselineHead}>
-              <Text style={styles.baselineTitle}>Included in v1.00 · Free</Text>
+              <Text style={styles.baselineTitle}>Included in v1.00 · Basic</Text>
               <View style={styles.baselineChip}>
                 <Text style={styles.baselineChipText}>v1.00</Text>
               </View>
             </View>
             <Text style={styles.baselineHint}>
-              Every install ships with 30 open-source fonts and these 4 templates:
+              Every Basic install ships with 30 open-source fonts, English
+              spellcheck, custom sizing, and these 4 templates:
             </Text>
             <View style={styles.templatesList}>
-              {TIER_TEMPLATES.free.map((name) => (
+              {TIER_TEMPLATES.basic.map((name) => (
                 <View key={name} style={styles.templateRow}>
                   <Feather name="check-circle" size={11} color={colors.brandPrimary} />
                   <Text style={styles.templateText}>{name}</Text>
@@ -303,7 +349,7 @@ export function Paywall({
               <Text style={styles.trialBtnText}>
                 {ent.isTrialActive
                   ? "Trial in progress"
-                  : `Start 7-day free trial of ${TIER_INFO[ent.nextTier].name}`}
+                  : `Start 10-day free trial of ${TIER_INFO[ent.nextTier].name}`}
               </Text>
             </TouchableOpacity>
           ) : null}

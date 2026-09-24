@@ -7,10 +7,11 @@
 //
 // Configuration (production builds only):
 //   1. Add products in App Store Connect + Google Play Console with IDs
-//      my_easy_editor_studio / my_easy_editor_plus / my_easy_editor_premium
-//   2. In RevenueCat, create matching entitlements (studio_access,
-//      plus_access, premium_access) and add all three products to the
-//      "default" offering.
+//      my_ebantic_editor_basic / my_ebantic_editor_studio /
+//      my_ebantic_editor_plus / my_ebantic_editor_premium
+//   2. In RevenueCat, create matching entitlements (basic_access,
+//      studio_access, plus_access, premium_access) and add all four
+//      products to the "default" offering.
 //   3. Set EXPO_PUBLIC_RC_IOS_KEY + EXPO_PUBLIC_RC_ANDROID_KEY (public
 //      SDK keys) in frontend/.env, then rebuild via EAS.
 
@@ -22,16 +23,18 @@ import { iap as mockIap, TIER_ORDER, type Tier } from "./iap.mock";
 export { TIER_INFO, TIER_ORDER } from "./iap.mock";
 export type { Tier } from "./iap.mock";
 
-const ENTITLEMENTS: Record<Exclude<Tier, "free">, string> = {
+const ENTITLEMENTS: Record<Tier, string> = {
+  basic: "basic_access",
   studio: "studio_access",
   plus: "plus_access",
   premium: "premium_access",
 };
 
-const PRODUCT_TO_TIER: Record<string, Exclude<Tier, "free">> = {
-  my_easy_editor_studio: "studio",
-  my_easy_editor_plus: "plus",
-  my_easy_editor_premium: "premium",
+const PRODUCT_TO_TIER: Record<string, Tier> = {
+  my_ebantic_editor_basic: "basic",
+  my_ebantic_editor_studio: "studio",
+  my_ebantic_editor_plus: "plus",
+  my_ebantic_editor_premium: "premium",
 };
 
 // Runtime state ---------------------------------------------------------------
@@ -114,7 +117,11 @@ function tierFromCustomerInfo(info: any): Tier {
   if (active[ENTITLEMENTS.premium]?.isActive) return "premium";
   if (active[ENTITLEMENTS.plus]?.isActive) return "plus";
   if (active[ENTITLEMENTS.studio]?.isActive) return "studio";
-  return "free";
+  // Basic is the entry paid tier. If nothing else is active but the
+  // basic entitlement is, that's Basic; otherwise the caller decides
+  // whether to treat "no license" as trial-in-progress or paywall.
+  if (active[ENTITLEMENTS.basic]?.isActive) return "basic";
+  return "basic";
 }
 
 // ---------- Public API (matches iap.mock.ts exactly) ----------
@@ -154,7 +161,7 @@ export const iap = {
   },
 
   async purchaseTier(tier: Tier): Promise<{ ok: boolean; reason?: string }> {
-    if (tier === "free") return { ok: false, reason: "invalid_tier" };
+    if (!TIER_ORDER.includes(tier)) return { ok: false, reason: "invalid_tier" };
     if (!(await rcActive())) return mockIap.purchaseTier(tier);
 
     try {
@@ -186,7 +193,7 @@ export const iap = {
       emit();
       return { ok: true, tier: tierFromCustomerInfo(info) };
     } catch {
-      return { ok: false, tier: "free" };
+      return { ok: false, tier: "basic" };
     }
   },
 

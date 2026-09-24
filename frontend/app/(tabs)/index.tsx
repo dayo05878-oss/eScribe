@@ -34,7 +34,7 @@ import { useWriterPrefs } from "@/src/lib/writer-prefs";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
 const TIER_VERSION: Record<Tier, string> = {
-  free: "v1.00",
+  basic: "v1.00",
   studio: "v2.00",
   plus: "v3.00",
   premium: "v4.00",
@@ -118,14 +118,14 @@ export default function HomeScreen() {
     mutationFn: async () => {
       let html = "";
       let title = "Untitled document";
-      let tplTier: Tier = "free";
+      let tplTier: Tier = "basic";
       let tplIdUsed: string | null = null;
       if (prefs.templateId && prefs.templateId !== "blank") {
         try {
           const tpl = await api.getTemplate(prefs.templateId);
           html = tpl.html;
           title = tpl.name;
-          tplTier = (tpl.min_tier ?? "free") as Tier;
+          tplTier = (tpl.min_tier ?? "basic") as Tier;
           tplIdUsed = tpl.id;
         } catch {
           // Fall through to a blank doc.
@@ -252,13 +252,13 @@ export default function HomeScreen() {
             <View
               style={[
                 styles.tplVersion,
-                tier === "free" && { backgroundColor: colors.success },
+                tier === "basic" && { backgroundColor: colors.success },
               ]}
             >
               <Text
                 style={[
                   styles.tplVersionText,
-                  tier === "free" && { color: colors.onSuccess },
+                  tier === "basic" && { color: colors.onSuccess },
                 ]}
               >
                 {TIER_VERSION[tier]}

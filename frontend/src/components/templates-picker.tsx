@@ -31,9 +31,9 @@ const CATEGORY_ORDER = [
   "Data & Forms",
 ];
 
-// Version tag per tier. Free = base v1.00, each paid tier adds a minor jump.
+// Version tag per tier. Basic = base v1.00, each paid tier adds a minor jump.
 const TIER_VERSION: Record<Tier, string> = {
-  free: "v1.00",
+  basic: "v1.00",
   studio: "v2.00",
   plus: "v3.00",
   premium: "v4.00",
@@ -99,8 +99,8 @@ export function TemplatesPicker({
     const tierName = TIER_INFO[tier].name;
     const locked = tierRank(ent.effectiveTier) < tierRank(tier);
     const tierLine =
-      tier === "free"
-        ? `Available in ${version} — free for everyone.`
+      tier === "basic"
+        ? `Available in ${version} — included with Basic.`
         : `Available in ${version} — ${tierName} tier.`;
     const upgradeLine = locked
       ? `\n\nRequires upgrade to ${tierName} to use this template.`
@@ -257,7 +257,7 @@ export function TemplatesPicker({
                                 <View
                                   style={[
                                     styles.versionChip,
-                                    tier === "free" && styles.versionChipFree,
+                                    tier === "basic" && styles.versionChipFree,
                                   ]}
                                 >
                                   <Text style={styles.versionChipText}>
@@ -268,8 +268,8 @@ export function TemplatesPicker({
                                   style={styles.versionHint}
                                   numberOfLines={1}
                                 >
-                                  {tier === "free"
-                                    ? "Free tier"
+                                  {tier === "basic"
+                                    ? "Basic tier"
                                     : `${tierName} tier`}
                                 </Text>
                               </View>

@@ -85,7 +85,7 @@ class Font(BaseModel):
     category: str
     description: str
     ttf: str
-    min_tier: str = "free"
+    min_tier: str = "basic"
 
 
 class TemplateSummary(BaseModel):
@@ -306,7 +306,7 @@ async def duplicate_document(
 def _all_fonts():
     result = []
     for f in CURATED_FONTS:
-        result.append({**f, "min_tier": "free"})
+        result.append({**f, "min_tier": "basic"})
     for f in EXTRA_FONTS:
         result.append(f)
     return result
@@ -327,7 +327,7 @@ async def list_fonts(license: Optional[str] = None, category: Optional[str] = No
             category=f["category"],
             description=f["description"],
             ttf=f["ttf"],
-            min_tier=f.get("min_tier", "free"),
+            min_tier=f.get("min_tier", "basic"),
         )
         for f in fonts
     ]
@@ -359,7 +359,7 @@ async def search_fonts(q: str = ""):
             category=f["category"],
             description=f["description"],
             ttf=f["ttf"],
-            min_tier=f.get("min_tier", "free"),
+            min_tier=f.get("min_tier", "basic"),
         )
         for f in matches
     ]
@@ -394,7 +394,7 @@ async def get_template(template_id: str):
 @api_router.post("/trials", response_model=TrialOut)
 async def start_trial(payload: TrialIn, authorization: Optional[str] = Header(default=None)):
     tier = payload.tier.strip().lower()
-    if tier not in {"studio", "plus", "premium"}:
+    if tier not in {"basic", "studio", "plus", "premium"}:
         raise HTTPException(status_code=400, detail="Invalid tier")
     device_id = payload.device_id.strip()
     if not device_id:

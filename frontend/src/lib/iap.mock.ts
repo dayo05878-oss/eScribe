@@ -21,10 +21,10 @@ export type { Tier } from "./tier";
 import { TIER_ORDER, type Tier } from "./tier";
 
 export const TIER_INFO: Record<Tier, { name: string; priceUSD: number | null; productId: string | null }> = {
-  free: { name: "Basic", priceUSD: null, productId: null },
-  studio: { name: "Studio", priceUSD: 19.99, productId: "my_easy_editor_studio" },
-  plus: { name: "Advanced", priceUSD: 49.99, productId: "my_easy_editor_plus" },
-  premium: { name: "Premium", priceUSD: 69.99, productId: "my_easy_editor_premium" },
+  basic: { name: "Basic", priceUSD: 9.99, productId: "my_ebantic_editor_basic" },
+  studio: { name: "Studio", priceUSD: 19.99, productId: "my_ebantic_editor_studio" },
+  plus: { name: "Plus", priceUSD: 29.99, productId: "my_ebantic_editor_plus" },
+  premium: { name: "Premium", priceUSD: 39.99, productId: "my_ebantic_editor_premium" },
 };
 
 const PAID_TIER_KEY = "iap.paid_tier";
@@ -32,7 +32,9 @@ const TRIAL_TIER_KEY = "iap.trial_tier";
 const TRIAL_STARTED_KEY = "iap.trial_started";
 const DEVICE_ID_KEY = "device.id";
 
-const TRIAL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+// Basic tier: 10-day trial. Upgrade tiers (studio/plus/premium):
+// same 10-day gift so writers can genuinely stress-test them.
+const TRIAL_MS = 10 * 24 * 60 * 60 * 1000; // 10 days
 
 async function getOrCreateDeviceId(): Promise<string> {
   const existing = await storage.getItem<string>(DEVICE_ID_KEY, "");
@@ -52,9 +54,9 @@ function emit() {
 }
 
 async function getStoredTier(): Promise<Tier> {
-  const v = (await storage.getItem<string>(PAID_TIER_KEY, "free")) as Tier | null;
+  const v = (await storage.getItem<string>(PAID_TIER_KEY, "basic")) as Tier | null;
   if (v && TIER_ORDER.includes(v)) return v;
-  return "free";
+  return "basic";
 }
 
 async function setStoredTier(t: Tier): Promise<void> {
@@ -75,7 +77,7 @@ export const iap = {
     //   if (info.entitlements.active["premium_access"]?.isActive) return "premium";
     //   if (info.entitlements.active["plus_access"]?.isActive) return "plus";
     //   if (info.entitlements.active["studio_access"]?.isActive) return "studio";
-    //   return "free";
+    //   return "basic";
     return getStoredTier();
   },
 
@@ -99,16 +101,16 @@ export const iap = {
     }
     const tier = (await storage.getItem<string>(TRIAL_TIER_KEY, "")) as Tier | null;
     const started = await storage.getItem<number>(TRIAL_STARTED_KEY, 0);
-    if (!tier || !started || tier === "free") return null;
+    if (!tier || !started) return null;
     const endsAt = started + TRIAL_MS;
     if (Date.now() > endsAt) return null;
     return { tier, endsAt };
   },
 
-  // Kick off the 7-day trial of a specific tier. Only allowed once per
-  // device (server-side); the local flag is a mirror.
+  // Kick off the 10-day trial of a specific tier. Only allowed once per
+  // device per tier (server-side); the local flag is a mirror.
   async startTrial(tier: Tier): Promise<{ ok: boolean; reason?: string; endsAt?: number }> {
-    if (tier === "free") return { ok: false, reason: "invalid_tier" };
+    if (!TIER_ORDER.includes(tier)) return { ok: false, reason: "invalid_tier" };
     const deviceId = await getOrCreateDeviceId();
     try {
       const resp = await api.startTrial(deviceId, tier);
@@ -141,7 +143,7 @@ export const iap = {
   // stores the tier. In production this will call
   // Purchases.purchasePackage() and read the resulting entitlement.
   async purchaseTier(tier: Tier): Promise<{ ok: boolean; reason?: string }> {
-    if (tier === "free") return { ok: false, reason: "invalid_tier" };
+    if (!TIER_ORDER.includes(tier)) return { ok: false, reason: "invalid_tier" };
     // TODO: real RevenueCat:
     //   const offerings = await Purchases.getOfferings();
     //   const pkg = offerings.current?.availablePackages.find(p => p.identifier === tier);

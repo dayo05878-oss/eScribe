@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend regression pass for tier restructure (Free→Basic rename + new prices + entitlements). All 6 review items PASS. EULA gate works, Home shows 'MY EBANTIC EDITOR · BASIC' eyebrow with 5 v1.00 templates (Freestyle Document, Meeting Agenda, Memo, Resume, Grant/Funding Application), no 'Free tier'/'7-day' strings anywhere. Settings upgrade row shows exact copy 'You're on Basic. Next: Studio · $19.99' and opens the paywall. Paywall content verified end-to-end: baseline 'Included in v1.00 · Basic' (not Free) with all 5 templates + 8 Cover Options; Studio v2.00 $19.99, Plus v3.00 $29.99, Premium v4.00 $39.99 all present with EVERY required bullet from the spec. Trial CTA reads 'Start 10-day free trial of Studio' (not 7-day). Documents tab search input visible, long-press produces '1 selected' bar, cancel restores chips. Editor opens cleanly from a doc row (no red-screen). Security screen still renders `cover-presets-backup-box`.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "Animated (useNativeDriver)", "issue": "Runtime warning 'useNativeDriver is not supported because the native animated module is missing. Falling back to JS-based animation.' — appears on every screen load. Consider `useNativeDriver: false` for web or gating animation calls."},
+      {"component": "textShadow style prop", "issue": "Deprecation warning '\"textShadow*\" style props are deprecated. Use \"textShadow\".' — surface via console on every screen. Migrate to the shorthand."},
+      {"component": "props.pointerEvents", "issue": "Deprecation warning 'props.pointerEvents is deprecated. Use style.pointerEvents.' — move `pointerEvents` prop into style prop."}
+    ]
+  },
+  "test_report_links": ["/app/test_reports/iteration_15.json"],
+  "action_items": [
+    "(Optional cleanup) Address the three RN-Web console warnings above — non-blocking but noisy in logs.",
+    "Phase 1b (already flagged in the review): gate the Security → Cover preset backup box behind the Premium entitlement so it locks for lower tiers. UI currently renders unconditionally on Basic, as expected for this iteration."
+  ],
+  "critical_code_review_comments": [
+    "paywall.tsx TIER_VERSION is duplicated in `app/(tabs)/index.tsx` — extract to a shared module (e.g., `src/lib/tier-version.ts`) to keep versions/prices in one source of truth.",
+    "entitlements.ts hook: `refresh` is memoised with an empty dep array but reads `prevPaidRef` — that's fine, just noting the ESLint disable pattern is missing (works via ref).",
+    "paywall.tsx `owned` check for tiers uses hard-coded ladder (`ent.tier === 'plus' && tier === 'studio' ...`). Prefer `tierMeets(ent.tier, tier)` for symmetry with entitlement logic."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (skipped)", "frontend": "100%"},
+  "seed_data_creation": "None — used the existing local documents seeded by the app.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "EULA is per-browser-session (localStorage). Accept it once at the start of every session before other flows. The Home screen presents a 'Start or Home?' modal on every focus event — dismiss via `[data-testid=\"home-choice-home\"]`. Documents row testID is `document-row-<id>` (NOT `doc-row-`). Long-press on RN-Web needs `page.mouse.down()` → 800ms → `page.mouse.up()`.",
+  "rca_of_issue": "n/a — regression pass, no bugs found."
+}
