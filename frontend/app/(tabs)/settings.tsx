@@ -24,6 +24,7 @@ import { useBackground } from "@/src/lib/background";
 import { useEntitlements } from "@/src/lib/entitlements";
 import { iap, TIER_INFO } from "@/src/lib/iap";
 import { resetBasicTrial, expireBasicTrialNow, useLicense } from "@/src/lib/license";
+import { resetOnboarding } from "@/src/lib/onboarding-storage";
 import { UpdatesStore, useUpdateReady } from "@/src/lib/updates-store";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
@@ -273,6 +274,34 @@ export default function SettingsScreen() {
                 <Feather name="clock" size={16} color={colors.warning} />
                 <Text style={[styles.rowLabel, { color: colors.warning }]}>
                   Dev · Expire Basic trial (simulate lock)
+                </Text>
+              </TouchableOpacity>
+              <View style={styles.rowDivider} />
+              <TouchableOpacity
+                style={styles.row}
+                onPress={async () => {
+                  await resetOnboarding();
+                  Alert.alert(
+                    "Onboarding reset.",
+                    "Re-accept the EULA (or open /onboarding directly) to replay the tour.",
+                  );
+                }}
+                testID="setting-dev-reset-onboarding"
+              >
+                <Feather name="compass" size={16} color={colors.warning} />
+                <Text style={[styles.rowLabel, { color: colors.warning }]}>
+                  Dev · Reset onboarding tour
+                </Text>
+              </TouchableOpacity>
+              <View style={styles.rowDivider} />
+              <TouchableOpacity
+                style={styles.row}
+                onPress={() => router.push("/onboarding")}
+                testID="setting-dev-open-onboarding"
+              >
+                <Feather name="play-circle" size={16} color={colors.warning} />
+                <Text style={[styles.rowLabel, { color: colors.warning }]}>
+                  Dev · Preview onboarding tour
                 </Text>
               </TouchableOpacity>
             </>

@@ -1111,3 +1111,30 @@ match the June 2026 tier design. Key moves:
   10 days are up they get a fresh trial. That's a deliberate MVP
   trade-off (no anti-reinstall gate on a $9.99 tier).
 
+
+## Iteration 32 — Onboarding tour
+
+### 3-slide tour (`app/onboarding.tsx`)
+- Runs once after EULA accept, before the writer lands on `/(tabs)`.
+- Slide 1 · **YOUR TRIAL** — "10 days on the house". Explains what's
+  active during the countdown so writers don't waste days hunting.
+- Slide 2 · **WHAT'S INCLUDED** — "5 templates + 8 covers to spark
+  you". Anchors the Basic value story.
+- Slide 3 · **UPGRADE ANYTIME** — teases Studio $19.99, Plus $29.99,
+  Premium $39.99 with one benefit line each.
+- Progress dots at the top, contextual CTA button per slide
+  ("Show me what I have" → "And what if I want more?" → "Start writing").
+- Back arrow becomes disabled on slide 1; Skip is always available.
+
+### Storage
+- `src/lib/onboarding-storage.ts` — versioned flag
+  (`mee.onboarding_completed_version`). Bump `ONBOARDING_VERSION`
+  when the copy changes materially so returning writers see the new
+  tour.
+
+### Wiring
+- `eula.tsx` accept handler now routes to `/onboarding` on first run
+  and skips straight to `/(tabs)` if the tour is already done.
+- New dev rows on Settings: **Reset onboarding tour** and **Preview
+  onboarding tour** so QA can replay without wiping other state.
+

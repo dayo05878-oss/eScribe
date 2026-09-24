@@ -34,6 +34,7 @@ import {
 } from "@/src/lib/eula";
 import { markEulaAccepted } from "@/src/lib/eula-storage";
 import { startBasicTrialIfNeeded } from "@/src/lib/license";
+import { isOnboardingComplete } from "@/src/lib/onboarding-storage";
 import { colors } from "@/src/theme";
 
 export default function EulaScreen() {
@@ -58,7 +59,11 @@ export default function EulaScreen() {
     // (fresh install after uninstall) we just carry the existing
     // countdown forward if one exists.
     await startBasicTrialIfNeeded();
-    router.replace("/(tabs)");
+    // First-run writers get the 3-slide tour so they know what the
+    // trial actually unlocks. Returning writers skip straight into
+    // the tabs.
+    const done = await isOnboardingComplete();
+    router.replace(done ? "/(tabs)" : "/onboarding");
   };
 
   const share = async () => {
