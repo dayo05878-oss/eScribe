@@ -89,6 +89,8 @@ export function BootSplash({ onDone }: Props) {
         <Text style={styles.version} testID="boot-splash-version">
           Version {version}
         </Text>
+        <Text style={styles.credit}>Brought to you by GCA</Text>
+        <Text style={styles.website}>www.gcazone.com</Text>
       </View>
     </Animated.View>
   );
@@ -147,5 +149,19 @@ const styles = StyleSheet.create({
     fontSize: 11,
     letterSpacing: 1.6,
     fontWeight: "700",
+  },
+  credit: {
+    color: colors.onSurface,
+    fontSize: 12,
+    fontWeight: "600",
+    marginTop: 8,
+    letterSpacing: 0.4,
+  },
+  website: {
+    color: colors.brandPrimary,
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 0.4,
+    marginTop: 3,
   },
 });

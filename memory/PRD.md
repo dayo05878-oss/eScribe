@@ -667,4 +667,38 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
 
 ### Files
 - New: `app/start.tsx`.
+
+## Iteration 23 — Start recents + GCA credit + Close confirmation
+
+### Start recents ("Pick up where you left off")
+- Under the tagline on the Start screen, tucked a compact card that
+  lists the writer's **three most-recent documents** (title, timeago,
+  word count). One-tap resume via `router.push("/editor/{id}")`.
+- Uses the existing `/api/documents` list; sorted by `updated_at ??
+  created_at` DESC, sliced to 3.
+- Card only renders when at least one document exists so first-run
+  writers get a cleaner landing.
+
+### GCA credit + website
+- Under the "Version 1.0.0" line, added:
+  * `Brought to you by GCA` (small, subtle)
+  * `www.gcazone.com` — brand-coloured, underlined on the Start screen;
+    tappable via `Linking.openURL()` so native builds hand off to the
+    platform browser.
+- Same credit + website mirrored on the **boot splash** for consistency
+  (not tappable there — the splash is dismissable, they can tap it on
+  the Start screen).
+
+### Close confirmation
+- The Close pill on the Start screen now flips into a red **"Really
+  close?"** pill on first tap. Directly beneath it, a subtle
+  "× Never mind" link cancels the arm-close state.
+- Second tap on "Really close?" runs the same platform-specific exit
+  (`BackHandler.exitApp()` on Android, best-effort `window.close()` /
+  history-back on web, no-op on iOS per Apple policy).
+
+### Files
+- Rewritten: `app/start.tsx`.
+- Touched: `src/components/boot-splash.tsx` (credit + website).
+
 - Touched: `app/(tabs)/_layout.tsx`, `app/(tabs)/index.tsx`.
