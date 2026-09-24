@@ -712,6 +712,84 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
 - Applied to:
   * Boot splash (initial launch)
   * Start screen (bigger canvas)
+
+## Iteration 25 — Start-page lock, unlock flow, and auto-lock
+
+### Security library
+- New `src/lib/security.ts` — stores a SHA-256 hash of the writer's
+  secret in Expo SecureStore, plus a plain-text hint, attempt counter,
+  and lockout timestamp. Never stores the raw secret. Ships with
+  `readSecurity()`, `setSecurity()`, `clearSecurity()`,
+  `attemptUnlock()`, `setAutoLock()`, `unlockWithDevice()` (via
+  `expo-local-authentication`).
+- Two lock flavours: **5-digit PIN** (numeric) and **alphanumeric
+  passcode** (4-12 letters + numbers, no symbols). Both accept a
+  60-char hint.
+- **5 wrong tries → 15-minute lockout**. Counter and lockout time both
+  persisted so relaunching doesn't reset them. `resetAttempts()` runs
+  after a successful device-level unlock.
+- **Auto-lock**: independent on/off toggle plus a **10 / 20 / 30 min**
+  duration picker so occasional heavy thinkers and researchers can
+  keep the pin off during long stretches without touching the phone.
+  Persisted preferences survive turning the primary lock off and back
+  on.
+
+### Settings screen
+- Added "SECURITY" section on `/settings` linking to the new
+  `/security` route.
+
+### /security screen
+- Preview of the current mode (off / PIN / passcode) with a "Turn off"
+  destructive button.
+- Method segment (5-digit PIN ⇄ alphanumeric passcode) drives the
+  secret input's rules and keyboard.
+- Hint field (60 chars) with a nudge to keep it vague.
+- Enable / Update button (disabled until the secret is valid).
+- Below the primary controls: "Auto-lock on inactivity" — a system
+  Switch plus three duration chips revealed only when the toggle is on.
+  When auto-lock is on but no lock is configured, a small italic note
+  reminds writers it's inert without a secret.
+- Back to Settings link.
+
+### Start-page unlock flow
+- When a lock is configured AND this session hasn't unlocked, the
+  "Pick up where you left off" recents block is **hidden**.
+- A brand pill labelled "Enter PIN" / "Enter Passcode" sits ABOVE the
+  Home + Close/Minimise row.
+- Tapping it opens a bottom sheet with:
+  * secret input (centred, letter-spaced for that "type your PIN"
+    feel);
+  * "Show hint / Hide hint" toggle (only when a hint was set);
+  * a live attempt counter — "N tries left before a 15-minute lockout";
+  * on the 5th miss, a red locked-out state with an mm:ss countdown;
+  * **"Recover with device PIN / biometrics"** falls back to
+    `LocalAuthentication.authenticateAsync` which uses the OS
+    biometric or device PIN prompt.
+- On success (session-scoped, no persistence) the recents block reveals
+  so the writer can jump straight into a doc.
+
+### Auto-lock enforcement
+- New `src/lib/auto-lock.ts` `useAutoLock()` hook — mounted once in
+  `app/_layout.tsx`. Watches `AppState` background/active transitions:
+  on resume, if a lock is configured, auto-lock is on and the elapsed
+  background time exceeded the threshold, we `router.replace("/start")`
+  so the unlock sheet gates access again.
+- Mirrors how banking / password apps behave — measures background
+  time, not in-foreground idle time, so writers aren't interrupted
+  mid-typing.
+
+### iOS Close → Minimise
+- `CLOSE_LABEL` and the confirm phrase both switch to "Minimise" /
+  "Really minimise?" on iOS since Apple forbids programmatic exit; the
+  underlying commit still no-ops on iOS but at least the label matches
+  what actually happens.
+
+### Files
+- New: `src/lib/security.ts`, `src/lib/auto-lock.ts`, `app/security.tsx`.
+- Rewritten: `app/start.tsx`.
+- Touched: `app/(tabs)/settings.tsx`, `app/_layout.tsx`.
+- Dependencies added: `expo-local-authentication`, `expo-crypto`.
+
   * Every tab's App header (top-of-screen)
 
 

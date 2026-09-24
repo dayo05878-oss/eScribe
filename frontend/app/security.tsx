@@ -1,0 +1,538 @@
+// Security settings — pick between "No lock", "5-digit PIN" and
+// "Alphanumeric passcode (up to 12 chars)". Both flavours keep an
+// optional hint the writer can leave for their future self. Values
+// are hashed by `src/lib/security.ts` before they hit disk.
+
+import Feather from "@react-native-vector-icons/feather";
+import { router } from "expo-router";
+import { useEffect, useState } from "react";
+import {
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { AppHeader } from "@/src/components/app-header";
+import { useBackground } from "@/src/lib/background";
+import {
+  clearSecurity,
+  readSecurity,
+  setAutoLock,
+  setSecurity,
+  type AutoLockChoice,
+  type SecurityMode,
+} from "@/src/lib/security";
+import { makeStyles, spacing, useTheme } from "@/src/theme";
+
+const PIN_LEN = 5;
+const PASS_MAX = 12;
+
+export default function SecurityScreen() {
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { bg } = useBackground();
+
+  const [mode, setMode] = useState<SecurityMode>("none");
+  const [savedMode, setSavedMode] = useState<SecurityMode>("none");
+  const [savedHint, setSavedHint] = useState("");
+  const [secret, setSecret] = useState("");
+  const [hint, setHint] = useState("");
+  const [autoLockOn, setAutoLockOn] = useState(false);
+  const [autoLockMin, setAutoLockMinState] = useState<AutoLockChoice>(10);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      const cfg = await readSecurity();
+      setSavedMode(cfg.mode);
+      setSavedHint(cfg.hint);
+      setMode(cfg.mode === "none" ? "pin" : cfg.mode);
+      setHint(cfg.hint ?? "");
+      setAutoLockOn(cfg.autoLockOn);
+      setAutoLockMinState(cfg.autoLockMin);
+    })();
+  }, []);
+
+  const persistAutoLock = async (on: boolean, m: AutoLockChoice) => {
+    setAutoLockOn(on);
+    setAutoLockMinState(m);
+    await setAutoLock(on, m);
+  };
+
+  const isValid =
+    (mode === "pin" && /^\d{5}$/.test(secret)) ||
+    (mode === "passcode" &&
+      secret.length >= 4 &&
+      secret.length <= PASS_MAX &&
+      /^[A-Za-z0-9]+$/.test(secret));
+
+  const save = async () => {
+    if (!isValid) return;
+    setBusy(true);
+    try {
+      await setSecurity(mode, secret, hint.trim().slice(0, 60));
+      setSavedMode(mode);
+      setSavedHint(hint.trim().slice(0, 60));
+      setSecret("");
+      Alert.alert(
+        "Lock enabled",
+        mode === "pin"
+          ? "Your 5-digit PIN is set."
+          : "Your passcode is set.",
+      );
+    } catch (e) {
+      Alert.alert("Couldn’t save", (e as Error)?.message ?? "Try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const removeLock = () => {
+    Alert.alert(
+      "Turn off Start-page lock?",
+      "Anyone opening the app will land straight on the Start page.",
+      [
+        { text: "Keep it on", style: "cancel" },
+        {
+          text: "Turn off",
+          style: "destructive",
+          onPress: async () => {
+            setBusy(true);
+            try {
+              await clearSecurity();
+              setSavedMode("none");
+              setSavedHint("");
+              setSecret("");
+              setHint("");
+            } finally {
+              setBusy(false);
+            }
+          },
+        },
+      ],
+    );
+  };
+
+  return (
+    <View
+      style={[styles.container, { backgroundColor: bg, paddingTop: insets.top }]}
+    >
+      <AppHeader />
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+      >
+        <ScrollView
+          contentContainerStyle={{
+            padding: spacing.xl,
+            paddingBottom: 40,
+          }}
+          keyboardShouldPersistTaps="handled"
+        >
+          <Text style={styles.eyebrow}>SECURITY</Text>
+          <Text style={styles.title}>Start-page lock</Text>
+          <Text style={styles.subtitle}>
+            Add a PIN or passcode to gate the &ldquo;Pick up where you left
+            off&rdquo; row on the Start page. 5 wrong tries locks the app for
+            15 minutes; recovery uses your phone&apos;s PIN or biometrics.
+          </Text>
+
+          <View style={styles.statusPill}>
+            <Feather
+              name={savedMode === "none" ? "unlock" : "lock"}
+              size={13}
+              color={
+                savedMode === "none" ? colors.muted : colors.brandPrimary
+              }
+            />
+            <Text style={styles.statusPillText}>
+              Currently:{" "}
+              {savedMode === "none"
+                ? "off"
+                : savedMode === "pin"
+                  ? "5-digit PIN"
+                  : "Alphanumeric passcode"}
+            </Text>
+            {savedMode !== "none" ? (
+              <TouchableOpacity
+                onPress={removeLock}
+                style={styles.removePill}
+                testID="security-remove"
+              >
+                <Text style={styles.removePillText}>Turn off</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+
+          <Text style={styles.groupLabel}>PICK A METHOD</Text>
+          <View style={styles.segmentRow}>
+            {(["pin", "passcode"] as SecurityMode[]).map((m) => {
+              const active = mode === m;
+              return (
+                <TouchableOpacity
+                  key={m}
+                  style={[styles.segment, active && styles.segmentActive]}
+                  onPress={() => {
+                    setMode(m);
+                    setSecret("");
+                  }}
+                  testID={`security-mode-${m}`}
+                >
+                  <Feather
+                    name={m === "pin" ? "hash" : "key"}
+                    size={14}
+                    color={active ? colors.onBrandPrimary : colors.onSurface}
+                  />
+                  <Text
+                    style={[
+                      styles.segmentText,
+                      active && styles.segmentTextActive,
+                    ]}
+                  >
+                    {m === "pin" ? "5-digit PIN" : "Alphanumeric passcode"}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <Text style={styles.groupLabel}>
+            {mode === "pin" ? "NEW PIN" : "NEW PASSCODE"}
+          </Text>
+          <TextInput
+            style={styles.field}
+            value={secret}
+            onChangeText={(v) => {
+              if (mode === "pin") {
+                setSecret(v.replace(/\D/g, "").slice(0, PIN_LEN));
+              } else {
+                setSecret(v.replace(/[^A-Za-z0-9]/g, "").slice(0, PASS_MAX));
+              }
+            }}
+            placeholder={
+              mode === "pin"
+                ? "5 digits (0-9)"
+                : "Up to 12 letters or numbers"
+            }
+            placeholderTextColor={colors.muted}
+            keyboardType={mode === "pin" ? "number-pad" : "default"}
+            secureTextEntry
+            maxLength={mode === "pin" ? PIN_LEN : PASS_MAX}
+            autoCapitalize="none"
+            autoCorrect={false}
+            testID="security-secret-input"
+          />
+          <Text style={styles.hintNote}>
+            {mode === "pin"
+              ? `Exactly ${PIN_LEN} digits.`
+              : `4-${PASS_MAX} letters and numbers, no spaces or symbols.`}
+          </Text>
+
+          <Text style={styles.groupLabel}>HINT (OPTIONAL)</Text>
+          <TextInput
+            style={styles.field}
+            value={hint}
+            onChangeText={(v) => setHint(v.slice(0, 60))}
+            placeholder="e.g. Wedding year"
+            placeholderTextColor={colors.muted}
+            maxLength={60}
+            testID="security-hint-input"
+          />
+          <Text style={styles.hintNote}>
+            Shown on the Start page — keep it vague, please.
+          </Text>
+
+          <TouchableOpacity
+            style={[styles.saveBtn, !isValid && { opacity: 0.5 }]}
+            disabled={!isValid || busy}
+            onPress={save}
+            testID="security-save"
+          >
+            <Feather name="check" size={14} color={colors.onBrandPrimary} />
+            <Text style={styles.saveBtnText}>
+              {savedMode === "none"
+                ? "Enable lock"
+                : "Update lock"}
+            </Text>
+          </TouchableOpacity>
+
+          {savedMode !== "none" && savedHint ? (
+            <Text style={styles.currentHint}>
+              Current hint: <Text style={{ fontWeight: "700" }}>{savedHint}</Text>
+            </Text>
+          ) : null}
+
+          {/* Auto-lock — global toggle plus a duration picker. Kept
+              simple for occasional heavy thinkers / researchers who
+              sit still for hours and don't want their reading
+              interrupted. */}
+          <View style={styles.autoLockRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.autoLockTitle}>Auto-lock on inactivity</Text>
+              <Text style={styles.autoLockHint}>
+                Re-locks the Start page after a stretch of inactivity.
+                Toggle off if you plan long reading or research sessions.
+              </Text>
+            </View>
+            <Switch
+              value={autoLockOn}
+              onValueChange={(v) => persistAutoLock(v, autoLockMin)}
+              trackColor={{ true: colors.brandPrimary, false: colors.border }}
+              thumbColor={
+                Platform.OS === "android"
+                  ? autoLockOn
+                    ? colors.onBrandPrimary
+                    : colors.surface
+                  : undefined
+              }
+              testID="auto-lock-toggle"
+            />
+          </View>
+
+          {autoLockOn ? (
+            <View style={styles.autoLockChips}>
+              {([10, 20, 30] as AutoLockChoice[]).map((m) => {
+                const active = autoLockMin === m;
+                return (
+                  <TouchableOpacity
+                    key={m}
+                    style={[
+                      styles.autoLockChip,
+                      active && styles.autoLockChipActive,
+                    ]}
+                    onPress={() => persistAutoLock(true, m)}
+                    testID={`auto-lock-${m}`}
+                  >
+                    <Text
+                      style={[
+                        styles.autoLockChipText,
+                        active && styles.autoLockChipTextActive,
+                      ]}
+                    >
+                      {m} min
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          ) : null}
+
+          {autoLockOn && savedMode === "none" ? (
+            <Text style={styles.autoLockNote}>
+              Set a PIN or passcode above to actually gate the app.
+              Auto-lock is inert without one.
+            </Text>
+          ) : null}
+
+          <TouchableOpacity
+            onPress={() => router.back()}
+            style={styles.backBtn}
+            testID="security-back"
+          >
+            <Feather name="chevron-left" size={14} color={colors.muted} />
+            <Text style={styles.backBtnText}>Back to Settings</Text>
+          </TouchableOpacity>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+const useStyles = makeStyles((colors) => ({
+  container: { flex: 1 },
+  eyebrow: {
+    color: colors.brandPrimary,
+    fontSize: 11,
+    letterSpacing: 2,
+    fontWeight: "700",
+    marginBottom: 4,
+  },
+  title: {
+    color: colors.onSurface,
+    fontSize: 26,
+    fontWeight: "700",
+    letterSpacing: -0.5,
+  },
+  subtitle: {
+    color: colors.muted,
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 6,
+    marginBottom: spacing.md,
+  },
+  statusPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 8,
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginTop: 6,
+    flexWrap: "wrap",
+  },
+  statusPillText: {
+    color: colors.onSurface,
+    fontSize: 13,
+    fontWeight: "600",
+    flex: 1,
+  },
+  removePill: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: colors.danger,
+  },
+  removePillText: {
+    color: colors.danger,
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.4,
+  },
+  groupLabel: {
+    color: colors.muted,
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 2,
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
+  },
+  segmentRow: { flexDirection: "row", gap: spacing.sm },
+  segment: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceSecondary,
+  },
+  segmentActive: {
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandPrimary,
+  },
+  segmentText: {
+    color: colors.onSurface,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  segmentTextActive: { color: colors.onBrandPrimary },
+  field: {
+    height: 46,
+    paddingHorizontal: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 6,
+    color: colors.onSurface,
+    backgroundColor: colors.surfaceSecondary,
+    fontSize: 15,
+  },
+  hintNote: {
+    color: colors.muted,
+    fontSize: 11,
+    marginTop: 4,
+  },
+  saveBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 14,
+    borderRadius: 6,
+    backgroundColor: colors.brandPrimary,
+    marginTop: spacing.lg,
+  },
+  saveBtnText: {
+    color: colors.onBrandPrimary,
+    fontSize: 15,
+    fontWeight: "700",
+    letterSpacing: 0.3,
+  },
+  currentHint: {
+    color: colors.muted,
+    fontSize: 12,
+    marginTop: 10,
+    textAlign: "center",
+  },
+  autoLockRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginTop: spacing.xl,
+    paddingTop: spacing.lg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.divider,
+  },
+  autoLockTitle: {
+    color: colors.onSurface,
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  autoLockHint: {
+    color: colors.muted,
+    fontSize: 11,
+    lineHeight: 15,
+    marginTop: 2,
+  },
+  autoLockChips: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginTop: spacing.md,
+  },
+  autoLockChip: {
+    flex: 1,
+    paddingVertical: 10,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceSecondary,
+    alignItems: "center",
+  },
+  autoLockChipActive: {
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandPrimary,
+  },
+  autoLockChipText: {
+    color: colors.onSurface,
+    fontSize: 13,
+    fontWeight: "700",
+    letterSpacing: 0.3,
+  },
+  autoLockChipTextActive: { color: colors.onBrandPrimary },
+  autoLockNote: {
+    color: colors.muted,
+    fontSize: 11,
+    lineHeight: 15,
+    marginTop: 8,
+    fontStyle: "italic",
+  },
+  backBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+    marginTop: spacing.lg,
+    paddingVertical: 10,
+  },
+  backBtnText: {
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 0.4,
+  },
+}));

@@ -1,26 +1,33 @@
-// Start — the "big brand" landing screen. Same layout as the boot
-// splash (large MEE wordmark, app name, tagline, version, credit
-// line and website) with:
-//   • a small "Recents" row of the writer's 3 most-recent documents
-//     for one-tap resume, tucked under the tagline;
-//   • two action pills at the bottom — Home hops to the wizard, Close
-//     asks "Really close?" first before it actually exits.
-//
-// Reachable from the Home-tab "Start or Home?" popup as well as
-// directly at /start.
+// Start — the branded landing screen. Layout mirrors the boot splash
+// with the following interactive layer:
+//   • If the writer has set a Start-page lock (5-digit PIN or
+//     alphanumeric passcode), we HIDE the "Pick up where you left
+//     off" recents block by default and surface a small "Enter PIN /
+//     Passcode" pill just above the Home / Close pill row.
+//   • Tapping the pill opens an unlock sheet with a hint reminder, a
+//     5-tries counter, a 15-minute lockout, and a "Use device PIN"
+//     recovery pathway powered by expo-local-authentication.
+//   • On success (this session only) the recents block reveals so the
+//     writer can jump straight into a doc.
+//   • The Close pill is renamed to "Minimise" on iOS (Apple forbids
+//     programmatic exit) and always asks "Really close?" first to
+//     avoid an accidental exit mid-document.
 
 import Feather from "@react-native-vector-icons/feather";
 import Constants from "expo-constants";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  ActivityIndicator,
   BackHandler,
   Linking,
+  Modal,
   Platform,
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -28,11 +35,19 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LogoWithTm } from "@/src/components/logo-with-tm";
 import { api, type DocumentListItem } from "@/src/lib/api";
+import {
+  attemptUnlock,
+  MAX_ATTEMPTS,
+  readSecurity,
+  unlockWithDevice,
+  type SecurityConfig,
+} from "@/src/lib/security";
 import { colors } from "@/src/theme";
 
 const GCA_URL = "https://www.gcazone.com";
+const CLOSE_LABEL = Platform.OS === "ios" ? "Minimise" : "Close";
+const CLOSE_CONFIRM_LABEL = Platform.OS === "ios" ? "Really minimise?" : "Really close?";
 
-// A short, kind timeago (no external dep) — "just now", "5m", "2h", "3d".
 function timeAgo(iso: string): string {
   if (!iso) return "";
   const t = Date.parse(iso);
@@ -45,9 +60,26 @@ function timeAgo(iso: string): string {
   return `${Math.round(s / (86400 * 30))}mo`;
 }
 
+function formatLockTimeLeft(untilMs: number): string {
+  const s = Math.max(0, Math.round((untilMs - Date.now()) / 1000));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return `${m}:${r.toString().padStart(2, "0")}`;
+}
+
 export default function StartScreen() {
   const insets = useSafeAreaInsets();
   const [confirmClose, setConfirmClose] = useState(false);
+  const [sec, setSec] = useState<SecurityConfig>({
+    mode: "none",
+    hint: "",
+    attempts: 0,
+    lockUntil: 0,
+  });
+  // Session unlock — resets every time we mount / navigate here.
+  const [unlocked, setUnlocked] = useState(false);
+  const [unlockOpen, setUnlockOpen] = useState(false);
+
   const version =
     (Constants.expoConfig?.version ??
       // @ts-expect-error Constants.manifest is loose typed on older SDKs
@@ -60,14 +92,36 @@ export default function StartScreen() {
     staleTime: 60_000,
   });
 
-  const recents: DocumentListItem[] = (docs ?? [])
-    .slice()
-    .sort(
-      (a, b) =>
-        Date.parse(b.updated_at || b.created_at) -
-        Date.parse(a.updated_at || a.created_at),
-    )
-    .slice(0, 3);
+  const recents: DocumentListItem[] = useMemo(
+    () =>
+      (docs ?? [])
+        .slice()
+        .sort(
+          (a, b) =>
+            Date.parse(b.updated_at || b.created_at) -
+            Date.parse(a.updated_at || a.created_at),
+        )
+        .slice(0, 3),
+    [docs],
+  );
+
+  // Refresh the security config every time this screen gains focus so
+  // toggling the lock from Settings takes effect immediately.
+  useFocusEffect(
+    useCallback(() => {
+      let alive = true;
+      (async () => {
+        const cfg = await readSecurity();
+        if (alive) setSec(cfg);
+      })();
+      return () => {
+        alive = false;
+      };
+    }, []),
+  );
+
+  const locked = sec.mode !== "none" && !unlocked;
+  const showRecents = !locked && recents.length > 0;
 
   const goHome = () => {
     router.replace("/(tabs)");
@@ -78,11 +132,7 @@ export default function StartScreen() {
   };
 
   const openGca = () => {
-    // Kind fallback: on the web preview this just opens a new tab; on
-    // native it hands off to the platform browser via expo-linking.
-    Linking.openURL(GCA_URL).catch(() => {
-      // Swallow — no toast infra here and we don't want to crash.
-    });
+    Linking.openURL(GCA_URL).catch(() => {});
   };
 
   const armClose = () => setConfirmClose(true);
@@ -90,8 +140,6 @@ export default function StartScreen() {
 
   const commitClose = () => {
     if (Platform.OS === "web") {
-      // The tab was opened via a link — closing programmatically is
-      // blocked in most browsers, so fall back to going back one entry.
       const w: any = globalThis as any;
       if (w?.window?.close) w.window.close();
       if (w?.history?.length > 1) w.history.back();
@@ -101,8 +149,10 @@ export default function StartScreen() {
       BackHandler.exitApp();
       return;
     }
-    // iOS: Apple doesn't allow programmatic exit. Stay put and reset
-    // the confirmation state so the pill looks sane.
+    // iOS: Apple forbids programmatic exit. The Close pill has been
+    // renamed to Minimise but there is no way to programmatically send
+    // the app to the background from JS. Reset the arm-state so the
+    // pill looks correct.
     setConfirmClose(false);
   };
 
@@ -121,7 +171,7 @@ export default function StartScreen() {
         <Text style={styles.name}>My Ebantic Editor</Text>
         <Text style={styles.tagline}>Free · Open-source fonts · Offline</Text>
 
-        {recents.length > 0 ? (
+        {showRecents ? (
           <View style={styles.recentsBlock} testID="start-recents">
             <Text style={styles.recentsLabel}>PICK UP WHERE YOU LEFT OFF</Text>
             {recents.map((d) => (
@@ -159,44 +209,279 @@ export default function StartScreen() {
         </Pressable>
       </View>
 
-      <View style={styles.pillRow}>
-        <TouchableOpacity
-          style={[styles.pill, styles.pillPrimary]}
-          onPress={goHome}
-          testID="start-pill-home"
-        >
-          <Text style={styles.pillPrimaryText}>Home</Text>
-        </TouchableOpacity>
-        {confirmClose ? (
-          <View style={styles.confirmGroup}>
-            <TouchableOpacity
-              style={[styles.pill, styles.pillDanger]}
-              onPress={commitClose}
-              testID="start-pill-close-confirm"
-            >
-              <Text style={styles.pillPrimaryText}>Really close?</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={cancelClose}
-              style={styles.cancelClose}
-              hitSlop={8}
-              testID="start-pill-close-cancel"
-            >
-              <Feather name="x" size={13} color={colors.muted} />
-              <Text style={styles.cancelCloseText}>Never mind</Text>
-            </TouchableOpacity>
-          </View>
-        ) : (
+      <View style={styles.footer}>
+        {/* Unlock pill — only when a lock is configured AND this session
+            hasn't unlocked yet. Sits above the main action row. */}
+        {locked ? (
           <TouchableOpacity
-            style={[styles.pill, styles.pillSecondary]}
-            onPress={armClose}
-            testID="start-pill-close"
+            style={styles.unlockPill}
+            onPress={() => setUnlockOpen(true)}
+            testID="start-pill-unlock"
           >
-            <Text style={styles.pillSecondaryText}>Close</Text>
+            <Feather name="lock" size={14} color={colors.onBrandPrimary} />
+            <Text style={styles.unlockPillText}>
+              Enter {sec.mode === "pin" ? "PIN" : "Passcode"}
+            </Text>
           </TouchableOpacity>
-        )}
+        ) : null}
+
+        <View style={styles.pillRow}>
+          <TouchableOpacity
+            style={[styles.pill, styles.pillPrimary]}
+            onPress={goHome}
+            testID="start-pill-home"
+          >
+            <Text style={styles.pillPrimaryText}>Home</Text>
+          </TouchableOpacity>
+          {confirmClose ? (
+            <View style={styles.confirmGroup}>
+              <TouchableOpacity
+                style={[styles.pill, styles.pillDanger]}
+                onPress={commitClose}
+                testID="start-pill-close-confirm"
+              >
+                <Text style={styles.pillPrimaryText}>{CLOSE_CONFIRM_LABEL}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={cancelClose}
+                style={styles.cancelClose}
+                hitSlop={8}
+                testID="start-pill-close-cancel"
+              >
+                <Feather name="x" size={13} color={colors.muted} />
+                <Text style={styles.cancelCloseText}>Never mind</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity
+              style={[styles.pill, styles.pillSecondary]}
+              onPress={armClose}
+              testID="start-pill-close"
+            >
+              <Text style={styles.pillSecondaryText}>{CLOSE_LABEL}</Text>
+            </TouchableOpacity>
+          )}
+        </View>
       </View>
+
+      <UnlockSheet
+        visible={unlockOpen}
+        config={sec}
+        onClose={() => setUnlockOpen(false)}
+        onUnlocked={async () => {
+          setUnlocked(true);
+          setUnlockOpen(false);
+          setSec(await readSecurity());
+        }}
+        onConfigChange={async () => setSec(await readSecurity())}
+      />
     </View>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Unlock sheet — writes attempts + lockout back to storage so a bad
+// actor can't just relaunch the app to reset the counter.
+// ---------------------------------------------------------------------
+
+function UnlockSheet({
+  visible,
+  config,
+  onClose,
+  onUnlocked,
+  onConfigChange,
+}: {
+  visible: boolean;
+  config: SecurityConfig;
+  onClose: () => void;
+  onUnlocked: () => void;
+  onConfigChange: () => void;
+}) {
+  const [secret, setSecret] = useState("");
+  const [attempts, setAttempts] = useState(config.attempts);
+  const [lockUntil, setLockUntil] = useState(config.lockUntil);
+  const [showHint, setShowHint] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [nowTick, setNowTick] = useState(Date.now());
+
+  useEffect(() => {
+    if (visible) {
+      setSecret("");
+      setAttempts(config.attempts);
+      setLockUntil(config.lockUntil);
+      setShowHint(false);
+      setErrorMsg("");
+    }
+  }, [visible, config]);
+
+  // 1-second heartbeat to keep the lockout countdown ticking.
+  useEffect(() => {
+    if (!visible) return;
+    if (lockUntil <= Date.now()) return;
+    const t = setInterval(() => setNowTick(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [visible, lockUntil]);
+
+  const locked = lockUntil > nowTick;
+  const remaining = Math.max(0, MAX_ATTEMPTS - attempts);
+
+  const submit = async () => {
+    if (!secret || busy || locked) return;
+    setBusy(true);
+    setErrorMsg("");
+    try {
+      const res = await attemptUnlock(secret);
+      if (res.ok) {
+        onUnlocked();
+        return;
+      }
+      setAttempts(res.attempts);
+      setLockUntil(res.lockUntil);
+      setSecret("");
+      setErrorMsg(
+        res.lockUntil > Date.now()
+          ? "Too many tries. Locked for 15 minutes."
+          : `Wrong ${config.mode === "pin" ? "PIN" : "passcode"}. ${MAX_ATTEMPTS - res.attempts} tries left.`,
+      );
+      onConfigChange();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const recoverWithDevice = async () => {
+    if (busy) return;
+    setBusy(true);
+    setErrorMsg("");
+    try {
+      const ok = await unlockWithDevice();
+      if (ok) {
+        onUnlocked();
+        return;
+      }
+      setErrorMsg(
+        "Device unlock cancelled or unavailable. Try your PIN or passcode.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      visible={visible}
+      transparent
+      animationType="slide"
+      onRequestClose={onClose}
+    >
+      <Pressable style={sheetStyles.backdrop} onPress={onClose}>
+        <Pressable style={sheetStyles.sheet} onPress={() => {}}>
+          <View style={sheetStyles.handle} />
+          <Text style={sheetStyles.title}>
+            Enter your {config.mode === "pin" ? "5-digit PIN" : "passcode"}
+          </Text>
+          <Text style={sheetStyles.subtitle}>
+            Only {remaining} tr{remaining === 1 ? "y" : "ies"} left before a
+            15-minute lockout.
+          </Text>
+
+          <TextInput
+            style={sheetStyles.field}
+            value={secret}
+            onChangeText={(v) => {
+              if (config.mode === "pin") {
+                setSecret(v.replace(/\D/g, "").slice(0, 5));
+              } else {
+                setSecret(v.replace(/[^A-Za-z0-9]/g, "").slice(0, 12));
+              }
+            }}
+            placeholder={config.mode === "pin" ? "•••••" : "••••••"}
+            placeholderTextColor={colors.muted}
+            keyboardType={config.mode === "pin" ? "number-pad" : "default"}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+            editable={!locked && !busy}
+            onSubmitEditing={submit}
+            testID="unlock-secret-input"
+          />
+
+          {config.hint ? (
+            <TouchableOpacity
+              style={sheetStyles.hintBtn}
+              onPress={() => setShowHint((v) => !v)}
+              testID="unlock-hint-toggle"
+            >
+              <Feather
+                name={showHint ? "eye-off" : "eye"}
+                size={12}
+                color={colors.brandPrimary}
+              />
+              <Text style={sheetStyles.hintBtnText}>
+                {showHint ? "Hide hint" : "Show hint"}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
+          {showHint ? (
+            <Text style={sheetStyles.hintText} testID="unlock-hint-text">
+              {config.hint}
+            </Text>
+          ) : null}
+
+          {locked ? (
+            <View style={sheetStyles.lockBox}>
+              <Feather name="alert-triangle" size={14} color={colors.danger} />
+              <Text style={sheetStyles.lockText}>
+                Locked. Try again in {formatLockTimeLeft(lockUntil)} or unlock
+                with your device PIN.
+              </Text>
+            </View>
+          ) : errorMsg ? (
+            <Text style={sheetStyles.errorText}>{errorMsg}</Text>
+          ) : null}
+
+          <TouchableOpacity
+            style={[
+              sheetStyles.submit,
+              (!secret || locked || busy) && { opacity: 0.5 },
+            ]}
+            disabled={!secret || locked || busy}
+            onPress={submit}
+            testID="unlock-submit"
+          >
+            {busy ? (
+              <ActivityIndicator color={colors.onBrandPrimary} size="small" />
+            ) : (
+              <>
+                <Feather name="unlock" size={14} color={colors.onBrandPrimary} />
+                <Text style={sheetStyles.submitText}>Unlock</Text>
+              </>
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={sheetStyles.deviceBtn}
+            onPress={recoverWithDevice}
+            disabled={busy}
+            testID="unlock-device"
+          >
+            <Feather name="smartphone" size={13} color={colors.onSurface} />
+            <Text style={sheetStyles.deviceBtnText}>
+              Recover with device PIN / biometrics
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={sheetStyles.cancel}
+            onPress={onClose}
+            testID="unlock-cancel"
+          >
+            <Text style={sheetStyles.cancelText}>Cancel</Text>
+          </TouchableOpacity>
+        </Pressable>
+      </Pressable>
+    </Modal>
   );
 }
 
@@ -307,11 +592,30 @@ const styles = StyleSheet.create({
     marginTop: 4,
     textDecorationLine: "underline",
   },
+  footer: {
+    width: "100%",
+    maxWidth: 340,
+    alignItems: "stretch",
+    gap: 10,
+  },
+  unlockPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 999,
+    backgroundColor: colors.brandPrimary,
+  },
+  unlockPillText: {
+    color: colors.onBrandPrimary,
+    fontSize: 14,
+    fontWeight: "700",
+    letterSpacing: 0.4,
+  },
   pillRow: {
     flexDirection: "row",
     gap: 12,
-    width: "100%",
-    maxWidth: 340,
   },
   pill: {
     flex: 1,
@@ -338,13 +642,8 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: 0.3,
   },
-  pillDanger: {
-    backgroundColor: colors.danger,
-  },
-  confirmGroup: {
-    flex: 1,
-    alignItems: "stretch",
-  },
+  pillDanger: { backgroundColor: colors.danger },
+  confirmGroup: { flex: 1, alignItems: "stretch" },
   cancelClose: {
     flexDirection: "row",
     alignItems: "center",
@@ -356,6 +655,144 @@ const styles = StyleSheet.create({
   cancelCloseText: {
     color: colors.muted,
     fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.4,
+  },
+});
+
+const sheetStyles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    justifyContent: "flex-end",
+  },
+  sheet: {
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: 14,
+    borderTopRightRadius: 14,
+    padding: 20,
+    paddingBottom: 34,
+  },
+  handle: {
+    alignSelf: "center",
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.divider,
+    marginBottom: 12,
+  },
+  title: {
+    color: colors.onSurface,
+    fontSize: 20,
+    fontWeight: "700",
+    letterSpacing: -0.3,
+  },
+  subtitle: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 2,
+    marginBottom: 14,
+  },
+  field: {
+    height: 48,
+    paddingHorizontal: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 6,
+    color: colors.onSurface,
+    backgroundColor: colors.surfaceSecondary,
+    fontSize: 20,
+    letterSpacing: 4,
+    textAlign: "center",
+  },
+  hintBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 10,
+    alignSelf: "flex-start",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 4,
+    backgroundColor: colors.brandTertiary,
+  },
+  hintBtnText: {
+    color: colors.brandPrimary,
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.4,
+  },
+  hintText: {
+    color: colors.onSurface,
+    fontSize: 13,
+    fontStyle: "italic",
+    marginTop: 6,
+  },
+  errorText: {
+    color: colors.danger,
+    fontSize: 12,
+    marginTop: 10,
+  },
+  lockBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: 12,
+    padding: 10,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: colors.danger,
+    backgroundColor: "rgba(200,60,60,0.06)",
+  },
+  lockText: {
+    color: colors.onSurface,
+    fontSize: 12,
+    fontWeight: "600",
+    flex: 1,
+  },
+  submit: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 14,
+    borderRadius: 6,
+    backgroundColor: colors.brandPrimary,
+    marginTop: 14,
+  },
+  submitText: {
+    color: colors.onBrandPrimary,
+    fontSize: 15,
+    fontWeight: "700",
+    letterSpacing: 0.3,
+  },
+  deviceBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceSecondary,
+    marginTop: 8,
+  },
+  deviceBtnText: {
+    color: colors.onSurface,
+    fontSize: 13,
+    fontWeight: "700",
+    letterSpacing: 0.3,
+  },
+  cancel: {
+    marginTop: 10,
+    paddingVertical: 8,
+    alignItems: "center",
+  },
+  cancelText: {
+    color: colors.muted,
+    fontSize: 12,
     fontWeight: "700",
     letterSpacing: 0.4,
   },

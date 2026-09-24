@@ -123,6 +123,24 @@ export default function SettingsScreen() {
           ) : null}
         </View>
 
+        <Text style={styles.sectionTitle}>SECURITY</Text>
+        <View style={styles.card}>
+          <TouchableOpacity
+            style={styles.row}
+            onPress={() => router.push("/security" as any)}
+            testID="setting-security"
+          >
+            <Feather name="lock" size={16} color={colors.brandPrimary} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Start-page lock</Text>
+              <Text style={styles.rowValue}>
+                PIN / passcode with hint · auto-lock · device recovery
+              </Text>
+            </View>
+            <Feather name="chevron-right" size={18} color={colors.muted} />
+          </TouchableOpacity>
+        </View>
+
         <Text style={styles.sectionTitle}>ABOUT</Text>
         <View style={styles.card}>
           <TouchableOpacity

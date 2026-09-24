@@ -9,6 +9,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { BootSplash } from "@/src/components/boot-splash";
 import { ErrorBoundary } from "@/src/components/error-boundary";
 import { AuthProvider } from "@/src/lib/auth";
+import { useAutoLock } from "@/src/lib/auto-lock";
 import { BackgroundProvider } from "@/src/lib/background";
 import { initIAP } from "@/src/lib/iap";
 import { WriterPrefsProvider } from "@/src/lib/writer-prefs";
@@ -18,6 +19,7 @@ LogBox.ignoreAllLogs(true);
 
 export default function RootLayout() {
   const [splashDone, setSplashDone] = useState(false);
+  useAutoLock();
 
   useEffect(() => {
     // Initialise RevenueCat on native builds — no-op on web / Expo Go
