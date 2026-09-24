@@ -461,3 +461,62 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
   `src/components/photo-insert-options.tsx` (chooser sheet). Both the
   Import Sheet's Photo source and the editor's More → Insert Image
   route through the same helpers so behaviour stays consistent.
+
+## Iteration 18 — 8 cover templates + Logo import
+- **8 free-tier Cover templates** — Book, Report, Résumé, Thesis, Proposal,
+  Newsletter, Journal, Pitch Deck. Each declares `type: "cover"` and lives
+  in a new **Covers** category. All show `v1.00` chips on Home so writers
+  can pick a cover from the very first launch.
+- **Custom-property theming** — every cover HTML block starts with a
+  `--mee-bg / --mee-ink / --mee-accent / --mee-muted` var block so the
+  future Cover Studio can restyle a whole cover by rewriting variables.
+- **Editable placeholders** — all copy is written as `[Placeholder Text]`
+  square-bracket tokens so writers tap and rename inline (no field forms).
+- **Logo import** — new source in the Import sheet AND a *More → Insert
+  logo* action in the editor. Reuses the safe-format pipeline (JPG/PNG/
+  GIF/WebP + auto-compression). Wraps the mark in a centred header block
+  when creating a fresh branded doc.
+- **API smoke**: /api/templates now returns **26** templates; 8 are covers.
+
+## Iteration 19 — Cover Options tab + full customization
+- **New skippable tab "Covers"** (step badge **C**) sits between Fonts (3)
+  and Home (H) in the bottom bar. Writers can pick one of eight bundled
+  Cover Options (Book, Report, Résumé, Thesis, Proposal, Newsletter,
+  Journal, Pitch Deck) to slap on any document. Skipping is a first-class
+  action — the tab is optional.
+- **Renaming** — the eight are now called **Cover Options** in-product,
+  and the Home template list filters them out so they don't get mixed
+  up with actual body templates. Old sessions that persisted a cover as
+  their template are silently migrated: the cover is promoted to the
+  Cover Options slot and the template resets to freestyle.
+- **Cover editor (bottom sheet)** — for every Cover Option, writers can:
+  * flip **portrait ⇄ landscape** with a two-segment toggle
+  * pick from **10 curated palettes** (Cream / Paper / Sepia / Midnight
+    / Forest / Ocean / Linen / Ivory / Dusk Rose / Sage) — each palette
+    rewrites the four `--mee-*` CSS variables in the cover in one go
+  * pick from **14 open-source heading fonts** (Fraunces, Playfair
+    Display, EB Garamond, Libre Baskerville, Merriweather, Cormorant
+    Garamond, Abril Fatface, Inter, Work Sans, IBM Plex Sans, Bebas
+    Neue, Oswald, Bitter, Caveat)
+  * fill every `[Placeholder Text]` token with a TextInput row per
+    field — placeholders are extracted from the raw cover HTML.
+  * see a **live preview** — WebView on native so the real cover
+    renders, plus a lightweight React-Native mock on web.
+- **Home Go button** — creates a document that prepends the customised
+  cover HTML (via `customiseCoverHtml`) in front of whatever template
+  body the writer picked (or a blank body for Freestyle). The Go pill on
+  Home shows "Cover · <name>" when a Cover Option is armed.
+- **Paywall copy** — the baseline "Included in v1.00 · Free" box now
+  spells out the eight Cover Options and calls out that they carry
+  across every version forever.
+- **Backend** — `/api/templates` and `/api/templates/{id}` now return
+  the `type` field so the client can distinguish covers from body
+  templates.
+- **New modules**:
+  - `src/lib/cover-customize.ts` — palettes, fonts, placeholder
+    extraction, HTML rewriter, preview HTML builder.
+  - `app/(tabs)/cover-options.tsx` — the new tab + editor modal.
+- **Writer preferences** gained `coverOptionId` and `coverConfig`
+  (persisted to AsyncStorage) so the Home tab picks up whatever the
+  writer configured under Covers.
+

@@ -59,6 +59,7 @@ import { parseSlashCommands } from "@/src/lib/editor-commands";
 import {
   buildCoverHtml,
   buildFiguresHtml,
+  buildLogoHtml,
   pickAndProcessPhotos,
   type ProcessedPhoto,
 } from "@/src/lib/photo-import";
@@ -424,6 +425,17 @@ export default function EditorScreen() {
     const html =
       style === "cover" ? buildCoverHtml(photo) : buildFiguresHtml([photo]);
     insertHtmlAtCaret(html);
+  };
+
+  const onInsertLogo = async () => {
+    setShowMore(false);
+    try {
+      const photos = await pickAndProcessPhotos({ multiple: false });
+      if (!photos || photos.length === 0) return;
+      insertHtmlAtCaret(buildLogoHtml(photos[0], "medium"));
+    } catch (e) {
+      Alert.alert("Insert failed", e instanceof Error ? e.message : "Please try again.");
+    }
   };
 
   const deleteMutation = useMutation({
@@ -1219,6 +1231,20 @@ export default function EditorScreen() {
                 <Text style={styles.moreRowLabel}>Spellcheck (English)</Text>
                 <Text style={styles.moreRowHint}>
                   Offline squiggles powered by a bundled 48k-word English dictionary.
+                </Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.moreRow}
+              onPress={onInsertLogo}
+              testID="editor-insert-logo"
+            >
+              <Feather name="award" size={18} color={colors.brandPrimary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.moreRowLabel}>Insert logo</Text>
+                <Text style={styles.moreRowHint}>
+                  Small brand mark inline — JPG, PNG, GIF or WebP.
                 </Text>
               </View>
             </TouchableOpacity>

@@ -7,7 +7,7 @@
 import Feather from "@react-native-vector-icons/feather";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -23,6 +23,7 @@ import { AppHeader } from "@/src/components/app-header";
 import { Paywall } from "@/src/components/paywall";
 import { api } from "@/src/lib/api";
 import { useBackground } from "@/src/lib/background";
+import { customiseCoverHtml } from "@/src/lib/cover-customize";
 import { tierRank, useEntitlements } from "@/src/lib/entitlements";
 import { TIER_INFO, type Tier } from "@/src/lib/iap";
 import {
@@ -57,10 +58,15 @@ export default function HomeScreen() {
   });
 
   // Show ONLY the templates available at the user's current tier.
+  // Covers now live in the dedicated Cover Options tab (badge "C") so
+  // they don't clutter this list — writers still stack a cover on top
+  // of the picked template through that tab.
   const availableTemplates = useMemo(
     () =>
       (templates ?? []).filter(
-        (t) => tierRank(t.min_tier as Tier) <= tierRank(ent.effectiveTier),
+        (t) =>
+          (t.type ?? "").toLowerCase() !== "cover" &&
+          tierRank(t.min_tier as Tier) <= tierRank(ent.effectiveTier),
       ),
     [templates, ent.effectiveTier],
   );
@@ -68,10 +74,31 @@ export default function HomeScreen() {
   const parkedCount = useMemo(
     () =>
       (templates ?? []).filter(
-        (t) => tierRank(t.min_tier as Tier) > tierRank(ent.effectiveTier),
+        (t) =>
+          (t.type ?? "").toLowerCase() !== "cover" &&
+          tierRank(t.min_tier as Tier) > tierRank(ent.effectiveTier),
       ).length,
     [templates, ent.effectiveTier],
   );
+
+  const coverOption = useMemo(
+    () => (templates ?? []).find((t) => t.id === prefs.coverOptionId),
+    [templates, prefs.coverOptionId],
+  );
+
+  // One-time migration: if the persisted templateId points at a cover
+  // (older sessions used to allow this), silently promote it to the
+  // Cover Option slot and reset the template to freestyle so Home stays
+  // consistent with the new tab split.
+  useEffect(() => {
+    if (!templates?.length) return;
+    const tpl = templates.find((t) => t.id === prefs.templateId);
+    if (tpl && (tpl.type ?? "").toLowerCase() === "cover") {
+      if (!prefs.coverOptionId) prefs.setCoverOptionId(tpl.id);
+      prefs.setTemplateId("freestyle");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [templates]);
 
   const createDoc = useMutation({
     mutationFn: async () => {
@@ -109,6 +136,23 @@ export default function HomeScreen() {
           await setPreviewUsedTemplate(tplIdUsed);
         }
       }
+
+      // Prepend the customised Cover Option (if any) so the writer's
+      // freshly launched document starts with their picked cover page,
+      // followed by the template body (or a blank page for freestyle).
+      if (prefs.coverOptionId && prefs.coverOptionId !== tplIdUsed) {
+        try {
+          const cover = await api.getTemplate(prefs.coverOptionId);
+          const covered = customiseCoverHtml(cover.html, prefs.coverConfig);
+          html = covered + html;
+          if (!prefs.templateId || prefs.templateId === "blank") {
+            title = cover.name;
+          }
+        } catch {
+          // Cover fetch failed — proceed with plain template body.
+        }
+      }
+
       const contentText = html
         ? html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()
         : "";
@@ -232,8 +276,21 @@ export default function HomeScreen() {
                 <Text style={styles.heroTitle}>Pick a starting point</Text>
                 <Text style={styles.heroSubtitle}>
                   {availableTemplates.length} template
-                  {availableTemplates.length === 1 ? "" : "s"} at your tier. Tap one, then follow the 2, 3, 4 steps to Go.
+                  {availableTemplates.length === 1 ? "" : "s"} at your tier. Tap one, then follow the 2, 3, C, 4 steps to Go.
                 </Text>
+                {coverOption ? (
+                  <TouchableOpacity
+                    style={styles.coverPill}
+                    onPress={() => router.push("/(tabs)/cover-options" as any)}
+                    testID="home-cover-pill"
+                  >
+                    <Feather name="bookmark" size={12} color={colors.onBrandPrimary} />
+                    <Text style={styles.coverPillText}>
+                      Cover · {coverOption.name}
+                    </Text>
+                    <Feather name="edit-2" size={11} color={colors.onBrandPrimary} />
+                  </TouchableOpacity>
+                ) : null}
               </View>
             }
             ListFooterComponent={
@@ -326,6 +383,24 @@ const useStyles = makeStyles((colors) => ({
     fontSize: 13,
     lineHeight: 18,
     marginTop: 4,
+  },
+
+  coverPill: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: spacing.md,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: colors.brandPrimary,
+  },
+  coverPillText: {
+    color: colors.onBrandPrimary,
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 0.3,
   },
 
   tplRow: {

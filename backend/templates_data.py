@@ -7,9 +7,12 @@ CATEGORIES:
   * Business & Office
   * Career & HR
   * Data & Forms
+  * Covers        (v1.00 — 8 free-tier cover pages)
 """
 
-TEMPLATES = [
+from cover_templates_data import COVER_TEMPLATES
+
+TEMPLATES = COVER_TEMPLATES + [
     # ===== Free (v1.00) — 5 templates =====
     {
         "id": "freestyle",

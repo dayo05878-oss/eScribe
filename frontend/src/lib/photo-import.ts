@@ -197,3 +197,26 @@ export function buildCoverHtml(photo: ProcessedPhoto): string {
     `</section>`
   );
 }
+
+// Logo insertion — smaller inline image sized like a wordmark, no
+// caption, kept editable so writers can align it (left/centre/right)
+// via the toolbar. Uses the same safe-format guardrails.
+export type LogoSize = "small" | "medium" | "large";
+
+const LOGO_MAX: Record<LogoSize, number> = {
+  small: 96,
+  medium: 160,
+  large: 240,
+};
+
+export function buildLogoHtml(
+  photo: ProcessedPhoto,
+  size: LogoSize = "medium",
+): string {
+  const maxWidth = LOGO_MAX[size];
+  return (
+    `<span class="mee-logo" style="display:inline-block;vertical-align:middle;line-height:0;">` +
+    `<img src="${photo.dataUri}" alt="logo" style="max-width:${maxWidth}px;max-height:${Math.round(maxWidth * 0.6)}px;width:auto;height:auto;" />` +
+    `</span>&nbsp;`
+  );
+}

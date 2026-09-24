@@ -76,6 +76,16 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="cover-options"
+        options={{
+          title: "Covers",
+          tabBarIcon: ({ color, size }) => (
+            <StepIcon step="C" name="bookmark" color={color} size={size} />
+          ),
+          tabBarButtonTestID: "tab-cover-options",
+        }}
+      />
+      <Tabs.Screen
         name="index"
         options={{
           title: "Home",

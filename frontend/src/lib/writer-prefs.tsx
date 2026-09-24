@@ -23,6 +23,8 @@ const REPEAT_TITLE_KEY = "writer.repeat_title";
 const PAGE_NUMS_KEY = "writer.page_numbers";
 const PAGE_NUM_LOC_KEY = "writer.page_num_location";
 const PAGE_ROTATION_KEY = "writer.page_rotation";
+const COVER_OPTION_KEY = "writer.cover_option";
+const COVER_CONFIG_KEY = "writer.cover_config";
 
 export const FONT_SIZES = [10, 11, 12, 13, 14, 15, 16, 18, 20, 24, 28, 32] as const;
 export type FontSize = typeof FONT_SIZES[number];
@@ -51,6 +53,36 @@ export const PAGE_NUM_LOCATION_LABEL: Record<PageNumLocation, string> = {
   bottomCenter: "Bottom-centre",
   bottomRight: "Bottom-right",
 };
+
+// ---------- Cover Option customisation ----------
+// Bundled in every version starting v1.00 as skippable "Cover Options".
+// A CoverConfig describes how the writer has personalised one of the
+// eight cover options (colours, font, orientation, per-placeholder text).
+export type CoverOrientation = "portrait" | "landscape";
+
+export interface CoverConfig {
+  bg: string;
+  ink: string;
+  accent: string;
+  muted: string;
+  fontFamily: string;
+  orientation: CoverOrientation;
+  // Map of the raw placeholder token (e.g. "[Book Title]") to the
+  // writer-supplied replacement. Missing keys keep the placeholder.
+  overrides: Record<string, string>;
+}
+
+export function defaultCoverConfig(): CoverConfig {
+  return {
+    bg: "",
+    ink: "",
+    accent: "",
+    muted: "",
+    fontFamily: "",
+    orientation: "portrait",
+    overrides: {},
+  };
+}
 
 // Countries where US Letter is the default paper size.
 const LETTER_REGIONS = new Set([
@@ -97,6 +129,8 @@ type WriterPrefs = {
   pageNumbers: boolean;
   pageNumLocation: PageNumLocation;
   pageRotation: boolean;
+  coverOptionId: string; // "" means "no cover option chosen" (skipped)
+  coverConfig: CoverConfig;
   setFontFamily: (v: string) => void;
   setFontSize: (v: FontSize) => void;
   setPageSize: (v: PageSize) => void;
@@ -106,6 +140,8 @@ type WriterPrefs = {
   setPageNumbers: (v: boolean) => void;
   setPageNumLocation: (v: PageNumLocation) => void;
   setPageRotation: (v: boolean) => void;
+  setCoverOptionId: (v: string) => void;
+  setCoverConfig: (v: CoverConfig) => void;
   ready: boolean;
 };
 
@@ -122,6 +158,10 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
   const [pageNumLocation, setPageNumLocationState] =
     useState<PageNumLocation>("bottomCenter");
   const [pageRotation, setPageRotationState] = useState<boolean>(false);
+  const [coverOptionId, setCoverOptionIdState] = useState<string>("");
+  const [coverConfig, setCoverConfigState] = useState<CoverConfig>(
+    defaultCoverConfig(),
+  );
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -135,6 +175,11 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       const pn = await storage.getItem<boolean>(PAGE_NUMS_KEY, false);
       const pl = await storage.getItem<string>(PAGE_NUM_LOC_KEY, "bottomCenter");
       const pr = await storage.getItem<boolean>(PAGE_ROTATION_KEY, false);
+      const cov = await storage.getItem<string>(COVER_OPTION_KEY, "");
+      const covCfg = await storage.getItem<CoverConfig>(
+        COVER_CONFIG_KEY,
+        defaultCoverConfig(),
+      );
       if (f) setFontFamilyState(f);
       if (s && (FONT_SIZES as readonly number[]).includes(s)) setFontSizeState(s as FontSize);
       if (p && (PAGE_SIZES as readonly string[]).includes(p)) setPageSizeState(p as PageSize);
@@ -146,6 +191,9 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       if (pl && (PAGE_NUM_LOCATIONS as readonly string[]).includes(pl))
         setPageNumLocationState(pl as PageNumLocation);
       if (typeof pr === "boolean") setPageRotationState(pr);
+      if (typeof cov === "string") setCoverOptionIdState(cov);
+      if (covCfg && typeof covCfg === "object")
+        setCoverConfigState({ ...defaultCoverConfig(), ...covCfg });
       setReady(true);
     })();
   }, []);
@@ -186,6 +234,14 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
     setPageRotationState(v);
     await storage.setItem(PAGE_ROTATION_KEY, v);
   }, []);
+  const setCoverOptionId = useCallback(async (v: string) => {
+    setCoverOptionIdState(v);
+    await storage.setItem(COVER_OPTION_KEY, v);
+  }, []);
+  const setCoverConfig = useCallback(async (v: CoverConfig) => {
+    setCoverConfigState(v);
+    await storage.setItem(COVER_CONFIG_KEY, v);
+  }, []);
 
   const value = useMemo<WriterPrefs>(
     () => ({
@@ -198,6 +254,8 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       pageNumbers,
       pageNumLocation,
       pageRotation,
+      coverOptionId,
+      coverConfig,
       setFontFamily,
       setFontSize,
       setPageSize,
@@ -207,6 +265,8 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       setPageNumbers,
       setPageNumLocation,
       setPageRotation,
+      setCoverOptionId,
+      setCoverConfig,
       ready,
     }),
     [
@@ -219,6 +279,8 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       pageNumbers,
       pageNumLocation,
       pageRotation,
+      coverOptionId,
+      coverConfig,
       setFontFamily,
       setFontSize,
       setPageSize,
@@ -228,6 +290,8 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       setPageNumbers,
       setPageNumLocation,
       setPageRotation,
+      setCoverOptionId,
+      setCoverConfig,
       ready,
     ],
   );
@@ -250,6 +314,8 @@ export function useWriterPrefs(): WriterPrefs {
       pageNumbers: false,
       pageNumLocation: "bottomCenter",
       pageRotation: false,
+      coverOptionId: "",
+      coverConfig: defaultCoverConfig(),
       setFontFamily: () => {},
       setFontSize: () => {},
       setPageSize: () => {},
@@ -259,6 +325,8 @@ export function useWriterPrefs(): WriterPrefs {
       setPageNumbers: () => {},
       setPageNumLocation: () => {},
       setPageRotation: () => {},
+      setCoverOptionId: () => {},
+      setCoverConfig: () => {},
       ready: false,
     };
   }

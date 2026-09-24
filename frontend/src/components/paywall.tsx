@@ -185,6 +185,27 @@ export function Paywall({
                 </View>
               ))}
             </View>
+            <Text style={[styles.baselineHint, { marginTop: 12 }]}>
+              Plus 8 free Cover Options — customisable colours, fonts, text
+              and portrait/landscape — bundled forever from v1.00:
+            </Text>
+            <View style={styles.templatesList}>
+              {[
+                "Book",
+                "Report",
+                "Résumé",
+                "Thesis",
+                "Proposal",
+                "Newsletter",
+                "Journal",
+                "Pitch Deck",
+              ].map((name) => (
+                <View key={name} style={styles.templateRow}>
+                  <Feather name="bookmark" size={11} color={colors.brandPrimary} />
+                  <Text style={styles.templateText}>{name}</Text>
+                </View>
+              ))}
+            </View>
           </View>
 
           {(["studio", "plus", "premium"] as const).map((tier) => {

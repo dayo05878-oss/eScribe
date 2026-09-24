@@ -27,6 +27,7 @@ import { markdownToHtml, looksLikeMarkdown, plainTextToHtml } from "@/src/lib/ma
 import {
   buildCoverHtml,
   buildFiguresHtml,
+  buildLogoHtml,
   pickAndProcessPhotos,
   type ProcessedPhoto,
 } from "@/src/lib/photo-import";
@@ -42,7 +43,7 @@ interface Props {
   onClose: () => void;
 }
 
-type Source = "device" | "photo" | "drive" | "email" | "whatsapp";
+type Source = "device" | "photo" | "logo" | "drive" | "email" | "whatsapp";
 
 const SOURCES: {
   key: Source;
@@ -61,6 +62,12 @@ const SOURCES: {
     icon: "image",
     label: "Photo",
     hint: "Import a JPG, PNG, GIF or WebP image as a new document.",
+  },
+  {
+    key: "logo",
+    icon: "award",
+    label: "Logo",
+    hint: "Bring in a brand mark or wordmark to head up a new document.",
   },
   {
     key: "drive",
@@ -189,12 +196,45 @@ export function ImportSheet({ visible, onClose }: Props) {
       pickPhoto();
       return;
     }
+    if (src === "logo") {
+      pickLogo();
+      return;
+    }
     if (src === "drive") {
       openDrive();
       return;
     }
     // Email + WhatsApp: expand instructions inline.
     setExpanded((cur) => (cur === src ? null : src));
+  };
+
+  const pickLogo = async () => {
+    setBusy("logo");
+    try {
+      const photos = await pickAndProcessPhotos({ multiple: false });
+      if (!photos || photos.length === 0) return;
+      const photo = photos[0];
+      // Wrap logo in a centred header block so it opens a fresh
+      // branded document with the logo at the top.
+      const html =
+        `<p style="text-align:center;margin:0 0 24px 0;">${buildLogoHtml(
+          photo,
+          "large",
+        )}</p><h1 style="text-align:center;">[Document title]</h1><p>&nbsp;</p>`;
+      const doc = await api.createDocument({
+        title: photo.caption || "Branded document",
+        content_html: html,
+        content_text: "",
+        font_family: prefs.fontFamily,
+        font_size: prefs.fontSize,
+      });
+      onClose();
+      router.push(`/editor/${doc.id}`);
+    } catch (e: any) {
+      Alert.alert("Logo import failed", e?.message ?? "Unknown error");
+    } finally {
+      setBusy(null);
+    }
   };
 
   const pickPhoto = async () => {

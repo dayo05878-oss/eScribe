@@ -95,6 +95,7 @@ class TemplateSummary(BaseModel):
     min_tier: str
     icon: str
     description: str
+    type: Optional[str] = None
 
 
 class TemplateFull(TemplateSummary):
@@ -375,6 +376,7 @@ async def list_templates():
             min_tier=t["min_tier"],
             icon=t["icon"],
             description=t["description"],
+            type=t.get("type"),
         )
         for t in TEMPLATES
     ]
