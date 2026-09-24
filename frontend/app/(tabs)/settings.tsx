@@ -23,6 +23,7 @@ import { Paywall } from "@/src/components/paywall";
 import { useBackground } from "@/src/lib/background";
 import { useEntitlements } from "@/src/lib/entitlements";
 import { iap, TIER_INFO } from "@/src/lib/iap";
+import { resetBasicTrial, expireBasicTrialNow, useLicense } from "@/src/lib/license";
 import { UpdatesStore, useUpdateReady } from "@/src/lib/updates-store";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
@@ -36,6 +37,19 @@ export default function SettingsScreen() {
   const [showPaywall, setShowPaywall] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const updateReady = useUpdateReady();
+  const lic = useLicense();
+
+  // Human-readable "N days / N hours remaining" for the trial banner.
+  const trialCountdown = (() => {
+    if (!lic.basicTrial || !lic.basicTrial.active) return null;
+    const ms = lic.basicTrial.remainingMs;
+    const days = Math.floor(ms / (24 * 60 * 60 * 1000));
+    const hours = Math.floor((ms % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
+    if (days >= 1) {
+      return `${days} day${days === 1 ? "" : "s"} left`;
+    }
+    return `${hours} hour${hours === 1 ? "" : "s"} left`;
+  })();
 
   const currentPrice = ent.nextTier
     ? `$${TIER_INFO[ent.nextTier].priceUSD?.toFixed(2)}`
@@ -135,6 +149,17 @@ export default function SettingsScreen() {
           </Text>
         </View>
 
+        {/* --- Basic trial countdown (shown only while the 10-day
+             onboarding trial is still ticking). --- */}
+        {trialCountdown ? (
+          <View style={styles.trialBanner} testID="settings-trial-banner">
+            <Feather name="clock" size={13} color={colors.brandPrimary} />
+            <Text style={styles.trialBannerText}>
+              10-day Basic trial · <Text style={styles.trialBannerBold}>{trialCountdown}</Text>. Buy Basic ($9.99) anytime to keep writing.
+            </Text>
+          </View>
+        ) : null}
+
         {/* --- Upgrade Your Editor hero card --- */}
         {ent.tier !== "premium" ? (
           <TouchableOpacity
@@ -217,6 +242,37 @@ export default function SettingsScreen() {
                 <Feather name="zap" size={16} color={colors.warning} />
                 <Text style={[styles.rowLabel, { color: colors.warning }]}>
                   Dev · {updateReady ? "Clear" : "Simulate"} update-ready badge
+                </Text>
+              </TouchableOpacity>
+              <View style={styles.rowDivider} />
+              <TouchableOpacity
+                style={styles.row}
+                onPress={async () => {
+                  await resetBasicTrial();
+                  Alert.alert(
+                    "Basic trial reset.",
+                    "Reload the app to see the first-launch flow again.",
+                  );
+                }}
+                testID="setting-dev-reset-trial"
+              >
+                <Feather name="rotate-ccw" size={16} color={colors.warning} />
+                <Text style={[styles.rowLabel, { color: colors.warning }]}>
+                  Dev · Reset Basic trial
+                </Text>
+              </TouchableOpacity>
+              <View style={styles.rowDivider} />
+              <TouchableOpacity
+                style={styles.row}
+                onPress={async () => {
+                  await iap._devReset();
+                  await expireBasicTrialNow();
+                }}
+                testID="setting-dev-expire-trial"
+              >
+                <Feather name="clock" size={16} color={colors.warning} />
+                <Text style={[styles.rowLabel, { color: colors.warning }]}>
+                  Dev · Expire Basic trial (simulate lock)
                 </Text>
               </TouchableOpacity>
             </>
@@ -380,6 +436,30 @@ const useStyles = makeStyles((colors) => ({
   },
   upgradeTitle: { color: colors.onBrandPrimary, fontSize: 17, fontWeight: "700" },
   upgradeHint: { color: colors.onBrandPrimary, opacity: 0.85, fontSize: 12, marginTop: 3 },
+
+  trialBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginHorizontal: spacing.xl,
+    marginBottom: spacing.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
+  },
+  trialBannerText: {
+    color: colors.onBrandTertiary,
+    fontSize: 12,
+    flex: 1,
+    lineHeight: 17,
+  },
+  trialBannerBold: {
+    fontWeight: "700",
+    color: colors.brandPrimary,
+  },
 
   sectionTitle: {
     color: colors.muted,

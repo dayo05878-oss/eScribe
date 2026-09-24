@@ -1059,3 +1059,55 @@ match the June 2026 tier design. Key moves:
   "Basic" indefinitely if nothing is purchased, matching the old
   "free" behaviour so nothing breaks mid-review).
 
+
+## Iteration 31 — Phase 1b Trial Enforcement (auto-start + hard paywall)
+
+### License / trial store (`src/lib/license.ts`)
+- New dedicated slot for the **10-day Basic onboarding trial**, stored
+  under `license.basic_trial_started`. Deliberately separate from
+  `iap.startTrial()` (which is reserved for tier-upgrade trials
+  Basic → Studio, Studio → Plus, etc.) so writers don't burn their
+  upgrade trial the second they open the app.
+- `startBasicTrialIfNeeded()` — idempotent, called from EULA accept
+  and from `_layout` cold-launch (defensive for pre-Iter-31 installs
+  whose EULA is already stamped).
+- `useLicense()` hook — reactive snapshot with `{ hasLicense, reason,
+  basicTrial }`, polls every 60s to catch the moment of expiry even
+  while the writer's parked in the editor.
+- Dev helpers: `resetBasicTrial()`, `expireBasicTrialNow()`.
+
+### Trial gate (`src/components/trial-gate.tsx`)
+- Wraps the `Stack` in `_layout.tsx`. When `reason ===
+  "basic_trial_expired"` it renders `<Paywall dismissible={false}
+  gateHeader={...}/>` — no X button, no backdrop dismissal.
+- Gate copy: **"TRIAL ENDED · Your 10-day Basic trial is up · Buy
+  Basic for $9.99 to keep writing, pick a higher tier for more
+  features, or restore an existing purchase."**
+- `Paywall` grew a `dismissible` and `gateHeader` prop to support the
+  variant without duplicating layout / bullets.
+
+### Settings surface
+- New **trial countdown banner** above the Upgrade card while the
+  Basic trial is active: *"10-day Basic trial · **N days left**. Buy
+  Basic ($9.99) anytime to keep writing."*
+- Two new dev rows (visible only when `__DEV__`):
+  - **Dev · Reset Basic trial** — clears the slot so the next launch
+    behaves like a first install.
+  - **Dev · Expire Basic trial (simulate lock)** — writes a start
+    date 11 days ago so QA can preview the gate without waiting.
+
+### First-launch flow
+- `eula.tsx` accept handler now calls
+  `startBasicTrialIfNeeded()` before `router.replace("/(tabs)")` so
+  the countdown starts the moment the writer commits legally.
+- `_layout.tsx` also starts the trial on cold launch when the EULA is
+  already current — makes the upgrade safe for existing dev-preview
+  users who accepted an earlier EULA before this iteration landed.
+
+### Deferred
+- Server-side trial persistence is unchanged — `iap.startTrial` still
+  hits `/api/trials` for the tier-upgrade slot only. The Basic
+  onboarding trial is device-local; if a writer reinstalls before the
+  10 days are up they get a fresh trial. That's a deliberate MVP
+  trade-off (no anti-reinstall gate on a $9.99 tier).
+

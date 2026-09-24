@@ -33,6 +33,7 @@ import {
   EULA_VERSION,
 } from "@/src/lib/eula";
 import { markEulaAccepted } from "@/src/lib/eula-storage";
+import { startBasicTrialIfNeeded } from "@/src/lib/license";
 import { colors } from "@/src/theme";
 
 export default function EulaScreen() {
@@ -53,6 +54,10 @@ export default function EulaScreen() {
 
   const accept = async () => {
     await markEulaAccepted(EULA_VERSION);
+    // Kick off the 10-day Basic trial. Idempotent: on a re-accept
+    // (fresh install after uninstall) we just carry the existing
+    // countdown forward if one exists.
+    await startBasicTrialIfNeeded();
     router.replace("/(tabs)");
   };
 

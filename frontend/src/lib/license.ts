@@ -1,0 +1,190 @@
+// License / trial gate.
+//
+// The Basic tier costs $9.99 but every writer gets a **10-day trial**
+// that starts automatically after they accept the EULA. When the
+// trial expires without a purchase, the app becomes unusable behind a
+// hard paywall (see `src/components/trial-gate.tsx`).
+//
+// This is intentionally decoupled from `iap.startTrial()` /
+// `getActiveTrial()` — that slot is reserved for tier-*upgrade*
+// trials (Basic → Studio, Studio → Plus, etc.) so the writer isn't
+// out of trial slots the moment they open the app. Two trials, two
+// storage keys, two independent lifecycles.
+
+import { useEffect, useState } from "react";
+
+import { iap, type Tier } from "@/src/lib/iap";
+import { storage } from "@/src/utils/storage";
+
+// 10 days, matching the tier-upgrade trial window.
+export const BASIC_TRIAL_MS = 10 * 24 * 60 * 60 * 1000;
+
+const BASIC_TRIAL_STARTED_KEY = "license.basic_trial_started";
+
+export interface BasicTrialState {
+  startedAt: number;
+  endsAt: number;
+  active: boolean; // false once expired
+  remainingMs: number;
+}
+
+async function readBasicTrial(): Promise<BasicTrialState | null> {
+  const started = await storage.getItem<number>(BASIC_TRIAL_STARTED_KEY, 0);
+  if (!started) return null;
+  const endsAt = started + BASIC_TRIAL_MS;
+  const remainingMs = Math.max(0, endsAt - Date.now());
+  return {
+    startedAt: started,
+    endsAt,
+    active: Date.now() < endsAt,
+    remainingMs,
+  };
+}
+
+// Kick off the Basic trial. Idempotent — a second call is a no-op so
+// the writer can't "reset" the countdown just by re-accepting the EULA.
+export async function startBasicTrialIfNeeded(): Promise<BasicTrialState> {
+  const existing = await readBasicTrial();
+  if (existing) return existing;
+  const now = Date.now();
+  await storage.setItem(BASIC_TRIAL_STARTED_KEY, now);
+  const state: BasicTrialState = {
+    startedAt: now,
+    endsAt: now + BASIC_TRIAL_MS,
+    active: true,
+    remainingMs: BASIC_TRIAL_MS,
+  };
+  emit();
+  return state;
+}
+
+// Dev / testing helper — reset the trial so we can replay first-run.
+export async function resetBasicTrial(): Promise<void> {
+  await storage.removeItem(BASIC_TRIAL_STARTED_KEY);
+  emit();
+}
+
+// Dev / testing helper — pretend the trial started 11 days ago so the
+// gate lights up immediately. Used from the Settings dev row so QA
+// can verify the paywall lock without waiting 10 days.
+export async function expireBasicTrialNow(): Promise<void> {
+  const elevenDaysAgo = Date.now() - BASIC_TRIAL_MS - 24 * 60 * 60 * 1000;
+  await storage.setItem(BASIC_TRIAL_STARTED_KEY, elevenDaysAgo);
+  emit();
+}
+
+// Simple pub/sub so the TrialGate re-renders when the trial state
+// changes without polling.
+type Listener = () => void;
+const listeners = new Set<Listener>();
+function emit() {
+  for (const l of listeners) l();
+}
+function subscribe(fn: Listener) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+export interface LicenseSnapshot {
+  loading: boolean;
+  hasLicense: boolean;
+  paidTier: Tier;
+  basicTrial: BasicTrialState | null;
+  // Which state got us here — useful for the gate UI copy.
+  reason:
+    | "loading"
+    | "paid" // user has bought at least Basic
+    | "basic_trial_active" // still inside the 10-day window
+    | "basic_trial_expired" // window closed and no purchase → paywall
+    | "no_trial_yet"; // very first launch, EULA not accepted yet
+}
+
+async function computeSnapshot(): Promise<LicenseSnapshot> {
+  const paidTier = await iap.getPaidTier();
+  const basicTrial = await readBasicTrial();
+
+  // Any paid tier — Basic through Premium — counts as a valid license.
+  // We treat "basic" as valid even when it might just be the default
+  // enum value; the real question is whether the trial has expired.
+  const hasPurchased = paidTier && (await hasAnyPurchase());
+  if (hasPurchased) {
+    return {
+      loading: false,
+      hasLicense: true,
+      paidTier,
+      basicTrial,
+      reason: "paid",
+    };
+  }
+  if (!basicTrial) {
+    return {
+      loading: false,
+      hasLicense: false,
+      paidTier,
+      basicTrial: null,
+      reason: "no_trial_yet",
+    };
+  }
+  if (basicTrial.active) {
+    return {
+      loading: false,
+      hasLicense: true,
+      paidTier,
+      basicTrial,
+      reason: "basic_trial_active",
+    };
+  }
+  return {
+    loading: false,
+    hasLicense: false,
+    paidTier,
+    basicTrial,
+    reason: "basic_trial_expired",
+  };
+}
+
+// Distinguishing "bought Basic" from "default state of Basic" is a
+// tri-state problem — iap.getPaidTier() returns "basic" in both cases
+// in the mock layer. We use the presence of a stored purchase marker
+// as the definitive signal.
+async function hasAnyPurchase(): Promise<boolean> {
+  const stored = await storage.getItem<string>("iap.paid_tier", "");
+  return !!stored;
+}
+
+export function useLicense(): LicenseSnapshot {
+  const [snap, setSnap] = useState<LicenseSnapshot>({
+    loading: true,
+    hasLicense: false,
+    paidTier: "basic",
+    basicTrial: null,
+    reason: "loading",
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    const refresh = async () => {
+      const s = await computeSnapshot();
+      if (!cancelled) setSnap(s);
+    };
+
+    void refresh();
+
+    // Re-poll on our own changes + on iap changes.
+    const unsubLocal = subscribe(refresh);
+    const unsubIap = iap.onChange(refresh);
+
+    // Also re-check every 60s so the trial expiry flip lands even if
+    // the writer just leaves the app open on the editor for 10 days.
+    const timer = setInterval(refresh, 60_000);
+
+    return () => {
+      cancelled = true;
+      unsubLocal();
+      unsubIap();
+      clearInterval(timer);
+    };
+  }, []);
+
+  return snap;
+}

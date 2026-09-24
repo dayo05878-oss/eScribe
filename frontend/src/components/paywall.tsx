@@ -116,10 +116,19 @@ export function Paywall({
   visible,
   onClose,
   highlightTier,
+  dismissible = true,
+  gateHeader,
 }: {
   visible: boolean;
   onClose: () => void;
   highlightTier?: Tier;
+  // When `false`, the backdrop tap and X button both disappear — used
+  // by the TrialGate to force a purchase / restore before continuing.
+  dismissible?: boolean;
+  // Optional replacement header content (eyebrow + title) for the
+  // gate variant so the copy can be "Trial ended" instead of the
+  // marketing "Upgrade your editor".
+  gateHeader?: { eyebrow: string; title: string; hint?: string };
 }) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -188,20 +197,32 @@ export function Paywall({
   if (!visible) return null;
 
   return (
-    <Pressable style={styles.backdrop} onPress={onClose}>
+    <Pressable
+      style={styles.backdrop}
+      onPress={dismissible ? onClose : undefined}
+    >
       <Pressable
         style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, spacing.xxl) }]}
         onPress={() => {}}
         testID="paywall"
       >
         <View style={styles.header}>
-          <View>
-            <Text style={styles.eyebrow}>UNLOCK</Text>
-            <Text style={styles.title}>Upgrade your editor</Text>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.eyebrow}>
+              {gateHeader?.eyebrow ?? "UNLOCK"}
+            </Text>
+            <Text style={styles.title}>
+              {gateHeader?.title ?? "Upgrade your editor"}
+            </Text>
+            {gateHeader?.hint ? (
+              <Text style={styles.currentBanner}>{gateHeader.hint}</Text>
+            ) : null}
           </View>
-          <TouchableOpacity onPress={onClose} hitSlop={12} testID="paywall-close">
-            <Feather name="x" size={20} color={colors.onSurface} />
-          </TouchableOpacity>
+          {dismissible ? (
+            <TouchableOpacity onPress={onClose} hitSlop={12} testID="paywall-close">
+              <Feather name="x" size={20} color={colors.onSurface} />
+            </TouchableOpacity>
+          ) : null}
         </View>
 
         <ScrollView contentContainerStyle={{ paddingBottom: spacing.lg }}>
