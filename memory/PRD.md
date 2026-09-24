@@ -591,3 +591,48 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
   `app/editor/[id].tsx`, `src/components/editor/spellcheck-modal.tsx`,
   `src/components/import-sheet.tsx`.
 
+
+## Iteration 21 — Boot splash + Multilingual Phase 3 + All-languages Mode
+
+### Boot splash
+- New root-mounted `BootSplash` component (`src/components/boot-splash.tsx`).
+- Full-screen cream backdrop, big MEE wordmark (220 × 130), the app name,
+  a small "FREE · OPEN-SOURCE FONTS · OFFLINE" tag, a rule and the app
+  version pulled live from `Constants.expoConfig.version`.
+- Animates in (spring + fade), holds for 1.6 s, fades out over 0.4 s.
+- Wired into `app/_layout.tsx` so it sits above the router until the
+  fade completes.
+- Home tab title reverted to **Home** with the "5" step badge intact —
+  user confirmed the Home label is fine, it's the Go *step* that's #5.
+
+### Multilingual spellcheck — Phase 3 + Phase 4
+- Added offline word-lists for **Deutsch (~48 k)** and **Русский (~146 k)**
+  bundled from the wooorm `dictionary-de` / `dictionary-ru` Hunspell dicts.
+- Build script (`scripts/build-dictionaries.js`) now reads dicts as UTF-8
+  (all wooorm dicts declare `SET UTF-8`), and accepts the Cyrillic range
+  \u0400–\u04FF alongside Latin ranges so RU actually populates.
+- `spellcheck.ts` `SpellcheckLanguage` type widened to include `de` / `ru`;
+  each still lazy-loads on first pick so cold boot stays fast.
+- Tokeniser regex upgraded to accept ß + Cyrillic so accented tokens
+  aren't misread.
+- **All-languages Mode** — new `setCombinedMode(on)` / `isCombinedMode()`
+  API. When on, `isCorrect` / `suggest` / `scanText` accept a word if
+  it exists in ANY loaded language set (union check). Toggling on
+  eagerly loads every language wordlist so subsequent checks stay sync.
+- Spellcheck modal grew an "All" chip at the head of the language strip
+  (checkbox affordance) that toggles the combined mode. Picking any
+  single language re-disables the combined mode.
+- Editor "More" panel copy updated: "Spellcheck · Offline squiggles
+  across 6 bundled languages — English, Français, Español, Português,
+  Deutsch and Русский."
+
+### Files
+- New: `src/components/boot-splash.tsx`, `assets/dictionaries/de-words.json`,
+  `assets/dictionaries/ru-words.json`.
+- Rewritten: `app/_layout.tsx`, `src/lib/spellcheck.ts`.
+- Touched: `app/(tabs)/_layout.tsx`, `app/editor/[id].tsx`,
+  `src/components/editor/spellcheck-modal.tsx`,
+  `scripts/build-dictionaries.js`.
+- Total install size for 5 non-English dicts now ≈ 10 MB
+  (fr 1 MB, es 0.6 MB, pt 4.3 MB, de 0.6 MB, ru 3.4 MB). $0 cost.
+

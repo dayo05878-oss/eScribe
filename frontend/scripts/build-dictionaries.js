@@ -19,17 +19,16 @@ const LANGS = [
   { code: "fr", pkg: "dictionary-fr" },
   { code: "es", pkg: "dictionary-es" },
   { code: "pt", pkg: "dictionary-pt" },
+  { code: "de", pkg: "dictionary-de" },
+  { code: "ru", pkg: "dictionary-ru" },
 ];
 
 // Parse a Hunspell .dic file: skip the header (first line = count),
 // take everything before "/" (affix flags) and normalise to lowercase.
 // Drop tokens with digits, punctuation-only, or shorter than 2 chars.
 function readDic(dicPath) {
-  const raw = fs.readFileSync(dicPath, "latin1"); // wooorm dics use ISO-8859
-  // The header may declare an encoding via SET in the .aff; latin1 is
-  // safe for fr/es/pt whose Hunspell dicts are ISO-8859-1 encoded.
-  // We then upgrade to utf8 by re-encoding characters properly.
-  const utf8 = Buffer.from(raw, "latin1").toString("utf8");
+  // All wooorm Hunspell dicts we ship declare SET UTF-8 in their .aff.
+  const utf8 = fs.readFileSync(dicPath, "utf8");
   const lines = utf8.split(/\r?\n/);
   const out = new Set();
   for (let i = 1; i < lines.length; i++) {
@@ -40,7 +39,7 @@ function readDic(dicPath) {
     word = word.trim().toLowerCase();
     if (word.length < 2) continue;
     if (/[0-9]/.test(word)) continue;
-    if (!/^[a-zà-ÿœ'\-]+$/i.test(word)) continue;
+    if (!/^[a-zà-ÿœß\u0400-\u04FF'\-]+$/i.test(word)) continue;
     out.add(word);
   }
   return Array.from(out).sort();

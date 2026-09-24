@@ -20,7 +20,7 @@
 // (Phase 4) is a small next step — swap the single `wordSet` for a
 // `Map<lang, Set<string>>` and union the check.
 
-export type SpellcheckLanguage = "en" | "fr" | "es" | "pt";
+export type SpellcheckLanguage = "en" | "fr" | "es" | "pt" | "de" | "ru";
 
 interface Language {
   code: SpellcheckLanguage;
@@ -50,6 +50,8 @@ const EN_EXTRAS = [
 const FR_EXTRAS = ["l", "d", "j", "s", "n", "m", "c", "t", "y", "mee", "ebantic"];
 const ES_EXTRAS = ["mee", "ebantic"];
 const PT_EXTRAS = ["mee", "ebantic"];
+const DE_EXTRAS = ["mee", "ebantic"];
+const RU_EXTRAS = ["mee", "ebantic"];
 
 const LANGUAGES: Record<SpellcheckLanguage, Language> = {
   en: {
@@ -76,11 +78,28 @@ const LANGUAGES: Record<SpellcheckLanguage, Language> = {
     load: () => require("@/assets/dictionaries/pt-words.json"),
     extras: PT_EXTRAS,
   },
+  de: {
+    code: "de",
+    label: "Deutsch",
+    load: () => require("@/assets/dictionaries/de-words.json"),
+    extras: DE_EXTRAS,
+  },
+  ru: {
+    code: "ru",
+    label: "Русский",
+    load: () => require("@/assets/dictionaries/ru-words.json"),
+    extras: RU_EXTRAS,
+  },
 };
 
 // Cached loaded sets keyed by language.
 const loadedSets: Partial<Record<SpellcheckLanguage, Set<string>>> = {};
 let activeLang: SpellcheckLanguage = "en";
+// When true, `isCorrect`/`scanText` accept a word if it exists in ANY
+// of the currently *loaded* language sets (a union check). This is the
+// "All-languages Mode" — surfaced in the Spellcheck modal as an "All"
+// chip. Loading each language on toggle keeps cold boot fast.
+let combinedMode = false;
 
 export interface SpellcheckState {
   ready: boolean;
@@ -124,6 +143,22 @@ export function getLanguage(): SpellcheckLanguage {
   return activeLang;
 }
 
+export function isCombinedMode(): boolean {
+  return combinedMode;
+}
+
+// Enable / disable the All-languages spellcheck union. Passing `true`
+// eagerly loads every supported language wordlist so subsequent checks
+// stay synchronous.
+export async function setCombinedMode(on: boolean): Promise<void> {
+  combinedMode = on;
+  if (on) {
+    for (const code of Object.keys(LANGUAGES) as SpellcheckLanguage[]) {
+      loadLang(code);
+    }
+  }
+}
+
 export function supportedLanguages(): { code: SpellcheckLanguage; label: string }[] {
   return (Object.keys(LANGUAGES) as SpellcheckLanguage[]).map((code) => ({
     code,
@@ -152,15 +187,30 @@ function getActiveSet(lang?: SpellcheckLanguage): Set<string> {
   return loadedSets[code] ?? loadLang(code);
 }
 
+// Returns every set to consult when checking a word. In combined mode
+// we union everything already loaded; otherwise the active language.
+function getConsultSets(lang?: SpellcheckLanguage): Set<string>[] {
+  if (combinedMode && !lang) {
+    const out: Set<string>[] = [];
+    for (const code of Object.keys(LANGUAGES) as SpellcheckLanguage[]) {
+      out.push(loadedSets[code] ?? loadLang(code));
+    }
+    return out;
+  }
+  return [getActiveSet(lang)];
+}
+
 export function isCorrect(word: string, lang?: SpellcheckLanguage): boolean {
-  const set = getActiveSet(lang);
+  const sets = getConsultSets(lang);
   const n = normalise(word);
   if (n.length < 2) return true;
   if (isNumericLike(n)) return true;
   if (/^[A-Z]{2,}$/.test(word.replace(/[^A-Za-z]/g, ""))) return true;
-  if (set.has(n)) return true;
   const stripped = n.replace(/'/g, "");
-  if (set.has(stripped)) return true;
+  for (const s of sets) {
+    if (s.has(n)) return true;
+    if (s.has(stripped)) return true;
+  }
   return false;
 }
 
@@ -202,19 +252,22 @@ export function suggest(
   limit = 5,
   lang?: SpellcheckLanguage,
 ): string[] {
-  const set = getActiveSet(lang);
+  const sets = getConsultSets(lang);
   const n = normalise(word);
   if (n.length === 0) return [];
   const maxD = n.length <= 4 ? 1 : 2;
   const candidates: { w: string; d: number }[] = [];
-  for (const w of set) {
-    if (Math.abs(w.length - n.length) > maxD) continue;
-    if (w[0] !== n[0] && distance(w[0] ?? "", n[0] ?? "", 1) > 1) continue;
-    const d = distance(w, n, maxD);
-    if (d <= maxD) {
-      candidates.push({ w, d });
-      if (candidates.length > limit * 12) break;
+  for (const set of sets) {
+    for (const w of set) {
+      if (Math.abs(w.length - n.length) > maxD) continue;
+      if (w[0] !== n[0] && distance(w[0] ?? "", n[0] ?? "", 1) > 1) continue;
+      const d = distance(w, n, maxD);
+      if (d <= maxD) {
+        candidates.push({ w, d });
+        if (candidates.length > limit * 12) break;
+      }
     }
+    if (candidates.length > limit * 12) break;
   }
   candidates.sort(
     (a, b) =>
@@ -238,8 +291,10 @@ export interface TextToken {
   end: number;
 }
 
-// Latin-1 supplement + French/Spanish/Portuguese accented letters.
-const TOKEN_RE = /[A-Za-zÀ-ÖØ-öø-ÿŒœ][A-Za-zÀ-ÖØ-öø-ÿŒœ'\u2019\-]*/g;
+// Latin extended + German ß + Cyrillic ranges so accented tokens
+// aren't misread.
+const TOKEN_RE =
+  /[A-Za-zÀ-ÖØ-öø-ÿŒœß\u0400-\u04FF][A-Za-zÀ-ÖØ-öø-ÿŒœß\u0400-\u04FF'\u2019\-]*/g;
 
 export function tokenise(text: string): TextToken[] {
   const out: TextToken[] = [];

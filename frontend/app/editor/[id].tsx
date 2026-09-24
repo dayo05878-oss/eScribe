@@ -1246,9 +1246,10 @@ export default function EditorScreen() {
             >
               <Feather name="check-square" size={18} color={colors.brandPrimary} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.moreRowLabel}>Spellcheck (English)</Text>
+                <Text style={styles.moreRowLabel}>Spellcheck</Text>
                 <Text style={styles.moreRowHint}>
-                  Offline squiggles powered by a bundled 48k-word English dictionary.
+                  Offline squiggles across 6 bundled languages — English,
+                  Français, Español, Português, Deutsch and Русский.
                 </Text>
               </View>
             </TouchableOpacity>

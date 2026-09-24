@@ -16,7 +16,9 @@ import {
 
 import {
   initSpellcheck,
+  isCombinedMode,
   scanText,
+  setCombinedMode,
   setLanguage,
   supportedLanguages,
   type Misspell,
@@ -44,15 +46,17 @@ export function SpellcheckModal({
   const [misspells, setMisspells] = useState<Misspell[]>([]);
   const [resolved, setResolved] = useState<Set<string>>(new Set());
   const [lang, setLang] = useState<SpellcheckLanguage>("en");
+  const [combined, setCombined] = useState<boolean>(isCombinedMode());
   const languages = useMemo(() => supportedLanguages(), []);
 
-  const scan = async (which: SpellcheckLanguage) => {
+  const scan = async (which: SpellcheckLanguage, useCombined: boolean) => {
     setLoading(true);
     // Yield so the modal paints before we crunch the wordlist load.
     await new Promise((r) => setTimeout(r, 40));
-    await setLanguage(which);
+    await setCombinedMode(useCombined);
+    if (!useCombined) await setLanguage(which);
     const text = htmlToText(getHtml());
-    const found = scanText(text, which);
+    const found = scanText(text, useCombined ? undefined : which);
     setMisspells(found);
     setResolved(new Set());
     setLoading(false);
@@ -61,13 +65,20 @@ export function SpellcheckModal({
   useEffect(() => {
     if (!visible) return;
     initSpellcheck(lang);
-    scan(lang);
+    scan(lang, combined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, getHtml]);
 
   const changeLang = (which: SpellcheckLanguage) => {
+    setCombined(false);
     setLang(which);
-    scan(which);
+    scan(which, false);
+  };
+
+  const toggleAll = () => {
+    const next = !combined;
+    setCombined(next);
+    scan(lang, next);
   };
 
   const remaining = useMemo(
@@ -129,8 +140,28 @@ export function SpellcheckModal({
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.langRow}
           >
+            <TouchableOpacity
+              style={[styles.langChip, combined && styles.langChipAll]}
+              onPress={toggleAll}
+              testID="spell-lang-all"
+            >
+              <Feather
+                name={combined ? "check-square" : "square"}
+                size={11}
+                color={combined ? colors.onBrandPrimary : colors.onSurface}
+              />
+              <Text
+                style={[
+                  styles.langChipText,
+                  combined && styles.langChipTextActive,
+                  { marginLeft: 4 },
+                ]}
+              >
+                All
+              </Text>
+            </TouchableOpacity>
             {languages.map((l) => {
-              const active = lang === l.code;
+              const active = !combined && lang === l.code;
               return (
                 <TouchableOpacity
                   key={l.code}
@@ -275,6 +306,12 @@ const useStyles = makeStyles((colors) => ({
   langChipActive: {
     borderColor: colors.brandPrimary,
     backgroundColor: colors.brandPrimary,
+  },
+  langChipAll: {
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandPrimary,
+    flexDirection: "row",
+    alignItems: "center",
   },
   langChipText: {
     color: colors.onSurface,
