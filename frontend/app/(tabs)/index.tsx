@@ -6,8 +6,8 @@
 
 import Feather from "@react-native-vector-icons/feather";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -87,6 +87,18 @@ export default function HomeScreen() {
   );
   const isCoverArt = prefs.coverOptionId?.startsWith("coverart_");
   const coverLabel = coverOption?.name ?? (isCoverArt ? "Photo cover" : "");
+
+  // "Start or Home?" landing chooser — pops up every time the Home
+  // tab receives focus so writers can leap to the branded Start page
+  // (bigger logo + version + Close pill) or stay on Home. Lightweight
+  // — one modal, two pills.
+  const [choiceOpen, setChoiceOpen] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      setChoiceOpen(true);
+      return () => setChoiceOpen(false);
+    }, []),
+  );
 
   // One-time migration: if the persisted templateId points at a cover
   // (older sessions used to allow this), silently promote it to the
@@ -348,7 +360,7 @@ export default function HomeScreen() {
             ) : (
               <>
                 <View style={styles.goStepBadge}>
-                  <Text style={styles.goStepText}>4</Text>
+                  <Text style={styles.goStepText}>5</Text>
                 </View>
                 <Feather name="play" size={16} color={colors.onBrandPrimary} />
                 <Text style={styles.goFabText}>
@@ -369,6 +381,53 @@ export default function HomeScreen() {
       >
         <Paywall visible={showPaywall} onClose={() => setShowPaywall(false)} />
       </Modal>
+
+      {/* Start or Home? — pops on focus so writers can leap to the
+          Start splash page or stay here on Home. Dismissable via the
+          Home pill; tapping the backdrop stays on Home too. */}
+      <Modal
+        visible={choiceOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setChoiceOpen(false)}
+      >
+        <TouchableOpacity
+          style={styles.choiceBackdrop}
+          activeOpacity={1}
+          onPress={() => setChoiceOpen(false)}
+          testID="home-choice-backdrop"
+        >
+          <View style={styles.choiceCard}>
+            <Text style={styles.choiceEyebrow}>WELCOME BACK</Text>
+            <Text style={styles.choiceTitle}>Start or Home?</Text>
+            <Text style={styles.choiceHint}>
+              Jump to the branded Start page (with a Close pill) or stay on
+              Home and build a document.
+            </Text>
+            <View style={styles.choicePillRow}>
+              <TouchableOpacity
+                style={[styles.choicePill, styles.choicePillSecondary]}
+                onPress={() => {
+                  setChoiceOpen(false);
+                  router.push("/start" as any);
+                }}
+                testID="home-choice-start"
+              >
+                <Feather name="log-in" size={13} color={colors.onSurface} />
+                <Text style={styles.choicePillSecondaryText}>Start</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.choicePill, styles.choicePillPrimary]}
+                onPress={() => setChoiceOpen(false)}
+                testID="home-choice-home"
+              >
+                <Feather name="home" size={13} color={colors.onBrandPrimary} />
+                <Text style={styles.choicePillPrimaryText}>Home</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 }
@@ -376,6 +435,75 @@ export default function HomeScreen() {
 const useStyles = makeStyles((colors) => ({
   container: { flex: 1, backgroundColor: colors.surface },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
+
+  choiceBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+  },
+  choiceCard: {
+    width: "100%",
+    maxWidth: 340,
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    padding: 24,
+    alignItems: "stretch",
+  },
+  choiceEyebrow: {
+    color: colors.brandPrimary,
+    fontSize: 10,
+    letterSpacing: 2,
+    fontWeight: "700",
+    marginBottom: 4,
+  },
+  choiceTitle: {
+    color: colors.onSurface,
+    fontSize: 22,
+    fontWeight: "700",
+    letterSpacing: -0.4,
+  },
+  choiceHint: {
+    color: colors.muted,
+    fontSize: 13,
+    lineHeight: 18,
+    marginTop: 6,
+  },
+  choicePillRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 20,
+  },
+  choicePill: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 999,
+  },
+  choicePillPrimary: {
+    backgroundColor: colors.brandPrimary,
+  },
+  choicePillPrimaryText: {
+    color: colors.onBrandPrimary,
+    fontSize: 14,
+    fontWeight: "700",
+    letterSpacing: 0.3,
+  },
+  choicePillSecondary: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: "transparent",
+  },
+  choicePillSecondaryText: {
+    color: colors.onSurface,
+    fontSize: 14,
+    fontWeight: "700",
+    letterSpacing: 0.3,
+  },
 
   hero: {
     paddingHorizontal: spacing.xl,

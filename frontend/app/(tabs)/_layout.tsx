@@ -90,7 +90,7 @@ export default function TabLayout() {
         options={{
           title: "Home",
           tabBarIcon: ({ color, size }) => (
-            <StepIcon step="5" name="home" color={color} size={size} />
+            <Feather name="home" color={color} size={size} />
           ),
           tabBarButtonTestID: "tab-home",
         }}

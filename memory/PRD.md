@@ -636,3 +636,35 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
 - Total install size for 5 non-English dicts now ≈ 10 MB
   (fr 1 MB, es 0.6 MB, pt 4.3 MB, de 0.6 MB, ru 3.4 MB). $0 cost.
 
+
+
+## Iteration 22 — Start screen route + Home choice popup + Step-5 relocation
+
+### Start screen at /start
+- New standalone route `app/start.tsx` — same layout as the boot splash
+  (big MEE wordmark, app name, "FREE · OPEN-SOURCE FONTS · OFFLINE" tag,
+  live `Constants.expoConfig.version`) plus two pills at the bottom of
+  the screen:
+  * **Home** (filled) → `router.replace("/(tabs)")`
+  * **Close** (outlined) → android `BackHandler.exitApp()`, web falls
+    back to `window.close() / history.back()`, iOS no-op (Apple forbids
+    programmatic exit).
+
+### Home choice popup
+- Every time the Home tab receives focus, a modal pops with
+  **"WELCOME BACK · Start or Home?"** and two pills:
+  * **Start** → `router.push("/start")`
+  * **Home** → dismiss + stay
+- Wired via `useFocusEffect` so navigating away and back re-opens it.
+- Tapping the backdrop stays on Home too.
+
+### Step-5 relocated to the Go FAB
+- Removed the "5" step badge from the Home tab icon — Home is now a
+  plain house glyph in the tab bar.
+- The **Go** FAB on the Home page already renders a small step chip;
+  that chip is now **"5"** so writers see the wizard end on the Go
+  button itself rather than on a tab.
+
+### Files
+- New: `app/start.tsx`.
+- Touched: `app/(tabs)/_layout.tsx`, `app/(tabs)/index.tsx`.
