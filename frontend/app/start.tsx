@@ -16,7 +16,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   BackHandler,
-  Image,
   Linking,
   Platform,
   Pressable,
@@ -27,10 +26,10 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { LogoWithTm } from "@/src/components/logo-with-tm";
 import { api, type DocumentListItem } from "@/src/lib/api";
 import { colors } from "@/src/theme";
 
-const MEE_LOGO = require("@/assets/images/mee-logo.jpg");
 const GCA_URL = "https://www.gcazone.com";
 
 // A short, kind timeago (no external dep) — "just now", "5m", "2h", "3d".
@@ -117,7 +116,7 @@ export default function StartScreen() {
     >
       <View style={styles.content}>
         <View style={styles.logoBox}>
-          <Image source={MEE_LOGO} style={styles.logo} resizeMode="contain" />
+          <LogoWithTm width={240} height={50} scale="md" />
         </View>
         <Text style={styles.name}>My Ebantic Editor</Text>
         <Text style={styles.tagline}>Free · Open-source fonts · Offline</Text>
@@ -217,16 +216,12 @@ const styles = StyleSheet.create({
     maxWidth: 360,
   },
   logoBox: {
-    width: 200,
-    height: 118,
+    width: 240,
+    height: 50,
     marginBottom: 20,
-    borderRadius: 12,
-    overflow: "hidden",
-    backgroundColor: "#FBF6E9",
     alignItems: "center",
     justifyContent: "center",
   },
-  logo: { width: 200, height: 118 },
   name: {
     color: colors.onSurface,
     fontSize: 26,

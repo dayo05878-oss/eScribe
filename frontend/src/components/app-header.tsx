@@ -6,8 +6,9 @@
 import Feather from "@react-native-vector-icons/feather";
 import { useNavigation, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Animated, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
+import { LogoWithTm } from "@/src/components/logo-with-tm";
 import { useEntitlements } from "@/src/lib/entitlements";
 import { type Tier } from "@/src/lib/iap";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
@@ -20,8 +21,6 @@ const TIER_VERSION: Record<Tier, string> = {
 };
 
 const TIER_RANK: Record<Tier, number> = { free: 0, studio: 1, plus: 2, premium: 3 };
-
-const MEE_LOGO = require("@/assets/images/mee-logo.jpg");
 
 export function AppHeader() {
   const styles = useStyles();
@@ -100,11 +99,11 @@ export function AppHeader() {
         My Ebantic Editor
       </Text>
 
-      <Image
-        source={MEE_LOGO}
+      <LogoWithTm
+        width={110}
+        height={28}
+        scale="sm"
         style={styles.logo}
-        resizeMode="contain"
-        accessibilityLabel="MEE logo"
       />
 
       <View style={styles.versionWrap}>

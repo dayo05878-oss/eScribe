@@ -701,4 +701,18 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
 - Rewritten: `app/start.tsx`.
 - Touched: `src/components/boot-splash.tsx` (credit + website).
 
+## Iteration 24 — TM superscript on the MEE logo (everywhere)
+
+- New `LogoWithTm` helper (`src/components/logo-with-tm.tsx`) so every
+  surface renders the wordmark + trademark mark identically.
+- **TM** sits just outside the top-right corner of the logo (offset
+  `right:-14 / top:-10` on the big Start / boot splash, `right:-6 /
+  top:-6` on the header). A cream text-shadow keeps it legible over
+  the striped wordmark and any cream background.
+- Applied to:
+  * Boot splash (initial launch)
+  * Start screen (bigger canvas)
+  * Every tab's App header (top-of-screen)
+
+
 - Touched: `app/(tabs)/_layout.tsx`, `app/(tabs)/index.tsx`.

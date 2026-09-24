@@ -7,11 +7,10 @@
 
 import Constants from "expo-constants";
 import { useEffect, useRef, useState } from "react";
-import { Animated, Image, Platform, StyleSheet, Text, View } from "react-native";
+import { Animated, Platform, StyleSheet, Text, View } from "react-native";
 
+import { LogoWithTm } from "@/src/components/logo-with-tm";
 import { colors } from "@/src/theme";
-
-const MEE_LOGO = require("@/assets/images/mee-logo.jpg");
 
 // Total time the splash is visible, including the fade. Feels punchy
 // without being annoying (~1.6 s content + 0.4 s fade).
@@ -81,7 +80,7 @@ export function BootSplash({ onDone }: Props) {
             },
           ]}
         >
-          <Image source={MEE_LOGO} style={styles.logo} resizeMode="contain" />
+          <LogoWithTm width={240} height={50} scale="md" />
         </Animated.View>
         <Text style={styles.name}>My Ebantic Editor</Text>
         <Text style={styles.tagline}>Free · Open-source fonts · Offline</Text>
@@ -110,18 +109,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 32,
   },
   logoBox: {
-    width: 220,
-    height: 130,
+    width: 240,
+    height: 50,
     marginBottom: 26,
-    borderRadius: 12,
-    overflow: "hidden",
-    backgroundColor: "#FBF6E9",
     alignItems: "center",
     justifyContent: "center",
   },
   logo: {
-    width: 220,
-    height: 130,
+    width: 240,
+    height: 50,
   },
   name: {
     color: colors.onSurface,
