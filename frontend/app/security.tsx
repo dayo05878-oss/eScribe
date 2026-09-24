@@ -22,6 +22,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppHeader } from "@/src/components/app-header";
 import { useBackground } from "@/src/lib/background";
+import { listCoverPresets } from "@/src/lib/cover-presets";
+import {
+  exportCoverPresets,
+  importCoverPresets,
+} from "@/src/lib/cover-presets-backup";
 import {
   clearSecurity,
   generateRecoveryCode,
@@ -53,6 +58,8 @@ export default function SecurityScreen() {
   const [busy, setBusy] = useState(false);
   const [recoveryCode, setRecoveryCode] = useState("");
   const [hasRecovery, setHasRecovery] = useState(false);
+  const [presetCount, setPresetCount] = useState(0);
+  const [presetBusy, setPresetBusy] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -64,8 +71,68 @@ export default function SecurityScreen() {
       setAutoLockOn(cfg.autoLockOn);
       setAutoLockMinState(cfg.autoLockMin);
       setHasRecovery(await hasRecoveryCode());
+      const presets = await listCoverPresets();
+      setPresetCount(presets.length);
     })();
   }, []);
+
+  const refreshPresetCount = async () => {
+    const presets = await listCoverPresets();
+    setPresetCount(presets.length);
+  };
+
+  const backupPresets = async () => {
+    if (presetBusy) return;
+    setPresetBusy(true);
+    try {
+      const res = await exportCoverPresets();
+      if (!res.ok) {
+        if (res.reason === "no-presets") {
+          Alert.alert(
+            "Nothing to back up yet",
+            "Save a cover preset from the Covers tab first, then come back to export it.",
+          );
+        } else if (res.reason === "share-unavailable") {
+          Alert.alert(
+            "Sharing unavailable",
+            "This device doesn't expose a share sheet. Try again from a phone or tablet.",
+          );
+        } else {
+          Alert.alert("Couldn't back up", res.reason ?? "Please try again.");
+        }
+      }
+    } finally {
+      setPresetBusy(false);
+    }
+  };
+
+  const restorePresets = async () => {
+    if (presetBusy) return;
+    setPresetBusy(true);
+    try {
+      const res = await importCoverPresets();
+      if (!res.ok) {
+        // Silent for cancel — writer intentionally backed out.
+        if (res.reason === "cancelled") return;
+        const msg =
+          res.reason === "wrong-shape"
+            ? "That file doesn't look like a My Ebantic Editor preset backup."
+            : res.reason === "invalid-json"
+              ? "That file isn't valid JSON. Pick a .json backup exported from this app."
+              : res.reason;
+        Alert.alert("Couldn't restore", msg);
+        return;
+      }
+      await refreshPresetCount();
+      const noun = res.imported === 1 ? "preset" : "presets";
+      Alert.alert(
+        "Presets restored",
+        `Imported ${res.imported} ${noun}${res.skipped > 0 ? ` (skipped ${res.skipped} already-present or malformed).` : "."}`,
+      );
+    } finally {
+      setPresetBusy(false);
+    }
+  };
 
   const makeRecovery = async () => {
     setBusy(true);
@@ -340,6 +407,69 @@ export default function SecurityScreen() {
             </View>
           ) : null}
 
+          {/* Cover preset backup — a lightweight companion to the
+              recovery code. Snapshots the writer's saved cover-page
+              looks to a shareable JSON so they can restore them on a
+              new device without losing their templates. */}
+          <View style={styles.recoveryBox} testID="cover-presets-backup-box">
+            <Text style={styles.recoveryTitle}>Cover preset backup</Text>
+            <Text style={styles.recoveryHint}>
+              Export every saved cover-page preset to a JSON file you
+              can email, drop in Drive / iCloud, or copy off-device.
+              Restore it later on this phone or on a new one — nothing
+              leaves your device except the file you share.
+            </Text>
+            <Text style={styles.recoveryStatus}>
+              {presetCount === 0
+                ? "No cover presets saved yet."
+                : `${presetCount} preset${presetCount === 1 ? "" : "s"} saved on this device.`}
+            </Text>
+            <View style={styles.presetBtnRow}>
+              <TouchableOpacity
+                style={[
+                  styles.recoveryBtn,
+                  presetBusy && { opacity: 0.5 },
+                  { flex: 1 },
+                ]}
+                onPress={backupPresets}
+                disabled={presetBusy}
+                testID="cover-presets-backup"
+              >
+                <Feather
+                  name="download"
+                  size={13}
+                  color={colors.onBrandPrimary}
+                />
+                <Text style={styles.recoveryBtnText}>Back up</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.recoveryBtn,
+                  styles.recoveryBtnGhost,
+                  presetBusy && { opacity: 0.5 },
+                  { flex: 1 },
+                ]}
+                onPress={restorePresets}
+                disabled={presetBusy}
+                testID="cover-presets-restore"
+              >
+                <Feather
+                  name="upload"
+                  size={13}
+                  color={colors.brandPrimary}
+                />
+                <Text
+                  style={[
+                    styles.recoveryBtnText,
+                    { color: colors.brandPrimary },
+                  ]}
+                >
+                  Restore
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
           {/* Auto-lock — global toggle plus a duration picker. Kept
               simple for occasional heavy thinkers / researchers who
               sit still for hours and don't want their reading
@@ -600,6 +730,15 @@ const useStyles = makeStyles((colors) => ({
     fontSize: 13,
     fontWeight: "700",
     letterSpacing: 0.3,
+  },
+  recoveryBtnGhost: {
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+  },
+  presetBtnRow: {
+    flexDirection: "row",
+    gap: 8,
   },
   autoLockRow: {
     flexDirection: "row",

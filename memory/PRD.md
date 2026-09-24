@@ -912,3 +912,67 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
 - `__DEV__` toggle "Simulate update-ready badge" so we can preview
   the state without pushing a real OTA.
 
+
+## Iteration 29 — Documents multi-select + search, Cover preset backup, Editor photo-insertion refactor
+
+### Documents · Multi-select
+- Long-press any document row on the Documents tab to enter
+  **selection mode**. The chip row is replaced by a selection bar:
+  **× count · Share · Delete**.
+- Regular tap in selection mode toggles that row's inclusion; long-
+  press also toggles (so a second long-press adds a neighbour). Tap
+  the **×** to exit and drop the selection.
+- **Bulk delete** — sequential DELETE calls (nicer to the audit
+  trail than parallel) with a single "Delete N documents?" alert.
+- **Bulk share** — fetches every selected doc, bundles them into a
+  single `.txt` (title dividers + `content_text`) and hands off to
+  the OS share sheet (web fallback: Blob download).
+- Selection mode hides the delete icon on individual rows to avoid
+  a misleading "single-row nuke" gesture while multi-select is on.
+
+### Documents · Search
+- New search bar above the chip row on the **Saved** filter. Live
+  filters `title` **and** `content_preview` (case-insensitive).
+- Search bar auto-hides when the writer enters selection mode so
+  the selection bar has the full width to breathe.
+- Empty state has a friendly "No drafts match … Clear search" chip.
+
+### Cover preset backup
+- New `src/lib/cover-presets-backup.ts` exposes
+  `exportCoverPresets()` / `importCoverPresets()`. Wire format is a
+  human-readable JSON envelope
+  (`kind: "mee.cover_presets.backup", version: 1, ...`) so the
+  writer can eyeball or prune before restore.
+- Security screen (below the Backup Recovery Code card) grows a
+  **Cover preset backup** card with live preset count and two
+  buttons — **Back up** (share sheet) and **Restore** (document
+  picker). Restore merges into the existing store; already-present
+  ids are skipped, imported names get a `Restored · ` prefix so
+  the writer can distinguish them.
+
+### Editor photo-insertion refactor
+- Extracted the entire photo-insertion flow (state, picker calls,
+  cover / figure / logo commit logic, multi-photo review page-
+  break stitching) into `src/components/editor/use-photo-
+  insertion.tsx` as a `usePhotoInsertion({ insertHtmlAtCaret })`
+  hook that returns
+  `{ pickAndInsertImage, pickAndInsertLogo, overlays }`.
+- `app/editor/[id].tsx` dropped from **1665 → 1579 lines**. The
+  hook owns 147 LoC of tightly-scoped logic. The two modals
+  (`PhotoInsertOptions`, `PhotoMultiReview`) are now rendered by
+  `{photoInsert.overlays}` in one JSX slot instead of two.
+- Editor no longer imports `pickAndProcessPhotos`,
+  `buildCoverHtml` (from photo-import), `buildFiguresHtml`,
+  `buildLogoHtml`, `ProcessedPhoto`, `PhotoInsertOptions`,
+  `PhotoInsertStyle`, `PhotoMultiReview` — all encapsulated.
+- Local `buildCoverHtml(title, subtitle, author)` (for the manual
+  cover generator) is intentionally kept in the editor since it's
+  a form-driven generator, not a photo-driven one.
+
+### Files
+- New: `src/lib/updates-store.ts` (from iter 28, referenced here
+  for completeness), `src/lib/cover-presets-backup.ts`,
+  `src/components/editor/use-photo-insertion.tsx`.
+- Touched: `app/(tabs)/documents.tsx`, `app/security.tsx`,
+  `app/editor/[id].tsx`.
+

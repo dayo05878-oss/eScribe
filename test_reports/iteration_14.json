@@ -1,0 +1,39 @@
+{
+  "summary": "Frontend-only regression pass on Expo web preview (localhost:3000, viewport 390x844) for My Ebantic Editor. EULA gate cleared via scroll + accept. All 5 review features PASS on web preview. (1) Documents multi-select: long-press first document-row-* opens documents-selection-bar showing '1 selected'; tapping a 2nd row updates to '2 selected'; documents-bulk-share + documents-bulk-delete both present + enabled; documents-selection-cancel dismisses the bar and documents-filter-chips returns. (2) Documents search: documents-search-input visible above the chip row, 'xyzzy-not-there' shows documents-empty-clear-search in the empty state, typing 'Freestyle' filters to 5 matching rows (verified titles via TreeWalker skipping icon glyphs). (3) Settings updates: setting-check-updates row present in ABOUT card; tapping setting-dev-toggle-update flips setting-update-pill on/off and tab-settings-update-dot on/off (dot count = 2 while tabs are lazy-mounted — expected, using first). (4) Security cover-preset backup: cover-presets-backup-box + cover-presets-backup + cover-presets-restore all visible on /security. (5) Editor photo insertion regression: tapping a Freestyle document row opens the editor, tapping editor-more opens the tray, editor-insert-image (title 'Insert Image', subtitle 'Pick from your photo library') and editor-insert-logo (title 'Insert logo') are both wired. No red-screen errors. Known preview warnings still emit (textShadow* deprecation, props.pointerEvents deprecation, useNativeDriver JS-fallback) but are RNW noise, not blockers.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "react-native-web textShadow style props",
+       "issue": "Console: '\"textShadow*\" style props are deprecated. Use \"textShadow\".' Fires on every navigation. Locate any style using textShadowColor/textShadowOffset/textShadowRadius and replace with the shorthand `textShadow`. Reference: run `rg 'textShadow(Color|Offset|Radius)' /app/frontend/src`."},
+      {"component": "react-native-web props.pointerEvents",
+       "issue": "Console: 'props.pointerEvents is deprecated. Use style.pointerEvents'. Move any `pointerEvents=` prop into `style={{ pointerEvents: ... }}`. Reference: run `rg 'pointerEvents=' /app/frontend/src /app/frontend/app`."},
+      {"component": "Animated useNativeDriver on web",
+       "issue": "Console: 'Animated: useNativeDriver is not supported... Falling back to JS-based animation.' Consider Platform.select to omit useNativeDriver on web, or wrap with Platform.OS !== 'web'. Not a blocker."},
+      {"component": "Carried over: react-native-web <Image> style.resizeMode (AppHeader MEE_LOGO)",
+       "issue": "Deprecation still active. Reference: /app/frontend/src/components/app-header.tsx — move resizeMode to prop on <Image>."},
+      {"component": "Carried over: Require cycle entitlements.ts \u21c4 preview-limit.ts",
+       "issue": "Extract tierRank/TIER_ORDER into src/lib/tier.ts. References: /app/frontend/src/lib/preview-limit.ts:15 and /app/frontend/src/lib/entitlements.ts:9."}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "None blocking. Optional cleanups: silence textShadow* deprecation, props.pointerEvents deprecation, and Image style.resizeMode deprecation in RNW; break the entitlements.ts \u21c4 preview-limit.ts require-cycle."
+  ],
+  "critical_code_review_comments": [
+    "app/(tabs)/documents.tsx:181 — bulkDelete uses sequential await api.deleteDocument in a for-loop with try/catch swallowing errors. Fine for correctness, but consider surfacing an aggregate 'X of Y deleted' message when some fail; today the writer sees the list refresh with silent gaps.",
+    "app/(tabs)/documents.tsx:242-256 — web share path uses Blob + a.download to force a .txt download. Works, but Expo web preview cannot toast/confirm — consider a Toast/Snackbar after clearSelection() so the writer knows the bundle downloaded (currently silent on web).",
+    "app/(tabs)/settings.tsx:213 — dev toggle calls UpdatesStore.setReady(!updateReady). Because useUpdateReady reads via a subscription, this works, but the row's onPress closure captures updateReady from the render — under rapid double-taps you could briefly re-flip. Consider UpdatesStore.setReady((v) => !v) if the store supports a fn signature, or debounce.",
+    "app/(tabs)/_layout.tsx:34-44 — SettingsIcon renders the update dot inside the tabBarIcon. Because expo-router mounts tabs lazily, tab-settings-update-dot can end up rendered in more than one tab tree (dot count = 2 in test). Not a bug (both point to the same store) but strict-mode selector warnings will fire in test tooling — either scope the testID to the mounted screen only or document the .first workaround in the testID (already done in review request).",
+    "app/security.tsx — cover-presets-backup on web triggers a file download synchronously; consider adding a small confirmation toast on success, and gating the button with disabled while the export is in flight to avoid double-clicks."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested (frontend-only review)", "frontend": "5/5 features PASS on web preview"},
+  "seed_data_creation": "None. Reused the 5 seeded Freestyle documents already present on /documents.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "All 5 review items verified. Selectors used: [data-testid=\"eula-scroll\"] + [data-testid=\"eula-accept\"] for gate; [data-testid^=\"document-row-\"] for rows (long-press via page.mouse.down/up ~800ms); [data-testid=\"documents-selection-bar\"] + documents-bulk-share + documents-bulk-delete + documents-selection-cancel + documents-filter-chips; [data-testid=\"documents-search-input\"] + documents-empty-clear-search; [data-testid=\"tab-settings\"] then setting-check-updates + setting-dev-toggle-update + setting-update-pill + tab-settings-update-dot (use .first — strict-mode fires because expo-router lazy-mounts tabs); /security shows cover-presets-backup-box + cover-presets-backup + cover-presets-restore; editor tray via editor-more shows editor-insert-image (title 'Insert Image', subtitle 'Pick from your photo library') and editor-insert-logo. Row title extraction on web must walk TextNodes and skip Private-Use-Area Feather glyphs (U+E000..U+F8FF) — using innerText picks up the trash icon first. Web preview warnings observed but non-blocking: textShadow* deprecation, props.pointerEvents deprecation, useNativeDriver JS fallback, RNW Image resizeMode, entitlements\u21c4preview-limit require-cycle.",
+  "rca_of_issue": "n/a — all review items pass."
+}
