@@ -52,7 +52,9 @@ import { NumberingMenu, RotationMenu } from "@/src/components/editor/command-men
 import { ReadingThemesModal } from "@/src/components/editor/reading-themes-modal";
 import { SpellcheckModal } from "@/src/components/editor/spellcheck-modal";
 import { usePhotoInsertion } from "@/src/components/editor/use-photo-insertion";
+import { SaveAsTemplateSheet } from "@/src/components/save-as-template-sheet";
 import { parseSlashCommands } from "@/src/lib/editor-commands";
+import { importFileAsUserTemplate } from "@/src/lib/user-templates";
 import { useEntitlements } from "@/src/lib/entitlements";
 import { useWriterPrefs } from "@/src/lib/writer-prefs";
 import { storage } from "@/src/utils/storage";
@@ -89,6 +91,7 @@ export default function EditorScreen() {
   const [showNumberingMenu, setShowNumberingMenu] = useState(false);
   const [showSpellcheck, setShowSpellcheck] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  const [showSaveAsTemplate, setShowSaveAsTemplate] = useState(false);
   const [importText, setImportText] = useState("");
   const [showSnippet, setShowSnippet] = useState(false);
   const [showTableModal, setShowTableModal] = useState(false);
@@ -1249,6 +1252,76 @@ export default function EditorScreen() {
                 <Text style={styles.moreRowHint}>Pick an .html, .md or .txt template from your files</Text>
               </View>
             </TouchableOpacity>
+            {/* Studio+: Save current doc as a reusable template */}
+            <TouchableOpacity
+              style={styles.moreRow}
+              onPress={() => {
+                if (!ent.has("user_templates")) {
+                  setShowMore(false);
+                  setShowPaywall(true);
+                  return;
+                }
+                setShowMore(false);
+                setShowSaveAsTemplate(true);
+              }}
+              testID="editor-save-as-template"
+            >
+              <Feather name="bookmark" size={18} color={colors.brandPrimary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.moreRowLabel}>
+                  Save as Template
+                  {!ent.has("user_templates") ? " · Studio" : ""}
+                </Text>
+                <Text style={styles.moreRowHint}>
+                  Turn this document into a reusable starter in your Templates picker
+                </Text>
+              </View>
+              {!ent.has("user_templates") ? (
+                <Feather name="lock" size={14} color={colors.muted} />
+              ) : null}
+            </TouchableOpacity>
+            {/* Studio+: Import a file as a new saved template */}
+            <TouchableOpacity
+              style={styles.moreRow}
+              onPress={async () => {
+                if (!ent.has("user_templates")) {
+                  setShowMore(false);
+                  setShowPaywall(true);
+                  return;
+                }
+                setShowMore(false);
+                const r = await importFileAsUserTemplate();
+                if (!r.ok) {
+                  if (r.reason === "cancelled") return;
+                  Alert.alert(
+                    "Couldn't import",
+                    r.reason === "empty-file"
+                      ? "That file was empty. Pick one with some text in it."
+                      : r.reason,
+                  );
+                  return;
+                }
+                Alert.alert(
+                  "Template saved",
+                  `“${r.tpl.name}” is now in your Templates picker under My Templates.`,
+                );
+              }}
+              testID="editor-import-as-template"
+            >
+              <Feather name="upload" size={18} color={colors.brandPrimary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.moreRowLabel}>
+                  Import as Template
+                  {!ent.has("user_templates") ? " · Studio" : ""}
+                </Text>
+                <Text style={styles.moreRowHint}>
+                  Pick any .txt / .md / .rtf / .html and save it as a new template
+                </Text>
+              </View>
+              {!ent.has("user_templates") ? (
+                <Feather name="lock" size={14} color={colors.muted} />
+              ) : null}
+            </TouchableOpacity>
             <TouchableOpacity
               style={styles.moreRow}
               onPress={() => {
@@ -1566,6 +1639,13 @@ export default function EditorScreen() {
       />
 
       {photoInsert.overlays}
+
+      <SaveAsTemplateSheet
+        visible={showSaveAsTemplate}
+        initialName={title || "New template"}
+        html={latestHtml.current}
+        onClose={() => setShowSaveAsTemplate(false)}
+      />
 
       <FontPickerModal
         visible={showFontPicker}

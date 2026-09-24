@@ -35,6 +35,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LogoWithTm } from "@/src/components/logo-with-tm";
 import { api, type DocumentListItem } from "@/src/lib/api";
+import { useLicense } from "@/src/lib/license";
 import {
   attemptRecovery,
   attemptUnlock,
@@ -107,6 +108,30 @@ export default function StartScreen() {
     [docs],
   );
 
+  const lic = useLicense();
+
+  // Trial-momentum stats. Only computed while the Basic trial is
+  // ticking — after purchase or expiry we hide the widget so the
+  // writer doesn't feel like they're still being nagged.
+  const trialStats = useMemo(() => {
+    if (!lic.basicTrial || !lic.basicTrial.active) return null;
+    const ms = lic.basicTrial.remainingMs;
+    const days = Math.floor(ms / (24 * 60 * 60 * 1000));
+    const hours = Math.floor(
+      (ms % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000),
+    );
+    const daysLabel =
+      days >= 1
+        ? `${days} day${days === 1 ? "" : "s"}`
+        : `${hours} hour${hours === 1 ? "" : "s"}`;
+    const docsCount = docs?.length ?? 0;
+    const wordsCount = (docs ?? []).reduce(
+      (sum, d) => sum + (d.word_count || 0),
+      0,
+    );
+    return { daysLabel, docsCount, wordsCount };
+  }, [lic.basicTrial, docs]);
+
   // Refresh the security config every time this screen gains focus so
   // toggling the lock from Settings takes effect immediately.
   useFocusEffect(
@@ -172,6 +197,40 @@ export default function StartScreen() {
         </View>
         <Text style={styles.name}>My Ebantic Editor</Text>
         <Text style={styles.tagline}>Free · Open-source fonts · Offline</Text>
+
+        {/* Trial dashboard — small momentum widget so writers see their
+            countdown alongside how much they've already made. Only
+            shown while the Basic trial is active. */}
+        {trialStats ? (
+          <View style={styles.trialCard} testID="start-trial-dashboard">
+            <View style={styles.trialCardHead}>
+              <Feather name="clock" size={12} color={colors.brandPrimary} />
+              <Text style={styles.trialCardEyebrow}>10-DAY BASIC TRIAL</Text>
+            </View>
+            <View style={styles.trialStatsRow}>
+              <View style={styles.trialStat}>
+                <Text style={styles.trialStatValue}>{trialStats.daysLabel}</Text>
+                <Text style={styles.trialStatLabel}>remaining</Text>
+              </View>
+              <View style={styles.trialStatDivider} />
+              <View style={styles.trialStat}>
+                <Text style={styles.trialStatValue}>{trialStats.docsCount}</Text>
+                <Text style={styles.trialStatLabel}>
+                  doc{trialStats.docsCount === 1 ? "" : "s"}
+                </Text>
+              </View>
+              <View style={styles.trialStatDivider} />
+              <View style={styles.trialStat}>
+                <Text style={styles.trialStatValue}>
+                  {trialStats.wordsCount.toLocaleString()}
+                </Text>
+                <Text style={styles.trialStatLabel}>
+                  word{trialStats.wordsCount === 1 ? "" : "s"}
+                </Text>
+              </View>
+            </View>
+          </View>
+        ) : null}
 
         {showRecents ? (
           <View style={styles.recentsBlock} testID="start-recents">
@@ -614,6 +673,55 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255,255,255,0.5)",
     borderWidth: 1,
     borderColor: "rgba(0,0,0,0.06)",
+  },
+  trialCard: {
+    width: "100%",
+    marginTop: 18,
+    padding: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    backgroundColor: "rgba(255,255,255,0.75)",
+  },
+  trialCardHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 10,
+  },
+  trialCardEyebrow: {
+    color: colors.brandPrimary,
+    fontSize: 10,
+    letterSpacing: 1.4,
+    fontWeight: "800",
+  },
+  trialStatsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-around",
+  },
+  trialStat: {
+    flex: 1,
+    alignItems: "center",
+  },
+  trialStatValue: {
+    color: colors.onSurface,
+    fontSize: 20,
+    fontWeight: "700",
+    letterSpacing: -0.2,
+    marginBottom: 2,
+  },
+  trialStatLabel: {
+    color: colors.muted,
+    fontSize: 10,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    fontWeight: "600",
+  },
+  trialStatDivider: {
+    width: 1,
+    height: 30,
+    backgroundColor: colors.border,
   },
   recentsLabel: {
     color: colors.brandPrimary,

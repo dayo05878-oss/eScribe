@@ -30,6 +30,12 @@ import {
   canOpenTemplate,
   setPreviewUsedTemplate,
 } from "@/src/lib/preview-limit";
+import {
+  deleteUserTemplate,
+  listUserTemplates,
+  subscribeUserTemplates,
+  type UserTemplate,
+} from "@/src/lib/user-templates";
 import { useWriterPrefs } from "@/src/lib/writer-prefs";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
@@ -51,6 +57,32 @@ export default function HomeScreen() {
   const prefs = useWriterPrefs();
   const [busy, setBusy] = useState(false);
   const [showPaywall, setShowPaywall] = useState(false);
+  const [userTemplates, setUserTemplates] = useState<UserTemplate[]>([]);
+
+  // Watch the local user-templates store so a fresh save on the
+  // editor screen immediately shows up in the "My Templates" strip.
+  useEffect(() => {
+    let alive = true;
+    const refresh = async () => {
+      const list = await listUserTemplates();
+      if (alive) setUserTemplates(list);
+    };
+    void refresh();
+    const unsub = subscribeUserTemplates(refresh);
+    return () => {
+      alive = false;
+      unsub();
+    };
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      // Also refresh on tab focus in case a save happened via a
+      // path that didn't route through the subscribe emitter (e.g.,
+      // a future cloud-sync merge).
+      void listUserTemplates().then(setUserTemplates);
+    }, []),
+  );
 
   const { data: templates, isLoading } = useQuery({
     queryKey: ["templates"],
@@ -121,14 +153,29 @@ export default function HomeScreen() {
       let tplTier: Tier = "basic";
       let tplIdUsed: string | null = null;
       if (prefs.templateId && prefs.templateId !== "blank") {
-        try {
-          const tpl = await api.getTemplate(prefs.templateId);
-          html = tpl.html;
-          title = tpl.name;
-          tplTier = (tpl.min_tier ?? "basic") as Tier;
-          tplIdUsed = tpl.id;
-        } catch {
-          // Fall through to a blank doc.
+        // User templates are device-local and prefixed with "user:"
+        // in the writer-prefs store. Everything else is a backend
+        // template pulled by id.
+        if (prefs.templateId.startsWith("user:")) {
+          const id = prefs.templateId.slice(5);
+          const tpl = userTemplates.find((t) => t.id === id);
+          if (tpl) {
+            html = tpl.html;
+            title = tpl.name;
+            // User templates require Studio, and by definition the
+            // writer already had Studio to create them — don't gate.
+            tplTier = "studio";
+          }
+        } else {
+          try {
+            const tpl = await api.getTemplate(prefs.templateId);
+            html = tpl.html;
+            title = tpl.name;
+            tplTier = (tpl.min_tier ?? "basic") as Tier;
+            tplIdUsed = tpl.id;
+          } catch {
+            // Fall through to a blank doc.
+          }
         }
       }
       // Preview-mode template limit: allow ONE preview-tier template per
@@ -298,27 +345,126 @@ export default function HomeScreen() {
             ItemSeparatorComponent={() => <View style={styles.divider} />}
             contentContainerStyle={{ paddingBottom: bottomPad }}
             ListHeaderComponent={
-              <View style={styles.hero}>
-                <Text style={styles.heroEyebrow}>
-                  MY EBANTIC EDITOR · {TIER_INFO[ent.effectiveTier].name.toUpperCase()}
-                </Text>
-                <Text style={styles.heroTitle}>Pick a starting point</Text>
-                <Text style={styles.heroSubtitle}>
-                  {availableTemplates.length} template
-                  {availableTemplates.length === 1 ? "" : "s"} at your tier. Tap one, then follow the 2, 3, 4, 5 steps to Go.
-                </Text>
-                {coverOption || isCoverArt ? (
-                  <TouchableOpacity
-                    style={styles.coverPill}
-                    onPress={() => router.push("/(tabs)/cover-options" as any)}
-                    testID="home-cover-pill"
+              <View>
+                <View style={styles.hero}>
+                  <Text style={styles.heroEyebrow}>
+                    MY EBANTIC EDITOR · {TIER_INFO[ent.effectiveTier].name.toUpperCase()}
+                  </Text>
+                  <Text style={styles.heroTitle}>Pick a starting point</Text>
+                  <Text style={styles.heroSubtitle}>
+                    {availableTemplates.length} template
+                    {availableTemplates.length === 1 ? "" : "s"} at your tier. Tap one, then follow the 2, 3, 4, 5 steps to Go.
+                  </Text>
+                  {coverOption || isCoverArt ? (
+                    <TouchableOpacity
+                      style={styles.coverPill}
+                      onPress={() => router.push("/(tabs)/cover-options" as any)}
+                      testID="home-cover-pill"
+                    >
+                      <Feather name="bookmark" size={12} color={colors.onBrandPrimary} />
+                      <Text style={styles.coverPillText}>
+                        Cover · {coverLabel}
+                      </Text>
+                      <Feather name="edit-2" size={11} color={colors.onBrandPrimary} />
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+
+                {/* Studio+: user-saved templates strip. Hidden entirely
+                    when the writer hasn't saved any and isn't on
+                    Studio+ — no point advertising a locked, empty
+                    slot. */}
+                {ent.has("user_templates") && userTemplates.length > 0 ? (
+                  <View
+                    style={styles.userTplBlock}
+                    testID="home-user-templates"
                   >
-                    <Feather name="bookmark" size={12} color={colors.onBrandPrimary} />
-                    <Text style={styles.coverPillText}>
-                      Cover · {coverLabel}
+                    <View style={styles.userTplHead}>
+                      <Feather
+                        name="bookmark"
+                        size={12}
+                        color={colors.brandPrimary}
+                      />
+                      <Text style={styles.userTplHeadText}>
+                        MY TEMPLATES · {userTemplates.length}
+                      </Text>
+                    </View>
+                    {userTemplates.slice(0, 6).map((tpl) => {
+                      const pid = `user:${tpl.id}`;
+                      const selected = prefs.templateId === pid;
+                      return (
+                        <TouchableOpacity
+                          key={tpl.id}
+                          style={[
+                            styles.userTplRow,
+                            selected && styles.userTplRowSelected,
+                          ]}
+                          onPress={() => prefs.setTemplateId(pid)}
+                          onLongPress={() => {
+                            Alert.alert(
+                              "Delete template?",
+                              `Remove “${tpl.name}” from your local templates. This won't touch documents you've already created from it.`,
+                              [
+                                { text: "Cancel", style: "cancel" },
+                                {
+                                  text: "Delete",
+                                  style: "destructive",
+                                  onPress: async () => {
+                                    await deleteUserTemplate(tpl.id);
+                                    if (prefs.templateId === pid) {
+                                      prefs.setTemplateId("freestyle");
+                                    }
+                                  },
+                                },
+                              ],
+                            );
+                          }}
+                          testID={`home-user-template-${tpl.id}`}
+                        >
+                          <View style={styles.userTplIcon}>
+                            <Feather
+                              name="file-text"
+                              size={13}
+                              color={colors.brandPrimary}
+                            />
+                          </View>
+                          <View style={{ flex: 1 }}>
+                            <Text
+                              style={styles.userTplName}
+                              numberOfLines={1}
+                            >
+                              {tpl.name}
+                            </Text>
+                            <Text
+                              style={styles.userTplHint}
+                              numberOfLines={1}
+                            >
+                              {tpl.wordCount} word
+                              {tpl.wordCount === 1 ? "" : "s"} · {tpl.category}
+                            </Text>
+                          </View>
+                          {selected ? (
+                            <View style={styles.tplCheck}>
+                              <Feather
+                                name="check"
+                                size={12}
+                                color={colors.onBrandPrimary}
+                              />
+                            </View>
+                          ) : (
+                            <Feather
+                              name="chevron-right"
+                              size={16}
+                              color={colors.muted}
+                            />
+                          )}
+                        </TouchableOpacity>
+                      );
+                    })}
+                    <Text style={styles.userTplFoot}>
+                      Long-press a template to delete it. Save more from the editor&apos;s more menu.
                     </Text>
-                    <Feather name="edit-2" size={11} color={colors.onBrandPrimary} />
-                  </TouchableOpacity>
+                  </View>
                 ) : null}
               </View>
             }
@@ -621,6 +767,64 @@ const useStyles = makeStyles((colors) => ({
     backgroundColor: colors.brandPrimary,
     alignItems: "center",
     justifyContent: "center",
+  },
+
+  userTplBlock: {
+    marginHorizontal: spacing.xl,
+    marginBottom: spacing.lg,
+    padding: spacing.md,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
+  },
+  userTplHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 8,
+  },
+  userTplHeadText: {
+    color: colors.brandPrimary,
+    fontSize: 10,
+    letterSpacing: 1.5,
+    fontWeight: "800",
+  },
+  userTplRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    borderRadius: 6,
+  },
+  userTplRowSelected: {
+    backgroundColor: colors.surface,
+  },
+  userTplIcon: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  userTplName: {
+    color: colors.onSurface,
+    fontSize: 14,
+    fontWeight: "600",
+  },
+  userTplHint: {
+    color: colors.muted,
+    fontSize: 11,
+    marginTop: 2,
+  },
+  userTplFoot: {
+    color: colors.muted,
+    fontSize: 11,
+    fontStyle: "italic",
+    marginTop: 6,
+    paddingHorizontal: 4,
   },
   divider: {
     height: 0.5,

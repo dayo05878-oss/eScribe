@@ -1138,3 +1138,46 @@ match the June 2026 tier design. Key moves:
 - New dev rows on Settings: **Reset onboarding tour** and **Preview
   onboarding tour** so QA can replay without wiping other state.
 
+
+## Iteration 33 — Trial Dashboard + User Templates (Studio)
+
+### Trial Dashboard Widget (Start page)
+- `start.tsx` grows a slim **10-DAY BASIC TRIAL** card between the
+  tagline and the Recents block. Three columns:
+  - **N days / N hours** remaining
+  - **N docs** created on this device
+  - **N words** total
+- Hides automatically once the trial ends or a purchase happens — no
+  point nagging past that point.
+- Uses `useLicense()` + the existing `useQuery(["documents"])` so it
+  refreshes in lock-step with the rest of the app.
+
+### User Templates (Studio+ feature)
+- New `src/lib/user-templates.ts` — AsyncStorage-backed CRUD for
+  device-local templates:
+  - `listUserTemplates()`, `saveDocAsUserTemplate()`,
+    `deleteUserTemplate()`, `importFileAsUserTemplate()`.
+  - Import supports .txt, .md (auto-detects markdown even without
+    the extension), .rtf (cheap control-word strip) and .html
+    (raw pass-through). Anything else is wrapped as plain text.
+  - Pub/sub emitter so subscribers (Home tab) re-render on save.
+- `SaveAsTemplateSheet` — bottom-sheet modal prompting name +
+  description. Defaults name to the current document's title.
+- Editor "More" tray adds two rows, gated on `has("user_templates")`:
+  - **Save as Template · Studio** — opens the sheet with a lock badge
+    if the writer isn't on Studio+, otherwise saves the current doc's
+    HTML as a new user template.
+  - **Import as Template · Studio** — calls
+    `importFileAsUserTemplate()` and pops a confirmation toast.
+- Home tab grows a **MY TEMPLATES** strip (Studio+ only) above the
+  built-in template list. Shows up to 6, tap to select, long-press to
+  delete with confirm.
+- `writer-prefs.templateId` uses a `user:<id>` convention for user
+  templates. `createDoc` mutation detects the prefix and reads from
+  local storage instead of hitting `api.getTemplate`.
+
+### Deferred (Phase 2 continued)
+- Cloud sync of user templates (will fold into the existing Plus
+  Cloud Sync when that ships).
+- .docx as a user-template source (needs a native decoder).
+
