@@ -15,6 +15,7 @@ import { BackgroundProvider } from "@/src/lib/background";
 import { EULA_VERSION } from "@/src/lib/eula";
 import { isEulaCurrent } from "@/src/lib/eula-storage";
 import { initIAP } from "@/src/lib/iap";
+import { UpdatesStore } from "@/src/lib/updates-store";
 import { WriterPrefsProvider } from "@/src/lib/writer-prefs";
 import { queryClient } from "@/src/query-client";
 
@@ -31,6 +32,10 @@ async function pollForOtaUpdate() {
     const check = await Updates.checkForUpdateAsync();
     if (check.isAvailable) {
       await Updates.fetchUpdateAsync();
+      // A new bundle is now on disk waiting to be applied. Flip the
+      // shared store so the Settings tab renders its "update ready"
+      // dot — the writer decides when to reload.
+      UpdatesStore.setReady(true);
       // We don't call reloadAsync() automatically — that yanks the app
       // out from under the writer. The bundle will apply on next open.
     }

@@ -887,3 +887,28 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
 
 ### Files touched
 - `app/(tabs)/settings.tsx` (new row + handler).
+
+## Iteration 28 — Update-ready badge on Settings tab
+
+### Update-ready store
+- New `src/lib/updates-store.ts` — a tiny `useSyncExternalStore` +
+  AsyncStorage-backed flag. Both the cold-launch OTA poller in
+  `_layout.tsx` and the manual "Check for updates" row in Settings
+  now flip this to `true` when `Updates.fetchUpdateAsync()` succeeds.
+  Persistence means the badge survives an app-kill (the bundle is
+  already sitting on disk waiting for reload — the reminder should
+  survive too).
+
+### UI
+- `(tabs)/_layout.tsx` renders a **red 8×8 dot** on the Settings gear
+  when the flag is up.
+- Settings "Check for updates" row grows a compact **UPDATE READY**
+  pill and its subline flips to *"Tap to reload and apply the new
+  bundle"*. Tapping now short-circuits the network round-trip and
+  jumps straight to the Reload / Later prompt.
+- Reloading (via `Updates.reloadAsync`) clears the flag.
+
+### Dev conveniences
+- `__DEV__` toggle "Simulate update-ready badge" so we can preview
+  the state without pushing a real OTA.
+

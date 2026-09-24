@@ -3,6 +3,7 @@ import { Tabs } from "expo-router";
 import { Platform, StyleSheet, Text, View } from "react-native";
 
 import { useBackground } from "@/src/lib/background";
+import { useUpdateReady } from "@/src/lib/updates-store";
 import { colors } from "@/src/theme";
 
 // Custom tab icon with a step-number badge for the wizard tabs.
@@ -23,6 +24,21 @@ function StepIcon({
         <Text style={styles.stepBadgeText}>{step}</Text>
       </View>
       <Feather name={name as any} color={color} size={size} />
+    </View>
+  );
+}
+
+// Settings icon with an optional red "update ready" dot. The dot is
+// intentionally small and unlabeled — the writer already gets a full
+// alert on cold launch; this is just the ambient reminder.
+function SettingsIcon({ color, size }: { color: string; size: number }) {
+  const updateReady = useUpdateReady();
+  return (
+    <View style={styles.iconWrap}>
+      <Feather name="settings" color={color} size={size} />
+      {updateReady ? (
+        <View style={styles.updateDot} testID="tab-settings-update-dot" />
+      ) : null}
     </View>
   );
 }
@@ -99,9 +115,7 @@ export default function TabLayout() {
         name="settings"
         options={{
           title: "Settings",
-          tabBarIcon: ({ color, size }) => (
-            <Feather name="settings" color={color} size={size} />
-          ),
+          tabBarIcon: ({ color, size }) => <SettingsIcon color={color} size={size} />,
           tabBarButtonTestID: "tab-settings",
         }}
       />
@@ -132,5 +146,17 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: "700",
     lineHeight: 12,
+  },
+  updateDot: {
+    position: "absolute",
+    top: -3,
+    right: -5,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: "#E53935",
+    borderWidth: 1,
+    borderColor: "#FFFFFF",
+    zIndex: 2,
   },
 });

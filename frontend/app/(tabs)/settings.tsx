@@ -23,6 +23,7 @@ import { Paywall } from "@/src/components/paywall";
 import { useBackground } from "@/src/lib/background";
 import { useEntitlements } from "@/src/lib/entitlements";
 import { iap, TIER_INFO } from "@/src/lib/iap";
+import { UpdatesStore, useUpdateReady } from "@/src/lib/updates-store";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
 export default function SettingsScreen() {
@@ -34,6 +35,7 @@ export default function SettingsScreen() {
   const { bg } = useBackground();
   const [showPaywall, setShowPaywall] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const updateReady = useUpdateReady();
 
   const currentPrice = ent.nextTier
     ? `$${TIER_INFO[ent.nextTier].priceUSD?.toFixed(2)}`
@@ -41,6 +43,32 @@ export default function SettingsScreen() {
 
   const checkForUpdates = async () => {
     if (checkingUpdate) return;
+
+    // If we've already fetched a bundle earlier this session, skip
+    // the network round-trip and go straight to the reload prompt.
+    if (updateReady) {
+      Alert.alert(
+        "Update ready",
+        "A new version is downloaded and waiting. Reload now to apply it, or continue and it'll apply on next launch.",
+        [
+          { text: "Later", style: "cancel" },
+          {
+            text: "Reload now",
+            style: "default",
+            onPress: async () => {
+              try {
+                UpdatesStore.clear();
+                await Updates.reloadAsync();
+              } catch {
+                // reload can fail on some sim/dev environments — swallow.
+              }
+            },
+          },
+        ],
+      );
+      return;
+    }
+
     setCheckingUpdate(true);
     try {
       // In dev / Expo Go / web, expo-updates isn't wired to a channel.
@@ -61,6 +89,9 @@ export default function SettingsScreen() {
         return;
       }
       await Updates.fetchUpdateAsync();
+      // Flip the shared store so the Settings tab dot lights up, in
+      // case the writer taps away before reloading.
+      UpdatesStore.setReady(true);
       Alert.alert(
         "Update ready",
         "A new version has been downloaded. Reload now to apply it, or continue and it'll apply on next launch.",
@@ -71,6 +102,7 @@ export default function SettingsScreen() {
             style: "default",
             onPress: async () => {
               try {
+                UpdatesStore.clear();
                 await Updates.reloadAsync();
               } catch {
                 // reload can fail on some sim/dev environments — swallow.
@@ -174,6 +206,19 @@ export default function SettingsScreen() {
                   Dev · Reset plan
                 </Text>
               </TouchableOpacity>
+              <View style={styles.rowDivider} />
+              <TouchableOpacity
+                style={styles.row}
+                onPress={() => {
+                  UpdatesStore.setReady(!updateReady);
+                }}
+                testID="setting-dev-toggle-update"
+              >
+                <Feather name="zap" size={16} color={colors.warning} />
+                <Text style={[styles.rowLabel, { color: colors.warning }]}>
+                  Dev · {updateReady ? "Clear" : "Simulate"} update-ready badge
+                </Text>
+              </TouchableOpacity>
             </>
           ) : null}
         </View>
@@ -219,11 +264,20 @@ export default function SettingsScreen() {
           >
             <Feather name="download-cloud" size={16} color={colors.brandPrimary} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowLabel}>Check for updates</Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                <Text style={styles.rowLabel}>Check for updates</Text>
+                {updateReady ? (
+                  <View style={styles.updatePill} testID="setting-update-pill">
+                    <Text style={styles.updatePillText}>UPDATE READY</Text>
+                  </View>
+                ) : null}
+              </View>
               <Text style={styles.rowValue}>
                 {checkingUpdate
                   ? "Checking the update server…"
-                  : "Fetch the latest over-the-air bundle"}
+                  : updateReady
+                    ? "Tap to reload and apply the new bundle"
+                    : "Fetch the latest over-the-air bundle"}
               </Text>
             </View>
             {checkingUpdate ? (
@@ -352,6 +406,18 @@ const useStyles = makeStyles((colors) => ({
   rowDivider: { height: 0.5, backgroundColor: colors.divider, marginLeft: spacing.lg },
   rowLabel: { color: colors.onSurface, fontSize: 15, fontWeight: "500" },
   rowValue: { color: colors.muted, fontSize: 13, marginTop: 2 },
+  updatePill: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 999,
+    backgroundColor: "#E53935",
+  },
+  updatePillText: {
+    color: "#FFFFFF",
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+  },
   aboutBox: {
     flexDirection: "row",
     gap: spacing.sm,
