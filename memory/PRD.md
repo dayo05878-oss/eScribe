@@ -520,3 +520,74 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
   (persisted to AsyncStorage) so the Home tab picks up whatever the
   writer configured under Covers.
 
+
+## Iteration 20 — Five-step nav + Cover Reset + Presets + Photo Suite + Multilingual
+
+### 5-step nav rewire
+- Bottom tab bar renumbered so the whole flow reads as 1 → 2 → 3 → 4 → 5:
+  Documents (1) → Environment (2) → Fonts (3) → **Covers (4)** → **Home / Go (5)** → Settings.
+- Home hero copy updated to "Tap one, then follow the 2, 3, 4, 5 steps to Go."
+- Cover Options tab header eyebrow now reads "STEP 4 · SKIPPABLE".
+
+### Cover Reset
+- Every Cover Option editor gets a subtle Reset button in the header
+  (small, `rotate-ccw` icon + label). Wipes colours, font and text
+  overrides back to defaults while preserving orientation — writers
+  rarely want to lose portrait/landscape when tweaking a colour.
+
+### Cover Presets (device-local)
+- New store: `src/lib/cover-presets.ts` — AsyncStorage-backed, capped at
+  40 entries. Each preset is scoped to a specific Cover Option.
+- Editor bottom-sheet grew a **PRESETS** section with:
+  * "Save current" inline row (name field + tick / cancel)
+  * horizontal chip strip of saved presets — tap to apply, × to delete
+  * empty-state copy nudging first-time users
+- Works offline forever, no auth, no cloud sync.
+
+### Photo Suite (Phase 2)
+- New module: `src/lib/photo-suite.ts` — baked rotation, frame HTML
+  builders, reorder helpers, Cover Art HTML builder.
+- **Baked rotate**: single-photo insert now has a Rotate 90° button that
+  calls `expo-image-manipulator` so the rotation is part of the pixels
+  (survives PDF export, not just a CSS transform).
+- **Frame presets** — Polaroid, Postcard, Album (plus "None"). Selected
+  from the insert options sheet or, for multi-select, the review sheet.
+  Applies to the figure via HTML/CSS wrappers.
+- **Multi-photo review sheet** — new `photo-multi-review.tsx`. After a
+  multi-select import each photo appears as a row with a thumbnail,
+  editable caption, up/down reorder arrows, per-row rotate, and remove.
+  A frame chooser at the top applies to every photo.
+- **Cover Art Studio** — new bottom sheet accessible from the Cover
+  Options tab (highlighted card at the top of the list). Lets writers
+  turn any photo into a full-page cover with title / subtitle / footer,
+  four overlay styles (Gradient / Band / Framed / Clear), a palette and
+  a font pick. Saves as an ad-hoc Cover Option identified by a
+  `coverart_*` id; Home's Go button spots this and prepends the
+  pre-baked HTML directly (no template fetch needed).
+
+### Multilingual spellcheck (Phase 2)
+- Bundled offline word-lists for **French (~80k)**, **Spanish (~55k)** and
+  **Portuguese (~310k)** — extracted from the wooorm Hunspell
+  dictionaries at build time (`scripts/build-dictionaries.js`) and
+  stored in `assets/dictionaries/{fr,es,pt}-words.json`.
+- `spellcheck.ts` refactored: `setLanguage(lang)`, `getLanguage()`,
+  `supportedLanguages()` API. Each language lazy-loads on first pick so
+  cold boot stays fast and users only pay for languages they use.
+- Spellcheck modal gained a horizontal chip strip so writers can flip
+  between English / Français / Español / Português in one tap.
+- Tokeniser upgraded with Latin-1 supplement + Œ so accented tokens
+  aren't misread.
+- Total install size added: ≈5.9 MB across three languages (all
+  royalty-free, LGPL/MPL/GPL).
+
+### Files
+- New: `src/lib/cover-presets.ts`, `src/lib/photo-suite.ts`,
+  `src/components/photo-multi-review.tsx`,
+  `src/components/cover-art-studio.tsx`,
+  `scripts/build-dictionaries.js`,
+  `assets/dictionaries/{fr,es,pt}-words.json`.
+- Rewritten: `src/lib/spellcheck.ts`, `src/components/photo-insert-options.tsx`.
+- Touched: `app/(tabs)/{_layout,index,cover-options}.tsx`,
+  `app/editor/[id].tsx`, `src/components/editor/spellcheck-modal.tsx`,
+  `src/components/import-sheet.tsx`.
+

@@ -55,6 +55,7 @@ import {
   PhotoInsertOptions,
   type PhotoInsertStyle,
 } from "@/src/components/photo-insert-options";
+import { PhotoMultiReview } from "@/src/components/photo-multi-review";
 import { parseSlashCommands } from "@/src/lib/editor-commands";
 import {
   buildCoverHtml,
@@ -99,6 +100,7 @@ export default function EditorScreen() {
   const [showNumberingMenu, setShowNumberingMenu] = useState(false);
   const [showSpellcheck, setShowSpellcheck] = useState(false);
   const [pendingInsertPhoto, setPendingInsertPhoto] = useState<ProcessedPhoto | null>(null);
+  const [pendingMultiPhotos, setPendingMultiPhotos] = useState<ProcessedPhoto[]>([]);
   const [showImport, setShowImport] = useState(false);
   const [importText, setImportText] = useState("");
   const [showSnippet, setShowSnippet] = useState(false);
@@ -413,17 +415,33 @@ export default function EditorScreen() {
         setPendingInsertPhoto(photos[0]);
         return;
       }
-      // Multi-photo insert — each becomes its own page.
-      insertHtmlAtCaret(buildFiguresHtml(photos));
+      // Multi-photo insert — show the review sheet so writers can
+      // reorder, rotate, rename or remove before commit.
+      setPendingMultiPhotos(photos);
     } catch (e) {
       Alert.alert("Insert failed", e instanceof Error ? e.message : "Please try again.");
     }
   };
 
-  const commitInsertPhoto = (photo: ProcessedPhoto, style: PhotoInsertStyle) => {
+  const commitInsertPhoto = (
+    photo: ProcessedPhoto,
+    style: PhotoInsertStyle,
+    frame: import("@/src/lib/photo-suite").PhotoFrame,
+  ) => {
     setPendingInsertPhoto(null);
+    if (style === "cover") {
+      insertHtmlAtCaret(buildCoverHtml(photo));
+      return;
+    }
+    // Figure style — use the selected frame preset.
     const html =
-      style === "cover" ? buildCoverHtml(photo) : buildFiguresHtml([photo]);
+      frame === "none"
+        ? buildFiguresHtml([photo])
+        : require("@/src/lib/photo-suite").buildFramedFigureHtml(
+            photo,
+            frame,
+            photo.caption,
+          );
     insertHtmlAtCaret(html);
   };
 
@@ -1607,6 +1625,31 @@ export default function EditorScreen() {
         photo={pendingInsertPhoto}
         onClose={() => setPendingInsertPhoto(null)}
         onConfirm={commitInsertPhoto}
+      />
+
+      <PhotoMultiReview
+        visible={pendingMultiPhotos.length > 0}
+        photos={pendingMultiPhotos}
+        onClose={() => setPendingMultiPhotos([])}
+        onConfirm={(final, frame) => {
+          setPendingMultiPhotos([]);
+          // Build the HTML — either plain figures or framed figures,
+          // separated by hard page breaks so each lands on its own page.
+          const build = frame === "none"
+            ? (p: ProcessedPhoto) => buildFiguresHtml([p])
+            : (p: ProcessedPhoto) =>
+                require("@/src/lib/photo-suite").buildFramedFigureHtml(
+                  p,
+                  frame,
+                  p.caption,
+                );
+          const html = final
+            .map(build)
+            .join(
+              `<div class="mee-page-break" style="page-break-after:always;border-top:1px dashed #C7BFAE;margin:1em 0;"></div>`,
+            );
+          insertHtmlAtCaret(html);
+        }}
       />
 
       <FontPickerModal

@@ -1,20 +1,25 @@
 // Small chooser modal shown after the user picks one photo. Lets them
 // decide between "Figure" (inline with a caption) and "Cover" (its own
-// full page). If they pick multiple photos we skip this modal entirely
-// and drop each photo on its own page automatically.
+// full page), pick a frame preset (Polaroid / Postcard / Album), and
+// rotate the pixels (baked in via expo-image-manipulator so the change
+// survives PDF export). Multi-photo picks skip this modal and go
+// through the Photo Multi-Review screen instead.
 
 import Feather from "@react-native-vector-icons/feather";
 import {
+  ActivityIndicator,
   Modal,
   Pressable,
+  ScrollView,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
 
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import type { ProcessedPhoto } from "@/src/lib/photo-import";
+import { PHOTO_FRAMES, rotatePhoto, type PhotoFrame } from "@/src/lib/photo-suite";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
 export type PhotoInsertStyle = "figure" | "cover";
@@ -23,7 +28,11 @@ interface Props {
   visible: boolean;
   photo: ProcessedPhoto | null;
   onClose: () => void;
-  onConfirm: (photo: ProcessedPhoto, style: PhotoInsertStyle) => void;
+  onConfirm: (
+    photo: ProcessedPhoto,
+    style: PhotoInsertStyle,
+    frame: PhotoFrame,
+  ) => void;
 }
 
 export function PhotoInsertOptions({
@@ -35,15 +44,31 @@ export function PhotoInsertOptions({
   const styles = useStyles();
   const { colors } = useTheme();
   const [caption, setCaption] = useState<string>("");
+  const [frame, setFrame] = useState<PhotoFrame>("none");
+  const [current, setCurrent] = useState<ProcessedPhoto | null>(null);
+  const [rotating, setRotating] = useState(false);
 
   useEffect(() => {
     setCaption(photo?.caption ?? "");
+    setFrame("none");
+    setCurrent(photo);
   }, [photo]);
 
+  const rotate = useCallback(async () => {
+    if (!current || rotating) return;
+    setRotating(true);
+    try {
+      const next = await rotatePhoto(current, 90);
+      setCurrent(next);
+    } finally {
+      setRotating(false);
+    }
+  }, [current, rotating]);
+
   const commit = (style: PhotoInsertStyle) => {
-    if (!photo) return;
-    const trimmed = caption.trim().slice(0, 120) || photo.caption;
-    onConfirm({ ...photo, caption: trimmed }, style);
+    if (!current) return;
+    const trimmed = caption.trim().slice(0, 120) || current.caption;
+    onConfirm({ ...current, caption: trimmed }, style, frame);
   };
 
   return (
@@ -60,10 +85,33 @@ export function PhotoInsertOptions({
           testID="photo-insert-options"
         >
           <View style={styles.handle} />
-          <Text style={styles.title}>How should this photo appear?</Text>
-          <Text style={styles.subtitle}>
-            Big images are auto-resized to keep your document light.
-          </Text>
+          <View style={styles.headRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.title}>How should this photo appear?</Text>
+              <Text style={styles.subtitle}>
+                Big images are auto-resized to keep your document light.
+              </Text>
+            </View>
+            <TouchableOpacity
+              onPress={rotate}
+              style={styles.rotateBtn}
+              testID="photo-rotate-btn"
+              disabled={rotating || !current}
+            >
+              {rotating ? (
+                <ActivityIndicator size="small" color={colors.brandPrimary} />
+              ) : (
+                <Feather
+                  name="rotate-cw"
+                  size={16}
+                  color={colors.brandPrimary}
+                />
+              )}
+              <Text style={styles.rotateText}>
+                {rotating ? "Rotating…" : "Rotate 90°"}
+              </Text>
+            </TouchableOpacity>
+          </View>
 
           <Text style={styles.groupLabel}>Caption</Text>
           <TextInput
@@ -75,6 +123,43 @@ export function PhotoInsertOptions({
             maxLength={120}
             testID="photo-caption-input"
           />
+
+          <Text style={styles.groupLabel}>Frame</Text>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: spacing.sm, paddingRight: spacing.md }}
+          >
+            {PHOTO_FRAMES.map((f) => {
+              const active = frame === f.key;
+              return (
+                <TouchableOpacity
+                  key={f.key}
+                  style={[styles.frameChip, active && styles.frameChipActive]}
+                  onPress={() => setFrame(f.key)}
+                  testID={`photo-frame-${f.key}`}
+                >
+                  <Text
+                    style={[
+                      styles.frameChipText,
+                      active && styles.frameChipTextActive,
+                    ]}
+                  >
+                    {f.label}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.frameChipHint,
+                      active && styles.frameChipHintActive,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {f.hint}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
 
           <View style={styles.cardRow}>
             <TouchableOpacity
@@ -140,6 +225,11 @@ const useStyles = makeStyles((colors) => ({
     backgroundColor: colors.divider,
     marginBottom: spacing.sm,
   },
+  headRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: spacing.md,
+  },
   title: {
     color: colors.onSurface,
     fontSize: 20,
@@ -152,6 +242,23 @@ const useStyles = makeStyles((colors) => ({
     lineHeight: 17,
     marginTop: 2,
     marginBottom: spacing.md,
+  },
+  rotateBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
+  },
+  rotateText: {
+    color: colors.brandPrimary,
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.3,
   },
   groupLabel: {
     color: colors.muted,
@@ -172,10 +279,35 @@ const useStyles = makeStyles((colors) => ({
     fontSize: 14,
     marginBottom: spacing.md,
   },
+  frameChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceSecondary,
+    minWidth: 120,
+  },
+  frameChipActive: {
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandPrimary,
+  },
+  frameChipText: {
+    color: colors.onSurface,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  frameChipTextActive: { color: colors.onBrandPrimary },
+  frameChipHint: {
+    color: colors.muted,
+    fontSize: 10,
+    marginTop: 2,
+  },
+  frameChipHintActive: { color: colors.onBrandPrimary },
   cardRow: {
     flexDirection: "row",
     gap: spacing.sm,
-    marginTop: spacing.sm,
+    marginTop: spacing.md,
   },
   styleCard: {
     flex: 1,

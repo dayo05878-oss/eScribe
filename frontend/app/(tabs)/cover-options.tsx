@@ -13,9 +13,10 @@
 import Feather from "@react-native-vector-icons/feather";
 import { useQuery } from "@tanstack/react-query";
 import { useBottomTabBarHeight } from "expo-router/build/react-navigation/bottom-tabs";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Modal,
   Platform,
@@ -29,6 +30,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppHeader } from "@/src/components/app-header";
+import { CoverArtStudio } from "@/src/components/cover-art-studio";
 import { api } from "@/src/lib/api";
 import { useBackground } from "@/src/lib/background";
 import {
@@ -38,6 +40,12 @@ import {
   customiseCoverHtml,
   extractPlaceholders,
 } from "@/src/lib/cover-customize";
+import {
+  deleteCoverPreset,
+  presetsFor,
+  saveCoverPreset,
+  type CoverPreset,
+} from "@/src/lib/cover-presets";
 import { usesNativeTabs } from "@/src/navigation";
 import {
   defaultCoverConfig,
@@ -81,6 +89,7 @@ export default function CoverOptionsScreen() {
 
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [editingId, setEditingId] = useState<string>("");
+  const [studioOpen, setStudioOpen] = useState(false);
 
   const { data: templates, isLoading } = useQuery({
     queryKey: ["templates"],
@@ -182,47 +191,79 @@ export default function CoverOptionsScreen() {
             paddingBottom: 24 + tabBarHeight + bottomChrome,
           }}
           ListHeaderComponent={
-            <View style={styles.hero}>
-              <Text style={styles.eyebrow}>STEP C · SKIPPABLE</Text>
-              <Text style={styles.title}>Pick a Cover Option</Text>
-              <Text style={styles.subtitle}>
-                Eight optional cover pages you can slap on any document.
-                Bundled from v1.00 forever — colours, fonts, text and
-                orientation all customisable. Skip if you don&apos;t need one.
-              </Text>
-              <View style={styles.actionRow}>
-                <View
-                  style={[
-                    styles.currentPill,
-                    selectedCover && styles.currentPillActive,
-                  ]}
-                >
-                  <Feather
-                    name={selectedCover ? "check-circle" : "circle"}
-                    size={13}
-                    color={selectedCover ? colors.onSuccess : colors.muted}
-                  />
-                  <Text
+            <View>
+              <View style={styles.hero}>
+                <Text style={styles.eyebrow}>STEP 4 · SKIPPABLE</Text>
+                <Text style={styles.title}>Pick a Cover Option</Text>
+                <Text style={styles.subtitle}>
+                  Eight optional cover pages you can slap on any document.
+                  Bundled from v1.00 forever — colours, fonts, text and
+                  orientation all customisable. Skip if you don&apos;t need one.
+                </Text>
+                <View style={styles.actionRow}>
+                  <View
                     style={[
-                      styles.currentPillText,
-                      selectedCover && styles.currentPillTextActive,
+                      styles.currentPill,
+                      selectedCover && styles.currentPillActive,
                     ]}
                   >
-                    {selectedCover
-                      ? `Using · ${selectedCover.name}`
-                      : "No cover option"}
-                  </Text>
+                    <Feather
+                      name={selectedCover ? "check-circle" : "circle"}
+                      size={13}
+                      color={selectedCover ? colors.onSuccess : colors.muted}
+                    />
+                    <Text
+                      style={[
+                        styles.currentPillText,
+                        selectedCover && styles.currentPillTextActive,
+                      ]}
+                    >
+                      {selectedCover
+                        ? `Using · ${selectedCover.name}`
+                        : prefs.coverOptionId?.startsWith("coverart_")
+                          ? "Using · Custom photo cover"
+                          : "No cover option"}
+                    </Text>
+                  </View>
+                  {prefs.coverOptionId ? (
+                    <TouchableOpacity
+                      style={styles.skipBtn}
+                      onPress={skip}
+                      testID="cover-option-skip"
+                    >
+                      <Text style={styles.skipBtnText}>Skip / Clear</Text>
+                    </TouchableOpacity>
+                  ) : null}
                 </View>
-                {selectedCover ? (
-                  <TouchableOpacity
-                    style={styles.skipBtn}
-                    onPress={skip}
-                    testID="cover-option-skip"
-                  >
-                    <Text style={styles.skipBtnText}>Skip / Clear</Text>
-                  </TouchableOpacity>
-                ) : null}
               </View>
+
+              {/* Cover Art Studio entry — a photo-driven cover option
+                  that flows through this same tab like the 8 bundled. */}
+              <TouchableOpacity
+                style={styles.studioCard}
+                onPress={() => setStudioOpen(true)}
+                testID="cover-option-studio"
+              >
+                <View style={styles.studioIcon}>
+                  <Feather name="camera" size={22} color={colors.onBrandPrimary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.studioTitle}>Cover Art Studio</Text>
+                  <Text style={styles.studioHint}>
+                    Turn any photo into a full-page cover with title, subtitle
+                    and typography.
+                  </Text>
+                  <View style={styles.studioBadges}>
+                    <View style={styles.newBadge}>
+                      <Text style={styles.newBadgeText}>NEW</Text>
+                    </View>
+                    <View style={styles.freeBadge}>
+                      <Text style={styles.freeBadgeText}>v1.00 · Free</Text>
+                    </View>
+                  </View>
+                </View>
+                <Feather name="arrow-right" size={18} color={colors.brandPrimary} />
+              </TouchableOpacity>
             </View>
           }
           ListEmptyComponent={
@@ -241,6 +282,11 @@ export default function CoverOptionsScreen() {
         onClose={() => setDetailsOpen(false)}
         coverId={editingId}
         allCovers={covers}
+      />
+
+      <CoverArtStudio
+        visible={studioOpen}
+        onClose={() => setStudioOpen(false)}
       />
     </View>
   );
@@ -275,6 +321,9 @@ function CoverEditor({
   // Load existing config for THIS cover when opening, otherwise start
   // from a fresh default so palettes look sane.
   const [config, setConfig] = useState<CoverConfig>(defaultCoverConfig());
+  const [presets, setPresets] = useState<CoverPreset[]>([]);
+  const [savingPreset, setSavingPreset] = useState(false);
+  const [presetName, setPresetName] = useState("");
 
   useEffect(() => {
     if (!visible) return;
@@ -285,7 +334,18 @@ function CoverEditor({
     } else {
       setConfig(defaultCoverConfig());
     }
+    setSavingPreset(false);
+    setPresetName("");
   }, [coverId, prefs.coverOptionId, prefs.coverConfig, visible]);
+
+  const reloadPresets = useCallback(async () => {
+    if (!coverId) return;
+    setPresets(await presetsFor(coverId));
+  }, [coverId]);
+
+  useEffect(() => {
+    if (visible && coverId) reloadPresets();
+  }, [visible, coverId, reloadPresets]);
 
   const placeholders = useMemo(
     () => (full?.html ? extractPlaceholders(full.html) : []),
@@ -315,6 +375,47 @@ function CoverEditor({
 
   const setOrientation = (o: CoverOrientation) =>
     setConfig((prev) => ({ ...prev, orientation: o }));
+
+  // Reset all customisation back to the cover's original look. Keeps
+  // orientation because that is a document-level intent, not a colour
+  // tweak — writers rarely intend to lose it.
+  const resetConfig = () => {
+    const keepOrientation = config.orientation;
+    setConfig({ ...defaultCoverConfig(), orientation: keepOrientation });
+  };
+
+  // Persist the current config as a named preset for one-tap reuse.
+  const commitPreset = async () => {
+    const trimmed = presetName.trim() || `Preset ${presets.length + 1}`;
+    await saveCoverPreset(trimmed, coverId, config);
+    setSavingPreset(false);
+    setPresetName("");
+    reloadPresets();
+  };
+
+  const applyPreset = (p: CoverPreset) => {
+    setConfig({ ...defaultCoverConfig(), ...p.config });
+  };
+
+  const removePreset = async (p: CoverPreset) => {
+    const confirmed = await new Promise<boolean>((resolve) => {
+      if (Platform.OS === "web") {
+        resolve(window.confirm(`Delete preset "${p.name}"?`));
+      } else {
+        Alert.alert("Delete preset", `Delete "${p.name}"?`, [
+          { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
+          {
+            text: "Delete",
+            style: "destructive",
+            onPress: () => resolve(true),
+          },
+        ]);
+      }
+    });
+    if (!confirmed) return;
+    await deleteCoverPreset(p.id);
+    reloadPresets();
+  };
 
   const save = async () => {
     await prefs.setCoverOptionId(coverId);
@@ -359,7 +460,20 @@ function CoverEditor({
                 {cover?.name ?? "Customise"}
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} hitSlop={12}>
+            <TouchableOpacity
+              onPress={resetConfig}
+              hitSlop={12}
+              style={styles.headResetBtn}
+              testID="cover-editor-reset"
+            >
+              <Feather name="rotate-ccw" size={13} color={colors.muted} />
+              <Text style={styles.headResetText}>Reset</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={onClose}
+              hitSlop={12}
+              style={{ marginLeft: 12 }}
+            >
               <Feather name="x" size={22} color={colors.onSurface} />
             </TouchableOpacity>
           </View>
@@ -512,6 +626,104 @@ function CoverEditor({
                 </Text>
               ) : null}
             </View>
+
+            {/* Presets */}
+            <View style={styles.presetHeadRow}>
+              <Text style={styles.groupLabelInline}>PRESETS</Text>
+              {savingPreset ? null : (
+                <TouchableOpacity
+                  onPress={() => setSavingPreset(true)}
+                  style={styles.savePresetBtn}
+                  testID="cover-preset-open-save"
+                >
+                  <Feather name="plus" size={12} color={colors.brandPrimary} />
+                  <Text style={styles.savePresetText}>Save current</Text>
+                </TouchableOpacity>
+              )}
+            </View>
+            {savingPreset ? (
+              <View style={styles.savePresetRow}>
+                <TextInput
+                  style={[styles.field, { flex: 1 }]}
+                  value={presetName}
+                  onChangeText={setPresetName}
+                  placeholder="Preset name"
+                  placeholderTextColor={colors.muted}
+                  autoFocus
+                  testID="cover-preset-name"
+                  onSubmitEditing={commitPreset}
+                  returnKeyType="done"
+                />
+                <TouchableOpacity
+                  style={styles.presetSaveBtn}
+                  onPress={commitPreset}
+                  testID="cover-preset-save"
+                >
+                  <Feather name="check" size={14} color={colors.onBrandPrimary} />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.presetCancelBtn}
+                  onPress={() => {
+                    setSavingPreset(false);
+                    setPresetName("");
+                  }}
+                  testID="cover-preset-cancel"
+                >
+                  <Feather name="x" size={14} color={colors.muted} />
+                </TouchableOpacity>
+              </View>
+            ) : null}
+            {presets.length > 0 ? (
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ paddingHorizontal: spacing.xl }}
+              >
+                {presets.map((p) => (
+                  <View key={p.id} style={styles.presetChip}>
+                    <TouchableOpacity
+                      onPress={() => applyPreset(p)}
+                      style={styles.presetChipTapArea}
+                      testID={`cover-preset-apply-${p.id}`}
+                    >
+                      <View
+                        style={[
+                          styles.presetDot,
+                          {
+                            backgroundColor:
+                              p.config.bg || colors.surfaceSecondary,
+                            borderColor:
+                              p.config.accent || colors.border,
+                          },
+                        ]}
+                      />
+                      <Text
+                        style={styles.presetChipText}
+                        numberOfLines={1}
+                      >
+                        {p.name}
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() => removePreset(p)}
+                      hitSlop={8}
+                      testID={`cover-preset-delete-${p.id}`}
+                    >
+                      <Feather name="x" size={11} color={colors.muted} />
+                    </TouchableOpacity>
+                  </View>
+                ))}
+              </ScrollView>
+            ) : !savingPreset ? (
+              <Text
+                style={[
+                  styles.subtitle,
+                  { paddingHorizontal: spacing.xl, marginTop: 4 },
+                ]}
+              >
+                Save your favourite palette+font combos here for one-tap reuse.
+              </Text>
+            ) : null}
           </ScrollView>
 
           <View style={styles.editorFoot}>
@@ -695,6 +907,56 @@ const useStyles = makeStyles((colors) => ({
     fontWeight: "600",
   },
 
+  studioCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.md,
+    marginHorizontal: spacing.xl,
+    marginTop: spacing.md,
+    padding: spacing.md,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandTertiary,
+  },
+  studioIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 6,
+    backgroundColor: colors.brandPrimary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  studioTitle: {
+    color: colors.onSurface,
+    fontSize: 15,
+    fontWeight: "700",
+  },
+  studioHint: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 17,
+    marginTop: 2,
+  },
+  studioBadges: {
+    flexDirection: "row",
+    gap: spacing.sm,
+    marginTop: 6,
+    flexWrap: "wrap",
+  },
+  newBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 3,
+    backgroundColor: colors.brandPrimary,
+  },
+  newBadgeText: {
+    color: colors.onBrandPrimary,
+    fontSize: 9,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+  },
+
   card: {
     marginHorizontal: spacing.xl,
     marginTop: spacing.md,
@@ -799,6 +1061,107 @@ const useStyles = makeStyles((colors) => ({
     paddingBottom: spacing.md,
     borderBottomWidth: 0.5,
     borderBottomColor: colors.divider,
+  },
+  headResetBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 4,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceSecondary,
+  },
+  headResetText: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.4,
+  },
+  presetHeadRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.xl,
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
+  },
+  groupLabelInline: {
+    color: colors.muted,
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 2,
+  },
+  savePresetBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 3,
+    backgroundColor: colors.brandTertiary,
+  },
+  savePresetText: {
+    color: colors.brandPrimary,
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.4,
+  },
+  savePresetRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: spacing.xl,
+    marginBottom: spacing.sm,
+  },
+  presetSaveBtn: {
+    width: 40,
+    height: 42,
+    borderRadius: 4,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.brandPrimary,
+  },
+  presetCancelBtn: {
+    width: 40,
+    height: 42,
+    borderRadius: 4,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceSecondary,
+  },
+  presetChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginRight: spacing.sm,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceSecondary,
+  },
+  presetChipTapArea: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingRight: 4,
+  },
+  presetDot: {
+    width: 14,
+    height: 14,
+    borderRadius: 3,
+    borderWidth: 1,
+  },
+  presetChipText: {
+    color: colors.onSurface,
+    fontSize: 12,
+    fontWeight: "600",
+    maxWidth: 120,
   },
   editorEyebrow: {
     color: colors.brandPrimary,

@@ -80,7 +80,7 @@ export default function TabLayout() {
         options={{
           title: "Covers",
           tabBarIcon: ({ color, size }) => (
-            <StepIcon step="C" name="bookmark" color={color} size={size} />
+            <StepIcon step="4" name="bookmark" color={color} size={size} />
           ),
           tabBarButtonTestID: "tab-cover-options",
         }}
@@ -90,7 +90,7 @@ export default function TabLayout() {
         options={{
           title: "Home",
           tabBarIcon: ({ color, size }) => (
-            <StepIcon step="H" name="home" color={color} size={size} />
+            <StepIcon step="5" name="home" color={color} size={size} />
           ),
           tabBarButtonTestID: "tab-home",
         }}

@@ -8,12 +8,20 @@ import {
   FlatList,
   Modal,
   Pressable,
+  ScrollView,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
 
-import { initSpellcheck, scanText, type Misspell } from "@/src/lib/spellcheck";
+import {
+  initSpellcheck,
+  scanText,
+  setLanguage,
+  supportedLanguages,
+  type Misspell,
+  type SpellcheckLanguage,
+} from "@/src/lib/spellcheck";
 import { htmlToText } from "@/src/lib/exporters";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
@@ -35,21 +43,32 @@ export function SpellcheckModal({
   const [loading, setLoading] = useState(true);
   const [misspells, setMisspells] = useState<Misspell[]>([]);
   const [resolved, setResolved] = useState<Set<string>>(new Set());
+  const [lang, setLang] = useState<SpellcheckLanguage>("en");
+  const languages = useMemo(() => supportedLanguages(), []);
+
+  const scan = async (which: SpellcheckLanguage) => {
+    setLoading(true);
+    // Yield so the modal paints before we crunch the wordlist load.
+    await new Promise((r) => setTimeout(r, 40));
+    await setLanguage(which);
+    const text = htmlToText(getHtml());
+    const found = scanText(text, which);
+    setMisspells(found);
+    setResolved(new Set());
+    setLoading(false);
+  };
 
   useEffect(() => {
     if (!visible) return;
-    setLoading(true);
-    setResolved(new Set());
-    // Kick a short animation frame so the modal paints first.
-    const t = setTimeout(() => {
-      initSpellcheck();
-      const text = htmlToText(getHtml());
-      const found = scanText(text);
-      setMisspells(found);
-      setLoading(false);
-    }, 60);
-    return () => clearTimeout(t);
+    initSpellcheck(lang);
+    scan(lang);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible, getHtml]);
+
+  const changeLang = (which: SpellcheckLanguage) => {
+    setLang(which);
+    scan(which);
+  };
 
   const remaining = useMemo(
     () => misspells.filter((m) => !resolved.has(m.word)),
@@ -104,6 +123,33 @@ export function SpellcheckModal({
               <Feather name="x" size={20} color={colors.onSurface} />
             </TouchableOpacity>
           </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.langRow}
+          >
+            {languages.map((l) => {
+              const active = lang === l.code;
+              return (
+                <TouchableOpacity
+                  key={l.code}
+                  style={[styles.langChip, active && styles.langChipActive]}
+                  onPress={() => changeLang(l.code)}
+                  testID={`spell-lang-${l.code}`}
+                >
+                  <Text
+                    style={[
+                      styles.langChipText,
+                      active && styles.langChipTextActive,
+                    ]}
+                  >
+                    {l.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
 
           {loading ? (
             <View style={styles.loading}>
@@ -213,6 +259,29 @@ const useStyles = makeStyles((colors) => ({
     lineHeight: 17,
     marginTop: 2,
   },
+  langRow: {
+    gap: 6,
+    paddingRight: 8,
+    marginBottom: spacing.md,
+  },
+  langChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surfaceSecondary,
+  },
+  langChipActive: {
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandPrimary,
+  },
+  langChipText: {
+    color: colors.onSurface,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  langChipTextActive: { color: colors.onBrandPrimary },
   loading: { paddingVertical: spacing.xxl, alignItems: "center" },
   row: {
     paddingVertical: spacing.md,

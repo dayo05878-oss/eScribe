@@ -85,6 +85,8 @@ export default function HomeScreen() {
     () => (templates ?? []).find((t) => t.id === prefs.coverOptionId),
     [templates, prefs.coverOptionId],
   );
+  const isCoverArt = prefs.coverOptionId?.startsWith("coverart_");
+  const coverLabel = coverOption?.name ?? (isCoverArt ? "Photo cover" : "");
 
   // One-time migration: if the persisted templateId points at a cover
   // (older sessions used to allow this), silently promote it to the
@@ -140,13 +142,28 @@ export default function HomeScreen() {
       // Prepend the customised Cover Option (if any) so the writer's
       // freshly launched document starts with their picked cover page,
       // followed by the template body (or a blank page for freestyle).
+      // A "coverart_" id means it's a photo-driven Cover Art Studio
+      // creation — its HTML lives entirely inside coverConfig.overrides
+      // under __coverart_html__.
       if (prefs.coverOptionId && prefs.coverOptionId !== tplIdUsed) {
         try {
-          const cover = await api.getTemplate(prefs.coverOptionId);
-          const covered = customiseCoverHtml(cover.html, prefs.coverConfig);
-          html = covered + html;
-          if (!prefs.templateId || prefs.templateId === "blank") {
-            title = cover.name;
+          if (prefs.coverOptionId.startsWith("coverart_")) {
+            const inlineHtml =
+              prefs.coverConfig?.overrides?.["__coverart_html__"] ?? "";
+            if (inlineHtml) {
+              html = inlineHtml + html;
+              if (!prefs.templateId || prefs.templateId === "blank") {
+                title = prefs.coverConfig.overrides["[Book Title]"] ||
+                  "Photo cover";
+              }
+            }
+          } else {
+            const cover = await api.getTemplate(prefs.coverOptionId);
+            const covered = customiseCoverHtml(cover.html, prefs.coverConfig);
+            html = covered + html;
+            if (!prefs.templateId || prefs.templateId === "blank") {
+              title = cover.name;
+            }
           }
         } catch {
           // Cover fetch failed — proceed with plain template body.
@@ -276,9 +293,9 @@ export default function HomeScreen() {
                 <Text style={styles.heroTitle}>Pick a starting point</Text>
                 <Text style={styles.heroSubtitle}>
                   {availableTemplates.length} template
-                  {availableTemplates.length === 1 ? "" : "s"} at your tier. Tap one, then follow the 2, 3, C, 4 steps to Go.
+                  {availableTemplates.length === 1 ? "" : "s"} at your tier. Tap one, then follow the 2, 3, 4, 5 steps to Go.
                 </Text>
-                {coverOption ? (
+                {coverOption || isCoverArt ? (
                   <TouchableOpacity
                     style={styles.coverPill}
                     onPress={() => router.push("/(tabs)/cover-options" as any)}
@@ -286,7 +303,7 @@ export default function HomeScreen() {
                   >
                     <Feather name="bookmark" size={12} color={colors.onBrandPrimary} />
                     <Text style={styles.coverPillText}>
-                      Cover · {coverOption.name}
+                      Cover · {coverLabel}
                     </Text>
                     <Feather name="edit-2" size={11} color={colors.onBrandPrimary} />
                   </TouchableOpacity>

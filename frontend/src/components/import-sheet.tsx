@@ -270,11 +270,20 @@ export function ImportSheet({ visible, onClose }: Props) {
   const commitSinglePhoto = async (
     photo: ProcessedPhoto,
     style: PhotoInsertStyle,
+    frame: import("@/src/lib/photo-suite").PhotoFrame,
   ) => {
     setPendingPhoto(null);
     try {
       const html =
-        style === "cover" ? buildCoverHtml(photo) : buildFiguresHtml([photo]);
+        style === "cover"
+          ? buildCoverHtml(photo)
+          : frame === "none"
+            ? buildFiguresHtml([photo])
+            : require("@/src/lib/photo-suite").buildFramedFigureHtml(
+                photo,
+                frame,
+                photo.caption,
+              );
       const doc = await api.createDocument({
         title: photo.caption,
         content_html: html,
