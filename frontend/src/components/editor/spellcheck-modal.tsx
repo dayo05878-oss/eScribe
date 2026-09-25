@@ -20,10 +20,13 @@ import {
   scanText,
   setCombinedMode,
   setLanguage,
+  SPELLCHECK_LANGUAGE_TIER,
   supportedLanguages,
   type Misspell,
   type SpellcheckLanguage,
 } from "@/src/lib/spellcheck";
+import { TIER_INFO, type Tier } from "@/src/lib/iap";
+import { tierMeets } from "@/src/lib/tier";
 import { htmlToText } from "@/src/lib/exporters";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
@@ -32,6 +35,10 @@ interface Props {
   onClose: () => void;
   getHtml: () => string;
   onReplace: (word: string, replacement: string) => void;
+  // Writer's effective tier — languages above this show a lock chip
+  // and route to the paywall on tap.
+  effectiveTier: Tier;
+  onLockedTap?: () => void;
 }
 
 export function SpellcheckModal({
@@ -39,6 +46,8 @@ export function SpellcheckModal({
   onClose,
   getHtml,
   onReplace,
+  effectiveTier,
+  onLockedTap,
 }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -49,12 +58,25 @@ export function SpellcheckModal({
   const [combined, setCombined] = useState<boolean>(isCombinedMode());
   const languages = useMemo(() => supportedLanguages(), []);
 
+  const isLangUnlocked = (code: SpellcheckLanguage) =>
+    tierMeets(effectiveTier, SPELLCHECK_LANGUAGE_TIER[code]);
+
   const scan = async (which: SpellcheckLanguage, useCombined: boolean) => {
     setLoading(true);
     // Yield so the modal paints before we crunch the wordlist load.
     await new Promise((r) => setTimeout(r, 40));
-    await setCombinedMode(useCombined);
-    if (!useCombined) await setLanguage(which);
+    // When "all languages" is on we only union the wordlists the
+    // writer has actually unlocked. Otherwise a Basic writer would
+    // silently be running Premium-tier spellcheck in combined mode.
+    if (useCombined) {
+      const allowed = (Object.keys(SPELLCHECK_LANGUAGE_TIER) as SpellcheckLanguage[]).filter(
+        isLangUnlocked,
+      );
+      await setCombinedMode(true, allowed);
+    } else {
+      await setCombinedMode(false);
+      await setLanguage(which);
+    }
     const text = htmlToText(getHtml());
     const found = scanText(text, useCombined ? undefined : which);
     setMisspells(found);
@@ -70,6 +92,10 @@ export function SpellcheckModal({
   }, [visible, getHtml]);
 
   const changeLang = (which: SpellcheckLanguage) => {
+    if (!isLangUnlocked(which)) {
+      onLockedTap?.();
+      return;
+    }
     setCombined(false);
     setLang(which);
     scan(which, false);
@@ -162,10 +188,15 @@ export function SpellcheckModal({
             </TouchableOpacity>
             {languages.map((l) => {
               const active = !combined && lang === l.code;
+              const locked = !isLangUnlocked(l.code);
               return (
                 <TouchableOpacity
                   key={l.code}
-                  style={[styles.langChip, active && styles.langChipActive]}
+                  style={[
+                    styles.langChip,
+                    active && styles.langChipActive,
+                    locked && { opacity: 0.65 },
+                  ]}
                   onPress={() => changeLang(l.code)}
                   testID={`spell-lang-${l.code}`}
                 >
@@ -176,6 +207,9 @@ export function SpellcheckModal({
                     ]}
                   >
                     {l.label}
+                    {locked
+                      ? ` · ${TIER_INFO[SPELLCHECK_LANGUAGE_TIER[l.code]].name}`
+                      : ""}
                   </Text>
                 </TouchableOpacity>
               );

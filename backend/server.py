@@ -173,6 +173,18 @@ def _to_document(doc: dict) -> Document:
     return Document(**{k: v for k, v in doc.items() if k in Document.model_fields})
 
 
+import re as _re
+
+_TAG_RE = _re.compile(r"<[^>]*>")
+
+def _preview_from_html(html: str) -> str:
+    """Strip HTML tags for a short preview snippet."""
+    if not html:
+        return ""
+    stripped = _TAG_RE.sub(" ", html)
+    return " ".join(stripped.split())[:140]
+
+
 def _to_list_item(doc: dict) -> DocumentListItem:
     text = (doc.get("content_text") or "").strip()
     preview = text[:140]
@@ -249,9 +261,182 @@ async def update_document(
     updates = {k: v for k, v in payload.model_dump(exclude_none=True).items()}
     updates["updated_at"] = datetime.now(timezone.utc)
 
+    # Snapshot the PREVIOUS state into `document_versions` if enough
+    # time has passed since the last snapshot for this doc AND the
+    # content actually changed. 60-second throttle keeps a rapid
+    # autosave burst from producing dozens of near-identical
+    # snapshots.
+    content_changing = (
+        "content_html" in updates and updates["content_html"] != existing.get("content_html")
+    ) or (
+        "title" in updates and updates["title"] != existing.get("title")
+    )
+    if content_changing:
+        latest = await db.document_versions.find_one(
+            {"document_id": document_id},
+            sort=[("created_at", -1)],
+        )
+        should_snapshot = True
+        if latest and latest.get("created_at"):
+            last = latest["created_at"]
+            if last.tzinfo is None:
+                last = last.replace(tzinfo=timezone.utc)
+            if (datetime.now(timezone.utc) - last).total_seconds() < 60:
+                should_snapshot = False
+        if should_snapshot:
+            snap_id = str(uuid.uuid4())
+            preview_text = _preview_from_html(existing.get("content_html", ""))
+            await db.document_versions.insert_one({
+                "id": snap_id,
+                "document_id": document_id,
+                "user_id": existing.get("user_id"),
+                "title": existing.get("title", ""),
+                "content_html": existing.get("content_html", ""),
+                "content_text": existing.get("content_text", ""),
+                "font_family": existing.get("font_family", "Fraunces"),
+                "content_preview": preview_text,
+                "word_count": len((existing.get("content_text") or "").split()),
+                "created_at": datetime.now(timezone.utc),
+            })
+
     await db.documents.update_one({"id": document_id}, {"$set": updates})
     existing.update(updates)
     return _to_document(existing)
+
+
+class DocumentVersionSummary(BaseModel):
+    id: str
+    document_id: str
+    title: str
+    font_family: str
+    content_preview: str
+    word_count: int
+    created_at: datetime
+
+
+class DocumentVersionFull(DocumentVersionSummary):
+    content_html: str
+    content_text: str
+
+
+def _to_version_summary(v: dict) -> DocumentVersionSummary:
+    return DocumentVersionSummary(
+        id=v["id"],
+        document_id=v["document_id"],
+        title=v.get("title", ""),
+        font_family=v.get("font_family", "Fraunces"),
+        content_preview=v.get("content_preview", ""),
+        word_count=v.get("word_count", 0),
+        created_at=v["created_at"],
+    )
+
+
+@api_router.get(
+    "/documents/{document_id}/versions",
+    response_model=List[DocumentVersionSummary],
+)
+async def list_versions(
+    document_id: str,
+    authorization: Optional[str] = Header(default=None),
+):
+    user = await get_current_user(authorization)
+    # Ownership guard — 404 if the doc isn't the writer's.
+    owned = await db.documents.find_one(
+        {"id": document_id, **_owner_filter(user)},
+        {"_id": 0, "id": 1},
+    )
+    if not owned:
+        raise HTTPException(status_code=404, detail="Document not found")
+    cursor = db.document_versions.find(
+        {"document_id": document_id},
+        {"_id": 0, "content_html": 0, "content_text": 0},
+    ).sort("created_at", -1).limit(200)
+    versions = await cursor.to_list(length=200)
+    return [_to_version_summary(v) for v in versions]
+
+
+@api_router.get(
+    "/documents/{document_id}/versions/{version_id}",
+    response_model=DocumentVersionFull,
+)
+async def get_version(
+    document_id: str,
+    version_id: str,
+    authorization: Optional[str] = Header(default=None),
+):
+    user = await get_current_user(authorization)
+    owned = await db.documents.find_one(
+        {"id": document_id, **_owner_filter(user)},
+        {"_id": 0, "id": 1},
+    )
+    if not owned:
+        raise HTTPException(status_code=404, detail="Document not found")
+    v = await db.document_versions.find_one(
+        {"id": version_id, "document_id": document_id},
+        {"_id": 0},
+    )
+    if not v:
+        raise HTTPException(status_code=404, detail="Version not found")
+    return DocumentVersionFull(
+        id=v["id"],
+        document_id=v["document_id"],
+        title=v.get("title", ""),
+        font_family=v.get("font_family", "Fraunces"),
+        content_preview=v.get("content_preview", ""),
+        word_count=v.get("word_count", 0),
+        created_at=v["created_at"],
+        content_html=v.get("content_html", ""),
+        content_text=v.get("content_text", ""),
+    )
+
+
+@api_router.post(
+    "/documents/{document_id}/versions/{version_id}/restore",
+    response_model=Document,
+)
+async def restore_version(
+    document_id: str,
+    version_id: str,
+    authorization: Optional[str] = Header(default=None),
+):
+    """Restore a version onto the document. Current state is snapshotted first."""
+    user = await get_current_user(authorization)
+    doc = await db.documents.find_one(
+        {"id": document_id, "deleted_at": {"$in": [None, False]}, **_owner_filter(user)},
+        {"_id": 0},
+    )
+    if not doc:
+        raise HTTPException(status_code=404, detail="Document not found")
+    v = await db.document_versions.find_one(
+        {"id": version_id, "document_id": document_id},
+        {"_id": 0},
+    )
+    if not v:
+        raise HTTPException(status_code=404, detail="Version not found")
+    # Snapshot current before we overwrite so a wrong-restore is reversible.
+    snap_id = str(uuid.uuid4())
+    await db.document_versions.insert_one({
+        "id": snap_id,
+        "document_id": document_id,
+        "user_id": doc.get("user_id"),
+        "title": doc.get("title", ""),
+        "content_html": doc.get("content_html", ""),
+        "content_text": doc.get("content_text", ""),
+        "font_family": doc.get("font_family", "Fraunces"),
+        "content_preview": _preview_from_html(doc.get("content_html", "")),
+        "word_count": len((doc.get("content_text") or "").split()),
+        "created_at": datetime.now(timezone.utc),
+    })
+    updates = {
+        "title": v.get("title", doc.get("title", "")),
+        "content_html": v.get("content_html", ""),
+        "content_text": v.get("content_text", ""),
+        "font_family": v.get("font_family", doc.get("font_family", "Fraunces")),
+        "updated_at": datetime.now(timezone.utc),
+    }
+    await db.documents.update_one({"id": document_id}, {"$set": updates})
+    doc.update(updates)
+    return _to_document(doc)
 
 
 @api_router.delete("/documents/{document_id}")

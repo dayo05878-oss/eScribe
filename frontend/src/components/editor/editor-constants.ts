@@ -2,10 +2,45 @@
 // app/editor/[id].tsx to keep the main screen file focused on
 // composition and event handling.
 
+import type { Tier } from "@/src/lib/iap";
+
 export const AUTOSAVE_DELAY = 800;
 export const READING_THEME_KEY = "editor.reading_theme";
 
-export type ReadingTheme = "paper" | "sepia" | "focus";
+// Reading themes ship in 4 tier tranches that mirror the pricing story:
+//   Basic   — paper (v1.00 default)
+//   Studio  — +sepia, blue, dark
+//   Plus    — +focus, yellow, green, red
+//   Premium — +indigo, violet, mono (black-and-white)
+export type ReadingTheme =
+  | "paper"
+  | "sepia"
+  | "focus"
+  | "blue"
+  | "dark"
+  | "yellow"
+  | "green"
+  | "red"
+  | "indigo"
+  | "violet"
+  | "mono";
+
+// Tier the theme unlocks at. Consumers turn this into a `locked`
+// boolean by comparing against the writer's effective tier.
+
+export const READING_THEME_TIER: Record<ReadingTheme, Tier> = {
+  paper: "basic",
+  sepia: "studio",
+  blue: "studio",
+  dark: "studio",
+  focus: "plus",
+  yellow: "plus",
+  green: "plus",
+  red: "plus",
+  indigo: "premium",
+  violet: "premium",
+  mono: "premium",
+};
 
 export const READING_THEMES: Record<
   ReadingTheme,
@@ -45,6 +80,81 @@ export const READING_THEMES: Record<
     icon: "target",
     scale: 1.12,
     hideChrome: true,
+  },
+  // Studio additions — cool, low-glare backgrounds for long sessions.
+  blue: {
+    label: "Blue",
+    bg: "#E7EEF5",
+    text: "#152238",
+    muted: "#556A85",
+    icon: "cloud",
+    scale: 1,
+    hideChrome: false,
+  },
+  dark: {
+    label: "Dark",
+    bg: "#1B1D22",
+    text: "#F1EEE7",
+    muted: "#9B978E",
+    icon: "moon",
+    scale: 1,
+    hideChrome: false,
+  },
+  // Plus additions — brighter accents, still comfortable to read on.
+  yellow: {
+    label: "Yellow",
+    bg: "#FDF7DC",
+    text: "#3A2E00",
+    muted: "#7A6A2C",
+    icon: "sun",
+    scale: 1,
+    hideChrome: false,
+  },
+  green: {
+    label: "Green",
+    bg: "#E4EDDF",
+    text: "#1B2F1A",
+    muted: "#4F6E4A",
+    icon: "feather",
+    scale: 1,
+    hideChrome: false,
+  },
+  red: {
+    label: "Red",
+    bg: "#F6E4DF",
+    text: "#3A1912",
+    muted: "#7F5049",
+    icon: "heart",
+    scale: 1,
+    hideChrome: false,
+  },
+  // Premium additions — rich, expressive; useful for headline writers.
+  indigo: {
+    label: "Indigo",
+    bg: "#E2E1F1",
+    text: "#1A1636",
+    muted: "#4F4B78",
+    icon: "aperture",
+    scale: 1,
+    hideChrome: false,
+  },
+  violet: {
+    label: "Violet",
+    bg: "#EDE0F1",
+    text: "#2C1338",
+    muted: "#6A4F79",
+    icon: "hexagon",
+    scale: 1,
+    hideChrome: false,
+  },
+  mono: {
+    label: "Black & White",
+    bg: "#FFFFFF",
+    text: "#000000",
+    muted: "#555555",
+    icon: "circle",
+    scale: 1,
+    hideChrome: false,
   },
 };
 

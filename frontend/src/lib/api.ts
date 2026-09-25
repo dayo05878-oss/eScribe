@@ -48,6 +48,16 @@ export type DocumentFull = {
   updated_at: string;
 };
 
+export type DocumentVersionSummary = {
+  id: string;
+  document_id: string;
+  title: string;
+  font_family: string;
+  content_preview: string;
+  word_count: number;
+  created_at: string;
+};
+
 export type AuthUser = {
   user_id: string;
   email: string;
@@ -103,6 +113,13 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ title }),
     }),
+  listVersions: (id: string) =>
+    request<DocumentVersionSummary[]>(`/documents/${id}/versions`),
+  restoreVersion: (docId: string, versionId: string) =>
+    request<DocumentFull>(
+      `/documents/${docId}/versions/${versionId}/restore`,
+      { method: "POST" },
+    ),
   listFonts: (license?: string) =>
     request<FontItem[]>(`/fonts${license && license !== "ALL" ? `?license=${license}` : ""}`),
   listLicenses: () => request<LicenseDetail[]>("/fonts/licenses"),

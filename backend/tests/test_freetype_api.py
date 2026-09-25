@@ -173,18 +173,19 @@ class TestTemplates:
         r = api.get(f"{API}/templates")
         assert r.status_code == 200
         tpls = r.json()
-        assert len(tpls) == 18, f"Expected 18 templates, got {len(tpls)}"
+        assert len(tpls) == 26, f"Expected 26 templates (18 base + 8 covers), got {len(tpls)}"
         required = {"id", "name", "category", "min_tier", "icon", "description"}
         for t in tpls:
             assert required.issubset(t.keys()), t
             assert t["category"] in EXPECTED_CATEGORIES, t["category"]
 
-    def test_grouping_5_basic_4_studio_4_plus_5_premium(self, api):
+    def test_grouping_13_basic_4_studio_4_plus_5_premium(self, api):
         tpls = api.get(f"{API}/templates").json()
         by_tier = {}
         for t in tpls:
             by_tier[t["min_tier"]] = by_tier.get(t["min_tier"], 0) + 1
-        assert by_tier == {"basic": 5, "studio": 4, "plus": 4, "premium": 5}, by_tier
+        # Basic = 5 built-in templates + 8 cover-page templates = 13.
+        assert by_tier == {"basic": 13, "studio": 4, "plus": 4, "premium": 5}, by_tier
 
     def test_freestyle_template_exists(self, api):
         tpls = api.get(f"{API}/templates").json()

@@ -1,0 +1,39 @@
+{
+  "summary": "Backend + frontend regression pass for the Jun-2026 tier-restructure closing items (11 reading themes, 8 spellcheck languages, Version History). ALL 4 review items PASS with no regressions. Backend: created /app/backend/tests/test_document_versions.py — 8/8 PASS covering initial empty list, PUT-snapshots-previous, 60s throttle, no-snapshot-when-unchanged, GET full version, restore-creates-snapshot-of-current-state, 404 on unknown doc/version. Frontend (viewport 390x844, EULA gate + onboarding skip + document row → editor): Themes — all 11 render (Paper, Sepia, Focus, Blue, Dark, Yellow, Green, Red, Indigo, Violet, Black & White) with correct STUDIO/PLUS/PREMIUM chips on the 10 locked rows for a Basic user; tapping locked Sepia closes the picker and opens the paywall (detected $19.99 in body); tapping Paper closes the picker and applies. Spellcheck — all 8 chips present with exact texts English, 'Français · Studio', 'Español · Studio', 'Português · Studio', 'Deutsch · Premium', 'Русский · Plus', 'हिन्दी · Plus', '中文 · Premium'; tapping Français routes to paywall. Version History — More tray → Version history row opens modal with header 'VERSION HISTORY / 30-day retention · your tier' and 'No snapshots yet' empty state on a fresh doc. Regression — Settings still shows trial banner ('9 days left') and Paper theme applies cleanly. Two RN-Web deprecation warnings persist from prior iterations (textShadow*, props.pointerEvents, useNativeDriver JS fallback) — non-blocking.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/templates (list)", "issue": "Pre-existing regression test /app/backend/tests/test_freetype_api.py::TestTemplates::test_list_is_18 and test_grouping_5_basic_4_studio_4_plus_5_premium still hard-code the pre-restructure counts (18 total / 5-4-4-5). Server now returns 26 templates / 13-4-4-5. NOT a regression from this iteration — the template expansion was already merged; the test file needs updating. All other 27 tests pass."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "Animated (useNativeDriver)", "issue": "Console warning 'useNativeDriver is not supported... Falling back to JS-based animation.' Carried over from previous iterations."},
+      {"component": "textShadow style prop", "issue": "Console warning '\"textShadow*\" style props are deprecated. Use \"textShadow\".' Carried over."},
+      {"component": "props.pointerEvents", "issue": "Console warning 'props.pointerEvents is deprecated. Use style.pointerEvents.' Carried over."}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_document_versions.py",
+    "/app/test_reports/pytest/versions_results.xml",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Update /app/backend/tests/test_freetype_api.py::TestTemplates expected counts to 26 total and 13-4-4-5 tier grouping (pre-existing stale expectations, not a regression)."
+  ],
+  "critical_code_review_comments": [
+    "/app/frontend/app/editor/[id].tsx is 1697 lines — still well over the 700-line split threshold. Consider extracting the modal composition into a dedicated file.",
+    "/app/backend/server.py update_document snapshot check: content_changing flag treats title-only edits as content-changing (fine) but the throttle key is still (document_id) — a rapid title edit within 60s of a body edit will silently swallow the title snapshot. Not a bug for this pass but worth surfacing.",
+    "spellcheck-modal.tsx line 211 renders tier via `TIER_INFO[...].name` which is capitalised (Studio/Plus/Premium). If TIER_INFO ever localises the tier names, the review-request's exact-copy check would break — consider a dedicated TIER_SHORT_LABEL constant."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (8/8 new version-history tests; 27/29 overall — 2 stale template counts unrelated)", "frontend": "100% (4/4 review items PASS)"},
+  "seed_data_creation": "Backend fixture creates a single TEST_versions_doc document per test module and deletes it in teardown. Frontend reused the existing seeded 'Freestyle Document' rows.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "EULA gate on RN-Web needs a real mouse-wheel to trigger onScroll before the eula-accept button un-disables — `el.scrollTo(...)` alone is not enough. Use `page.mouse.wheel(0, 800)` repeatedly over the scroll container. In-editor 'More' tray is a ScrollView; testIDs `editor-spellcheck-open`, `editor-version-history`, `editor-save-as-template` may be off-screen. Playwright's `scroll_into_view_if_needed` doesn't traverse the RN-Web ScrollView; instead JS-scroll the nearest overflow-y ancestor and dispatch `.click()` directly. Locked chip texts: `Français · Studio`, `Español · Studio`, `Português · Studio`, `Deutsch · Premium`, `Русский · Plus`, `हिन्दी · Plus`, `中文 · Premium`. Version history header text: `VERSION HISTORY / 30-day retention · your tier` on Basic tier.",
+  "rca_of_issue": "n/a — all review items pass and no regressions were introduced."
+}

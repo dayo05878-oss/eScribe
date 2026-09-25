@@ -53,6 +53,7 @@ import { ReadingThemesModal } from "@/src/components/editor/reading-themes-modal
 import { SpellcheckModal } from "@/src/components/editor/spellcheck-modal";
 import { usePhotoInsertion } from "@/src/components/editor/use-photo-insertion";
 import { SaveAsTemplateSheet } from "@/src/components/save-as-template-sheet";
+import { VersionHistoryModal } from "@/src/components/editor/version-history-modal";
 import { parseSlashCommands } from "@/src/lib/editor-commands";
 import { importFileAsUserTemplate } from "@/src/lib/user-templates";
 import { useEntitlements } from "@/src/lib/entitlements";
@@ -92,6 +93,7 @@ export default function EditorScreen() {
   const [showSpellcheck, setShowSpellcheck] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [showSaveAsTemplate, setShowSaveAsTemplate] = useState(false);
+  const [showVersionHistory, setShowVersionHistory] = useState(false);
   const [importText, setImportText] = useState("");
   const [showSnippet, setShowSnippet] = useState(false);
   const [showTableModal, setShowTableModal] = useState(false);
@@ -1252,6 +1254,22 @@ export default function EditorScreen() {
                 <Text style={styles.moreRowHint}>Pick an .html, .md or .txt template from your files</Text>
               </View>
             </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.moreRow}
+              onPress={() => {
+                setShowMore(false);
+                setShowVersionHistory(true);
+              }}
+              testID="editor-version-history"
+            >
+              <Feather name="clock" size={18} color={colors.brandPrimary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.moreRowLabel}>Version history</Text>
+                <Text style={styles.moreRowHint}>
+                  Browse prior snapshots and restore — retention scales with your tier
+                </Text>
+              </View>
+            </TouchableOpacity>
             {/* Studio+: Save current doc as a reusable template */}
             <TouchableOpacity
               style={styles.moreRow}
@@ -1517,8 +1535,11 @@ export default function EditorScreen() {
         onClose={() => setShowThemePicker(false)}
         current={readingTheme}
         onPick={onPickReadingTheme}
-        sepiaLocked={!ent.has("sepia_theme")}
-        focusLocked={!ent.has("focus_theme")}
+        effectiveTier={ent.effectiveTier}
+        onLockedTap={() => {
+          setShowThemePicker(false);
+          setShowPaywall(true);
+        }}
       />
 
       {/* Import Markdown / Text */}
@@ -1619,6 +1640,11 @@ export default function EditorScreen() {
         visible={showSpellcheck}
         onClose={() => setShowSpellcheck(false)}
         getHtml={() => latestHtml.current}
+        effectiveTier={ent.effectiveTier}
+        onLockedTap={() => {
+          setShowSpellcheck(false);
+          setShowPaywall(true);
+        }}
         onReplace={(word, replacement) => {
           // Replace ALL occurrences of the exact word in the doc HTML,
           // preserving surrounding whitespace / punctuation. Word boundary
@@ -1645,6 +1671,17 @@ export default function EditorScreen() {
         initialName={title || "New template"}
         html={latestHtml.current}
         onClose={() => setShowSaveAsTemplate(false)}
+      />
+
+      <VersionHistoryModal
+        visible={showVersionHistory}
+        onClose={() => setShowVersionHistory(false)}
+        documentId={id as string}
+        effectiveTier={ent.effectiveTier}
+        onLockedTap={() => {
+          setShowVersionHistory(false);
+          setShowPaywall(true);
+        }}
       />
 
       <FontPickerModal

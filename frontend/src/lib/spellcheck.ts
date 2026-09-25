@@ -20,7 +20,17 @@
 // (Phase 4) is a small next step — swap the single `wordSet` for a
 // `Map<lang, Set<string>>` and union the check.
 
-export type SpellcheckLanguage = "en" | "fr" | "es" | "pt" | "de" | "ru";
+import type { Tier } from "./iap";
+
+export type SpellcheckLanguage =
+  | "en"
+  | "fr"
+  | "es"
+  | "pt"
+  | "de"
+  | "ru"
+  | "hi"
+  | "zh";
 
 interface Language {
   code: SpellcheckLanguage;
@@ -52,6 +62,8 @@ const ES_EXTRAS = ["mee", "ebantic"];
 const PT_EXTRAS = ["mee", "ebantic"];
 const DE_EXTRAS = ["mee", "ebantic"];
 const RU_EXTRAS = ["mee", "ebantic"];
+const HI_EXTRAS = ["mee", "ebantic", "एमईई", "एबेंटिक"];
+const ZH_EXTRAS = ["mee", "ebantic", "编辑器"];
 
 const LANGUAGES: Record<SpellcheckLanguage, Language> = {
   en: {
@@ -90,6 +102,31 @@ const LANGUAGES: Record<SpellcheckLanguage, Language> = {
     load: () => require("@/assets/dictionaries/ru-words.json"),
     extras: RU_EXTRAS,
   },
+  hi: {
+    code: "hi",
+    label: "हिन्दी",
+    load: () => require("@/assets/dictionaries/hi-words.json"),
+    extras: HI_EXTRAS,
+  },
+  zh: {
+    code: "zh",
+    label: "中文",
+    load: () => require("@/assets/dictionaries/zh-words.json"),
+    extras: ZH_EXTRAS,
+  },
+};
+
+// Which tier unlocks each language. Consumers pass the writer's
+// effective tier and get back the set they're allowed to toggle.
+export const SPELLCHECK_LANGUAGE_TIER: Record<SpellcheckLanguage, Tier> = {
+  en: "basic",
+  fr: "studio",
+  es: "studio",
+  pt: "studio",
+  ru: "plus",
+  hi: "plus",
+  de: "premium",
+  zh: "premium",
 };
 
 // Cached loaded sets keyed by language.
@@ -100,6 +137,9 @@ let activeLang: SpellcheckLanguage = "en";
 // "All-languages Mode" — surfaced in the Spellcheck modal as an "All"
 // chip. Loading each language on toggle keeps cold boot fast.
 let combinedMode = false;
+// Optional whitelist for combined mode. When null every loaded
+// language contributes; when an array, only those consult.
+let combinedAllowed: SpellcheckLanguage[] | null = null;
 
 export interface SpellcheckState {
   ready: boolean;
@@ -149,11 +189,19 @@ export function isCombinedMode(): boolean {
 
 // Enable / disable the All-languages spellcheck union. Passing `true`
 // eagerly loads every supported language wordlist so subsequent checks
-// stay synchronous.
-export async function setCombinedMode(on: boolean): Promise<void> {
+// stay synchronous. When `allowed` is provided we only union the
+// languages the caller passes — used by the modal to respect the
+// tier gate so a Basic user's combined mode doesn't secretly consult
+// Premium-only wordlists.
+export async function setCombinedMode(
+  on: boolean,
+  allowed?: SpellcheckLanguage[],
+): Promise<void> {
   combinedMode = on;
+  combinedAllowed = allowed ?? null;
   if (on) {
-    for (const code of Object.keys(LANGUAGES) as SpellcheckLanguage[]) {
+    const codes = allowed ?? (Object.keys(LANGUAGES) as SpellcheckLanguage[]);
+    for (const code of codes) {
       loadLang(code);
     }
   }
@@ -188,11 +236,13 @@ function getActiveSet(lang?: SpellcheckLanguage): Set<string> {
 }
 
 // Returns every set to consult when checking a word. In combined mode
-// we union everything already loaded; otherwise the active language.
+// we union everything already loaded (or the caller-provided
+// whitelist); otherwise the active language.
 function getConsultSets(lang?: SpellcheckLanguage): Set<string>[] {
   if (combinedMode && !lang) {
+    const codes = combinedAllowed ?? (Object.keys(LANGUAGES) as SpellcheckLanguage[]);
     const out: Set<string>[] = [];
-    for (const code of Object.keys(LANGUAGES) as SpellcheckLanguage[]) {
+    for (const code of codes) {
       out.push(loadedSets[code] ?? loadLang(code));
     }
     return out;
@@ -210,6 +260,24 @@ export function isCorrect(word: string, lang?: SpellcheckLanguage): boolean {
   for (const s of sets) {
     if (s.has(n)) return true;
     if (s.has(stripped)) return true;
+  }
+  // CJK fallback: writing has no whitespace between "words", so the
+  // tokeniser matches whole runs of Han characters as a single
+  // token. If the run isn't in the set, split into individual
+  // characters and accept as long as EVERY character is in the set.
+  // Missing a rare compound is far less noisy than flagging every
+  // paragraph a Chinese writer produces.
+  if (/^[\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF]+$/.test(word)) {
+    for (const s of sets) {
+      let allKnown = true;
+      for (const ch of word) {
+        if (!s.has(ch)) {
+          allKnown = false;
+          break;
+        }
+      }
+      if (allKnown) return true;
+    }
   }
   return false;
 }
@@ -291,10 +359,15 @@ export interface TextToken {
   end: number;
 }
 
-// Latin extended + German ß + Cyrillic ranges so accented tokens
-// aren't misread.
+// Character ranges we tokenise:
+//   * Latin + extended (A-Za-z + accents)
+//   * German ß, French œ/Œ
+//   * Cyrillic (0400-04FF)
+//   * Devanagari (0900-097F) — Hindi
+//   * CJK Unified Ideographs (4E00-9FFF) — Chinese
+//   * CJK compatibility (3400-4DBF, F900-FAFF) — extended CJK
 const TOKEN_RE =
-  /[A-Za-zÀ-ÖØ-öø-ÿŒœß\u0400-\u04FF][A-Za-zÀ-ÖØ-öø-ÿŒœß\u0400-\u04FF'\u2019\-]*/g;
+  /[A-Za-zÀ-ÖØ-öø-ÿŒœß\u0400-\u04FF\u0900-\u097F\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF][A-Za-zÀ-ÖØ-öø-ÿŒœß\u0400-\u04FF\u0900-\u097F\u3400-\u4DBF\u4E00-\u9FFF\uF900-\uFAFF'\u2019\-]*/g;
 
 export function tokenise(text: string): TextToken[] {
   const out: TextToken[] = [];
