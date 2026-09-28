@@ -1,0 +1,9 @@
+{
+  "platforms": ["ios", "android"],
+  "ios": {
+    "modules": ["DigitalInkModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.digitalink.DigitalInkModule"]
+  }
+}

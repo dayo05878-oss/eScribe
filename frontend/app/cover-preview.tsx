@@ -51,7 +51,7 @@ const LAYOUTS: LayoutSpec[] = [
       <View style={styles.mock}>
         <Image source={{ uri: PHOTO }} style={styles.mockImg} />
         <View style={styles.overlay}>
-          <Text style={styles.overlayEyebrow}>MY EBANTIC EDITOR</Text>
+          <Text style={styles.overlayEyebrow}>MY ESCRIBE ENGINE</Text>
           <Text style={styles.overlayTitle}>{TITLE}</Text>
           <View style={styles.overlayRule} />
           <Text style={styles.overlaySubtitle}>{SUBTITLE}</Text>

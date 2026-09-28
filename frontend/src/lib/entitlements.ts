@@ -48,6 +48,7 @@ export type FeatureKey =
   | "templates_studio"
   | "print_ready_pdf"
   | "spellcheck_studio" // adds RU/HI
+  | "handwriting_raw" // Studio: rough handwriting → text, no cleanup
   // Premium
   | "themes_carpet" // Indigo, Violet, B&W
   | "custom_font_upload"
@@ -63,7 +64,7 @@ export type FeatureKey =
 
 // Feature → minimum tier that unlocks it.
 export const FEATURE_TIER: Record<FeatureKey, Tier> = {
-  // Studio
+  // Author (v2.00) — old "Studio"
   sepia_theme: "author",
   themes_author: "author",
   tables: "author",
@@ -74,7 +75,7 @@ export const FEATURE_TIER: Record<FeatureKey, Tier> = {
   user_templates: "author",
   app_lock: "author",
   spellcheck_author: "author",
-  // Plus
+  // Studio (v3.00) — old "Plus"
   focus_theme: "studio",
   themes_studio: "studio",
   distraction_timer: "studio",
@@ -87,7 +88,8 @@ export const FEATURE_TIER: Record<FeatureKey, Tier> = {
   templates_studio: "studio",
   print_ready_pdf: "studio",
   spellcheck_studio: "studio",
-  // Premium
+  handwriting_raw: "studio",
+  // Carpet (v4.00) — old "Premium"
   themes_carpet: "carpet",
   custom_font_upload: "carpet",
   version_history_carpet: "carpet",
@@ -126,6 +128,7 @@ export const FEATURE_LABEL: Record<FeatureKey, string> = {
   templates_studio: "Advanced templates library",
   print_ready_pdf: "300 dpi print-ready PDF",
   spellcheck_studio: "Spellcheck +Russian, Hindi",
+  handwriting_raw: "Handwriting → text (raw)",
   // Premium
   themes_carpet: "Indigo, Violet, Black-and-White themes",
   custom_font_upload: "Custom-font upload (BYO licensed)",
@@ -133,7 +136,7 @@ export const FEATURE_LABEL: Record<FeatureKey, string> = {
   docx_export: ".docx / .odt export",
   templates_carpet: "Carpet templates library",
   advanced_snippets: "Advanced snippet exports",
-  handwriting: "Handwriting-to-text (stylus)",
+  handwriting: "Handwriting → text (polished, candidate picker)",
   auto_lock: "Auto-lock on inactivity",
   locked_recents_mask: "Locked Recents preview mask",
   cover_preset_backup: "Cover Preset backup / restore",

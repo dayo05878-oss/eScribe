@@ -12,8 +12,8 @@ that exports to any mainstream word processor without an intermediary.
 |---|---|---|---|
 | **Blueprint** (v1.00) | `my_escribe_engine_blueprint` | $9.99 | English writer's kit — solo, offline, no lock |
 | **Author** (v2.00) | `my_escribe_engine_author` | $19.99 | +Fr/Es/Pt spellcheck, app lock, user templates |
-| **Studio** (v3.00) | `my_escribe_engine_studio` | $29.99 | +Ru/Hi spellcheck, cloud sync, 3 more themes, .docx import |
-| **Carpet** (v4.00) | `my_escribe_engine_carpet` | $39.99 | +De/Zh (Mandarin) spellcheck, auto-lock, handwriting, custom fonts |
+| **Studio** (v3.00) | `my_escribe_engine_studio` | $29.99 | +Ru/Hi spellcheck, cloud sync, 3 more themes, .docx import, **raw handwriting → text** |
+| **Carpet** (v4.00) | `my_escribe_engine_carpet` | $39.99 | +De/Zh (Mandarin) spellcheck, auto-lock, **polished handwriting (candidate picker + cleanup)**, custom fonts |
 
 Every paid tier includes everything below it (hierarchical entitlements
 via RevenueCat: `blueprint_access` ⊂ `author_access` ⊂ `studio_access` ⊂
@@ -327,7 +327,7 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
   refresh.
 
 ### Home tab copy
-- Eyebrow now reads "MY EBANTIC EDITOR · BASIC" (or Studio / Advanced
+- Eyebrow now reads "MY ESCRIBE ENGINE · BLUEPRINT" (or Author / Studio
   / Premium). The word "Edition" was dropped everywhere.
 - Free tier's display name changed from "My eScribe Engine" to "Basic"
   in `iap.mock.ts` for cleaner UI copy.
@@ -1006,7 +1006,7 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
   swap was intentional; no shim / migration layer.
 - Prices: Basic **$9.99** (was $0) · Studio $19.99 · Plus **$29.99**
   (was $49.99) · Premium **$39.99** (was $69.99).
-- Product IDs re-namespaced to `my_ebantic_editor_*` (rebranded from
+- Product IDs re-namespaced to `my_escribe_engine_*` (rebranded from
   `my_easy_editor_*`).
 - Trial duration bumped 7 → **10 days** everywhere (mock, alerts,
   paywall CTA).

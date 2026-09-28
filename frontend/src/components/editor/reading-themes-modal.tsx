@@ -4,8 +4,8 @@
 //   Plus    — +Focus, Yellow, Green, Red
 //   Premium — +Indigo, Violet, Black & White
 //
-// Themes above the writer's effective tier show a compact "STUDIO" /
-// "PLUS" / "PREMIUM" chip and route to the paywall on tap.
+// Themes above the writer's effective tier show a compact "AUTHOR" /
+// "STUDIO" / "CARPET" chip and route to the paywall on tap.
 
 import Feather from "@react-native-vector-icons/feather";
 import {

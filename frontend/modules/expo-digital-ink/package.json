@@ -1,0 +1,15 @@
+{
+  "name": "expo-digital-ink",
+  "version": "0.1.0",
+  "description": "On-device handwriting-to-text via ML Kit Digital Ink Recognition (Android) + PencilKit/ML Kit (iOS). No API key, offline.",
+  "main": "index.ts",
+  "types": "index.ts",
+  "keywords": ["expo", "handwriting", "digital-ink", "ml-kit", "pencilkit"],
+  "license": "MIT",
+  "private": true,
+  "peerDependencies": {
+    "expo": "*",
+    "react": "*",
+    "react-native": "*"
+  }
+}

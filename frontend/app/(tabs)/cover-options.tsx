@@ -145,7 +145,7 @@ export default function CoverOptionsScreen() {
             </Text>
             <View style={styles.cardBadges}>
               <View style={styles.freeBadge}>
-                <Text style={styles.freeBadgeText}>v1.00 · Free</Text>
+                <Text style={styles.freeBadgeText}>v1.00 · Blueprint</Text>
               </View>
               {selected ? (
                 <View style={styles.pickBadge}>
@@ -258,7 +258,7 @@ export default function CoverOptionsScreen() {
                       <Text style={styles.newBadgeText}>NEW</Text>
                     </View>
                     <View style={styles.freeBadge}>
-                      <Text style={styles.freeBadgeText}>v1.00 · Free</Text>
+                      <Text style={styles.freeBadgeText}>v1.00 · Blueprint</Text>
                     </View>
                   </View>
                 </View>

@@ -348,7 +348,7 @@ export default function HomeScreen() {
               <View>
                 <View style={styles.hero}>
                   <Text style={styles.heroEyebrow}>
-                    MY EBANTIC EDITOR · {TIER_INFO[ent.effectiveTier].name.toUpperCase()}
+                    MY ESCRIBE ENGINE · {TIER_INFO[ent.effectiveTier].name.toUpperCase()}
                   </Text>
                   <Text style={styles.heroTitle}>Pick a starting point</Text>
                   <Text style={styles.heroSubtitle}>

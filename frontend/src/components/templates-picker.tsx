@@ -100,7 +100,7 @@ export function TemplatesPicker({
     const locked = tierRank(ent.effectiveTier) < tierRank(tier);
     const tierLine =
       tier === "blueprint"
-        ? `Available in ${version} — included with Basic.`
+        ? `Available in ${version} — included with Blueprint.`
         : `Available in ${version} — ${tierName} tier.`;
     const upgradeLine = locked
       ? `\n\nRequires upgrade to ${tierName} to use this template.`

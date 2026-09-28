@@ -366,7 +366,7 @@ export default function FontsScreen() {
                     {displayedFonts.locked.length === 1 ? "" : "s"} in higher tiers
                   </Text>
                   <Text style={styles.upsellFooterHint}>
-                    See what you unlock in Studio, Advanced &amp; Premium.
+                    See what you unlock in Author, Studio &amp; Carpet.
                   </Text>
                 </View>
                 <Feather name="chevron-right" size={18} color={colors.brandPrimary} />

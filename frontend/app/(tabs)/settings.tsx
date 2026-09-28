@@ -156,7 +156,7 @@ export default function SettingsScreen() {
           <View style={styles.trialBanner} testID="settings-trial-banner">
             <Feather name="clock" size={13} color={colors.brandPrimary} />
             <Text style={styles.trialBannerText}>
-              10-day Basic trial · <Text style={styles.trialBannerBold}>{trialCountdown}</Text>. Buy Basic ($9.99) anytime to keep writing.
+              10-day Blueprint trial · <Text style={styles.trialBannerBold}>{trialCountdown}</Text>. Buy Blueprint ($9.99) anytime to keep writing.
             </Text>
           </View>
         ) : null}
@@ -189,7 +189,7 @@ export default function SettingsScreen() {
               <Feather name="award" size={22} color={colors.onBrandPrimary} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.upgradeTitle}>Premium unlocked</Text>
+              <Text style={styles.upgradeTitle}>Carpet unlocked</Text>
               <Text style={styles.upgradeHint}>
                 Top tier — every feature is on. Thanks for supporting the project.
               </Text>
@@ -273,7 +273,7 @@ export default function SettingsScreen() {
               >
                 <Feather name="clock" size={16} color={colors.warning} />
                 <Text style={[styles.rowLabel, { color: colors.warning }]}>
-                  Dev · Expire Basic trial (simulate lock)
+                  Dev · Expire Blueprint trial (simulate lock)
                 </Text>
               </TouchableOpacity>
               <View style={styles.rowDivider} />

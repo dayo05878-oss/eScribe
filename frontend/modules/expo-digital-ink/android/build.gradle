@@ -1,0 +1,29 @@
+apply plugin: 'com.android.library'
+apply plugin: 'kotlin-android'
+
+group = 'expo.modules.digitalink'
+version = '0.1.0'
+
+def expoModulesCorePlugin = new File(project(":expo-modules-core").projectDir.absolutePath, "ExpoModulesCorePlugin.gradle")
+apply from: expoModulesCorePlugin
+applyKotlinExpoModulesCorePlugin()
+useCoreDependencies()
+useExpoPublishing()
+
+android {
+  namespace 'expo.modules.digitalink'
+  defaultConfig {
+    minSdkVersion project.hasProperty('minSdkVersion') ? project.getProperty('minSdkVersion').toInteger() : 21
+    compileSdkVersion project.hasProperty('compileSdkVersion') ? project.getProperty('compileSdkVersion').toInteger() : 34
+  }
+  compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+  }
+  kotlinOptions { jvmTarget = "17" }
+}
+
+dependencies {
+  // Standalone ML Kit — not the Firebase variant. No google-services.json needed.
+  implementation 'com.google.mlkit:digital-ink-recognition:19.0.0'
+}

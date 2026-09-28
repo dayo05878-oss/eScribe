@@ -9,6 +9,7 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
+      "deploymentTarget": "15.5",
       "bundleIdentifier": "com.emergent.fontlicensetool.k3igu9"
     },
     "android": {

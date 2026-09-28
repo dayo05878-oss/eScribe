@@ -49,11 +49,13 @@ import {
 import { useEditorStyles } from "@/src/components/editor/editor-styles";
 import { FontPickerModal } from "@/src/components/editor/font-picker-modal";
 import { NumberingMenu, RotationMenu } from "@/src/components/editor/command-menus";
+import { HandwritingModal } from "@/src/components/editor/handwriting-modal";
 import { ReadingThemesModal } from "@/src/components/editor/reading-themes-modal";
 import { SpellcheckModal } from "@/src/components/editor/spellcheck-modal";
 import { usePhotoInsertion } from "@/src/components/editor/use-photo-insertion";
 import { SaveAsTemplateSheet } from "@/src/components/save-as-template-sheet";
 import { VersionHistoryModal } from "@/src/components/editor/version-history-modal";
+import { textToInsertableHtml } from "@/src/lib/digital-ink";
 import { parseSlashCommands } from "@/src/lib/editor-commands";
 import { importFileAsUserTemplate } from "@/src/lib/user-templates";
 import { useEntitlements } from "@/src/lib/entitlements";
@@ -94,6 +96,7 @@ export default function EditorScreen() {
   const [showImport, setShowImport] = useState(false);
   const [showSaveAsTemplate, setShowSaveAsTemplate] = useState(false);
   const [showVersionHistory, setShowVersionHistory] = useState(false);
+  const [showHandwriting, setShowHandwriting] = useState(false);
   const [importText, setImportText] = useState("");
   const [showSnippet, setShowSnippet] = useState(false);
   const [showTableModal, setShowTableModal] = useState(false);
@@ -1217,6 +1220,52 @@ export default function EditorScreen() {
               </View>
             </TouchableOpacity>
 
+            {/* Studio: rough handwriting → text. Carpet upgrades to a candidate
+                picker + auto-capitalisation/quote pass (see HandwritingModal). */}
+            <TouchableOpacity
+              style={styles.moreRow}
+              onPress={() => {
+                if (!ent.has("handwriting_raw")) {
+                  setShowMore(false);
+                  setShowPaywall(true);
+                  return;
+                }
+                setShowMore(false);
+                setShowHandwriting(true);
+              }}
+              testID="editor-handwriting-open"
+            >
+              <Feather name="edit-3" size={18} color={colors.brandPrimary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.moreRowLabel}>
+                  Handwrite → text
+                  {!ent.has("handwriting_raw")
+                    ? " · Studio"
+                    : !ent.has("handwriting")
+                      ? " · raw"
+                      : " · polished"}
+                </Text>
+                <Text style={styles.moreRowHint}>
+                  {!ent.has("handwriting_raw")
+                    ? "Scribble with finger or stylus — on-device recognition, no network. Studio unlocks the raw version; Carpet adds candidate picker + cleanup."
+                    : !ent.has("handwriting")
+                      ? "Raw recognition — top ML Kit candidate inserted as-is. Upgrade to Carpet for a candidate picker + auto-capitalise & smart quotes."
+                      : "Polished — pick from up to 3 candidates; auto-capitalise and smart-quote applied before insert."}
+                </Text>
+              </View>
+              {!ent.has("handwriting_raw") ? (
+                <View style={styles.tierChip}>
+                  <Feather name="lock" size={10} color={colors.onBrandTertiary} />
+                  <Text style={styles.tierChipText}>STUDIO</Text>
+                </View>
+              ) : !ent.has("handwriting") ? (
+                <View style={styles.tierChip}>
+                  <Feather name="lock" size={10} color={colors.onBrandTertiary} />
+                  <Text style={styles.tierChipText}>CARPET</Text>
+                </View>
+              ) : null}
+            </TouchableOpacity>
+
             {/* ---------- FILE ---------- */}
             <Text style={styles.moreSectionLabel}>FILE</Text>
             <TouchableOpacity style={styles.moreRow} onPress={onPrint} testID="editor-print">
@@ -1689,6 +1738,16 @@ export default function EditorScreen() {
         onClose={() => setShowFontPicker(false)}
         currentFamily={fontFamily}
         onPick={onPickFont}
+      />
+
+      <HandwritingModal
+        visible={showHandwriting}
+        onClose={() => setShowHandwriting(false)}
+        mode={ent.has("handwriting") ? "polished" : "raw"}
+        onConvert={(text) => {
+          const html = textToInsertableHtml(text);
+          insertHtmlAtCaret(html);
+        }}
       />
     </View>
   );
