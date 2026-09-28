@@ -1,0 +1,38 @@
+{
+  "summary": "Focused regression pass verifying the 'Rendered more hooks than during the previous render' fix in /app/frontend/app/editor/[id].tsx (moreToggles useMemo hoisted to line 889, BEFORE the `if (isLoading || !doc) return <spinner>` early return at line 899). ALL 7 review items PASS. Backend: 29/29 pytest suite green; GET /api/templates returns 26 templates with correct min_tier grouping 13 blueprint / 4 author / 4 studio / 5 carpet (matches the review-request expectation). Frontend (mobile viewport 390x844, EULA gate accepted, direct navigation to /editor/{doc_id}): editor opens cleanly for the seeded Freestyle Document — no 'Rendered more hooks' console error, no page-error, no red-screen at ANY step (initial load, typing 'HELLO WORLD' into the RichEditor iframe, opening the three-dots More tray, tapping the Handwriting → text row). Editor sub-header (Fraunces font pill), title 'Freestyle Document', 0 words · 0 chars indicator, and the bottom formatting toolbar (B/I/U/S/H1/H2/H3/lists/alignment/quote/undo/redo) all render. The four VIEW-section toggles (Word count, Formatting toolbar, Font selector pill, Margin guides) — the exact ones produced by the memoised moreToggles list — render inside the More tray. 19 of 19 expected non-toggle More rows are present by testID: editor-find-replace-open, editor-spellcheck-open, editor-insert-logo, editor-handwriting-open, editor-print, editor-save-as, editor-insert-image, editor-create-cover, editor-import-template, editor-version-history, editor-save-as-template, editor-import-as-template, editor-import-open (Import Markdown), editor-snippet-open (Share Snippet), editor-delete, export-pdf, export-html, export-rtf, export-txt. Handwriting row on Blueprint tier routes to the paywall (padlock behaviour — expected, since handwriting → text unlocks on Author). Start-screen trial dashboard widget renders with testID start-trial-dashboard showing '10-DAY BASIC TRIAL / 9 days remaining / 7 docs / 130 words' — informational widget confirmed intentional and not a bug.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "Animated (useNativeDriver)", "issue": "Console warning 'useNativeDriver is not supported... Falling back to JS-based animation.' persists on every screen. Carried over from prior iterations. Reference: any Animated call missing useNativeDriver:false gating for web."},
+      {"component": "textShadow style prop", "issue": "RN-Web deprecation warning '\"textShadow*\" style props are deprecated. Use \"textShadow\".' Carried over from prior iterations."},
+      {"component": "props.pointerEvents", "issue": "RN-Web deprecation warning 'props.pointerEvents is deprecated. Use style.pointerEvents.' Carried over from prior iterations."}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_freetype_api.py",
+    "/app/backend/tests/test_document_versions.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "None blocking. Optional cleanup: address the three RN-Web deprecation warnings (useNativeDriver, textShadow, pointerEvents) at some point — they are noisy but non-functional.",
+    "Optional: editor-handwriting-open on Blueprint tier routes to the paywall rather than the handwriting modal — this is expected tier-gate behaviour, but the review request suggested the handwriting modal itself should render with a 'available in mobile build' placeholder in the web preview. If the intent is for Blueprint users to still see the handwriting modal (locked chips), consider showing the modal instead of the paywall. Not a regression."
+  ],
+  "critical_code_review_comments": [
+    "/app/frontend/app/editor/[id].tsx is now 1484 lines — well over the 700-line split threshold. The successful hoist of moreToggles is the correct fix, but the file structure makes hooks-order bugs like this easy to reintroduce. Consider extracting the editor screen's memo/effect layer into a custom hook file (e.g., src/hooks/useEditorScreen.ts) so all hook calls live in a single, ordered location above any early return.",
+    "The moreToggles fix has been correctly annotated with an inline comment (line 886-888) explaining why the hook must remain above the early return. Good defensive coding.",
+    "Consider adding an ESLint rule (react-hooks/rules-of-hooks — usually on by default) or a repo-level check that flags any useState/useEffect/useMemo/useCallback below a top-level `return` in a component body. This would catch the exact class of bug that shipped."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (29/29 pytest)", "frontend": "100% (7/7 review items PASS, 0 hooks errors, 0 page-errors, 0 console errors of type 'error')"},
+  "seed_data_creation": "No new seed data — reused the 7 existing documents (Meeting Agenda, Memo, Freestyle Document + 4 more). Navigated directly to /editor/3bb5953b-82c0-4657-9127-5a57e5298f17 (Freestyle Document) after EULA acceptance to bypass the multi-screen onboarding.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "1) The onboarding flow now includes multi-step 'Step 1 / Step 2 / Step 3' screens ('10 days on the house' → '5 templates + 8 covers' → ...) with buttons 'Show me what I have' / 'And what if I want more?' / 'Back' — button text changes per step. Easiest workaround: after EULA, navigate directly to /editor/{document_id} using an ID from GET /api/documents; this bypasses onboarding entirely. 2) Correct More-menu testIDs (per /app/frontend/src/components/editor/modals/more-options-modal.tsx): editor-find-replace-open, editor-spellcheck-open, editor-handwriting-open, editor-import-open (Markdown), editor-snippet-open (Share), editor-import-as-template, export-{pdf,html,rtf,txt} (NO export-md). 3) The editor's More tray is a long RN-Web ScrollView — bounding box for editor-handwriting-open can be at y=-264 while scrolled off-screen; use `page.evaluate('el => el.click()', el)` rather than Playwright's .click() when the element handle reports outside-viewport. 4) Tier names have been renamed since iteration_16: Basic → Blueprint, Studio → Author, Plus → Studio, Premium → Carpet. Backend min_tier grouping is now 13/4/4/5 (blueprint/author/studio/carpet). 5) EULA gate still requires real mouse.wheel to trigger onScroll — localStorage seed does not work.",
+  "rca_of_issue": "The 'Rendered more hooks than during the previous render' error was a classic Rules of Hooks violation. The `moreToggles = useMemo(...)` call was placed AFTER the early-return `if (isLoading || !doc) return <spinner>`. On the first render (isLoading=true) React executed the early return and skipped the useMemo, seeing N-1 hooks. On the next render once the query resolved (isLoading=false, doc defined), the early return was skipped and the useMemo ran, so React saw N hooks — a mismatch, triggering the fatal error. Fix (already applied by main agent): the useMemo call was hoisted to line 889, BEFORE the early-return at line 899, so the same hook count runs on both renders. Verified by direct navigation to /editor/{doc_id} — no console error at any point (initial load, typing, opening More tray, tapping Handwriting row). No regressions observed."
+}

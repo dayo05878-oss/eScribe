@@ -883,6 +883,19 @@ export default function EditorScreen() {
     [], // Only apply once at mount; live changes go via injectJavascript above.
   );
 
+  // Memoised toggle list for the More menu (VIEW section). Declared BEFORE
+  // the early-return below so React's hook-order stays stable between the
+  // loading render and the loaded render.
+  const moreToggles = useMemo<readonly MoreOptionsToggle[]>(
+    () => [
+      { key: "word", label: "Word count", hint: "Show word / character counter", value: showWordCount, set: setShowWordCount },
+      { key: "toolbar", label: "Formatting toolbar", hint: "Show the bottom toolbar", value: showToolbar, set: setShowToolbar },
+      { key: "font", label: "Font selector pill", hint: "Show the font pill in the sub-header", value: showFontSelectorPill, set: setShowFontSelectorPill },
+      { key: "guides", label: "Margin guides", hint: "Dashed lines showing the safe margins", value: showGuides, set: setShowGuides },
+    ],
+    [showWordCount, showToolbar, showFontSelectorPill, showGuides],
+  );
+
   if (isLoading || !doc) {
     return (
       <View style={[styles.container, styles.centered]}>
@@ -905,17 +918,6 @@ export default function EditorScreen() {
   // Title validation — flag OS-reserved characters that break file export
   const titleInvalidChars = title.match(/[<>:"/\\|?*]/g);
   const titleTooLong = title.length > 120;
-
-  // Memoised toggle list for the More menu (VIEW section).
-  const moreToggles = useMemo<readonly MoreOptionsToggle[]>(
-    () => [
-      { key: "word", label: "Word count", hint: "Show word / character counter", value: showWordCount, set: setShowWordCount },
-      { key: "toolbar", label: "Formatting toolbar", hint: "Show the bottom toolbar", value: showToolbar, set: setShowToolbar },
-      { key: "font", label: "Font selector pill", hint: "Show the font pill in the sub-header", value: showFontSelectorPill, set: setShowFontSelectorPill },
-      { key: "guides", label: "Margin guides", hint: "Dashed lines showing the safe margins", value: showGuides, set: setShowGuides },
-    ],
-    [showWordCount, showToolbar, showFontSelectorPill, showGuides],
-  );
 
   return (
     <View style={[styles.container, { backgroundColor: appBg, paddingTop: insets.top }]}>
