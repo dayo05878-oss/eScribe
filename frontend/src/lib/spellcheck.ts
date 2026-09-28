@@ -54,16 +54,16 @@ const EN_EXTRAS = [
   "havent", "hadnt", "doesnt", "didnt", "wouldnt", "shouldnt", "couldnt",
   "mustnt", "mightnt",
   "lets",
-  "mee", "ebantic",
+  "mee", "escribe",
 ];
 
-const FR_EXTRAS = ["l", "d", "j", "s", "n", "m", "c", "t", "y", "mee", "ebantic"];
-const ES_EXTRAS = ["mee", "ebantic"];
-const PT_EXTRAS = ["mee", "ebantic"];
-const DE_EXTRAS = ["mee", "ebantic"];
-const RU_EXTRAS = ["mee", "ebantic"];
-const HI_EXTRAS = ["mee", "ebantic", "एमईई", "एबेंटिक"];
-const ZH_EXTRAS = ["mee", "ebantic", "编辑器"];
+const FR_EXTRAS = ["l", "d", "j", "s", "n", "m", "c", "t", "y", "mee", "escribe"];
+const ES_EXTRAS = ["mee", "escribe"];
+const PT_EXTRAS = ["mee", "escribe"];
+const DE_EXTRAS = ["mee", "escribe"];
+const RU_EXTRAS = ["mee", "escribe"];
+const HI_EXTRAS = ["mee", "escribe", "एमईई", "ईस्क्राइब"];
+const ZH_EXTRAS = ["mee", "escribe", "编辑器"];
 
 const LANGUAGES: Record<SpellcheckLanguage, Language> = {
   en: {
@@ -119,14 +119,14 @@ const LANGUAGES: Record<SpellcheckLanguage, Language> = {
 // Which tier unlocks each language. Consumers pass the writer's
 // effective tier and get back the set they're allowed to toggle.
 export const SPELLCHECK_LANGUAGE_TIER: Record<SpellcheckLanguage, Tier> = {
-  en: "basic",
-  fr: "studio",
-  es: "studio",
-  pt: "studio",
-  ru: "plus",
-  hi: "plus",
-  de: "premium",
-  zh: "premium",
+  en: "blueprint",
+  fr: "author",
+  es: "author",
+  pt: "author",
+  ru: "studio",
+  hi: "studio",
+  de: "carpet",
+  zh: "carpet",
 };
 
 // Cached loaded sets keyed by language.

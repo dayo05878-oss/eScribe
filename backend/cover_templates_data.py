@@ -5,7 +5,7 @@ Editor and prints correctly to PDF.
 Every cover:
   * uses `type: "cover"` so the client can offer the Cover Studio
     editor (colours/fonts/orientation) on top of it
-  * bundles into the "Covers" category with `min_tier="basic"` so
+  * bundles into the "Covers" category with `min_tier="blueprint"` so
     everyone gets access from v1.00
   * uses square brackets for [Placeholder Text] that writers replace
     inline
@@ -33,7 +33,7 @@ COVER_TEMPLATES = [
         "name": "Book",
         "type": "cover",
         "category": "Covers",
-        "min_tier": "basic",
+        "min_tier": "blueprint",
         "icon": "book",
         "description": "Classic novel title page — big italic serif, thin rule, author, publisher mark.",
         "html": _wrap(
@@ -54,7 +54,7 @@ COVER_TEMPLATES = [
         "name": "Report",
         "type": "cover",
         "category": "Covers",
-        "min_tier": "basic",
+        "min_tier": "blueprint",
         "icon": "bar-chart-2",
         "description": "Corporate title page — mark, kicker, big title, prepared-for/by rows.",
         "html": _wrap(
@@ -85,7 +85,7 @@ COVER_TEMPLATES = [
         "name": "Résumé",
         "type": "cover",
         "category": "Covers",
-        "min_tier": "basic",
+        "min_tier": "blueprint",
         "icon": "user",
         "description": "Name-first hero cover with a right-hand contact strip.",
         "html": _wrap(
@@ -116,7 +116,7 @@ COVER_TEMPLATES = [
         "name": "Thesis",
         "type": "cover",
         "category": "Covers",
-        "min_tier": "basic",
+        "min_tier": "blueprint",
         "icon": "book-open",
         "description": "Formal dissertation cover — university, dept, title, degree, date.",
         "html": _wrap(
@@ -142,7 +142,7 @@ COVER_TEMPLATES = [
         "name": "Proposal",
         "type": "cover",
         "category": "Covers",
-        "min_tier": "basic",
+        "min_tier": "blueprint",
         "icon": "clipboard",
         "description": "Agency-grade proposal cover with a left colour band.",
         "html": _wrap(
@@ -173,7 +173,7 @@ COVER_TEMPLATES = [
         "name": "Newsletter",
         "type": "cover",
         "category": "Covers",
-        "min_tier": "basic",
+        "min_tier": "blueprint",
         "icon": "mail",
         "description": "Masthead cover with issue tag, big italic hero and 2-column teaser strip.",
         "html": _wrap(
@@ -209,7 +209,7 @@ COVER_TEMPLATES = [
         "name": "Journal",
         "type": "cover",
         "category": "Covers",
-        "min_tier": "basic",
+        "min_tier": "blueprint",
         "icon": "feather",
         "description": "Refined academic journal cover — kicker, volume, elegant serif hero.",
         "html": _wrap(
@@ -232,7 +232,7 @@ COVER_TEMPLATES = [
         "name": "Pitch Deck",
         "type": "cover",
         "category": "Covers",
-        "min_tier": "basic",
+        "min_tier": "blueprint",
         "icon": "trending-up",
         "description": "Dark modern startup pitch cover with logo, eyebrow and bold title.",
         "html": _wrap(

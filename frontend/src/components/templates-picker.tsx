@@ -33,10 +33,10 @@ const CATEGORY_ORDER = [
 
 // Version tag per tier. Basic = base v1.00, each paid tier adds a minor jump.
 const TIER_VERSION: Record<Tier, string> = {
-  basic: "v1.00",
-  studio: "v2.00",
-  plus: "v3.00",
-  premium: "v4.00",
+  blueprint: "v1.00",
+  author: "v2.00",
+  studio: "v3.00",
+  carpet: "v4.00",
 };
 
 export function TemplatesPicker({
@@ -99,7 +99,7 @@ export function TemplatesPicker({
     const tierName = TIER_INFO[tier].name;
     const locked = tierRank(ent.effectiveTier) < tierRank(tier);
     const tierLine =
-      tier === "basic"
+      tier === "blueprint"
         ? `Available in ${version} — included with Basic.`
         : `Available in ${version} — ${tierName} tier.`;
     const upgradeLine = locked
@@ -257,7 +257,7 @@ export function TemplatesPicker({
                                 <View
                                   style={[
                                     styles.versionChip,
-                                    tier === "basic" && styles.versionChipFree,
+                                    tier === "blueprint" && styles.versionChipFree,
                                   ]}
                                 >
                                   <Text style={styles.versionChipText}>
@@ -268,8 +268,8 @@ export function TemplatesPicker({
                                   style={styles.versionHint}
                                   numberOfLines={1}
                                 >
-                                  {tier === "basic"
-                                    ? "Basic tier"
+                                  {tier === "blueprint"
+                                    ? "Blueprint tier"
                                     : `${tierName} tier`}
                                 </Text>
                               </View>

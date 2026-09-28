@@ -16,12 +16,12 @@ import { makeStyles, spacing, useTheme } from "@/src/theme";
 
 const TIER_VERSION: Record<Tier, string> = {
   free: "1.00",
-  studio: "2.00",
-  plus: "3.00",
-  premium: "4.00",
+  author: "2.00",
+  studio: "3.00",
+  carpet: "4.00",
 };
 
-const TIER_RANK: Record<Tier, number> = { free: 0, studio: 1, plus: 2, premium: 3 };
+const TIER_RANK: Record<Tier, number> = { free: 0, author: 1, studio: 2, carpet: 3 };
 
 export function AppHeader() {
   const styles = useStyles();
@@ -111,7 +111,7 @@ export function AppHeader() {
         <Feather name={canGoBack ? "arrow-left" : "home"} size={18} color={colors.onSurface} />
       </TouchableOpacity>
       <Text style={styles.brand} numberOfLines={1}>
-        My Ebantic Editor
+        My eScribe Engine
       </Text>
 
       <LogoWithTm

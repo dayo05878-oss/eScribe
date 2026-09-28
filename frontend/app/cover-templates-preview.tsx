@@ -243,7 +243,7 @@ const TEMPLATES: Spec[] = [
             The writer&apos;s{"\n"}toolkit for the{"\n"}next billion.
           </Text>
           <Text style={s.pitchSubtitle}>
-            My Ebantic Editor · a free, offline-first word processor.
+            My eScribe Engine · a free, offline-first word processor.
           </Text>
           <View style={{ flex: 1 }} />
           <View style={s.pitchFootRow}>

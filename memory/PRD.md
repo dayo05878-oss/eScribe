@@ -1,4 +1,4 @@
-# My Easy Editor — PRD
+# My eScribe Engine (MEE) — PRD
 
 ## Vision
 A distraction-free mobile word processor with only open-source, freely
@@ -6,22 +6,22 @@ redistributable fonts. Answers the "are these fonts IP-safe?" question
 inside the product and delivers a full non-proprietary writing tool
 that exports to any mainstream word processor without an intermediary.
 
-## Editions (one-time payments, mobile only) — restructured June 2026
+## Editions (one-time payments, mobile only) — renamed Sept 2026
 
 | Edition | Product ID | Price | Positioning |
 |---|---|---|---|
-| **Basic** (v1.00) | `my_ebantic_editor_basic` | $9.99 | English writer's kit — solo, offline, no lock |
-| **Studio** (v2.00) | `my_ebantic_editor_studio` | $19.99 | +Fr/Es/Pt spellcheck, app lock, user templates |
-| **Plus** (v3.00) | `my_ebantic_editor_plus` | $29.99 | +Ru/Hi spellcheck, AI assist, cloud sync, 3 more themes |
-| **Premium** (v4.00) | `my_ebantic_editor_premium` | $39.99 | +De/Zh spellcheck, auto-lock, handwriting, custom fonts |
+| **Blueprint** (v1.00) | `my_escribe_engine_blueprint` | $9.99 | English writer's kit — solo, offline, no lock |
+| **Author** (v2.00) | `my_escribe_engine_author` | $19.99 | +Fr/Es/Pt spellcheck, app lock, user templates |
+| **Studio** (v3.00) | `my_escribe_engine_studio` | $29.99 | +Ru/Hi spellcheck, cloud sync, 3 more themes, .docx import |
+| **Carpet** (v4.00) | `my_escribe_engine_carpet` | $39.99 | +De/Zh (Mandarin) spellcheck, auto-lock, handwriting, custom fonts |
 
 Every paid tier includes everything below it (hierarchical entitlements
-via RevenueCat: `basic_access` ⊂ `studio_access` ⊂ `plus_access` ⊂
-`premium_access`).
+via RevenueCat: `blueprint_access` ⊂ `author_access` ⊂ `studio_access` ⊂
+`carpet_access`).
 
 Every user gets **one 10-day free trial** of the next tier above their
-current one (client-side gate; not a RevenueCat trial). Basic itself
-also has a 10-day trial via first-launch auto-start (Phase 1b, TBD).
+current one (client-side gate; not a RevenueCat trial). Blueprint itself
+also has a 10-day trial via first-launch auto-start.
 
 ## Feature matrix (see `src/lib/entitlements.ts`)
 
@@ -164,7 +164,7 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
   `react-native-purchases` on native builds when
   `EXPO_PUBLIC_RC_IOS_KEY` / `EXPO_PUBLIC_RC_ANDROID_KEY` are set;
   falls back to mock otherwise (web / Expo Go / missing keys).
-- Entitlement map: studio_access / plus_access / premium_access.
+- Entitlement map: author_access / studio_access / carpet_access.
 - Product IDs: my_easy_editor_studio / _plus / _premium.
 - Trials remain server-side via `/api/trials/*`.
 - `_layout.tsx` calls `initIAP()` once on mount.
@@ -174,7 +174,7 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
 1. Create products in App Store Connect + Google Play Console with the
    three product IDs above (non-consumable, matching prices).
 2. Configure RevenueCat: import products, create entitlements
-   `studio_access` / `plus_access` / `premium_access`, and a `default`
+   `author_access` / `studio_access` / `carpet_access`, and a `default`
    offering containing all three packages.
 3. Paste the platform-specific public SDK keys into `frontend/.env`
    as `EXPO_PUBLIC_RC_IOS_KEY` and `EXPO_PUBLIC_RC_ANDROID_KEY`.
@@ -238,7 +238,7 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
 ## Iteration 9 — Rebrand + Home hub restructure
 
 ### Rebrand
-- App name changed to **My Ebantic Editor** (acronym MEE unchanged) —
+- App name changed to **My eScribe Engine** (acronym MEE unchanged) —
   older "My Easy Editor" strings replaced across all source + PRD +
   templates. IAP product IDs (`my_easy_editor_studio`, `_plus`,
   `_premium`) intentionally left alone; those are store SKUs that
@@ -329,7 +329,7 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
 ### Home tab copy
 - Eyebrow now reads "MY EBANTIC EDITOR · BASIC" (or Studio / Advanced
   / Premium). The word "Edition" was dropped everywhere.
-- Free tier's display name changed from "My Ebantic Editor" to "Basic"
+- Free tier's display name changed from "My eScribe Engine" to "Basic"
   in `iap.mock.ts` for cleaner UI copy.
 - Template list is lettered **a, b, c, d, e** (was numbered 1–5).
 - Subtitle: "5 templates at your tier. Tap one, then follow the 2, 3,
@@ -416,7 +416,7 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
     device storage (real DocumentPicker), Google Drive (opens the Drive
     app if installed else drive.google.com), email attachment and
     WhatsApp attachment (info cards with plain-language steps for the
-    Share → My Ebantic Editor flow).
+    Share → My eScribe Engine flow).
   - "View others" lists parked/higher-tier templates each now stamped
     with an a/b/c/… letter badge that matches the Home landing screen.
 - **Environment tab** page-behaviour section reshaped:
@@ -1001,7 +1001,7 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
 ## Iteration 30 — Tier restructure (Free → Basic $9.99, new pricing)
 
 ### The switch
-- Renamed the entry `Tier` enum from `"free"` → `"basic"` across the
+- Renamed the entry `Tier` enum from `"free"` → `"blueprint"` across the
   entire codebase (frontend + backend + tests). Every literal string
   swap was intentional; no shim / migration layer.
 - Prices: Basic **$9.99** (was $0) · Studio $19.99 · Plus **$29.99**
@@ -1017,14 +1017,14 @@ Google Auth flows, plus backend curl checks for the paywall/auth surfaces.
 ### Entitlements rewired (`src/lib/entitlements.ts`)
 Completely rewrote the `FeatureKey` list and `FEATURE_TIER` map to
 match the June 2026 tier design. Key moves:
-- **Studio (up from Basic)**: `app_lock`, `spellcheck_studio`,
-  `themes_studio`, `multilingual_ui`, `user_templates`
+- **Studio (up from Basic)**: `app_lock`, `spellcheck_author`,
+  `themes_author`, `multilingual_ui`, `user_templates`
 - **Plus (up from universal)**: `recovery_code`,
-  `cover_presets_device`, `spellcheck_plus`, `themes_plus`,
+  `cover_presets_device`, `spellcheck_studio`, `themes_studio`,
   `ai_writing_assist`, `distraction_timer` (moved up from Studio)
 - **Premium (up from universal)**: `auto_lock`,
-  `locked_recents_mask`, `cover_preset_backup`, `themes_premium`,
-  `spellcheck_premium`, `handwriting`, `version_history_120`
+  `locked_recents_mask`, `cover_preset_backup`, `themes_carpet`,
+  `spellcheck_carpet`, `handwriting`, `version_history_carpet`
 - Retired keys that made no sense in the new layout:
   `custom_font_sizing` (now universal, no gate needed),
   `version_history_30` (rolled up into a new cascade), any
@@ -1040,10 +1040,10 @@ match the June 2026 tier design. Key moves:
 
 ### Backend
 - `templates_data.py` + `cover_templates_data.py`: `min_tier: "free"`
-  → `min_tier: "basic"` on all 13 baseline rows.
-- `server.py` trial endpoint accepts `"basic"` as a valid tier now.
-- Tests updated to assert `by_tier == {"basic": 29, ...}` on the
-  fonts count and `{"basic": 5, ...}` on the template count.
+  → `min_tier: "blueprint"` on all 13 baseline rows.
+- `server.py` trial endpoint accepts `"blueprint"` as a valid tier now.
+- Tests updated to assert `by_tier == {"blueprint": 29, ...}` on the
+  fonts count and `{"blueprint": 5, ...}` on the template count.
 
 ### Deferred to Phase 2
 - Bundling Hindi (SIL) + Chinese (OpenCC) hunspell dictionaries.

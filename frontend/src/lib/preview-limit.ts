@@ -32,7 +32,7 @@ export async function clearPreviewUsedTemplate(): Promise<void> {
 /**
  * Decide whether the user is allowed to open a specific template right now.
  *
- * `paidTier`   – tier the user has actually purchased (or "basic")
+ * `paidTier`   – tier the user has actually purchased (or "blueprint")
  * `effective`  – highest tier the user currently has (paid OR trial)
  * `tplTier`    – min tier required by the target template
  * `tplId`      – id of the target template

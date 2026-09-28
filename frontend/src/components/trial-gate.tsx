@@ -1,5 +1,5 @@
 // Hard paywall gate. Rendered over every screen when the writer's
-// 10-day Basic trial has expired without a purchase. Non-dismissible —
+// 10-day Blueprint trial has expired without a purchase. Non-dismissible —
 // the only way out is Buy or Restore.
 //
 // Placed near the root of the layout tree so it sits above tabs +
@@ -34,12 +34,12 @@ export function TrialGate({ children }: { children: React.ReactNode }) {
           visible
           onClose={noop}
           dismissible={false}
-          highlightTier="basic"
+          highlightTier="blueprint"
           gateHeader={{
             eyebrow: "TRIAL ENDED",
-            title: "Your 10-day Basic trial is up",
+            title: "Your 10-day Blueprint trial is up",
             hint:
-              "Buy Basic for $9.99 to keep writing, pick a higher tier for more features, or restore an existing purchase.",
+              "Buy Blueprint for $9.99 to keep writing, pick a higher tier for more features, or restore an existing purchase.",
           }}
         />
       ) : null}

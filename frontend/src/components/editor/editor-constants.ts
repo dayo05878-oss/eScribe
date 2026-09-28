@@ -29,17 +29,17 @@ export type ReadingTheme =
 // boolean by comparing against the writer's effective tier.
 
 export const READING_THEME_TIER: Record<ReadingTheme, Tier> = {
-  paper: "basic",
-  sepia: "studio",
-  blue: "studio",
-  dark: "studio",
-  focus: "plus",
-  yellow: "plus",
-  green: "plus",
-  red: "plus",
-  indigo: "premium",
-  violet: "premium",
-  mono: "premium",
+  paper: "blueprint",
+  sepia: "author",
+  blue: "author",
+  dark: "author",
+  focus: "studio",
+  yellow: "studio",
+  green: "studio",
+  red: "studio",
+  indigo: "carpet",
+  violet: "carpet",
+  mono: "carpet",
 };
 
 export const READING_THEMES: Record<

@@ -1,10 +1,10 @@
 // Version history modal. Lists prior snapshots for the current
 // document, filtered by the writer's tier retention window:
 //
-//   Basic   — 30 days
-//   Studio  — 60 days
-//   Plus    — 90 days
-//   Premium — 120 days
+//   Blueprint — 30 days
+//   Author    — 60 days
+//   Studio    — 90 days
+//   Carpet    — 120 days
 //
 // Snapshots older than the window are hidden behind a lock chip
 // that routes to the paywall. Restore copies the picked snapshot
@@ -33,10 +33,10 @@ import { colors } from "@/src/theme";
 
 // Retention window per tier (days).
 export const VERSION_RETENTION_DAYS: Record<Tier, number> = {
-  basic: 30,
-  studio: 60,
-  plus: 90,
-  premium: 120,
+  blueprint: 30,
+  author: 60,
+  studio: 90,
+  carpet: 120,
 };
 
 interface Props {

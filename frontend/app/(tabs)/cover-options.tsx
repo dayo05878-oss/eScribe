@@ -636,7 +636,7 @@ function CoverEditor({
                   style={styles.savePresetBtn}
                   testID="cover-preset-open-save"
                 >
-                  <Feather name="plus" size={12} color={colors.brandPrimary} />
+                  <Feather name="studio" size={12} color={colors.brandPrimary} />
                   <Text style={styles.savePresetText}>Save current</Text>
                 </TouchableOpacity>
               )}

@@ -82,7 +82,7 @@ export function BootSplash({ onDone }: Props) {
         >
           <LogoWithTm width={240} height={50} scale="md" />
         </Animated.View>
-        <Text style={styles.name}>My Ebantic Editor</Text>
+        <Text style={styles.name}>My eScribe Engine</Text>
         <Text style={styles.tagline}>Free · Open-source fonts · Offline</Text>
         <View style={styles.rule} />
         <Text style={styles.version} testID="boot-splash-version">

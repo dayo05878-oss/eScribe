@@ -99,7 +99,7 @@ export default function SettingsScreen() {
       if (!check.isAvailable) {
         Alert.alert(
           "You're up to date",
-          `My Ebantic Editor v${Updates.runtimeVersion ?? "1.0.0"} — no new update available.`,
+          `My eScribe Engine v${Updates.runtimeVersion ?? "1.0.0"} — no new update available.`,
         );
         return;
       }
@@ -162,7 +162,7 @@ export default function SettingsScreen() {
         ) : null}
 
         {/* --- Upgrade Your Editor hero card --- */}
-        {ent.tier !== "premium" ? (
+        {ent.tier !== "carpet" ? (
           <TouchableOpacity
             style={styles.upgradeCard}
             onPress={() => setShowPaywall(true)}
@@ -204,7 +204,7 @@ export default function SettingsScreen() {
             onPress={async () => {
               const r = await iap.restorePurchases();
               Alert.alert(
-                r.tier === "basic"
+                r.tier === "blueprint"
                   ? "No previous purchases found."
                   : `Restored ${TIER_INFO[r.tier].name}.`,
               );
@@ -251,7 +251,7 @@ export default function SettingsScreen() {
                 onPress={async () => {
                   await resetBasicTrial();
                   Alert.alert(
-                    "Basic trial reset.",
+                    "Blueprint trial reset.",
                     "Reload the app to see the first-launch flow again.",
                   );
                 }}
@@ -259,7 +259,7 @@ export default function SettingsScreen() {
               >
                 <Feather name="rotate-ccw" size={16} color={colors.warning} />
                 <Text style={[styles.rowLabel, { color: colors.warning }]}>
-                  Dev · Reset Basic trial
+                  Dev · Reset Blueprint trial
                 </Text>
               </TouchableOpacity>
               <View style={styles.rowDivider} />
@@ -335,8 +335,8 @@ export default function SettingsScreen() {
           >
             <Feather name="file-text" size={16} color={colors.brandPrimary} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowLabel}>Licenses & Credits</Text>
-              <Text style={styles.rowValue}>Font & software attribution</Text>
+              <Text style={styles.rowLabel}>License, Credits, Sources</Text>
+              <Text style={styles.rowValue}>Template, Font, & Software attributions</Text>
             </View>
             <Feather name="chevron-right" size={18} color={colors.muted} />
           </TouchableOpacity>
@@ -375,7 +375,7 @@ export default function SettingsScreen() {
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
               <Text style={styles.rowLabel}>App</Text>
-              <Text style={styles.rowValue}>My Ebantic Editor</Text>
+              <Text style={styles.rowValue}>My eScribe Engine</Text>
             </View>
           </View>
           <View style={styles.rowDivider} />

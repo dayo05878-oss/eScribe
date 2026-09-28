@@ -2,7 +2,7 @@
 // four sources: device storage (real file picker), Google Drive (via the
 // installed Drive app / web URL), email attachments (info card),
 // WhatsApp attachments (info card). The last three rely on the platform
-// "Share to My Ebantic Editor" flow so we show plain-language steps.
+// "Share to My eScribe Engine" flow so we show plain-language steps.
 
 import Feather from "@react-native-vector-icons/feather";
 import * as DocumentPicker from "expo-document-picker";
@@ -73,19 +73,19 @@ const SOURCES: {
     key: "drive",
     icon: "cloud",
     label: "Google Drive",
-    hint: "Open Drive, tap the file → Share → \"My Ebantic Editor\".",
+    hint: "Open Drive, tap the file → Share → \"My eScribe Engine\".",
   },
   {
     key: "email",
     icon: "mail",
     label: "Email attachment",
-    hint: "Open the attachment in your mail app → Share → \"My Ebantic Editor\".",
+    hint: "Open the attachment in your mail app → Share → \"My eScribe Engine\".",
   },
   {
     key: "whatsapp",
     icon: "message-circle",
     label: "WhatsApp attachment",
-    hint: "Tap the document in the chat → Share → \"My Ebantic Editor\".",
+    hint: "Tap the document in the chat → Share → \"My eScribe Engine\".",
   },
 ];
 
@@ -354,7 +354,7 @@ export function ImportSheet({ visible, onClose }: Props) {
                           3. Tap the {Platform.OS === "ios" ? "Share" : "⋮"} button.
                         </Text>
                         <Text style={styles.stepLine}>
-                          4. Choose &ldquo;My Ebantic Editor&rdquo; from the list.
+                          4. Choose &ldquo;My eScribe Engine&rdquo; from the list.
                         </Text>
                         <Text style={styles.stepFoot}>
                           Tip: on first use scroll to the end of the share list and toggle MEE on.

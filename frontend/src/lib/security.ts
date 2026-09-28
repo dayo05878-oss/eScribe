@@ -235,7 +235,7 @@ export async function unlockWithDevice(): Promise<boolean> {
     const enrolled = await LocalAuthentication.isEnrolledAsync();
     if (!enrolled) return false;
     const res = await LocalAuthentication.authenticateAsync({
-      promptMessage: "Unlock My Ebantic Editor",
+      promptMessage: "Unlock My eScribe Engine",
       // Fall back to the device passcode so writers without biometrics
       // can still get in — that's the whole point of the recovery flow.
       disableDeviceFallback: false,

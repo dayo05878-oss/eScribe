@@ -7,10 +7,10 @@
 //
 // Configuration (production builds only):
 //   1. Add products in App Store Connect + Google Play Console with IDs
-//      my_ebantic_editor_basic / my_ebantic_editor_studio /
-//      my_ebantic_editor_plus / my_ebantic_editor_premium
-//   2. In RevenueCat, create matching entitlements (basic_access,
-//      studio_access, plus_access, premium_access) and add all four
+//      my_escribe_engine_blueprint / my_escribe_engine_author /
+//      my_escribe_engine_studio / my_escribe_engine_carpet
+//   2. In RevenueCat, create matching entitlements (blueprint_access,
+//      author_access, studio_access, carpet_access) and add all four
 //      products to the "default" offering.
 //   3. Set EXPO_PUBLIC_RC_IOS_KEY + EXPO_PUBLIC_RC_ANDROID_KEY (public
 //      SDK keys) in frontend/.env, then rebuild via EAS.
@@ -24,17 +24,17 @@ export { TIER_INFO, TIER_ORDER } from "./iap.mock";
 export type { Tier } from "./iap.mock";
 
 const ENTITLEMENTS: Record<Tier, string> = {
-  basic: "basic_access",
+  blueprint: "blueprint_access",
+  author: "author_access",
   studio: "studio_access",
-  plus: "plus_access",
-  premium: "premium_access",
+  carpet: "carpet_access",
 };
 
 const PRODUCT_TO_TIER: Record<string, Tier> = {
-  my_ebantic_editor_basic: "basic",
-  my_ebantic_editor_studio: "studio",
-  my_ebantic_editor_plus: "plus",
-  my_ebantic_editor_premium: "premium",
+  my_escribe_engine_blueprint: "blueprint",
+  my_escribe_engine_author: "author",
+  my_escribe_engine_studio: "studio",
+  my_escribe_engine_carpet: "carpet",
 };
 
 // Runtime state ---------------------------------------------------------------
@@ -114,14 +114,14 @@ async function rcActive(): Promise<boolean> {
 
 function tierFromCustomerInfo(info: any): Tier {
   const active = info?.entitlements?.active ?? {};
-  if (active[ENTITLEMENTS.premium]?.isActive) return "premium";
-  if (active[ENTITLEMENTS.plus]?.isActive) return "plus";
+  if (active[ENTITLEMENTS.carpet]?.isActive) return "carpet";
   if (active[ENTITLEMENTS.studio]?.isActive) return "studio";
-  // Basic is the entry paid tier. If nothing else is active but the
-  // basic entitlement is, that's Basic; otherwise the caller decides
+  if (active[ENTITLEMENTS.author]?.isActive) return "author";
+  // Blueprint is the entry paid tier. If nothing else is active but the
+  // blueprint entitlement is, that's Blueprint; otherwise the caller decides
   // whether to treat "no license" as trial-in-progress or paywall.
-  if (active[ENTITLEMENTS.basic]?.isActive) return "basic";
-  return "basic";
+  if (active[ENTITLEMENTS.blueprint]?.isActive) return "blueprint";
+  return "blueprint";
 }
 
 // ---------- Public API (matches iap.mock.ts exactly) ----------
@@ -193,7 +193,7 @@ export const iap = {
       emit();
       return { ok: true, tier: tierFromCustomerInfo(info) };
     } catch {
-      return { ok: false, tier: "basic" };
+      return { ok: false, tier: "blueprint" };
     }
   },
 

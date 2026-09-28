@@ -208,7 +208,7 @@ export default function FontsScreen() {
             <View style={styles.tierLockChip}>
               <Feather name="lock" size={10} color={colors.onBrandTertiary} />
               <Text style={styles.tierLockChipText}>
-                {TIER_INFO[item.min_tier as "studio" | "plus" | "premium"].name.toUpperCase()}
+                {TIER_INFO[item.min_tier as "author" | "studio" | "carpet"].name.toUpperCase()}
               </Text>
             </View>
           ) : isDefault ? (
@@ -353,7 +353,7 @@ export default function FontsScreen() {
           extraData={`${prefs.fontFamily}-${loadedTick}-${search}-${previewFont?.family ?? ""}`}
           keyboardShouldPersistTaps="handled"
           ListFooterComponent={
-            displayedFonts.locked.length > 0 && ent.tier !== "premium" ? (
+            displayedFonts.locked.length > 0 && ent.tier !== "carpet" ? (
               <TouchableOpacity
                 style={styles.upsellFooter}
                 onPress={() => setShowPaywall(true)}

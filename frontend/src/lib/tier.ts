@@ -3,14 +3,14 @@
 // entitlements.ts or iap.ts just to compute ordering (this used to
 // cause a require-cycle between entitlements ⇄ preview-limit).
 //
-// Note: "basic" is the entry paid tier ($9.99). Every install starts
-// with basic (either purchased or during the 10-day trial). "basic"
+// Note: "blueprint" is the entry paid tier ($9.99). Every install starts
+// with basic (either purchased or during the 10-day trial). "blueprint"
 // is not the free tier — the app was rebranded away from a $0 baseline
 // in June 2026.
 
-export type Tier = "basic" | "studio" | "plus" | "premium";
+export type Tier = "blueprint" | "author" | "studio" | "carpet";
 
-export const TIER_ORDER: Tier[] = ["basic", "studio", "plus", "premium"];
+export const TIER_ORDER: Tier[] = ["blueprint", "author", "studio", "carpet"];
 
 export function tierRank(t: Tier): number {
   return TIER_ORDER.indexOf(t);

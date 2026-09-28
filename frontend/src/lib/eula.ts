@@ -1,4 +1,4 @@
-// End-User License Agreement (EULA) text for My Ebantic Editor™.
+// End-User License Agreement (EULA) text for My eScribe Engine™.
 //
 // Kept as a plain constant so we can render it in the modal, export
 // it, share it, and version-check acceptance against the current
@@ -9,9 +9,9 @@ export const EULA_VERSION = "1.0.0";
 export const EULA_LAST_UPDATED = "24 June 2026";
 
 export const EULA_TITLE =
-  "End-User License Agreement (EULA) — My Ebantic Editor™";
+  "End-User License Agreement (EULA) — My eScribe Engine™";
 
-export const EULA_TEXT = `My Ebantic Editor™ (“MEE”, the “App”)
+export const EULA_TEXT = `My eScribe Engine™ (“MEE”, the “App”)
 Version: ${EULA_VERSION}
 Last updated: ${EULA_LAST_UPDATED}
 Publisher: GCA (George Creative Advisory) — www.gcazone.com
@@ -29,7 +29,7 @@ revocable licence to install and use the App on devices you own
 or control, subject to this Agreement. Except for the rights
 expressly granted herein, GCA reserves all right, title and
 interest in and to the App and its marks, including the
-“My Ebantic Editor™”, “MEE™” and the GCA logo.
+“My eScribe Engine™”, “MEE™” and the GCA logo.
 
 3. FREE-TIER PROMISE
 The core writing experience — the four v1.00 templates, the eight
@@ -117,7 +117,7 @@ principles. Any dispute must be brought in the courts of that
 jurisdiction.
 
 14. TRADEMARKS
-“My Ebantic Editor™”, “MEE™” and the GCA logo are trademarks of
+“My eScribe Engine™”, “MEE™” and the GCA logo are trademarks of
 GCA. The trademarks of third-party services (Apple, Google,
 RevenueCat, Emergent, etc.) belong to their respective owners.
 

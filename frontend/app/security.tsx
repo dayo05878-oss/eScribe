@@ -116,7 +116,7 @@ export default function SecurityScreen() {
         if (res.reason === "cancelled") return;
         const msg =
           res.reason === "wrong-shape"
-            ? "That file doesn't look like a My Ebantic Editor preset backup."
+            ? "That file doesn't look like a My eScribe Engine preset backup."
             : res.reason === "invalid-json"
               ? "That file isn't valid JSON. Pick a .json backup exported from this app."
               : res.reason;

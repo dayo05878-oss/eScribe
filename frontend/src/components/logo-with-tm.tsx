@@ -34,7 +34,7 @@ export function LogoWithTm({ width, height, style, imageStyle, scale = "md" }: P
         source={MEE_LOGO}
         style={[{ width, height }, imageStyle]}
         resizeMode="contain"
-        accessibilityLabel="My Ebantic Editor logo"
+        accessibilityLabel="My eScribe Engine logo"
       />
       <Text
         style={[

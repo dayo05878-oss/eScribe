@@ -1,4 +1,4 @@
-// Full Licenses & Credits screen. Groups fonts by license, lists
+// Full License, Credits, Sources screen. Groups fonts by license, lists
 // software libraries, and offers an "Attribution" copy-to-clipboard for
 // publishing docs.
 
@@ -109,7 +109,7 @@ export default function LicensesScreen() {
         <TouchableOpacity onPress={() => router.back()} hitSlop={12} testID="licenses-back">
           <Feather name="chevron-left" size={26} color={colors.onSurface} />
         </TouchableOpacity>
-        <Text style={styles.topTitle}>Licenses & Credits</Text>
+        <Text style={styles.topTitle}>License, Credits, Sources</Text>
         <TouchableOpacity onPress={copyAttribution} hitSlop={12} testID="licenses-copy">
           <Feather name="copy" size={20} color={colors.onSurface} />
         </TouchableOpacity>
@@ -119,7 +119,7 @@ export default function LicensesScreen() {
         <Text style={styles.eyebrow}>ABOUT</Text>
         <Text style={styles.h1}>Free by design</Text>
         <Text style={styles.body}>
-          Every font shipped inside My Ebantic Editor is open-source. The list below groups them by
+          Every font shipped inside My eScribe Engine is open-source. The list below groups them by
           license and links to the plain-English summary and the full license text. Tap the copy
           icon (top right) to put a ready-to-publish attribution block on your clipboard.
         </Text>
@@ -183,7 +183,7 @@ export default function LicensesScreen() {
         </View>
 
         <Text style={styles.disclaimer}>
-          My Ebantic Editor is an aggregate work: paid tiers unlock features that use these fonts, but
+          My eScribe Engine is an aggregate work: paid tiers unlock features that use these fonts, but
           the font files themselves are never sold. See each license for the exact terms.
         </Text>
       </ScrollView>

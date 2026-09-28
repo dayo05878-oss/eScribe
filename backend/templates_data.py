@@ -18,7 +18,7 @@ TEMPLATES = COVER_TEMPLATES + [
         "id": "freestyle",
         "name": "Freestyle Document",
         "category": "Agility & Plans",
-        "min_tier": "basic",
+        "min_tier": "blueprint",
         "icon": "edit-3",
         "description": "Blank page — nothing on it. Start typing.",
         "html": "",
@@ -27,7 +27,7 @@ TEMPLATES = COVER_TEMPLATES + [
         "id": "agenda",
         "name": "Meeting Agenda",
         "category": "Agility & Plans",
-        "min_tier": "basic",
+        "min_tier": "blueprint",
         "icon": "calendar",
         "description": "Structured agenda with objectives, discussion items and action points.",
         "html": """
@@ -52,7 +52,7 @@ TEMPLATES = COVER_TEMPLATES + [
         "id": "memo",
         "name": "Memo",
         "category": "Business & Office",
-        "min_tier": "basic",
+        "min_tier": "blueprint",
         "icon": "file-text",
         "description": "Classic internal memorandum: TO / FROM / DATE / SUBJECT.",
         "html": """
@@ -75,7 +75,7 @@ TEMPLATES = COVER_TEMPLATES + [
         "id": "resume",
         "name": "Resume",
         "category": "Career & HR",
-        "min_tier": "basic",
+        "min_tier": "blueprint",
         "icon": "user",
         "description": "One-page reverse-chronological resume with skills, experience and education.",
         "html": """
@@ -98,7 +98,7 @@ TEMPLATES = COVER_TEMPLATES + [
         "id": "grant",
         "name": "Grant or Funding Application",
         "category": "Data & Forms",
-        "min_tier": "basic",
+        "min_tier": "blueprint",
         "icon": "award",
         "description": "Funding request template covering project, budget and outcomes.",
         "html": """
@@ -127,7 +127,7 @@ TEMPLATES = COVER_TEMPLATES + [
         "id": "calendar_dw",
         "name": "Daily & Weekly Calendar",
         "category": "Agility & Plans",
-        "min_tier": "studio",
+        "min_tier": "author",
         "icon": "grid",
         "description": "Grid to plan the week ahead — hours across, days down.",
         "html": """
@@ -158,7 +158,7 @@ TEMPLATES = COVER_TEMPLATES + [
         "id": "meeting_minutes",
         "name": "Meeting Minutes",
         "category": "Business & Office",
-        "min_tier": "studio",
+        "min_tier": "author",
         "icon": "clipboard",
         "description": "Post-meeting record with decisions and action items.",
         "html": """
@@ -183,7 +183,7 @@ TEMPLATES = COVER_TEMPLATES + [
         "id": "cover_letter",
         "name": "Cover Letter",
         "category": "Career & HR",
-        "min_tier": "studio",
+        "min_tier": "author",
         "icon": "mail",
         "description": "Personalised cover letter tailored to a role and company.",
         "html": """
@@ -202,7 +202,7 @@ TEMPLATES = COVER_TEMPLATES + [
         "id": "pm_template",
         "name": "Project Management Template",
         "category": "Data & Forms",
-        "min_tier": "studio",
+        "min_tier": "author",
         "icon": "layers",
         "description": "One-page project brief with scope, milestones and RACI.",
         "html": """
@@ -233,7 +233,7 @@ TEMPLATES = COVER_TEMPLATES + [
         "id": "meal_task_planner",
         "name": "Meal & Task Planner",
         "category": "Agility & Plans",
-        "min_tier": "plus",
+        "min_tier": "studio",
         "icon": "coffee",
         "description": "Weekly meals + tasks tracker, side by side.",
         "html": """
@@ -259,7 +259,7 @@ TEMPLATES = COVER_TEMPLATES + [
         "id": "exec_summary",
         "name": "Executive Summary",
         "category": "Business & Office",
-        "min_tier": "plus",
+        "min_tier": "studio",
         "icon": "briefcase",
         "description": "Board-ready one-page executive summary with KPIs.",
         "html": """
@@ -283,7 +283,7 @@ TEMPLATES = COVER_TEMPLATES + [
         "id": "behavioural",
         "name": "Behavioural Questionnaire",
         "category": "Career & HR",
-        "min_tier": "plus",
+        "min_tier": "studio",
         "icon": "help-circle",
         "description": "STAR-format behavioural interview questionnaire.",
         "html": """
@@ -306,7 +306,7 @@ TEMPLATES = COVER_TEMPLATES + [
         "id": "risk_register",
         "name": "Project Risk Register",
         "category": "Data & Forms",
-        "min_tier": "plus",
+        "min_tier": "studio",
         "icon": "alert-triangle",
         "description": "Track project risks with likelihood, impact and mitigation.",
         "html": """
@@ -335,7 +335,7 @@ TEMPLATES = COVER_TEMPLATES + [
         "id": "generic_checklist",
         "name": "Generic Checklist",
         "category": "Agility & Plans",
-        "min_tier": "premium",
+        "min_tier": "carpet",
         "icon": "check-square",
         "description": "Clean checklist template for any repeatable process.",
         "html": """
@@ -359,7 +359,7 @@ TEMPLATES = COVER_TEMPLATES + [
         "id": "board_resolution",
         "name": "Board Resolution",
         "category": "Business & Office",
-        "min_tier": "premium",
+        "min_tier": "carpet",
         "icon": "flag",
         "description": "Formal board resolution suitable for corporate records.",
         "html": """
@@ -380,7 +380,7 @@ TEMPLATES = COVER_TEMPLATES + [
         "id": "hr_checklist",
         "name": "HR Onboarding Checklist",
         "category": "Career & HR",
-        "min_tier": "premium",
+        "min_tier": "carpet",
         "icon": "user-check",
         "description": "New-hire onboarding checklist across paperwork, systems and culture.",
         "html": """
@@ -400,7 +400,7 @@ TEMPLATES = COVER_TEMPLATES + [
         "id": "timesheet",
         "name": "Time Sheet",
         "category": "Data & Forms",
-        "min_tier": "premium",
+        "min_tier": "carpet",
         "icon": "clock",
         "description": "Weekly time entry with start, end, break and daily totals.",
         "html": """
@@ -435,7 +435,7 @@ TEMPLATES = COVER_TEMPLATES + [
         "id": "order_form",
         "name": "Purchase Order Form",
         "category": "Data & Forms",
-        "min_tier": "premium",
+        "min_tier": "carpet",
         "icon": "shopping-cart",
         "description": "Purchase-order form with line items, quantities, unit prices and totals.",
         "html": """

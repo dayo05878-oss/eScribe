@@ -39,7 +39,7 @@ const STEPS: Step[] = [
     eyebrow: "STEP 1 · YOUR TRIAL",
     title: "10 days on the house",
     body:
-      "You just started a 10-day free trial of My Ebantic Editor Basic. Every core writing tool is on right now — no paywall, no watermark, no capped word count.",
+      "You just started a 10-day free trial of My eScribe Engine Blueprint. Every core writing tool is on right now — no paywall, no watermark, no capped word count.",
     cta: "Show me what I have",
     bullets: [
       "Every core writing tool unlocked",
@@ -52,7 +52,7 @@ const STEPS: Step[] = [
     eyebrow: "STEP 2 · WHAT'S INCLUDED",
     title: "5 templates + 8 covers to spark you",
     body:
-      "Basic ships with Freestyle, Meeting Agenda, Memo, Resume and Grant / Funding Application — plus 8 fully customisable cover pages you can paint your own colours onto.",
+      "Blueprint ships with Freestyle, Meeting Agenda, Memo, Resume and Grant / Funding Application — plus 8 fully customisable cover pages you can paint your own colours onto.",
     cta: "And what if I want more?",
     bullets: [
       "29 open-source fonts + license badges",
@@ -65,12 +65,12 @@ const STEPS: Step[] = [
     eyebrow: "STEP 3 · UPGRADE ANYTIME",
     title: "Grow into the tier that fits",
     body:
-      "Studio adds French/Spanish/Portuguese, app lock and user templates. Plus adds Russian/Hindi, AI writing assist, cloud sync. Premium adds German/Chinese, auto-lock and handwriting-to-text.",
+      "Author adds French/Spanish/Portuguese, app lock and user templates. Studio adds Russian/Hindi, cloud sync and print-ready PDF. Carpet adds German/Mandarin, auto-lock and handwriting-to-text.",
     cta: "Start writing",
     bullets: [
-      "Studio · $19.99 · daily writer kit",
-      "Plus · $29.99 · power writer + AI",
-      "Premium · $39.99 · every feature on",
+      "Author · $19.99 · daily writer kit",
+      "Studio · $29.99 · power writer + cloud",
+      "Carpet · $39.99 · every feature on",
     ],
   },
 ];

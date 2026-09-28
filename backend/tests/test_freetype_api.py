@@ -27,6 +27,7 @@ EXPECTED_CATEGORIES = {
     "Business & Office",
     "Career & HR",
     "Data & Forms",
+    "Covers",
 }
 
 
@@ -155,10 +156,10 @@ class TestFonts:
 
     def test_tier_grouping_29_15_15_15(self, api):
         r = api.get(f"{API}/fonts")
-        by_tier = {"basic": 0, "studio": 0, "plus": 0, "premium": 0}
+        by_tier = {"blueprint": 0, "author": 0, "studio": 0, "carpet": 0}
         for f in r.json():
-            by_tier[f.get("min_tier", "basic")] = by_tier.get(f.get("min_tier", "basic"), 0) + 1
-        assert by_tier == {"basic": 29, "studio": 15, "plus": 15, "premium": 15}, by_tier
+            by_tier[f.get("min_tier", "blueprint")] = by_tier.get(f.get("min_tier", "blueprint"), 0) + 1
+        assert by_tier == {"blueprint": 29, "author": 15, "studio": 15, "carpet": 15}, by_tier
 
     def test_licenses_endpoint(self, api):
         r = api.get(f"{API}/fonts/licenses")
@@ -185,7 +186,7 @@ class TestTemplates:
         for t in tpls:
             by_tier[t["min_tier"]] = by_tier.get(t["min_tier"], 0) + 1
         # Basic = 5 built-in templates + 8 cover-page templates = 13.
-        assert by_tier == {"basic": 13, "studio": 4, "plus": 4, "premium": 5}, by_tier
+        assert by_tier == {"blueprint": 13, "author": 4, "studio": 4, "carpet": 5}, by_tier
 
     def test_freestyle_template_exists(self, api):
         tpls = api.get(f"{API}/templates").json()
@@ -193,7 +194,7 @@ class TestTemplates:
         assert "freestyle" in ids, "New template id 'freestyle' missing"
         fs = ids["freestyle"]
         assert fs["name"] == "Freestyle Document"
-        assert fs["min_tier"] == "basic"
+        assert fs["min_tier"] == "blueprint"
         assert fs["category"] == "Agility & Plans"
 
     def test_get_freestyle_full(self, api):
@@ -202,7 +203,7 @@ class TestTemplates:
         body = r.json()
         assert body["id"] == "freestyle"
         assert body["name"] == "Freestyle Document"
-        assert body["min_tier"] == "basic"
+        assert body["min_tier"] == "blueprint"
         assert body["category"] == "Agility & Plans"
         # Iter 11: Freestyle is now truly blank — html is an empty string.
         assert "html" in body and body["html"] == ""
@@ -222,10 +223,10 @@ class TestTrials:
     device = f"itest1_{uuid.uuid4().hex[:8]}"
 
     def test_start_trial_studio(self, api):
-        r = api.post(f"{API}/trials", json={"device_id": self.device, "tier": "studio"})
+        r = api.post(f"{API}/trials", json={"device_id": self.device, "tier": "author"})
         assert r.status_code == 200, r.text
         body = r.json()
-        assert body["tier"] == "studio"
+        assert body["tier"] == "author"
         assert body["already_used"] is False
         started = dtparser.isoparse(body["started_at"])
         ends = dtparser.isoparse(body["ends_at"])
@@ -233,12 +234,12 @@ class TestTrials:
         assert timedelta(days=7) - timedelta(seconds=5) <= delta <= timedelta(days=7) + timedelta(seconds=5)
 
     def test_start_trial_idempotent(self, api):
-        r1 = api.post(f"{API}/trials", json={"device_id": self.device, "tier": "studio"})
+        r1 = api.post(f"{API}/trials", json={"device_id": self.device, "tier": "author"})
         b1 = r1.json()
-        r2 = api.post(f"{API}/trials", json={"device_id": self.device, "tier": "premium"})
+        r2 = api.post(f"{API}/trials", json={"device_id": self.device, "tier": "carpet"})
         b2 = r2.json()
         assert b2["already_used"] is True
-        assert b2["tier"] == "studio"
+        assert b2["tier"] == "author"
         assert b1["started_at"] == b2["started_at"]
 
     def test_start_trial_invalid_tier_400(self, api):
@@ -252,7 +253,7 @@ class TestTrials:
         assert r.status_code == 200
         body = r.json()
         assert body is not None
-        assert body["tier"] == "studio"
+        assert body["tier"] == "author"
         assert body["already_used"] is True
 
     def test_get_mine_neverused_returns_null(self, api):

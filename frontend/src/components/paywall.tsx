@@ -23,22 +23,22 @@ import { useEntitlements, FEATURE_LABEL, type FeatureKey } from "@/src/lib/entit
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
 const TIER_FEATURES: Record<Tier, FeatureKey[]> = {
-  basic: [], // Basic bullets are the app baseline (see TIER_BASELINES below).
-  studio: [
-    "spellcheck_studio",
-    "themes_studio",
+  blueprint: [], // Blueprint bullets are the app baseline (see TIER_BASELINES below).
+  author: [
+    "spellcheck_author",
+    "themes_author",
     "app_lock",
     "sepia_theme",
     "tables",
     "rtf",
     "expanded_fonts",
-    "templates_studio",
+    "templates_author",
     "multilingual_ui",
     "user_templates",
   ],
-  plus: [
-    "spellcheck_plus",
-    "themes_plus",
+  studio: [
+    "spellcheck_studio",
+    "themes_studio",
     "focus_theme",
     "distraction_timer",
     "snippet_presets",
@@ -46,64 +46,63 @@ const TIER_FEATURES: Record<Tier, FeatureKey[]> = {
     "cover_presets_device",
     "cloud_sync",
     "docx_import",
-    "templates_plus",
+    "templates_studio",
     "print_ready_pdf",
-    "ai_writing_assist",
-    "version_history_90",
+    "version_history_studio",
   ],
-  premium: [
-    "spellcheck_premium",
-    "themes_premium",
+  carpet: [
+    "spellcheck_carpet",
+    "themes_carpet",
     "auto_lock",
     "locked_recents_mask",
     "cover_preset_backup",
     "custom_font_upload",
     "docx_export",
-    "templates_premium",
+    "templates_carpet",
     "advanced_snippets",
     "handwriting",
-    "version_history_120",
+    "version_history_carpet",
   ],
 };
 
 const TIER_TAGLINE: Record<Tier, string> = {
-  basic: "English writer's kit. Paper theme, custom sizing, offline.",
-  studio: "Adds French/Spanish/Portuguese, app lock, tables & user templates.",
-  plus: "Adds Russian/Hindi, AI assist, cloud sync, 3 more themes.",
-  premium: "Adds German/Chinese, auto-lock, handwriting, custom fonts.",
+  blueprint: "English writer's kit. Paper theme, custom sizing, offline.",
+  author: "Adds French/Spanish/Portuguese, app lock, tables & user templates.",
+  studio: "Adds Russian/Hindi, cloud sync, print-ready PDF, 3 more themes.",
+  carpet: "Adds German/Chinese, auto-lock, handwriting, custom fonts.",
 };
 
-// Version tag per tier. Basic = v1.00; each paid tier bumps the minor.
+// Version tag per tier. Blueprint = v1.00; each paid tier bumps the minor.
 const TIER_VERSION: Record<Tier, string> = {
-  basic: "v1.00",
-  studio: "v2.00",
-  plus: "v3.00",
-  premium: "v4.00",
+  blueprint: "v1.00",
+  author: "v2.00",
+  studio: "v3.00",
+  carpet: "v4.00",
 };
 
-// Template names bundled in each version. Basic (v1.00) ships with every
+// Template names bundled in each version. Blueprint (v1.00) ships with every
 // install; every paid tier adds four more templates on top.
 const TIER_TEMPLATES: Record<Tier, string[]> = {
-  basic: [
+  blueprint: [
     "Freestyle Document",
     "Meeting Agenda",
     "Memo",
     "Resume",
     "Grant / Funding Application",
   ],
-  studio: [
+  author: [
     "Daily & Weekly Calendar",
     "Meeting Minutes",
     "Cover Letter",
     "Project Management Template",
   ],
-  plus: [
+  studio: [
     "Meal & Task Planner",
     "Executive Summary",
     "Behavioural Questionnaire",
     "Project Risk Register",
   ],
-  premium: [
+  carpet: [
     "Generic Checklist",
     "Board Resolution",
     "HR Onboarding Checklist",
@@ -136,7 +135,7 @@ export function Paywall({
   const ent = useEntitlements();
   const [busyTier, setBusyTier] = useState<Tier | null>(null);
 
-  const highlight = highlightTier ?? ent.nextTier ?? "studio";
+  const highlight = highlightTier ?? ent.nextTier ?? "author";
 
   const buy = useCallback(
     async (tier: Tier) => {
@@ -180,12 +179,12 @@ export function Paywall({
   }, [ent.nextTier, onClose]);
 
   const restore = useCallback(async () => {
-    setBusyTier("basic");
+    setBusyTier("blueprint");
     try {
       const r = await iap.restorePurchases();
       Alert.alert(
         "Restored",
-        r.tier === "basic"
+        r.tier === "blueprint"
           ? "No previous purchases were found on this account."
           : `Restored ${TIER_INFO[r.tier].name}.`,
       );
@@ -232,20 +231,20 @@ export function Paywall({
             {ent.isTrialActive ? " Trial active." : ""}
           </Text>
 
-          {/* v1.00 basic baseline — always included with Basic */}
+          {/* v1.00 blueprint baseline — always included with Blueprint */}
           <View style={styles.baselineBox} testID="paywall-baseline">
             <View style={styles.baselineHead}>
-              <Text style={styles.baselineTitle}>Included in v1.00 · Basic</Text>
+              <Text style={styles.baselineTitle}>Included in v1.00 · Blueprint</Text>
               <View style={styles.baselineChip}>
                 <Text style={styles.baselineChipText}>v1.00</Text>
               </View>
             </View>
             <Text style={styles.baselineHint}>
-              Every Basic install ships with 30 open-source fonts, English
+              Every Blueprint install ships with 30 open-source fonts, English
               spellcheck, custom sizing, and these 4 templates:
             </Text>
             <View style={styles.templatesList}>
-              {TIER_TEMPLATES.basic.map((name) => (
+              {TIER_TEMPLATES.blueprint.map((name) => (
                 <View key={name} style={styles.templateRow}>
                   <Feather name="check-circle" size={11} color={colors.brandPrimary} />
                   <Text style={styles.templateText}>{name}</Text>
@@ -275,9 +274,9 @@ export function Paywall({
             </View>
           </View>
 
-          {(["studio", "plus", "premium"] as const).map((tier) => {
-            const owned = ent.tier === tier || (ent.tier === "plus" && tier === "studio") ||
-              (ent.tier === "premium" && (tier === "studio" || tier === "plus"));
+          {(["author", "studio", "carpet"] as const).map((tier) => {
+            const owned = ent.tier === tier || (ent.tier === "studio" && tier === "author") ||
+              (ent.tier === "carpet" && (tier === "author" || tier === "studio"));
             const isHighlight = tier === highlight && !owned;
             return (
               <View

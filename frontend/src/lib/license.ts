@@ -1,13 +1,13 @@
 // License / trial gate.
 //
-// The Basic tier costs $9.99 but every writer gets a **10-day trial**
+// The Blueprint tier costs $9.99 but every writer gets a **10-day trial**
 // that starts automatically after they accept the EULA. When the
 // trial expires without a purchase, the app becomes unusable behind a
 // hard paywall (see `src/components/trial-gate.tsx`).
 //
 // This is intentionally decoupled from `iap.startTrial()` /
 // `getActiveTrial()` — that slot is reserved for tier-*upgrade*
-// trials (Basic → Studio, Studio → Plus, etc.) so the writer isn't
+// trials (Blueprint → Author, Author → Studio, etc.) so the writer isn't
 // out of trial slots the moment they open the app. Two trials, two
 // storage keys, two independent lifecycles.
 
@@ -104,7 +104,7 @@ async function computeSnapshot(): Promise<LicenseSnapshot> {
   const basicTrial = await readBasicTrial();
 
   // Any paid tier — Basic through Premium — counts as a valid license.
-  // We treat "basic" as valid even when it might just be the default
+  // We treat "blueprint" as valid even when it might just be the default
   // enum value; the real question is whether the trial has expired.
   const hasPurchased = paidTier && (await hasAnyPurchase());
   if (hasPurchased) {
@@ -144,7 +144,7 @@ async function computeSnapshot(): Promise<LicenseSnapshot> {
 }
 
 // Distinguishing "bought Basic" from "default state of Basic" is a
-// tri-state problem — iap.getPaidTier() returns "basic" in both cases
+// tri-state problem — iap.getPaidTier() returns "blueprint" in both cases
 // in the mock layer. We use the presence of a stored purchase marker
 // as the definitive signal.
 async function hasAnyPurchase(): Promise<boolean> {
@@ -156,7 +156,7 @@ export function useLicense(): LicenseSnapshot {
   const [snap, setSnap] = useState<LicenseSnapshot>({
     loading: true,
     hasLicense: false,
-    paidTier: "basic",
+    paidTier: "blueprint",
     basicTrial: null,
     reason: "loading",
   });

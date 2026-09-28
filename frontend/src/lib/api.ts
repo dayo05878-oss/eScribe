@@ -17,7 +17,7 @@ export type FontItem = {
   category: string;
   description: string;
   ttf: string;
-  min_tier: "basic" | "studio" | "plus" | "premium";
+  min_tier: "blueprint" | "author" | "studio" | "carpet";
 };
 
 export type LicenseDetail = {

@@ -3,20 +3,19 @@
 // takes the user's current effective tier (paid or trial) and returns
 // true if it's greater-or-equal to the required one.
 //
-// Tier layout (as of iteration 30):
-//   Basic ($9.99)   — English writer, current Paper theme, no lock
-//   Studio ($19.99) — +French/Spanish/Portuguese, +Blue/Dark theme,
-//                     PIN/Passcode + Biometric, Tables, RTF, Sepia,
-//                     Multilingual UI, User Templates library
-//   Plus ($29.99)   — +Russian/Hindi, +Yellow/Green/Red theme,
-//                     Distraction Timer, Backup Recovery Code,
-//                     Device Cover Presets, AI Writing Assist,
-//                     Cloud Sync + Google Sign-in, .docx import,
-//                     print-ready PDF, Focus theme
-//   Premium ($39.99)— +German/Chinese, +Indigo/Violet/B&W theme,
-//                     Auto-lock + Locked Recents mask, Cover Preset
-//                     backup/restore, Handwriting-to-text,
-//                     Custom-font upload, .docx export
+// Tier layout (v2 rename, June 2026):
+//   Blueprint ($9.99)— English writer, current Paper theme, no lock
+//   Author  ($19.99) — +French/Spanish/Portuguese, +Blue/Dark theme,
+//                      PIN/Passcode + Biometric, Tables, RTF, Sepia,
+//                      Multilingual UI, User Templates library
+//   Studio  ($29.99) — +Russian/Hindi, +Yellow/Green/Red theme,
+//                      Distraction Timer, Backup Recovery Code,
+//                      Device Cover Presets, Cloud Sync + Google Sign-in,
+//                      .docx import, print-ready PDF, Focus theme
+//   Carpet  ($39.99) — +German/Chinese (Mandarin), +Indigo/Violet/B&W theme,
+//                      Auto-lock + Locked Recents mask, Cover Preset
+//                      backup/restore, Handwriting-to-text,
+//                      Custom-font upload, .docx export
 
 import { useEffect, useRef, useState, useCallback } from "react";
 
@@ -27,121 +26,118 @@ import { clearPreviewUsedTemplate } from "./preview-limit";
 export type FeatureKey =
   // Studio
   | "sepia_theme"
-  | "themes_studio" // Blue + Dark mode
+  | "themes_author" // Blue + Dark mode
   | "tables"
   | "rtf"
   | "expanded_fonts"
-  | "templates_studio"
+  | "templates_author"
   | "multilingual_ui"
   | "user_templates" // Save-as-template / Import-as-template
   | "app_lock" // PIN / Passcode / Biometric
-  | "spellcheck_studio" // adds FR/ES/PT
+  | "spellcheck_author" // adds FR/ES/PT
   // Plus
   | "focus_theme"
-  | "themes_plus" // Yellow, Green, Red
+  | "themes_studio" // Yellow, Green, Red
   | "distraction_timer"
   | "snippet_presets"
   | "recovery_code"
   | "cover_presets_device"
   | "cloud_sync"
-  | "version_history_90"
+  | "version_history_studio"
   | "docx_import"
-  | "templates_plus"
+  | "templates_studio"
   | "print_ready_pdf"
-  | "ai_writing_assist"
-  | "spellcheck_plus" // adds RU/HI
+  | "spellcheck_studio" // adds RU/HI
   // Premium
-  | "themes_premium" // Indigo, Violet, B&W
+  | "themes_carpet" // Indigo, Violet, B&W
   | "custom_font_upload"
-  | "version_history_120"
+  | "version_history_carpet"
   | "docx_export"
-  | "templates_premium"
+  | "templates_carpet"
   | "advanced_snippets"
   | "handwriting"
   | "auto_lock"
   | "locked_recents_mask"
   | "cover_preset_backup"
-  | "spellcheck_premium"; // adds DE/ZH
+  | "spellcheck_carpet"; // adds DE/ZH
 
 // Feature → minimum tier that unlocks it.
 export const FEATURE_TIER: Record<FeatureKey, Tier> = {
   // Studio
-  sepia_theme: "studio",
-  themes_studio: "studio",
-  tables: "studio",
-  rtf: "studio",
-  expanded_fonts: "studio",
-  templates_studio: "studio",
-  multilingual_ui: "studio",
-  user_templates: "studio",
-  app_lock: "studio",
-  spellcheck_studio: "studio",
+  sepia_theme: "author",
+  themes_author: "author",
+  tables: "author",
+  rtf: "author",
+  expanded_fonts: "author",
+  templates_author: "author",
+  multilingual_ui: "author",
+  user_templates: "author",
+  app_lock: "author",
+  spellcheck_author: "author",
   // Plus
-  focus_theme: "plus",
-  themes_plus: "plus",
-  distraction_timer: "plus",
-  snippet_presets: "plus",
-  recovery_code: "plus",
-  cover_presets_device: "plus",
-  cloud_sync: "plus",
-  version_history_90: "plus",
-  docx_import: "plus",
-  templates_plus: "plus",
-  print_ready_pdf: "plus",
-  ai_writing_assist: "plus",
-  spellcheck_plus: "plus",
+  focus_theme: "studio",
+  themes_studio: "studio",
+  distraction_timer: "studio",
+  snippet_presets: "studio",
+  recovery_code: "studio",
+  cover_presets_device: "studio",
+  cloud_sync: "studio",
+  version_history_studio: "studio",
+  docx_import: "studio",
+  templates_studio: "studio",
+  print_ready_pdf: "studio",
+  spellcheck_studio: "studio",
   // Premium
-  themes_premium: "premium",
-  custom_font_upload: "premium",
-  version_history_120: "premium",
-  docx_export: "premium",
-  templates_premium: "premium",
-  advanced_snippets: "premium",
-  handwriting: "premium",
-  auto_lock: "premium",
-  locked_recents_mask: "premium",
-  cover_preset_backup: "premium",
-  spellcheck_premium: "premium",
+  themes_carpet: "carpet",
+  custom_font_upload: "carpet",
+  version_history_carpet: "carpet",
+  docx_export: "carpet",
+  templates_carpet: "carpet",
+  advanced_snippets: "carpet",
+  handwriting: "carpet",
+  auto_lock: "carpet",
+  locked_recents_mask: "carpet",
+  cover_preset_backup: "carpet",
+  spellcheck_carpet: "carpet",
 };
 
 export const FEATURE_LABEL: Record<FeatureKey, string> = {
   // Studio
   sepia_theme: "Sepia reading theme",
-  themes_studio: "Blue + Dark mode themes",
+  themes_author: "Blue + Dark mode themes",
   tables: "Tables in the editor",
   rtf: "RTF import & export",
   expanded_fonts: "Expanded fonts (44 total)",
-  templates_studio: "Studio templates library",
+  templates_author: "Studio templates library",
   multilingual_ui: "Multilingual UI (7 locales)",
   user_templates: "Save & import your own templates",
   app_lock: "App lock (PIN, Passcode, Biometric)",
-  spellcheck_studio: "Spellcheck +French, Spanish, Portuguese",
+  spellcheck_author: "Spellcheck +French, Spanish, Portuguese",
   // Plus
   focus_theme: "Focus reading theme",
-  themes_plus: "Yellow, Green, Red themes",
+  themes_studio: "Yellow, Green, Red themes",
   distraction_timer: "Distraction timer + streaks",
   snippet_presets: "Snippet presets",
   recovery_code: "Backup Recovery Code",
   cover_presets_device: "Device-local Cover Presets",
   cloud_sync: "Cloud sync + Google Sign-in",
-  version_history_90: "90-day version history",
+  version_history_studio: "90-day version history",
   docx_import: ".docx import",
-  templates_plus: "Advanced templates library",
+  templates_studio: "Advanced templates library",
   print_ready_pdf: "300 dpi print-ready PDF",
-  ai_writing_assist: "AI writing assist",
-  spellcheck_plus: "Spellcheck +Russian, Hindi",
+  spellcheck_studio: "Spellcheck +Russian, Hindi",
   // Premium
-  themes_premium: "Indigo, Violet, Black-and-White themes",
+  themes_carpet: "Indigo, Violet, Black-and-White themes",
   custom_font_upload: "Custom-font upload (BYO licensed)",
-  version_history_120: "120-day version history",
+  version_history_carpet: "120-day version history",
   docx_export: ".docx / .odt export",
-  templates_premium: "Premium templates library",
+  templates_carpet: "Carpet templates library",
   advanced_snippets: "Advanced snippet exports",
   handwriting: "Handwriting-to-text (stylus)",
   auto_lock: "Auto-lock on inactivity",
   locked_recents_mask: "Locked Recents preview mask",
   cover_preset_backup: "Cover Preset backup / restore",
-  spellcheck_premium: "Spellcheck +German, Chinese",
+  spellcheck_carpet: "Spellcheck +German, Chinese",
 };
 
 // tierRank, nextTier, tierMeets, TIER_ORDER re-exported for backwards
@@ -155,7 +151,7 @@ export function hasFeature(current: Tier, feature: FeatureKey): boolean {
 // React hook — subscribes to IAP state and exposes the effective tier
 // (paid tier OR active trial tier, whichever is higher).
 export function useEntitlements() {
-  const [tier, setTier] = useState<Tier>("basic");
+  const [tier, setTier] = useState<Tier>("blueprint");
   const [trialTier, setTrialTier] = useState<Tier | null>(null);
   const [trialEndsAt, setTrialEndsAt] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);

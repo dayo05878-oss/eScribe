@@ -21,10 +21,10 @@ export type { Tier } from "./tier";
 import { TIER_ORDER, type Tier } from "./tier";
 
 export const TIER_INFO: Record<Tier, { name: string; priceUSD: number | null; productId: string | null }> = {
-  basic: { name: "Basic", priceUSD: 9.99, productId: "my_ebantic_editor_basic" },
-  studio: { name: "Studio", priceUSD: 19.99, productId: "my_ebantic_editor_studio" },
-  plus: { name: "Plus", priceUSD: 29.99, productId: "my_ebantic_editor_plus" },
-  premium: { name: "Premium", priceUSD: 39.99, productId: "my_ebantic_editor_premium" },
+  blueprint: { name: "Blueprint", priceUSD: 9.99, productId: "my_escribe_engine_blueprint" },
+  author: { name: "Author", priceUSD: 19.99, productId: "my_escribe_engine_author" },
+  studio: { name: "Studio", priceUSD: 29.99, productId: "my_escribe_engine_studio" },
+  carpet: { name: "Carpet", priceUSD: 39.99, productId: "my_escribe_engine_carpet" },
 };
 
 const PAID_TIER_KEY = "iap.paid_tier";
@@ -32,7 +32,7 @@ const TRIAL_TIER_KEY = "iap.trial_tier";
 const TRIAL_STARTED_KEY = "iap.trial_started";
 const DEVICE_ID_KEY = "device.id";
 
-// Basic tier: 10-day trial. Upgrade tiers (studio/plus/premium):
+// Blueprint tier: 10-day trial. Upgrade tiers (author/studio/carpet):
 // same 10-day gift so writers can genuinely stress-test them.
 const TRIAL_MS = 10 * 24 * 60 * 60 * 1000; // 10 days
 
@@ -54,9 +54,9 @@ function emit() {
 }
 
 async function getStoredTier(): Promise<Tier> {
-  const v = (await storage.getItem<string>(PAID_TIER_KEY, "basic")) as Tier | null;
+  const v = (await storage.getItem<string>(PAID_TIER_KEY, "blueprint")) as Tier | null;
   if (v && TIER_ORDER.includes(v)) return v;
-  return "basic";
+  return "blueprint";
 }
 
 async function setStoredTier(t: Tier): Promise<void> {
@@ -74,10 +74,10 @@ export const iap = {
   async getPaidTier(): Promise<Tier> {
     // TODO: real RevenueCat:
     //   const info = await Purchases.getCustomerInfo();
-    //   if (info.entitlements.active["premium_access"]?.isActive) return "premium";
-    //   if (info.entitlements.active["plus_access"]?.isActive) return "plus";
+    //   if (info.entitlements.active["carpet_access"]?.isActive) return "carpet";
     //   if (info.entitlements.active["studio_access"]?.isActive) return "studio";
-    //   return "basic";
+    //   if (info.entitlements.active["author_access"]?.isActive) return "author";
+    //   return "blueprint";
     return getStoredTier();
   },
 
@@ -149,7 +149,7 @@ export const iap = {
     //   const pkg = offerings.current?.availablePackages.find(p => p.identifier === tier);
     //   if (!pkg) return { ok: false, reason: "product_unavailable" };
     //   const { customerInfo } = await Purchases.purchasePackage(pkg);
-    //   const key = tier === "premium" ? "premium_access" : tier === "plus" ? "plus_access" : "studio_access";
+    //   const key = tier === "carpet" ? "carpet_access" : tier === "studio" ? "studio_access" : "author_access";
     //   if (!customerInfo.entitlements.active[key]?.isActive) return { ok: false, reason: "entitlement_missing" };
 
     // Preview / mock: always keep the highest tier the user has bought.
