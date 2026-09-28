@@ -24,6 +24,7 @@ import { Paywall } from "@/src/components/paywall";
 import { api } from "@/src/lib/api";
 import { useBackground } from "@/src/lib/background";
 import { customiseCoverHtml } from "@/src/lib/cover-customize";
+import { combineCoverAndBody } from "@/src/lib/cover-frame";
 import { tierRank, useEntitlements } from "@/src/lib/entitlements";
 import { TIER_INFO, type Tier } from "@/src/lib/iap";
 import {
@@ -219,7 +220,7 @@ export default function HomeScreen() {
           } else {
             const cover = await api.getTemplate(prefs.coverOptionId);
             const covered = customiseCoverHtml(cover.html, prefs.coverConfig);
-            html = covered + html;
+            html = combineCoverAndBody(prefs.coverOptionId, covered, html);
             if (!prefs.templateId || prefs.templateId === "blank") {
               title = cover.name;
             }

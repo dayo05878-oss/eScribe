@@ -15,8 +15,40 @@
 
 import { Platform } from "react-native";
 
+import type { FeatureKey } from "./entitlements";
+
 export type InkPoint = { x: number; y: number; t: number };
 export type InkStroke = { points: InkPoint[] };
+
+// ---------------------------------------------------------------------------
+// Supported languages
+// ---------------------------------------------------------------------------
+// Handwriting shares its language ladder with spellcheck. Each language
+// requires BOTH the handwriting feature (Studio+) AND the specific language
+// spellcheck entitlement — so a Studio writer sees English + French unlocked
+// and German / Mandarin as padlocked chips; a Carpet writer unlocks all four.
+
+export type HandwritingLangTag = "en-US" | "fr-FR" | "de-DE" | "zh-Hani";
+
+export type HandwritingLang = {
+  tag: HandwritingLangTag;
+  /** Display name shown in the chip. */
+  label: string;
+  /** Native / autonym label — shown as a subtitle on the chip. */
+  native: string;
+  /**
+   * Spellcheck feature key that must be unlocked for this language to be
+   * available (in addition to `handwriting_raw` / `handwriting`).
+   */
+  languageGate: FeatureKey | null;
+};
+
+export const HANDWRITING_LANGS: readonly HandwritingLang[] = [
+  { tag: "en-US", label: "English", native: "English", languageGate: null },
+  { tag: "fr-FR", label: "French", native: "Français", languageGate: "spellcheck_author" },
+  { tag: "de-DE", label: "German", native: "Deutsch", languageGate: "spellcheck_carpet" },
+  { tag: "zh-Hani", label: "Mandarin", native: "中文", languageGate: "spellcheck_carpet" },
+] as const;
 
 export type RecognizeResult =
   | { ok: true; text: string; candidates: string[] }

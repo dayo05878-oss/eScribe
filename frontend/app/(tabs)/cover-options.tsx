@@ -40,6 +40,7 @@ import {
   customiseCoverHtml,
   extractPlaceholders,
 } from "@/src/lib/cover-customize";
+import { coverRepeatsOnEveryPage } from "@/src/lib/cover-frame";
 import {
   deleteCoverPreset,
   presetsFor,
@@ -503,6 +504,19 @@ function CoverEditor({
 
             {/* Orientation */}
             <Text style={styles.groupLabel}>ORIENTATION</Text>
+            {coverRepeatsOnEveryPage(coverId) ? (
+              <View style={styles.repeatBanner} testID="cover-repeat-banner">
+                <Feather
+                  name="layers"
+                  size={12}
+                  color={colors.brandPrimary}
+                />
+                <Text style={styles.repeatBannerText}>
+                  This cover&apos;s palette repeats as a subtle frame on
+                  every page — perfect for résumés and cover letters.
+                </Text>
+              </View>
+            ) : null}
             <View style={styles.segmentRow}>
               {(["portrait", "landscape"] as CoverOrientation[]).map((o) => {
                 const active = config.orientation === o;
@@ -1242,6 +1256,25 @@ const useStyles = makeStyles((colors) => ({
     flexDirection: "row",
     gap: spacing.sm,
     paddingHorizontal: spacing.xl,
+  },
+  repeatBanner: {
+    marginHorizontal: spacing.xl,
+    marginBottom: spacing.sm,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 8,
+    backgroundColor: colors.surfaceAlt ?? colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  repeatBannerText: {
+    flex: 1,
+    color: colors.onSurface,
+    fontSize: 12,
+    lineHeight: 16,
   },
   segment: {
     flex: 1,

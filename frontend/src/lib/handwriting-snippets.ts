@@ -23,6 +23,14 @@ export type HandwritingSnippet = {
   label: string; // short display name — first N chars of body if empty
   text: string; // the polished text to insert
   createdAt: number;
+  /**
+   * Auto-sort key. Bumps every time the writer taps the chip. Snippets are
+   * ordered by `useCount` desc, then `createdAt` desc — so the phrase you
+   * insert every meeting drifts to the front of the strip on its own.
+   */
+  useCount: number;
+  /** Last time the writer used the snippet — tiebreaker after useCount. */
+  lastUsedAt: number;
 };
 
 // --- Tiny event bus so multiple components stay in sync -------------------
@@ -39,8 +47,23 @@ async function hydrate() {
   if (hydrated) return;
   hydrated = true;
   const raw = await storage.getItem<HandwritingSnippet[]>(KEY, []);
-  cache = Array.isArray(raw) ? raw : [];
+  // Backfill fields for snippets stored before the auto-sort feature landed.
+  cache = (Array.isArray(raw) ? raw : []).map((s) => ({
+    ...s,
+    useCount: typeof s.useCount === "number" ? s.useCount : 0,
+    lastUsedAt: typeof s.lastUsedAt === "number" ? s.lastUsedAt : s.createdAt,
+  }));
+  sortInPlace(cache);
   emit();
+}
+
+/** Most-used first, then most-recently-used, then most-recently-created. */
+function sortInPlace(list: HandwritingSnippet[]): void {
+  list.sort((a, b) => {
+    if (b.useCount !== a.useCount) return b.useCount - a.useCount;
+    if (b.lastUsedAt !== a.lastUsedAt) return b.lastUsedAt - a.lastUsedAt;
+    return b.createdAt - a.createdAt;
+  });
 }
 
 async function persist(next: HandwritingSnippet[]) {
@@ -66,6 +89,7 @@ export function useHandwritingSnippets(): {
   snippets: HandwritingSnippet[];
   add: (text: string, label?: string) => Promise<HandwritingSnippet | null>;
   remove: (id: string) => Promise<void>;
+  bumpUsage: (id: string) => Promise<void>;
   clear: () => Promise<void>;
 } {
   const snippets = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
@@ -79,16 +103,29 @@ export function useHandwritingSnippets(): {
       const clean = text.trim().slice(0, MAX_BODY);
       if (!clean) return null;
       const chosenLabel = (label ?? clean).trim().slice(0, MAX_LABEL);
-      // De-dupe on exact text match.
+      // De-dupe on exact text match — bump the existing snippet's usage
+      // instead of creating a second one.
       const existing = cache.find((s) => s.text === clean);
-      if (existing) return existing;
+      if (existing) {
+        const next = cache.map((s) =>
+          s.id === existing.id
+            ? { ...s, useCount: s.useCount + 1, lastUsedAt: Date.now() }
+            : s,
+        );
+        sortInPlace(next);
+        await persist(next);
+        return next.find((s) => s.id === existing.id) ?? existing;
+      }
       const snippet: HandwritingSnippet = {
         id: `hw_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
         label: chosenLabel,
         text: clean,
         createdAt: Date.now(),
+        useCount: 0,
+        lastUsedAt: Date.now(),
       };
       const next = [snippet, ...cache].slice(0, MAX_SNIPPETS);
+      sortInPlace(next);
       await persist(next);
       return snippet;
     },
@@ -100,9 +137,19 @@ export function useHandwritingSnippets(): {
     await persist(next);
   }, []);
 
+  const bumpUsage = useCallback(async (id: string) => {
+    const next = cache.map((s) =>
+      s.id === id
+        ? { ...s, useCount: s.useCount + 1, lastUsedAt: Date.now() }
+        : s,
+    );
+    sortInPlace(next);
+    await persist(next);
+  }, []);
+
   const clear = useCallback(async () => {
     await persist([]);
   }, []);
 
-  return { snippets, add, remove, clear };
+  return { snippets, add, remove, bumpUsage, clear };
 }

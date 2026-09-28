@@ -36,8 +36,11 @@ import {
   recognizeInk,
   downloadModel,
   polishText,
+  HANDWRITING_LANGS,
+  type HandwritingLangTag,
   type RecognizeError,
 } from "@/src/lib/digital-ink";
+import { useEntitlements } from "@/src/lib/entitlements";
 import { useHandwritingSnippets } from "@/src/lib/handwriting-snippets";
 import { InkCanvas, type InkCanvasHandle } from "./ink-canvas";
 import { spacing, useTheme } from "@/src/theme";
@@ -78,33 +81,45 @@ export function HandwritingModal({
 }: HandwritingModalProps) {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
+  const ent = useEntitlements();
   const canvasRef = useRef<InkCanvasHandle | null>(null);
   const [strokeCount, setStrokeCount] = useState(0);
   const [status, setStatus] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [candidates, setCandidates] = useState<string[]>([]);
   const [pickedIndex, setPickedIndex] = useState(0);
+  const [lang, setLang] = useState<HandwritingLangTag>("en-US");
 
   const nativeAvailable = useMemo(
     () => Platform.OS !== "web" && isDigitalInkAvailable(),
     [],
   );
 
-  const { snippets, add: addSnippet, remove: removeSnippet } =
+  const availableLangs = useMemo(
+    () =>
+      HANDWRITING_LANGS.map((l) => ({
+        ...l,
+        unlocked: l.languageGate === null ? true : ent.has(l.languageGate),
+      })),
+    [ent],
+  );
+
+  const { snippets, add: addSnippet, remove: removeSnippet, bumpUsage } =
     useHandwritingSnippets();
 
-  // Kick off a background model check so the first Convert is fast.
+  // Kick off a background model check so the first Convert is fast. Re-runs
+  // whenever the writer switches languages.
   useEffect(() => {
     if (!visible || !nativeAvailable) return;
     (async () => {
-      const ready = await isModelReady("en-US");
+      const ready = await isModelReady(lang);
       if (!ready) {
-        setStatus("Downloading English handwriting model (one-time)…");
-        await downloadModel("en-US");
-        setStatus("Ready — write in English and tap Convert.");
+        setStatus(`Downloading ${lang} handwriting model (one-time)…`);
+        await downloadModel(lang);
+        setStatus("Ready — write and tap Convert.");
       }
     })();
-  }, [visible, nativeAvailable]);
+  }, [visible, nativeAvailable, lang]);
 
   useEffect(() => {
     if (!visible) {
@@ -129,7 +144,7 @@ export function HandwritingModal({
     }
     setBusy(true);
     setStatus("Reading your writing…");
-    const res = await recognizeInk(strokes, "en-US");
+    const res = await recognizeInk(strokes, lang);
     setBusy(false);
     if (res.ok) {
       // Polished mode keeps up to 3 candidates; raw mode uses top-1 only.
@@ -214,6 +229,64 @@ export function HandwritingModal({
           </View>
         ) : (
           <>
+            {/* Language picker — greyed chips are locked behind a higher tier */}
+            <View style={styles.langPicker} testID="handwriting-langs">
+              <Text style={styles.snippetLabel}>LANGUAGE</Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.snippetRow}
+              >
+                {availableLangs.map((l) => {
+                  const active = lang === l.tag;
+                  return (
+                    <TouchableOpacity
+                      key={l.tag}
+                      onPress={() => {
+                        if (!l.unlocked) {
+                          setStatus(
+                            `${l.label} handwriting is unlocked at ${
+                              l.languageGate === "spellcheck_carpet" ? "Carpet" : "Author"
+                            } tier.`,
+                          );
+                          return;
+                        }
+                        setLang(l.tag);
+                        setCandidates([]);
+                        setStatus("");
+                      }}
+                      style={[
+                        styles.langChip,
+                        active && styles.langChipActive,
+                        !l.unlocked && { opacity: 0.55 },
+                      ]}
+                      testID={`handwriting-lang-${l.tag}`}
+                    >
+                      {!l.unlocked ? (
+                        <Feather name="lock" size={10} color={colors.muted} />
+                      ) : null}
+                      <Text
+                        style={[
+                          styles.langChipText,
+                          active && styles.langChipTextActive,
+                        ]}
+                      >
+                        {l.label}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.langChipNative,
+                          active && styles.langChipTextActive,
+                        ]}
+                      >
+                        · {l.native}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
+            </View>
+
             {snippets.length > 0 ? (
               <View style={styles.snippetStrip} testID="handwriting-snippets">
                 <Text style={styles.snippetLabel}>SAVED</Text>
@@ -226,6 +299,7 @@ export function HandwritingModal({
                     <TouchableOpacity
                       key={s.id}
                       onPress={() => {
+                        void bumpUsage(s.id);
                         onConvert(s.text);
                         onClose();
                       }}
@@ -526,6 +600,38 @@ const makeStyles = (c: any, top: number, bottom: number) =>
       paddingTop: spacing.sm,
       paddingBottom: 6,
       gap: 4,
+    },
+    langPicker: {
+      paddingHorizontal: spacing.md,
+      paddingTop: spacing.sm,
+      gap: 4,
+    },
+    langChip: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 5,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 14,
+      backgroundColor: c.surfaceAlt ?? c.surface,
+      borderWidth: 1,
+      borderColor: c.border,
+    },
+    langChipActive: {
+      backgroundColor: c.brandPrimary,
+      borderColor: c.brandPrimary,
+    },
+    langChipText: {
+      fontSize: 12,
+      color: c.onSurface,
+      fontWeight: "600",
+    },
+    langChipNative: {
+      fontSize: 11,
+      color: c.muted,
+    },
+    langChipTextActive: {
+      color: c.onBrandPrimary,
     },
     snippetLabel: {
       fontSize: 10,

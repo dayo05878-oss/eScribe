@@ -10,6 +10,8 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { Platform } from "react-native";
 
+import { tableCellDeleteScript } from "@/src/lib/table-cell-delete-script";
+
 export type WebEditorHandle = {
   setContentHTML: (html: string) => void;
   insertHTML: (html: string) => void;
@@ -66,6 +68,13 @@ export const WebEditor = forwardRef<WebEditorHandle, Props>(function WebEditor(
   useEffect(() => {
     if (divRef.current && divRef.current.innerHTML !== initialContentHTML) {
       divRef.current.innerHTML = initialContentHTML || "";
+    }
+    // Install the long-press "delete row / column" affordance for tables.
+    // The script guards against double-install with a window flag.
+    if (typeof window !== "undefined") {
+      try {
+        new Function(tableCellDeleteScript)();
+      } catch {}
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

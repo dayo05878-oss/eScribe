@@ -62,6 +62,7 @@ import { SaveAsTemplateSheet } from "@/src/components/save-as-template-sheet";
 import { VersionHistoryModal } from "@/src/components/editor/version-history-modal";
 import { textToInsertableHtml } from "@/src/lib/digital-ink";
 import { parseSlashCommands } from "@/src/lib/editor-commands";
+import { tableCellDeleteScript } from "@/src/lib/table-cell-delete-script";
 import { importFileAsUserTemplate } from "@/src/lib/user-templates";
 import { useEntitlements } from "@/src/lib/entitlements";
 import { useWriterPrefs } from "@/src/lib/writer-prefs";
@@ -238,6 +239,134 @@ export default function EditorScreen() {
       (editorRef.current as any)?.insertHTML?.(html);
     } catch {}
   }, []);
+
+  // Delete the row or column containing the caret's `<td>`. Same JS bridge
+  // as `extendCurrentTable` but with delete-row / delete-column semantics.
+  // If deleting the last row/col would leave a 0×0 table, the whole
+  // `<table>` is removed instead.
+  const deleteCurrentTableRowOrCol = useCallback(
+    (mode: "row" | "col") => {
+      const script = `
+        (function(){
+          try {
+            var sel = document.getSelection && document.getSelection();
+            if (!sel || sel.rangeCount === 0) return;
+            var cell = sel.anchorNode;
+            while (cell && cell.nodeName !== "TD" && cell.nodeName !== "TH") {
+              cell = cell.parentNode;
+            }
+            if (!cell) return;
+            var tr = cell.parentNode;
+            var table = tr && tr.closest && tr.closest("table");
+            if (!table) return;
+            var mode = ${JSON.stringify(mode)};
+            if (mode === "row") {
+              var rows = table.querySelectorAll("tr");
+              if (rows.length <= 1) {
+                table.parentNode && table.parentNode.removeChild(table);
+              } else {
+                tr.parentNode.removeChild(tr);
+              }
+            } else {
+              var idx = -1;
+              for (var i = 0; i < tr.children.length; i++) {
+                if (tr.children[i] === cell) { idx = i; break; }
+              }
+              if (idx === -1) return;
+              var trs = table.querySelectorAll("tr");
+              if (trs[0] && trs[0].children.length <= 1) {
+                table.parentNode && table.parentNode.removeChild(table);
+              } else {
+                for (var r = 0; r < trs.length; r++) {
+                  if (trs[r].children[idx]) trs[r].removeChild(trs[r].children[idx]);
+                }
+              }
+            }
+            var editable = document.querySelector("[contenteditable=true]") || document.body;
+            editable && editable.dispatchEvent(new Event("input", { bubbles: true }));
+          } catch (e) {}
+        })();
+      `;
+      if (isWeb) {
+        (webEditorRef.current as any)?.injectJavascript?.(script);
+        // WebEditor doesn't have injectJavascript — execute directly against
+        // the DOM instead. The script is the same body but non-string.
+        try {
+          // eslint-disable-next-line @typescript-eslint/no-implied-eval
+          new Function(script)();
+        } catch {}
+        return;
+      }
+      try {
+        (editorRef.current as any)?.injectJavascript?.(script);
+      } catch {}
+    },
+    [],
+  );
+
+  // Add N rows or columns to the <table> containing the caret. Runs a small
+  // JS bridge inside the editor's WebView so we don't have to round-trip the
+  // whole HTML on every tap. On web the same script runs against the
+  // content-editable div.
+  const extendCurrentTable = useCallback(
+    (mode: "rows" | "cols", n: number) => {
+      const clampedN = Math.max(1, Math.min(20, Math.round(n)));
+      const script = `
+        (function(){
+          try {
+            var sel = document.getSelection && document.getSelection();
+            if (!sel || sel.rangeCount === 0) return;
+            var node = sel.anchorNode;
+            while (node && node.nodeName !== "TABLE") node = node.parentNode;
+            if (!node) return;
+            var mode = ${JSON.stringify(mode)};
+            var n = ${clampedN};
+            if (mode === "rows") {
+              var rows = node.querySelectorAll("tr");
+              var last = rows[rows.length - 1];
+              if (!last) return;
+              var cols = last.children.length;
+              for (var i = 0; i < n; i++) {
+                var tr = document.createElement("tr");
+                for (var j = 0; j < cols; j++) {
+                  var td = document.createElement("td");
+                  td.innerHTML = "&nbsp;";
+                  tr.appendChild(td);
+                }
+                node.appendChild(tr);
+              }
+            } else {
+              var trs = node.querySelectorAll("tr");
+              for (var r = 0; r < trs.length; r++) {
+                for (var k = 0; k < n; k++) {
+                  var newCell = document.createElement(
+                    r === 0 && trs[0].firstElementChild && trs[0].firstElementChild.nodeName === "TH" ? "th" : "td"
+                  );
+                  newCell.innerHTML = "&nbsp;";
+                  trs[r].appendChild(newCell);
+                }
+              }
+            }
+            // Notify the outer app to persist the new HTML.
+            if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
+              window.ReactNativeWebView.postMessage(JSON.stringify({ type: "table-extended" }));
+            }
+            // Fire an input event so the RTE state syncs.
+            var editable = document.querySelector("[contenteditable=true]") || document.body;
+            editable && editable.dispatchEvent(new Event("input", { bubbles: true }));
+          } catch (e) {}
+        })();
+      `;
+      if (isWeb) {
+        (webEditorRef.current as any)?.injectJavascript?.(script);
+        return;
+      }
+      try {
+        (editorRef.current as any)?.injectJavascript?.(script);
+      } catch {}
+    },
+    [],
+  );
 
   // Photo insertion (image + logo) is fully encapsulated in the hook.
   // Owns two modals (single-photo chooser + multi-photo review sheet)
@@ -975,6 +1104,14 @@ export default function EditorScreen() {
               placeholder="Start writing…"
               useContainer={false}
               initialHeight={480}
+              editorInitializedCallback={() => {
+                // Install the long-press "delete row / column" affordance
+                // once the editor's WebView is fully mounted. Idempotent, so
+                // rebinding on hot-reload is safe.
+                try {
+                  editorRef.current?.injectJavascript?.(tableCellDeleteScript);
+                } catch {}
+              }}
               editorStyle={{
                 backgroundColor: "#FDFCF8",
                 color: "#1C1C1A",
@@ -1108,6 +1245,8 @@ export default function EditorScreen() {
         visible={showTableModal}
         onClose={() => setShowTableModal(false)}
         onPickSize={insertTable}
+        onExtend={extendCurrentTable}
+        onDeleteCurrent={deleteCurrentTableRowOrCol}
       />
 
       <MoreOptionsModal
