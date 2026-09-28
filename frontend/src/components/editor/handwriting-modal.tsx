@@ -18,9 +18,11 @@ import Feather from "@react-native-vector-icons/feather";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -36,6 +38,7 @@ import {
   polishText,
   type RecognizeError,
 } from "@/src/lib/digital-ink";
+import { useHandwritingSnippets } from "@/src/lib/handwriting-snippets";
 import { InkCanvas, type InkCanvasHandle } from "./ink-canvas";
 import { spacing, useTheme } from "@/src/theme";
 
@@ -86,6 +89,9 @@ export function HandwritingModal({
     () => Platform.OS !== "web" && isDigitalInkAvailable(),
     [],
   );
+
+  const { snippets, add: addSnippet, remove: removeSnippet } =
+    useHandwritingSnippets();
 
   // Kick off a background model check so the first Convert is fast.
   useEffect(() => {
@@ -208,6 +214,56 @@ export function HandwritingModal({
           </View>
         ) : (
           <>
+            {snippets.length > 0 ? (
+              <View style={styles.snippetStrip} testID="handwriting-snippets">
+                <Text style={styles.snippetLabel}>SAVED</Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.snippetRow}
+                >
+                  {snippets.map((s) => (
+                    <TouchableOpacity
+                      key={s.id}
+                      onPress={() => {
+                        onConvert(s.text);
+                        onClose();
+                      }}
+                      onLongPress={() =>
+                        Alert.alert(
+                          "Delete snippet?",
+                          `"${s.label}"`,
+                          [
+                            { text: "Cancel", style: "cancel" },
+                            {
+                              text: "Delete",
+                              style: "destructive",
+                              onPress: () => {
+                                void removeSnippet(s.id);
+                              },
+                            },
+                          ],
+                        )
+                      }
+                      style={styles.snippetChip}
+                      testID={`handwriting-snippet-${s.id}`}
+                    >
+                      <Feather
+                        name="edit-2"
+                        size={11}
+                        color={colors.brandPrimary}
+                      />
+                      <Text
+                        numberOfLines={1}
+                        style={styles.snippetChipText}
+                      >
+                        {s.label}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+              </View>
+            ) : null}
             <View style={styles.canvasWrap}>
               <InkCanvas
                 ref={canvasRef}
@@ -252,6 +308,24 @@ export function HandwritingModal({
                       </TouchableOpacity>
                     ))}
                   </View>
+                ) : null}
+                {/* Save-as-snippet — one-tap to add current preview to favourites */}
+                {preview ? (
+                  <TouchableOpacity
+                    style={styles.saveSnippetRow}
+                    onPress={async () => {
+                      const saved = await addSnippet(preview);
+                      if (saved) {
+                        setStatus(`Saved "${saved.label}" to snippets.`);
+                      }
+                    }}
+                    testID="handwriting-save-snippet"
+                  >
+                    <Feather name="star" size={12} color={colors.brandPrimary} />
+                    <Text style={styles.saveSnippetText}>
+                      Save as snippet
+                    </Text>
+                  </TouchableOpacity>
                 ) : null}
               </View>
             ) : null}
@@ -445,6 +519,56 @@ const makeStyles = (c: any, top: number, bottom: number) =>
     },
     candidateChipTextActive: {
       color: c.onBrandPrimary,
+      fontWeight: "600",
+    },
+    snippetStrip: {
+      paddingHorizontal: spacing.md,
+      paddingTop: spacing.sm,
+      paddingBottom: 6,
+      gap: 4,
+    },
+    snippetLabel: {
+      fontSize: 10,
+      letterSpacing: 0.7,
+      color: c.muted,
+    },
+    snippetRow: {
+      gap: 6,
+      paddingRight: spacing.md,
+    },
+    snippetChip: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 5,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: 14,
+      backgroundColor: c.surfaceAlt ?? c.surface,
+      borderWidth: 1,
+      borderColor: c.border,
+      maxWidth: 180,
+    },
+    snippetChipText: {
+      fontSize: 12,
+      color: c.onSurface,
+      maxWidth: 150,
+    },
+    saveSnippetRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 5,
+      alignSelf: "flex-start",
+      marginTop: spacing.sm,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: c.border,
+      backgroundColor: "transparent",
+    },
+    saveSnippetText: {
+      fontSize: 11,
+      color: c.brandPrimary,
       fontWeight: "600",
     },
     statusRow: {

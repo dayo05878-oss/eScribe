@@ -50,6 +50,11 @@ import { useEditorStyles } from "@/src/components/editor/editor-styles";
 import { FontPickerModal } from "@/src/components/editor/font-picker-modal";
 import { NumberingMenu, RotationMenu } from "@/src/components/editor/command-menus";
 import { HandwritingModal } from "@/src/components/editor/handwriting-modal";
+import { CreateCoverModal } from "@/src/components/editor/modals/create-cover-modal";
+import { ImportTextModal } from "@/src/components/editor/modals/import-text-modal";
+import { MoreOptionsModal, type MoreOptionsToggle } from "@/src/components/editor/modals/more-options-modal";
+import { SaveAsModal } from "@/src/components/editor/modals/save-as-modal";
+import { TableModal } from "@/src/components/editor/modals/table-modal";
 import { ReadingThemesModal } from "@/src/components/editor/reading-themes-modal";
 import { SpellcheckModal } from "@/src/components/editor/spellcheck-modal";
 import { usePhotoInsertion } from "@/src/components/editor/use-photo-insertion";
@@ -772,6 +777,17 @@ export default function EditorScreen() {
   const titleInvalidChars = title.match(/[<>:"/\\|?*]/g);
   const titleTooLong = title.length > 120;
 
+  // Memoised toggle list for the More menu (VIEW section).
+  const moreToggles = useMemo<readonly MoreOptionsToggle[]>(
+    () => [
+      { key: "word", label: "Word count", hint: "Show word / character counter", value: showWordCount, set: setShowWordCount },
+      { key: "toolbar", label: "Formatting toolbar", hint: "Show the bottom toolbar", value: showToolbar, set: setShowToolbar },
+      { key: "font", label: "Font selector pill", hint: "Show the font pill in the sub-header", value: showFontSelectorPill, set: setShowFontSelectorPill },
+      { key: "guides", label: "Margin guides", hint: "Dashed lines showing the safe margins", value: showGuides, set: setShowGuides },
+    ],
+    [showWordCount, showToolbar, showFontSelectorPill, showGuides],
+  );
+
   return (
     <View style={[styles.container, { backgroundColor: appBg, paddingTop: insets.top }]}>
       {/* Sticky top mini toolbar */}
@@ -1088,495 +1104,114 @@ export default function EditorScreen() {
         textColor={READING_THEMES[readingTheme].text}
       />
 
-      {/* Table picker */}
-      <Modal
+      <TableModal
         visible={showTableModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowTableModal(false)}
-      >
-        <Pressable style={styles.modalBackdrop} onPress={() => setShowTableModal(false)}>
-          <Pressable style={styles.tableSheet} onPress={() => {}} testID="editor-table-modal">
-            <Text style={styles.moreTitle}>Insert table</Text>
-            <Text style={styles.moreSubtitle}>Pick a size — you can edit cells afterwards.</Text>
-            <View style={styles.tableChoices}>
-              {(
-                [
-                  { r: 2, c: 2 },
-                  { r: 3, c: 3 },
-                  { r: 4, c: 3 },
-                  { r: 5, c: 4 },
-                  { r: 6, c: 5 },
-                ] as const
-              ).map((size) => (
-                <TouchableOpacity
-                  key={`${size.r}x${size.c}`}
-                  style={styles.tableChoice}
-                  onPress={() => insertTable(size.r, size.c)}
-                  testID={`table-size-${size.r}x${size.c}`}
-                >
-                  <Text style={styles.tableChoiceText}>
-                    {size.r} × {size.c}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
+        onClose={() => setShowTableModal(false)}
+        onPickSize={insertTable}
+      />
 
-      {/* More menu (View / File / Export) */}
-      <Modal
+      <MoreOptionsModal
         visible={showMore}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowMore(false)}
-      >
-        <Pressable style={styles.modalBackdrop} onPress={() => setShowMore(false)}>
-          <Pressable style={styles.moreMenu} onPress={() => {}} testID="editor-more-menu">
-            <ScrollView showsVerticalScrollIndicator={false}>
+        onClose={() => setShowMore(false)}
+        toggles={moreToggles}
+        hasFindReplace={ent.has("snippet_presets")}
+        hasUserTemplates={ent.has("user_templates")}
+        hasHandwritingRaw={ent.has("handwriting_raw")}
+        hasHandwritingPolished={ent.has("handwriting")}
+        onFindReplace={() => {
+          if (!ent.has("snippet_presets")) {
+            setShowMore(false);
+            setShowPaywall(true);
+            return;
+          }
+          setShowMore(false);
+          setShowFindReplace(true);
+        }}
+        onSpellcheck={() => {
+          setShowMore(false);
+          setShowSpellcheck(true);
+        }}
+        onInsertLogo={photoInsert.pickAndInsertLogo}
+        onHandwriting={() => {
+          if (!ent.has("handwriting_raw")) {
+            setShowMore(false);
+            setShowPaywall(true);
+            return;
+          }
+          setShowMore(false);
+          setShowHandwriting(true);
+        }}
+        onPrint={onPrint}
+        onSaveAs={openSaveAs}
+        onInsertImage={photoInsert.pickAndInsertImage}
+        onCreateCover={openCreateCover}
+        onImportTemplate={onImportTemplate}
+        onVersionHistory={() => {
+          setShowMore(false);
+          setShowVersionHistory(true);
+        }}
+        onSaveAsTemplate={() => {
+          if (!ent.has("user_templates")) {
+            setShowMore(false);
+            setShowPaywall(true);
+            return;
+          }
+          setShowMore(false);
+          setShowSaveAsTemplate(true);
+        }}
+        onImportAsTemplate={async () => {
+          if (!ent.has("user_templates")) {
+            setShowMore(false);
+            setShowPaywall(true);
+            return;
+          }
+          setShowMore(false);
+          const r = await importFileAsUserTemplate();
+          if (!r.ok) {
+            if (r.reason === "cancelled") return;
+            Alert.alert(
+              "Couldn't import",
+              r.reason === "empty-file"
+                ? "That file was empty. Pick one with some text in it."
+                : r.reason,
+            );
+            return;
+          }
+          Alert.alert(
+            "Template saved",
+            `“${r.tpl.name}” is now in your Templates picker under My Templates.`,
+          );
+        }}
+        onImportMarkdown={() => {
+          setShowMore(false);
+          setImportText("");
+          setShowImport(true);
+        }}
+        onShareSnippet={openSnippetComposerGuarded}
+        onDelete={onDelete}
+        onExport={onExport}
+      />
 
-            {/* ---------- VIEW ---------- */}
-            <Text style={styles.moreSectionLabel}>VIEW</Text>
-            {(
-              [
-                { key: "word", label: "Word count", hint: "Show word / character counter", value: showWordCount, set: setShowWordCount },
-                { key: "toolbar", label: "Formatting toolbar", hint: "Show the bottom toolbar", value: showToolbar, set: setShowToolbar },
-                { key: "font", label: "Font selector pill", hint: "Show the font pill in the sub-header", value: showFontSelectorPill, set: setShowFontSelectorPill },
-                { key: "guides", label: "Margin guides", hint: "Dashed lines showing the safe margins", value: showGuides, set: setShowGuides },
-              ] as const
-            ).map((t) => (
-              <View key={t.key} style={styles.toggleRow} testID={`toggle-${t.key}`}>
-                <View style={styles.toggleLeft}>
-                  <Feather name="eye" size={16} color={colors.brandPrimary} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.toggleLabel}>{t.label}</Text>
-                    <Text style={styles.toggleHint}>{t.hint}</Text>
-                  </View>
-                </View>
-                <Switch
-                  value={t.value}
-                  onValueChange={t.set}
-                  trackColor={{ true: colors.brandPrimary, false: colors.borderStrong }}
-                />
-              </View>
-            ))}
-            <TouchableOpacity
-              style={styles.moreRow}
-              onPress={() => {
-                if (!ent.has("snippet_presets")) {
-                  // Reuse Studio-tier gate — Find & Replace is Studio-tier.
-                  setShowMore(false);
-                  setShowPaywall(true);
-                  return;
-                }
-                setShowMore(false);
-                setShowFindReplace(true);
-              }}
-              testID="editor-find-replace-open"
-            >
-              <Feather name="search" size={18} color={colors.brandPrimary} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.moreRowLabel}>Find &amp; Replace</Text>
-                <Text style={styles.moreRowHint}>Search and swap text across the document</Text>
-              </View>
-              {!ent.has("snippet_presets") ? (
-                <View style={styles.tierChip}>
-                  <Feather name="lock" size={10} color={colors.onBrandTertiary} />
-                  <Text style={styles.tierChipText}>STUDIO</Text>
-                </View>
-              ) : null}
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.moreRow}
-              onPress={() => {
-                setShowMore(false);
-                setShowSpellcheck(true);
-              }}
-              testID="editor-spellcheck-open"
-            >
-              <Feather name="check-square" size={18} color={colors.brandPrimary} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.moreRowLabel}>Spellcheck</Text>
-                <Text style={styles.moreRowHint}>
-                  Offline squiggles across 6 bundled languages — English,
-                  Français, Español, Português, Deutsch and Русский.
-                </Text>
-              </View>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={styles.moreRow}
-              onPress={photoInsert.pickAndInsertLogo}
-              testID="editor-insert-logo"
-            >
-              <Feather name="award" size={18} color={colors.brandPrimary} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.moreRowLabel}>Insert logo</Text>
-                <Text style={styles.moreRowHint}>
-                  Small brand mark inline — JPG, PNG, GIF or WebP.
-                </Text>
-              </View>
-            </TouchableOpacity>
-
-            {/* Studio: rough handwriting → text. Carpet upgrades to a candidate
-                picker + auto-capitalisation/quote pass (see HandwritingModal). */}
-            <TouchableOpacity
-              style={styles.moreRow}
-              onPress={() => {
-                if (!ent.has("handwriting_raw")) {
-                  setShowMore(false);
-                  setShowPaywall(true);
-                  return;
-                }
-                setShowMore(false);
-                setShowHandwriting(true);
-              }}
-              testID="editor-handwriting-open"
-            >
-              <Feather name="edit-3" size={18} color={colors.brandPrimary} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.moreRowLabel}>
-                  Handwrite → text
-                  {!ent.has("handwriting_raw")
-                    ? " · Studio"
-                    : !ent.has("handwriting")
-                      ? " · raw"
-                      : " · polished"}
-                </Text>
-                <Text style={styles.moreRowHint}>
-                  {!ent.has("handwriting_raw")
-                    ? "Scribble with finger or stylus — on-device recognition, no network. Studio unlocks the raw version; Carpet adds candidate picker + cleanup."
-                    : !ent.has("handwriting")
-                      ? "Raw recognition — top ML Kit candidate inserted as-is. Upgrade to Carpet for a candidate picker + auto-capitalise & smart quotes."
-                      : "Polished — pick from up to 3 candidates; auto-capitalise and smart-quote applied before insert."}
-                </Text>
-              </View>
-              {!ent.has("handwriting_raw") ? (
-                <View style={styles.tierChip}>
-                  <Feather name="lock" size={10} color={colors.onBrandTertiary} />
-                  <Text style={styles.tierChipText}>STUDIO</Text>
-                </View>
-              ) : !ent.has("handwriting") ? (
-                <View style={styles.tierChip}>
-                  <Feather name="lock" size={10} color={colors.onBrandTertiary} />
-                  <Text style={styles.tierChipText}>CARPET</Text>
-                </View>
-              ) : null}
-            </TouchableOpacity>
-
-            {/* ---------- FILE ---------- */}
-            <Text style={styles.moreSectionLabel}>FILE</Text>
-            <TouchableOpacity style={styles.moreRow} onPress={onPrint} testID="editor-print">
-              <Feather name="printer" size={18} color={colors.brandPrimary} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.moreRowLabel}>Print…</Text>
-                <Text style={styles.moreRowHint}>Send to a printer or save as PDF (system dialog)</Text>
-              </View>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.moreRow} onPress={openSaveAs} testID="editor-save-as">
-              <Feather name="copy" size={18} color={colors.brandPrimary} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.moreRowLabel}>Save As…</Text>
-                <Text style={styles.moreRowHint}>Duplicate this document under a new title</Text>
-              </View>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.moreRow} onPress={photoInsert.pickAndInsertImage} testID="editor-insert-image">
-              <Feather name="image" size={18} color={colors.brandPrimary} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.moreRowLabel}>Insert Image</Text>
-                <Text style={styles.moreRowHint}>Pick from your photo library</Text>
-              </View>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.moreRow} onPress={openCreateCover} testID="editor-create-cover">
-              <Feather name="bookmark" size={18} color={colors.brandPrimary} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.moreRowLabel}>Create Cover</Text>
-                <Text style={styles.moreRowHint}>Insert a title / subtitle / author page at the top</Text>
-              </View>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.moreRow} onPress={onImportTemplate} testID="editor-import-template">
-              <Feather name="file-plus" size={18} color={colors.brandPrimary} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.moreRowLabel}>Import Template</Text>
-                <Text style={styles.moreRowHint}>Pick an .html, .md or .txt template from your files</Text>
-              </View>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.moreRow}
-              onPress={() => {
-                setShowMore(false);
-                setShowVersionHistory(true);
-              }}
-              testID="editor-version-history"
-            >
-              <Feather name="clock" size={18} color={colors.brandPrimary} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.moreRowLabel}>Version history</Text>
-                <Text style={styles.moreRowHint}>
-                  Browse prior snapshots and restore — retention scales with your tier
-                </Text>
-              </View>
-            </TouchableOpacity>
-            {/* Studio+: Save current doc as a reusable template */}
-            <TouchableOpacity
-              style={styles.moreRow}
-              onPress={() => {
-                if (!ent.has("user_templates")) {
-                  setShowMore(false);
-                  setShowPaywall(true);
-                  return;
-                }
-                setShowMore(false);
-                setShowSaveAsTemplate(true);
-              }}
-              testID="editor-save-as-template"
-            >
-              <Feather name="bookmark" size={18} color={colors.brandPrimary} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.moreRowLabel}>
-                  Save as Template
-                  {!ent.has("user_templates") ? " · Studio" : ""}
-                </Text>
-                <Text style={styles.moreRowHint}>
-                  Turn this document into a reusable starter in your Templates picker
-                </Text>
-              </View>
-              {!ent.has("user_templates") ? (
-                <Feather name="lock" size={14} color={colors.muted} />
-              ) : null}
-            </TouchableOpacity>
-            {/* Studio+: Import a file as a new saved template */}
-            <TouchableOpacity
-              style={styles.moreRow}
-              onPress={async () => {
-                if (!ent.has("user_templates")) {
-                  setShowMore(false);
-                  setShowPaywall(true);
-                  return;
-                }
-                setShowMore(false);
-                const r = await importFileAsUserTemplate();
-                if (!r.ok) {
-                  if (r.reason === "cancelled") return;
-                  Alert.alert(
-                    "Couldn't import",
-                    r.reason === "empty-file"
-                      ? "That file was empty. Pick one with some text in it."
-                      : r.reason,
-                  );
-                  return;
-                }
-                Alert.alert(
-                  "Template saved",
-                  `“${r.tpl.name}” is now in your Templates picker under My Templates.`,
-                );
-              }}
-              testID="editor-import-as-template"
-            >
-              <Feather name="upload" size={18} color={colors.brandPrimary} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.moreRowLabel}>
-                  Import as Template
-                  {!ent.has("user_templates") ? " · Studio" : ""}
-                </Text>
-                <Text style={styles.moreRowHint}>
-                  Pick any .txt / .md / .rtf / .html and save it as a new template
-                </Text>
-              </View>
-              {!ent.has("user_templates") ? (
-                <Feather name="lock" size={14} color={colors.muted} />
-              ) : null}
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.moreRow}
-              onPress={() => {
-                setShowMore(false);
-                setImportText("");
-                setShowImport(true);
-              }}
-              testID="editor-import-open"
-            >
-              <Feather name="download" size={18} color={colors.brandPrimary} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.moreRowLabel}>Import Markdown / Text</Text>
-                <Text style={styles.moreRowHint}>Paste .md or .txt to keep the formatting</Text>
-              </View>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={styles.moreRow}
-              onPress={openSnippetComposerGuarded}
-              testID="editor-snippet-open"
-            >
-              <Feather name="share-2" size={18} color={colors.brandPrimary} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.moreRowLabel}>Share Snippet</Text>
-                <Text style={styles.moreRowHint}>Turn a passage into a shareable card</Text>
-              </View>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.moreRow} onPress={onDelete} testID="editor-delete">
-              <Feather name="trash-2" size={18} color={colors.warning} />
-              <View style={{ flex: 1 }}>
-                <Text style={[styles.moreRowLabel, { color: colors.warning }]}>Delete document</Text>
-                <Text style={styles.moreRowHint}>Move to trash</Text>
-              </View>
-            </TouchableOpacity>
-
-            <Text style={styles.moreSectionLabel}>EXPORT</Text>
-            <Text style={styles.moreSubtitle}>
-              All formats open natively in Word, Pages, LibreOffice or WordPerfect.
-            </Text>
-            {(
-              [
-                {
-                  key: "pdf",
-                  label: "PDF",
-                  hint: "Universal, print-ready",
-                  icon: "file",
-                },
-                {
-                  key: "html",
-                  label: "HTML",
-                  hint: ".html — opens directly in Word",
-                  icon: "code",
-                },
-                {
-                  key: "rtf",
-                  label: "Rich Text (RTF)",
-                  hint: "Classic word-processor interchange",
-                  icon: "align-left",
-                },
-                {
-                  key: "txt",
-                  label: "Plain text",
-                  hint: ".txt — pure content",
-                  icon: "file-text",
-                },
-              ] as const
-            ).map((item) => (
-              <TouchableOpacity
-                key={item.key}
-                style={styles.moreRow}
-                onPress={() => onExport(item.key)}
-                testID={`export-${item.key}`}
-              >
-                <Feather name={item.icon} size={18} color={colors.brandPrimary} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.moreRowLabel}>{item.label}</Text>
-                  <Text style={styles.moreRowHint}>{item.hint}</Text>
-                </View>
-                <Feather name="share" size={16} color={colors.muted} />
-              </TouchableOpacity>
-            ))}
-            </ScrollView>
-          </Pressable>
-        </Pressable>
-      </Modal>
-
-      {/* Create Cover prompt */}
-      <Modal
+      <CreateCoverModal
         visible={showCover}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowCover(false)}
-      >
-        <Pressable style={styles.modalBackdrop} onPress={() => setShowCover(false)}>
-          <Pressable style={styles.tableSheet} onPress={() => {}} testID="editor-cover-sheet">
-            <Text style={styles.moreTitle}>Create a Cover</Text>
-            <Text style={styles.moreSubtitle}>
-              Adds a centred cover page at the top of the document.
-            </Text>
-            <TextInput
-              value={coverTitle}
-              onChangeText={(v) => setCoverTitle(v.slice(0, 100))}
-              maxLength={100}
-              placeholder="Cover title"
-              placeholderTextColor={colors.muted}
-              style={[styles.findInput, { marginTop: spacing.sm }]}
-              autoFocus
-              testID="cover-title"
-            />
-            <TextInput
-              value={coverSubtitle}
-              onChangeText={(v) => setCoverSubtitle(v.slice(0, 120))}
-              maxLength={120}
-              placeholder="Subtitle (optional)"
-              placeholderTextColor={colors.muted}
-              style={[styles.findInput, { marginTop: 6 }]}
-              testID="cover-subtitle"
-            />
-            <TextInput
-              value={coverAuthor}
-              onChangeText={(v) => setCoverAuthor(v.slice(0, 80))}
-              maxLength={80}
-              placeholder="Author (optional)"
-              placeholderTextColor={colors.muted}
-              style={[styles.findInput, { marginTop: 6 }]}
-              testID="cover-author"
-            />
-            <View style={{ flexDirection: "row", gap: spacing.md, marginTop: spacing.md, justifyContent: "flex-end" }}>
-              <TouchableOpacity onPress={() => setShowCover(false)} testID="cover-cancel">
-                <Text style={{ color: colors.muted, padding: 8 }}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.findBtn}
-                onPress={onCoverConfirm}
-                testID="cover-confirm"
-              >
-                <Text style={styles.findBtnText}>Insert cover</Text>
-              </TouchableOpacity>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
-      <Modal
+        onClose={() => setShowCover(false)}
+        onConfirm={onCoverConfirm}
+        coverTitle={coverTitle}
+        setCoverTitle={setCoverTitle}
+        coverSubtitle={coverSubtitle}
+        setCoverSubtitle={setCoverSubtitle}
+        coverAuthor={coverAuthor}
+        setCoverAuthor={setCoverAuthor}
+      />
+
+      <SaveAsModal
         visible={showSaveAs}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowSaveAs(false)}
-      >
-        <Pressable style={styles.modalBackdrop} onPress={() => setShowSaveAs(false)}>
-          <Pressable style={styles.tableSheet} onPress={() => {}} testID="editor-save-as-sheet">
-            <Text style={styles.moreTitle}>Save As…</Text>
-            <Text style={styles.moreSubtitle}>
-              Pick a new title. This creates a copy — the original stays untouched.
-            </Text>
-            <TextInput
-              value={saveAsTitle}
-              onChangeText={(v) => setSaveAsTitle(v.slice(0, 120))}
-              maxLength={120}
-              placeholder="Copy of …"
-              placeholderTextColor={colors.muted}
-              style={styles.findInput}
-              autoFocus
-              testID="editor-save-as-title"
-            />
-            {saveAsTitle.match(/[<>:"/\\|?*]/) ? (
-              <Text style={styles.titleWarnText}>
-                Reserved characters will be replaced with &ldquo;_&rdquo; on export.
-              </Text>
-            ) : null}
-            <View style={{ flexDirection: "row", gap: spacing.md, marginTop: spacing.md, justifyContent: "flex-end" }}>
-              <TouchableOpacity onPress={() => setShowSaveAs(false)} testID="editor-save-as-cancel">
-                <Text style={{ color: colors.muted, padding: 8 }}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.findBtn}
-                onPress={onSaveAsConfirm}
-                disabled={duplicateMutation.isPending}
-                testID="editor-save-as-confirm"
-              >
-                {duplicateMutation.isPending ? (
-                  <ActivityIndicator color={colors.onBrandPrimary} />
-                ) : (
-                  <Text style={styles.findBtnText}>Save copy</Text>
-                )}
-              </TouchableOpacity>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
+        onClose={() => setShowSaveAs(false)}
+        onConfirm={onSaveAsConfirm}
+        isPending={duplicateMutation.isPending}
+        saveAsTitle={saveAsTitle}
+        setSaveAsTitle={setSaveAsTitle}
+      />
 
       {/* Reading theme picker */}
       <ReadingThemesModal
@@ -1591,62 +1226,14 @@ export default function EditorScreen() {
         }}
       />
 
-      {/* Import Markdown / Text */}
-      <Modal
+      <ImportTextModal
         visible={showImport}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowImport(false)}
-      >
-        <Pressable style={styles.modalBackdrop} onPress={() => setShowImport(false)}>
-          <Pressable style={styles.importSheet} onPress={() => {}} testID="editor-import-sheet">
-            <View style={styles.fontPickerHeader}>
-              <Text style={styles.fontPickerTitle}>Import Markdown / Text</Text>
-              <TouchableOpacity onPress={() => setShowImport(false)} hitSlop={12}>
-                <Feather name="x" size={20} color={colors.onSurface} />
-              </TouchableOpacity>
-            </View>
-            <Text style={styles.moreSubtitle}>
-              Paste your writing below, or open a .md/.txt file. Markdown formatting is preserved.
-            </Text>
-            <TouchableOpacity
-              onPress={openFilePicker}
-              style={styles.filePickerBtn}
-              testID="editor-import-file"
-            >
-              <Feather name="folder" size={16} color={colors.brandPrimary} />
-              <Text style={styles.filePickerText}>Open .md or .txt file</Text>
-            </TouchableOpacity>
-            <TextInput
-              value={importText}
-              onChangeText={setImportText}
-              multiline
-              placeholder="# Paste markdown here&#10;&#10;**Bold**, *italic*, - lists, > quotes…"
-              placeholderTextColor={colors.muted}
-              style={styles.importInput}
-              textAlignVertical="top"
-              testID="editor-import-input"
-            />
-            <View style={styles.importActions}>
-              <TouchableOpacity
-                style={styles.secondaryBtn}
-                onPress={() => setShowImport(false)}
-                testID="editor-import-cancel"
-              >
-                <Text style={styles.secondaryBtnText}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={styles.primaryBtn}
-                onPress={handleImportText}
-                disabled={!importText.trim()}
-                testID="editor-import-confirm"
-              >
-                <Text style={styles.primaryBtnText}>Import</Text>
-              </TouchableOpacity>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
+        onClose={() => setShowImport(false)}
+        importText={importText}
+        setImportText={setImportText}
+        onPickFile={openFilePicker}
+        onImport={handleImportText}
+      />
 
       {/* Shareable snippet composer */}
       <Modal
