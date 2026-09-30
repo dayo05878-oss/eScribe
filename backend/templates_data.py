@@ -268,21 +268,97 @@ TEMPLATES = COVER_TEMPLATES + [
         "category": "Career & HR",
         "min_tier": "blueprint",
         "icon": "user",
-        "description": "One-page reverse-chronological resume with skills, experience and education.",
+        "description": "Reverse-chronological résumé with summary, experience, education, civic work and honors.",
         "html": """
-<h1>[Your Full Name]</h1>
-<p>[City, Country] &middot; [Email] &middot; [Phone] &middot; [LinkedIn / Portfolio URL]</p>
-<h2>Summary</h2>
-<p>[Two-sentence professional summary tailored to the role you are targeting.]</p>
-<h2>Experience</h2>
-<p><strong>[Job Title]</strong> &mdash; [Company] &mdash; <em>[Start] &ndash; [End]</em></p>
-<ul><li>[Impact bullet with a number]</li><li>[Impact bullet with a number]</li><li>[Impact bullet]</li></ul>
-<p><strong>[Job Title]</strong> &mdash; [Company] &mdash; <em>[Start] &ndash; [End]</em></p>
-<ul><li>[Impact bullet]</li><li>[Impact bullet]</li></ul>
-<h2>Education</h2>
-<p><strong>[Degree]</strong> &mdash; [Institution] &mdash; <em>[Year]</em></p>
-<h2>Skills</h2>
-<p>[Skill] &middot; [Skill] &middot; [Skill] &middot; [Skill]</p>
+<h1 style="text-align:center;text-decoration: underline;"><strong>R&Eacute;SUM&Eacute;</strong></h1>
+
+<h2 style="margin-top:16px;">[FULL NAME]</h2>
+
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;border:none;">
+  <tr>
+    <td style="border:none;"><strong>[City, State or Province, Country]</strong></td>
+    <td style="border:none;"><strong>[Email]</strong></td>
+    <td style="border:none;"><strong>[Mobile #]</strong></td>
+  </tr>
+</table>
+
+<p><strong>[URL: Linked-In Profile or Online Portfolio]</strong></p>
+
+<h2 style="margin-top:18px;">SUMMARY</h2>
+<p>[Two-sentence professional summary tailored to the targeted role]</p>
+
+<h2 style="margin-top:18px;">EXPERIENCE</h2>
+
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;border:none;">
+  <tr>
+    <td style="border:none;"><strong>[Job Title]</strong></td>
+    <td style="border:none;"><strong>[Employer]</strong></td>
+    <td style="border:none;">[Start Date]</td>
+    <td style="border:none;">[End Date]</td>
+  </tr>
+</table>
+<p>[Role Description]</p>
+<p>[History in Role]</p>
+<ul>
+  <li>[Impact Bullet, with number/measure]</li>
+  <li>[Impact Bullet, with number/measure]</li>
+</ul>
+
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;margin-top:10px;border:none;">
+  <tr>
+    <td style="border:none;"><strong>[Job Title]</strong></td>
+    <td style="border:none;"><strong>[Employer]</strong></td>
+    <td style="border:none;">[Start Date]</td>
+    <td style="border:none;">[End Date]</td>
+  </tr>
+</table>
+<p>[Role Description]</p>
+<p>[History in Role]</p>
+<ul>
+  <li>[Impact Bullet, with number/measure]</li>
+  <li>[Impact Bullet, with number/measure]</li>
+</ul>
+
+<h2 style="margin-top:18px;">EDUCATION</h2>
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;border:none;">
+  <tr>
+    <td style="border:none;"><strong>[Degree]</strong></td>
+    <td style="border:none;"><strong>[Institution]</strong></td>
+    <td style="border:none;">[Award Year and month]</td>
+  </tr>
+  <tr>
+    <td style="border:none;"><strong>[Certification]</strong></td>
+    <td style="border:none;"><strong>[Institution]</strong></td>
+    <td style="border:none;">[Award Year and month]</td>
+  </tr>
+  <tr>
+    <td style="border:none;"><strong>[Skill]</strong></td>
+    <td style="border:none;"><strong>[Description]</strong></td>
+    <td style="border:none;">[Acquisition Window/Means]</td>
+  </tr>
+</table>
+
+<h2 style="margin-top:18px;">CIVIC AND CHARITABLE</h2>
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;border:none;">
+  <tr>
+    <td style="width:60%;border:none;">[Role Description]</td>
+    <td style="border:none;">[Date]</td>
+  </tr>
+</table>
+
+<h2 style="margin-top:18px;">HONORS AND AWARDS</h2>
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;border:none;">
+  <tr>
+    <td style="width:90px;border:none;">[First]</td>
+    <td style="border:none;">[Description/Provider/Grounds for Award]</td>
+    <td style="border:none;">[Award Date]</td>
+  </tr>
+  <tr>
+    <td style="border:none;">Second</td>
+    <td style="border:none;">[Description/Provider/Grounds for Award]</td>
+    <td style="border:none;">[Award Date]</td>
+  </tr>
+</table>
 """,
     },
     {
