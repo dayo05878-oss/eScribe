@@ -1360,3 +1360,48 @@ Save as template) so writers pick the right destination each time.
   `app/(tabs)/index.tsx`.
 - Deps: added `jszip@3.10.2`.
 
+
+
+## Iteration — .docx fidelity pass (hyperlinks + images + numbering)
+
+Follow-up polish on the .docx importer so writers keep everything
+they had in Word, not just the plain text.
+
+### What changed
+- **Hyperlink targets are preserved.** Parser now loads
+  `word/_rels/document.xml.rels` and resolves every `<w:hyperlink r:id>`
+  to its real URL. Output HTML becomes
+  `<a href="…" target="_blank" rel="noopener">…</a>`. Anchor-only
+  links (`w:anchor`) render as `<a href="#anchor">`.
+- **Embedded images ride along.** Every image relationship is read
+  from `word/media/*`, base64-encoded and inserted as a data URI
+  `<img>` where the `<w:drawing>` appears in the run stream. Supports
+  PNG, JPEG, GIF, WebP, BMP, TIFF, SVG. Older `<w:pict>/<v:imagedata>`
+  format is also honoured.
+- **Numbered lists keep their numbering.** Parser reads
+  `word/numbering.xml`, walks `w:num` → `w:abstractNum` → per-level
+  `w:numFmt`, then decides `<ul>` (bullet) vs `<ol>` with the correct
+  `list-style-type` (`decimal`, `lower-roman`, `upper-roman`,
+  `lower-alpha`, `upper-alpha`). Consecutive list items with the same
+  numId+ilvl group; a change of format closes and re-opens the list.
+- **Import summary reveals what you're getting.** The 3-way chooser
+  Alert now shows word / image / link counts, e.g.
+  `Word .docx • 812 words • 3 images • 5 links`.
+
+### Trade-offs / follow-ups
+- Numbering is resolved at the paragraph's own level (`ilvl`), so
+  nested outlines flatten into a single-level list until we surface
+  multi-level rendering. Rare in imported user templates.
+- Complex OOXML shapes / SmartArt still drop to plain paragraphs.
+
+### Verified
+Node E2E (esbuild-bundled) test builds a real .docx with hyperlink,
+image, and bullet/decimal/upperRoman lists then feeds it into
+`parseDocxFromArrayBuffer`. All 9 assertions pass:
+h1, hyperlink target, image data URI, ul/ol structure,
+upper-roman list-style-type, counts.
+
+### Files
+- Touched: `src/lib/docx-import.ts`, `src/lib/user-templates.ts`,
+  `app/editor/[id].tsx`, `app/(tabs)/index.tsx`.
+

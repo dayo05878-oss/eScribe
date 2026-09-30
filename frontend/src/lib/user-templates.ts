@@ -128,6 +128,8 @@ export type PickedDocument = {
   html: string;
   text: string;
   wordCount: number;
+  imageCount: number;
+  linkCount: number;
   fromDocx: boolean;
 };
 
@@ -173,6 +175,8 @@ export async function pickAndParseImportableFile(options?: {
 
   let html = "";
   let text = "";
+  let imageCount = 0;
+  let linkCount = 0;
 
   if (isDocx) {
     try {
@@ -180,6 +184,8 @@ export async function pickAndParseImportableFile(options?: {
       if (!r.html.trim()) return { ok: false, reason: "empty-file" };
       html = r.html;
       text = r.text;
+      imageCount = r.imageCount;
+      linkCount = r.linkCount;
     } catch (e: any) {
       return {
         ok: false,
@@ -232,6 +238,8 @@ export async function pickAndParseImportableFile(options?: {
     html,
     text,
     wordCount: countWords(text),
+    imageCount,
+    linkCount,
     fromDocx: isDocx,
   };
 }

@@ -1329,9 +1329,18 @@ export default function EditorScreen() {
             );
             return;
           }
+          const parts = [
+            `${r.wordCount} word${r.wordCount === 1 ? "" : "s"}`,
+          ];
+          if (r.imageCount > 0) {
+            parts.push(`${r.imageCount} image${r.imageCount === 1 ? "" : "s"}`);
+          }
+          if (r.linkCount > 0) {
+            parts.push(`${r.linkCount} link${r.linkCount === 1 ? "" : "s"}`);
+          }
           const kindLine = r.fromDocx
-            ? `Word .docx • ${r.wordCount} word${r.wordCount === 1 ? "" : "s"}`
-            : `${r.originalName.split(".").pop()?.toUpperCase() ?? "TEXT"} • ${r.wordCount} word${r.wordCount === 1 ? "" : "s"}`;
+            ? `Word .docx • ${parts.join(" • ")}`
+            : `${r.originalName.split(".").pop()?.toUpperCase() ?? "TEXT"} • ${parts.join(" • ")}`;
           Alert.alert(
             `Import “${r.name}”`,
             `${kindLine}\n\nWhere should this land?`,
