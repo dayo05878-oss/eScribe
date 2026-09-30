@@ -273,7 +273,7 @@ TEMPLATES = COVER_TEMPLATES + [
 <p style="margin:0 0 6px 0;color:#666;font-size:13px;letter-spacing:1px;text-transform:uppercase;"><em>Substituted / Replaced</em></p>
 <h1 style="text-decoration:underline;margin-top:0;"><strong>ORDER FORM / PURCHASE ORDER TEMPLATE</strong></h1>
 
-<p style="margin-top:16px;">This would have been a natural addition to the My eScribe Engine&trade; (MEE) App, but we like to avoid unnecessary duplication as GCA already provided for this in the OVARZZEE&trade; Application.</p>
+<p style="margin-top:16px;">This would have been a natural addition to the <strong>My eScribe Engine&trade;</strong> (MEE) App, but we like to avoid unnecessary duplication as GCA already provided for this in the OVARZZEE&trade; Application.</p>
 
 <table border="0" cellpadding="6" cellspacing="0" style="width:100%;border:none;margin-top:20px;">
   <tr>
