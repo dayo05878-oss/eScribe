@@ -905,29 +905,296 @@ TEMPLATES = COVER_TEMPLATES + [
 
     # ===== Advanced (v3.00) — 4 templates =====
     {
-        "id": "meal_task_planner",
-        "name": "Meal & Task Planner",
+        "id": "meal_planner",
+        "name": "Daily/Weekly Meal Planner",
         "category": "Agility & Plans",
         "min_tier": "studio",
         "icon": "coffee",
-        "description": "Weekly meals + tasks tracker, side by side.",
+        "description": "7-day meal planner grouped by Breakfast / Lunch / Dinner with water, macros, supplements and sweets rows.",
+        "attribution": "Adapted from \u201cSuccess in Business: Your Blue-Printed Inside Guide\u201d \u2014 Vol. I: Starting, by Ekundayo George. https://www.books.by/ekundayo-george",
+        "recreate_forward": True,
         "html": """
-<h1>Weekly Meal &amp; Task Planner &mdash; [Week of]</h1>
-<h2>Meals</h2>
-<table style="border-collapse:collapse;width:100%;">
-  <thead><tr><th style="border:1px solid #C9C7BE;padding:6px 8px;">Day</th><th style="border:1px solid #C9C7BE;padding:6px 8px;">Breakfast</th><th style="border:1px solid #C9C7BE;padding:6px 8px;">Lunch</th><th style="border:1px solid #C9C7BE;padding:6px 8px;">Dinner</th></tr></thead>
+<style id="mee-planner-view">/* week view: nothing hidden */</style>
+
+<h1 style="text-decoration: underline;"><strong>DAILY/WEEKLY MEAL PLANNER</strong></h1>
+
+<table class="mee-planner-table" border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;min-width:1000px;margin-top:14px;">
+  <thead>
+    <tr>
+      <th style="border:1px solid #333;padding:6px 8px;vertical-align:top;text-align:left;text-decoration:underline;">YEAR<br/><span data-mee-field="year">[xxxx]</span></th>
+      <th style="border:1px solid #333;padding:6px 8px;vertical-align:top;text-align:left;text-decoration:underline;">MONTH<br/><span data-mee-field="month">[xxxxx]</span></th>
+      <th style="border:1px solid #333;padding:6px 8px;text-align:left;">Date<br/>[xx]</th>
+      <th style="border:1px solid #333;padding:6px 8px;text-align:left;">Date<br/>[xx]</th>
+      <th style="border:1px solid #333;padding:6px 8px;text-align:left;">Date<br/>[xx]</th>
+      <th style="border:1px solid #333;padding:6px 8px;text-align:left;">Date<br/>[xx]</th>
+      <th style="border:1px solid #333;padding:6px 8px;text-align:left;">Date<br/>[xx]</th>
+      <th style="border:1px solid #333;padding:6px 8px;text-align:left;">Date<br/>[xx]</th>
+      <th style="border:1px solid #333;padding:6px 8px;text-align:left;">Date<br/>[xx]</th>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <th style="border:1px solid #333;padding:6px 8px;">MONDAY</th>
+      <th style="border:1px solid #333;padding:6px 8px;">TUESDAY</th>
+      <th style="border:1px solid #333;padding:6px 8px;">WEDNESDAY</th>
+      <th style="border:1px solid #333;padding:6px 8px;">THURSDAY</th>
+      <th style="border:1px solid #333;padding:6px 8px;">FRIDAY</th>
+      <th style="border:1px solid #333;padding:6px 8px;">SATURDAY</th>
+      <th style="border:1px solid #333;padding:6px 8px;">SUNDAY</th>
+    </tr>
+  </thead>
   <tbody>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Mon</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Tue</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Wed</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Thu</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Fri</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <!-- MEAL / FOOD GROUP header -->
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;background:#C6EFCE;font-weight:bold;text-decoration:underline;">MEAL</td>
+      <td style="border:1px solid #333;padding:6px 8px;background:#C6EFCE;font-weight:bold;text-decoration:underline;">FOOD GROUP</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+
+    <!-- ==== BREAKFAST ==== -->
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;color:#C00000;font-weight:bold;">Breakfast</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">xx L / Qt</td>
+      <td style="border:1px solid #333;padding:6px 8px;font-style:italic;font-weight:bold;">*WATER*</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">Carbohydrates</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">Fats</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">Protein</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;font-style:italic;">Supplements</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">(daily %)</td>
+      <td style="border:1px solid #333;padding:6px 8px;font-style:italic;">Sweet/Liquor</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+
+    <!-- ==== LUNCH ==== -->
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;color:#C00000;font-weight:bold;">Lunch</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">xx L / Qt</td>
+      <td style="border:1px solid #333;padding:6px 8px;font-style:italic;font-weight:bold;">*WATER*</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">Carbohydrates</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">Fats</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">Protein</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;font-style:italic;">Supplements</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">(daily calorie)</td>
+      <td style="border:1px solid #333;padding:6px 8px;font-style:italic;">Sweet/Liquor</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+
+    <!-- ==== DINNER ==== -->
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;color:#C00000;font-weight:bold;">Dinner</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">xx L / Qt</td>
+      <td style="border:1px solid #333;padding:6px 8px;font-style:italic;font-weight:bold;">*WATER*</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">Carbohydrates</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">Fats</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">Protein</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;font-style:italic;">Supplements</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">(daily grams)</td>
+      <td style="border:1px solid #333;padding:6px 8px;font-style:italic;">Sweet/Liquor</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
   </tbody>
 </table>
-<h2>Weekly Tasks</h2>
-<ul><li>[Task]</li><li>[Task]</li><li>[Task]</li></ul>
-<h2>Grocery List</h2>
-<ul><li>[Item]</li><li>[Item]</li></ul>
 """,
     },
     {

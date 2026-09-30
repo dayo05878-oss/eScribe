@@ -104,7 +104,7 @@ const TIER_TEMPLATES: Partial<Record<Tier, string[]>> = {
     "Project Risk Register",
   ],
   studio: [
-    "Meal & Task Planner",
+    "Daily/Weekly Meal Planner",
     "Executive Summary",
     "Behavioural Questionnaire",
   ],
