@@ -1560,3 +1560,34 @@ under the $59.99 Extant tier:
 Estimated effort for the full v5 Planner package: ~1 week focused work.
 Fits well with the wider Extant thesis of "offline planner suite."
 
+
+
+## Template rename registry
+
+When a template's display **name** changes in `backend/templates_data.py`,
+run a full cross-device sweep — the paywall's `TIER_TEMPLATES` map hard-
+codes those strings and will drift silently if left un-synced. Anywhere
+else that reads templates goes through `api.listTemplates()`.
+
+Renames applied during this template-reload pass:
+
+| ID              | Old name                     | New name                        |
+|-----------------|------------------------------|---------------------------------|
+| calendar_dw     | Daily & Weekly Calendar      | Daily & Weekly Task Planner     |
+| grant           | (paywall label: Grant / F.A.)| Grant or Funding Application    |
+
+Cross-device sync sweep pattern:
+```bash
+grep -rn "OLD NAME" /app/frontend /app/backend /app/memory \
+  --include="*.ts" --include="*.tsx" --include="*.py" --include="*.md"
+```
+All places found → update. Only in-app runtime read of the name comes
+via the templates API — the frontend never bakes names into cache.
+
+Integrity check any time templates change:
+```python
+# Compare backend TIER_TEMPLATES paywall labels vs backend truth.
+# Every non-cover backend template name must appear in the paywall map.
+```
+Ran this after the current pass — all 17 non-cover templates line up.
+

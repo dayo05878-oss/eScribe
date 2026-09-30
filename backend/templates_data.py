@@ -503,23 +503,107 @@ TEMPLATES = COVER_TEMPLATES + [
         "category": "Business & Office",
         "min_tier": "author",
         "icon": "clipboard",
-        "description": "Post-meeting record with decisions and action items.",
+        "description": "Post-meeting record with attendees, decisions, action items and circulation controls.",
         "html": """
-<h1>Meeting Minutes</h1>
-<p><strong>Meeting:</strong> [Title] &nbsp; <strong>Date:</strong> [YYYY-MM-DD] &nbsp; <strong>Duration:</strong> [HH:MM]</p>
-<p><strong>Chair:</strong> [Name] &nbsp; <strong>Minutes:</strong> [Name]</p>
-<p><strong>Present:</strong> [Names]<br/><strong>Apologies:</strong> [Names]</p>
-<h2>Agenda Recap</h2>
-<ol><li>[Topic 1]</li><li>[Topic 2]</li></ol>
-<h2>Discussion</h2>
-<p><strong>[Topic 1]</strong> &mdash; [Summary of discussion, key points raised, decisions.]</p>
-<p><strong>[Topic 2]</strong> &mdash; [Summary of discussion, key points raised, decisions.]</p>
-<h2>Decisions</h2>
-<ul><li>[Decision recorded]</li></ul>
-<h2>Action Items</h2>
-<ul><li>[Action] &mdash; <em>Owner:</em> [Name] &mdash; <em>Due:</em> [Date]</li></ul>
-<h2>Next Meeting</h2>
-<p>[Date / Time / Location]</p>
+<h1 style="text-decoration: underline;"><strong>MEETING MINUTES</strong></h1>
+
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;margin-top:10px;border:none;">
+  <tr>
+    <td style="width:50%;vertical-align:top;border:none;">
+      <p><strong>MEETING:</strong> &nbsp;[Title]</p>
+      <p><strong>Chairperson:</strong> &nbsp;[Name]</p>
+      <p><strong>Minutes Taker:</strong> &nbsp;[Name]</p>
+    </td>
+    <td style="width:50%;vertical-align:top;border:none;">
+      <p><strong>Date:</strong> &nbsp;[yyyy-mm-dd] &nbsp; &nbsp; <strong>Duration:</strong> &nbsp;[hh-mm]</p>
+      <p><strong>Location:</strong> &nbsp;[Room / Remote]</p>
+    </td>
+  </tr>
+</table>
+
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;margin-top:16px;border:none;">
+  <tr>
+    <td style="width:150px;vertical-align:top;border:none;"><strong>ATTENDEES:</strong></td>
+    <td style="border:none;">
+      <p style="margin-bottom:6px;">PRESENT</p>
+      <table border="0" cellpadding="4" cellspacing="0" style="width:100%;border:none;">
+        <tr>
+          <td style="border:none;">[Names]</td>
+          <td style="border:none;">[Names]</td>
+          <td style="border:none;">[Names]</td>
+          <td style="border:none;">[Names]</td>
+        </tr>
+        <tr>
+          <td style="border:none;">[Names]</td>
+          <td style="border:none;">[Names]</td>
+          <td style="border:none;">[Names]</td>
+          <td style="border:none;">[Names]</td>
+        </tr>
+      </table>
+      <p style="margin-top:12px;margin-bottom:6px;">REGRETS/ABSENT</p>
+      <table border="0" cellpadding="4" cellspacing="0" style="width:100%;border:none;">
+        <tr>
+          <td style="border:none;">[Names]</td>
+          <td style="border:none;">[Names]</td>
+          <td style="border:none;">[Names]</td>
+          <td style="border:none;">[Names]</td>
+        </tr>
+        <tr>
+          <td style="border:none;">[Names]</td>
+          <td style="border:none;">[Names]</td>
+          <td style="border:none;">[Names]</td>
+          <td style="border:none;">[Names]</td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;margin-top:16px;border:none;">
+  <tr>
+    <td style="width:150px;vertical-align:top;border:none;"><strong>AGENDA RECAP:</strong></td>
+    <td style="border:none;">
+      <p>[Topic 1]</p>
+      <p>[Topic 2]</p>
+      <p>[Topic 3]</p>
+    </td>
+  </tr>
+</table>
+
+<p style="margin-top:16px;"><strong>MATTERS DISCUSSED:</strong></p>
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;border:none;">
+  <tr><td style="width:90px;vertical-align:top;border:none;">[Topic #1]</td><td style="width:60px;vertical-align:top;border:none;">[&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]</td><td style="vertical-align:top;border:none;">[Discussion Summary, Points Raised, vote taken/deferred]</td></tr>
+  <tr><td style="vertical-align:top;border:none;">[Topic #2]</td><td style="vertical-align:top;border:none;">[&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]</td><td style="vertical-align:top;border:none;">[Discussion Summary, Points Raised, vote taken/deferred]</td></tr>
+  <tr><td style="vertical-align:top;border:none;">[Topic #3]</td><td style="vertical-align:top;border:none;">[&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]</td><td style="vertical-align:top;border:none;">[Discussion Summary, Points Raised, vote taken/deferred]</td></tr>
+</table>
+
+<p style="margin-top:16px;"><strong>DECISIONS TAKEN/RESOLUTIONS MADE:</strong></p>
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;border:none;">
+  <tr><td style="width:110px;vertical-align:top;border:none;">[Decision #A]</td><td style="width:60px;vertical-align:top;border:none;">[&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]</td><td style="vertical-align:top;border:none;">[Details]</td><td style="vertical-align:top;border:none;">Record Date: [yyyy-mm-dd]</td></tr>
+  <tr><td style="vertical-align:top;border:none;">[Decision #B]</td><td style="vertical-align:top;border:none;">[&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]</td><td style="vertical-align:top;border:none;">[Details]</td><td style="vertical-align:top;border:none;">Record Date: [yyyy-mm-dd]</td></tr>
+  <tr><td style="vertical-align:top;border:none;">[Decision #C]</td><td style="vertical-align:top;border:none;">[&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]</td><td style="vertical-align:top;border:none;">[Details]</td><td style="vertical-align:top;border:none;">Record Date: [yyyy-mm-dd]</td></tr>
+</table>
+
+<p style="margin-top:16px;"><strong>ACTION ITEMS:</strong></p>
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;border:none;">
+  <tr><td style="width:100px;vertical-align:top;border:none;">[Action #A]</td><td style="width:60px;vertical-align:top;border:none;">[&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]</td><td style="vertical-align:top;border:none;">[Owner]</td><td style="vertical-align:top;border:none;">Due Date: [yyyy-mm-dd]</td></tr>
+  <tr><td style="vertical-align:top;border:none;">[Action #B]</td><td style="vertical-align:top;border:none;">[&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]</td><td style="vertical-align:top;border:none;">[Owner]</td><td style="vertical-align:top;border:none;">Due Date: [yyyy-mm-dd]</td></tr>
+  <tr><td style="vertical-align:top;border:none;">[Action #C]</td><td style="vertical-align:top;border:none;">[&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]</td><td style="vertical-align:top;border:none;">[Owner]</td><td style="vertical-align:top;border:none;">Due Date: [yyyy-mm-dd]</td></tr>
+</table>
+
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;margin-top:22px;border:none;">
+  <tr>
+    <td style="width:50%;vertical-align:top;border:none;">
+      <p><strong>Next Meeting:</strong></p>
+      <p>[yyyy-mm-dd]</p>
+    </td>
+    <td style="width:50%;vertical-align:top;border:none;">
+      <p><strong>Circulation:</strong> &nbsp; &nbsp; Restricted</p>
+      <p style="padding-left:96px;">All Current Attendees</p>
+      <p style="padding-left:96px;">All Listed Attendees</p>
+    </td>
+  </tr>
+</table>
 """,
     },
     {

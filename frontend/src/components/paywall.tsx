@@ -94,10 +94,10 @@ const TIER_TEMPLATES: Partial<Record<Tier, string[]>> = {
     "Meeting Agenda",
     "Memo",
     "Resume",
-    "Grant / Funding Application",
+    "Grant or Funding Application",
   ],
   author: [
-    "Daily & Weekly Calendar",
+    "Daily & Weekly Task Planner",
     "Meeting Minutes",
     "Cover Letter",
     "Project Management Template",
