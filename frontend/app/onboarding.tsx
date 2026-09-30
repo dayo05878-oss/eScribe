@@ -66,7 +66,7 @@ const STEPS: Step[] = [
     eyebrow: "STEP 3 · UPGRADE ANYTIME",
     title: "Grow into the tier that fits",
     body:
-      "Author adds French/Spanish/Portuguese, app lock and user templates. Studio adds Russian/Hindi, cloud sync and print-ready PDF. Carpet adds German/Mandarin, auto-lock and handwriting-to-text.",
+      "Author adds French/Spanish/Portuguese, app lock and user templates. Studio adds Russian/Hindi, .docx import and print-ready PDF. Carpet adds German/Mandarin, auto-lock and handwriting-to-text.",
     cta: "Start writing",
     bullets: [
       "Author · $19.99 · daily writer kit",

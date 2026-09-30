@@ -5,7 +5,7 @@
 // document. Bump `EULA_VERSION` whenever the wording changes so
 // writers see the new terms on next launch and must re-accept.
 
-export const EULA_VERSION = "1.0.0";
+export const EULA_VERSION = "1.1.0";
 export const EULA_LAST_UPDATED = "24 June 2026";
 
 export const EULA_TITLE =
@@ -60,9 +60,8 @@ You must NOT:
 You retain ALL rights to the documents you author with the App.
 GCA does not claim ownership of your text, images, cover
 customisations, or any other content you create. Documents are
-stored on the device you write them on (with optional Emergent
-Google Auth cloud sync, if you enable it) and are not uploaded to
-GCA servers.
+stored on the device you write them on and are not uploaded to
+GCA servers or any third-party host.
 
 6. OPEN-SOURCE FONTS
 The App bundles open-source fonts under their respective licences

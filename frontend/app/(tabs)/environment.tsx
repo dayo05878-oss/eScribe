@@ -1,11 +1,10 @@
-// Environment tab — step 2 of the quickstart. Configure cloud sync
-// and appearance (background swatch, reading theme, app icon).
+// Environment tab — step 2 of the quickstart. Configure appearance
+// (background swatch, reading theme, app icon). Cloud sync was
+// retired in the Sep 2026 offline-first cleanup: MEE is device-local
+// only, so nothing on this screen phones home.
 
 import Feather from "@react-native-vector-icons/feather";
-import { useState } from "react";
 import {
-  ActivityIndicator,
-  Modal,
   ScrollView,
   Switch,
   Text,
@@ -15,13 +14,9 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppHeader } from "@/src/components/app-header";
-import { Paywall } from "@/src/components/paywall";
-import { useAuth } from "@/src/lib/auth";
 import { useBackground, BACKGROUNDS, type BackgroundKey } from "@/src/lib/background";
-import { useEntitlements } from "@/src/lib/entitlements";
 import {
   LINE_SPACINGS,
-  PAGE_NUM_LOCATIONS,
   PAGE_NUM_LOCATION_LABEL,
   useWriterPrefs,
   type LineSpacing,
@@ -33,12 +28,8 @@ export default function EnvironmentScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
-  const auth = useAuth();
-  const ent = useEntitlements();
   const background = useBackground();
   const prefs = useWriterPrefs();
-  const [showPaywall, setShowPaywall] = useState(false);
-  const cloudSyncUnlocked = ent.has("cloud_sync");
 
   return (
     <View style={[styles.container, { backgroundColor: background.bg, paddingTop: insets.top }]}>
@@ -48,78 +39,9 @@ export default function EnvironmentScreen() {
           <Text style={styles.eyebrow}>STEP 2 · ENVIRONMENT</Text>
           <Text style={styles.title}>Where you write</Text>
           <Text style={styles.subtitle}>
-            Pick your cloud, tone and colour before you jump into a document.
+            Pick your background, tone and colour before you jump into a document.
           </Text>
         </View>
-
-        <Text style={styles.sectionTitle}>CLOUD SYNC · BETA</Text>
-        <View style={styles.card}>
-          {!cloudSyncUnlocked ? (
-            <TouchableOpacity
-              style={styles.row}
-              onPress={() => setShowPaywall(true)}
-              testID="env-cloud-locked"
-            >
-              <Feather name="lock" size={16} color={colors.muted} />
-              <View style={{ flex: 1 }}>
-                <Text style={styles.rowLabel}>Requires Advanced or higher</Text>
-                <Text style={styles.rowValue}>Sign in with Google to sync across devices</Text>
-              </View>
-              <Feather name="chevron-right" size={16} color={colors.muted} />
-            </TouchableOpacity>
-          ) : auth.loading ? (
-            <View style={styles.row}>
-              <ActivityIndicator color={colors.brandPrimary} />
-              <Text style={styles.rowLabel}>Checking session…</Text>
-            </View>
-          ) : auth.user ? (
-            <>
-              <View style={styles.row}>
-                <View style={styles.avatarBadge}>
-                  <Text style={styles.avatarInitial}>
-                    {(auth.user.name || auth.user.email).charAt(0).toUpperCase()}
-                  </Text>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.rowLabel}>{auth.user.name || auth.user.email}</Text>
-                  <Text style={styles.rowValue}>{auth.user.email}</Text>
-                </View>
-                <View style={styles.syncBadge}>
-                  <Feather name="cloud" size={11} color={colors.onSuccess} />
-                  <Text style={styles.syncBadgeText}>Synced</Text>
-                </View>
-              </View>
-              <View style={styles.rowDivider} />
-              <TouchableOpacity
-                style={styles.row}
-                onPress={auth.signOut}
-                testID="env-sign-out"
-              >
-                <Feather name="log-out" size={16} color={colors.error} />
-                <Text style={[styles.rowLabel, { color: colors.error }]}>Sign out</Text>
-              </TouchableOpacity>
-            </>
-          ) : (
-            <TouchableOpacity
-              style={styles.googleBtn}
-              onPress={auth.signIn}
-              testID="env-sign-in"
-            >
-              <View style={styles.googleG}>
-                <Text style={styles.googleGText}>G</Text>
-              </View>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.rowLabel}>Sign in with Google</Text>
-                <Text style={styles.rowValue}>Pick up your writing on another device</Text>
-              </View>
-              <Feather name="chevron-right" size={18} color={colors.muted} />
-            </TouchableOpacity>
-          )}
-        </View>
-        <Text style={styles.helperText}>
-          Cloud sync scopes your documents to your Google account so they follow you across
-          devices. Existing anonymous documents stay on this device.
-        </Text>
 
         <Text style={styles.sectionTitle}>APPEARANCE</Text>
         <View style={styles.card}>
@@ -297,15 +219,6 @@ export default function EnvironmentScreen() {
           Off = title only appears once, on page one.
         </Text>
       </ScrollView>
-
-      <Modal
-        visible={showPaywall}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowPaywall(false)}
-      >
-        <Paywall visible={showPaywall} onClose={() => setShowPaywall(false)} />
-      </Modal>
     </View>
   );
 }

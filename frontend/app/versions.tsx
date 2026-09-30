@@ -62,7 +62,6 @@ const TIER_FEATURES: Partial<Record<Tier, FeatureKey[]>> = {
     "snippet_presets",
     "recovery_code",
     "cover_presets_device",
-    "cloud_sync",
     "docx_import",
     "templates_studio",
     "print_ready_pdf",
@@ -75,7 +74,6 @@ const TIER_FEATURES: Partial<Record<Tier, FeatureKey[]>> = {
     "locked_recents_mask",
     "cover_preset_backup",
     "custom_font_upload",
-    "docx_export",
     "templates_carpet",
     "advanced_snippets",
     "handwriting",
@@ -86,7 +84,7 @@ const TIER_FEATURES: Partial<Record<Tier, FeatureKey[]>> = {
 const TIER_TAGLINE: Record<Tier, string> = {
   blueprint: "English writer's kit. Paper theme, custom sizing, offline.",
   author: "Adds French/Spanish/Portuguese, app lock, tables & user templates.",
-  studio: "Adds Russian/Hindi, cloud sync, print-ready PDF, 3 more themes.",
+  studio: "Adds Russian/Hindi, .docx import, print-ready PDF, 3 more themes.",
   carpet: "Adds German/Chinese, auto-lock, handwriting, custom fonts.",
 };
 

@@ -1,6 +1,7 @@
-// Settings — plan / upgrade card, licenses, restore purchases and about.
-// Cloud sync + appearance moved to Environment tab; defaults (font,
-// size, page) moved to Fonts tab.
+// Settings — plan / upgrade, restore purchases, security, about &
+// licenses. Cloud sync was retired in the Sep 2026 offline-first
+// cleanup; appearance moved to the Environment tab. Defaults (font,
+// size, page, theme, background) moved to Fonts / Writer Prefs.
 
 import Feather from "@react-native-vector-icons/feather";
 import { useRouter } from "expo-router";

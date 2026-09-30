@@ -3,19 +3,26 @@
 // takes the user's current effective tier (paid or trial) and returns
 // true if it's greater-or-equal to the required one.
 //
-// Tier layout (v2 rename, June 2026):
-//   Blueprint ($9.99)— English writer, current Paper theme, no lock
+// Tier layout (Sep 2026 offline-first cleanup):
+//   Blueprint ($9.99)— English writer, Paper theme, no lock. Fully local.
 //   Author  ($19.99) — +French/Spanish/Portuguese, +Blue/Dark theme,
 //                      PIN/Passcode + Biometric, Tables, RTF, Sepia,
 //                      Multilingual UI, User Templates library
 //   Studio  ($29.99) — +Russian/Hindi, +Yellow/Green/Red theme,
 //                      Distraction Timer, Backup Recovery Code,
-//                      Device Cover Presets, Cloud Sync + Google Sign-in,
-//                      .docx import, print-ready PDF, Focus theme
+//                      Device Cover Presets, .docx import,
+//                      print-ready PDF, Focus theme
 //   Carpet  ($39.99) — +German/Chinese (Mandarin), +Indigo/Violet/B&W theme,
 //                      Auto-lock + Locked Recents mask, Cover Preset
-//                      backup/restore, Handwriting-to-text,
-//                      Custom-font upload, .docx export
+//                      backup/restore (local JSON only),
+//                      Handwriting-to-text, Custom-font upload
+//
+// NOTE: cloud sync + Google Sign-in and .docx export were retired
+// from the tier ladder in Sep 2026 to keep the "fully offline, no
+// host required" marketing promise honest. `cloud_sync` and
+// `docx_export` keys are dropped from FeatureKey — anything that
+// imported them will now surface a type error and can be pointed at
+// the equivalent local feature or removed.
 
 import { useEffect, useRef, useState, useCallback } from "react";
 
@@ -24,7 +31,7 @@ import { nextTier, tierMeets, tierRank } from "./tier";
 import { clearPreviewUsedTemplate } from "./preview-limit";
 
 export type FeatureKey =
-  // Studio
+  // Author
   | "sepia_theme"
   | "themes_author" // Blue + Dark mode
   | "tables"
@@ -35,25 +42,23 @@ export type FeatureKey =
   | "user_templates" // Save-as-template / Import-as-template
   | "app_lock" // PIN / Passcode / Biometric
   | "spellcheck_author" // adds FR/ES/PT
-  // Plus
+  // Studio
   | "focus_theme"
   | "themes_studio" // Yellow, Green, Red
   | "distraction_timer"
   | "snippet_presets"
   | "recovery_code"
   | "cover_presets_device"
-  | "cloud_sync"
   | "version_history_studio"
   | "docx_import"
   | "templates_studio"
   | "print_ready_pdf"
   | "spellcheck_studio" // adds RU/HI
   | "handwriting_raw" // Studio: rough handwriting → text, no cleanup
-  // Premium
+  // Carpet
   | "themes_carpet" // Indigo, Violet, B&W
   | "custom_font_upload"
   | "version_history_carpet"
-  | "docx_export"
   | "templates_carpet"
   | "advanced_snippets"
   | "handwriting"
@@ -82,7 +87,6 @@ export const FEATURE_TIER: Record<FeatureKey, Tier> = {
   snippet_presets: "studio",
   recovery_code: "studio",
   cover_presets_device: "studio",
-  cloud_sync: "studio",
   version_history_studio: "studio",
   docx_import: "studio",
   templates_studio: "studio",
@@ -93,7 +97,6 @@ export const FEATURE_TIER: Record<FeatureKey, Tier> = {
   themes_carpet: "carpet",
   custom_font_upload: "carpet",
   version_history_carpet: "carpet",
-  docx_export: "carpet",
   templates_carpet: "carpet",
   advanced_snippets: "carpet",
   handwriting: "carpet",
@@ -122,18 +125,16 @@ export const FEATURE_LABEL: Record<FeatureKey, string> = {
   snippet_presets: "Snippet presets",
   recovery_code: "Backup Recovery Code",
   cover_presets_device: "Device-local Cover Presets",
-  cloud_sync: "Cloud sync + Google Sign-in",
   version_history_studio: "90-day version history",
   docx_import: ".docx import",
   templates_studio: "Advanced templates library",
   print_ready_pdf: "300 dpi print-ready PDF",
   spellcheck_studio: "Spellcheck +Russian, Hindi",
   handwriting_raw: "Handwriting → text (raw)",
-  // Premium
+  // Carpet
   themes_carpet: "Indigo, Violet, Black-and-White themes",
   custom_font_upload: "Custom-font upload (BYO licensed)",
   version_history_carpet: "120-day version history",
-  docx_export: ".docx / .odt export",
   templates_carpet: "Carpet templates library",
   advanced_snippets: "Advanced snippet exports",
   handwriting: "Handwriting → text (polished, candidate picker)",
