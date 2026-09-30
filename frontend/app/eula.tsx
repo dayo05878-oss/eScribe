@@ -180,7 +180,7 @@ export default function EulaScreen() {
             >
               {reachedEnd
                 ? "I have read and accept"
-                : "Scroll to the end to accept"}
+                : "Read and scroll to the end to accept"}
             </Text>
           </TouchableOpacity>
         ) : (

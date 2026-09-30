@@ -13,6 +13,7 @@ import { useState } from "react";
 import {
   Dimensions,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -39,10 +40,10 @@ const STEPS: Step[] = [
     eyebrow: "STEP 1 · WELCOME",
     title: "A quiet writing app that respects your files",
     body:
-      "My eScribe Engine is a distraction-free word processor built on open-source fonts. Pick a version that fits, and every core writing tool is on immediately — no watermark, no capped word count, no ads.",
+      "My eScribe Engine\u2122 is a local-first / mobile-first and distraction-free word processing Application with much more, as it is offline, with no subscription required, and packed with open-source fonts and other features. Pick a version that fits, and every core writing tool opens up \u2013 no watermarks, no capped word counts, and no annoying third-party ads. This was built by serious workers for those who want to do serious work, anywhere or everywhere, and anytime.",
     cta: "Show me what I have",
     bullets: [
-      "Open-source fonts only — safe for commercial use",
+      "Open-source fonts only \u2014 safe for commercial use",
       "Full offline writing on this device",
       "Export to DOCX-compatible formats any time",
     ],
@@ -129,8 +130,15 @@ export default function OnboardingScreen() {
         ))}
       </View>
 
-      {/* Body */}
-      <View style={styles.body}>
+      {/* Body — scrolls when the copy runs long or on smaller phones,
+          which keeps the footer nav visible and avoids the tall empty
+          gap that `flex:1 + justifyContent:center` used to leave when
+          Step 1 had short copy. */}
+      <ScrollView
+        style={styles.bodyScroll}
+        contentContainerStyle={styles.bodyContent}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.iconWrap}>
           <Feather
             name={s.icon as any}
@@ -156,7 +164,7 @@ export default function OnboardingScreen() {
             </View>
           ))}
         </View>
-      </View>
+      </ScrollView>
 
       {/* Footer nav */}
       <View style={styles.footer}>
@@ -237,9 +245,16 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandPrimary,
   },
   body: {
+    // Kept for backward-compat; unused since the tour switched to
+    // ScrollView. Safe to remove in a later sweep.
     flex: 1,
-    justifyContent: "center",
-    paddingTop: Platform.OS === "ios" ? 8 : 0,
+  },
+  bodyScroll: {
+    flex: 1,
+  },
+  bodyContent: {
+    paddingTop: Platform.OS === "ios" ? 8 : 4,
+    paddingBottom: 16,
   },
   iconWrap: {
     width: 78,
