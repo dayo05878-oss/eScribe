@@ -341,6 +341,11 @@ export default function HomeScreen() {
   const renderTemplate = ({ item, index }: { item: any; index: number }) => {
     const selected = prefs.templateId === item.id;
     const tier = item.min_tier as Tier;
+    // "Owned" = the writer's paid tier is at or above the template's
+    // minimum tier. On Carpet every template row is owned; on
+    // Blueprint only v1.00 rows. The version chip and a small
+    // check-circle mirror this state so ownership is glanceable.
+    const owned = tierRank(ent.tier) >= tierRank(tier);
     const letter = String.fromCharCode(97 + index); // a, b, c, d, e, …
     return (
       <TouchableOpacity
@@ -365,18 +370,38 @@ export default function HomeScreen() {
             <View
               style={[
                 styles.tplVersion,
-                tier === "blueprint" && { backgroundColor: colors.success },
+                owned && { backgroundColor: colors.success },
               ]}
             >
               <Text
                 style={[
                   styles.tplVersionText,
-                  tier === "blueprint" && { color: colors.onSuccess },
+                  owned && { color: colors.onSuccess },
                 ]}
               >
                 {tierVersion(tier)}
               </Text>
             </View>
+            {owned ? (
+              <View
+                style={styles.ownedMini}
+                testID={`home-template-${item.id}-owned`}
+              >
+                <Feather
+                  name="check"
+                  size={9}
+                  color={colors.onSuccess}
+                />
+                <Text style={styles.ownedMiniText}>OWNED</Text>
+              </View>
+            ) : (
+              <View style={styles.lockedMini}>
+                <Feather name="lock" size={9} color={colors.muted} />
+                <Text style={styles.lockedMiniText}>
+                  {TIER_INFO[tier].name.toUpperCase()}
+                </Text>
+              </View>
+            )}
             {item.orientation === "landscape" ? (
               <View style={styles.landscapeChip}>
                 <View style={styles.landscapeMini} />
@@ -796,6 +821,38 @@ const useStyles = makeStyles((colors) => ({
     borderWidth: 1,
     borderColor: colors.brandPrimary,
     backgroundColor: colors.surface,
+  },
+  ownedMini: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 3,
+    backgroundColor: colors.success,
+  },
+  ownedMiniText: {
+    color: colors.onSuccess,
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+  },
+  lockedMini: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 3,
+    paddingHorizontal: 5,
+    paddingVertical: 2,
+    borderRadius: 3,
+    borderWidth: 1,
+    borderColor: colors.divider,
+    backgroundColor: colors.surfaceSecondary,
+  },
+  lockedMiniText: {
+    color: colors.muted,
+    fontSize: 9,
+    fontWeight: "700",
+    letterSpacing: 0.6,
   },
   landscapeMini: {
     width: 12,
