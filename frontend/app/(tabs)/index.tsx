@@ -25,7 +25,7 @@ import { api } from "@/src/lib/api";
 import { useBackground } from "@/src/lib/background";
 import { customiseCoverHtml } from "@/src/lib/cover-customize";
 import { combineCoverAndBody } from "@/src/lib/cover-frame";
-import { tierRank, useEntitlements } from "@/src/lib/entitlements";
+import { tierRank, tierVersion, useEntitlements } from "@/src/lib/entitlements";
 import { TIER_INFO, type Tier } from "@/src/lib/iap";
 import {
   canOpenTemplate,
@@ -41,13 +41,6 @@ import {
 } from "@/src/lib/user-templates";
 import { useWriterPrefs } from "@/src/lib/writer-prefs";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
-
-const TIER_VERSION: Record<Tier, string> = {
-  blueprint: "v1.00",
-  author: "v2.00",
-  studio: "v3.00",
-  carpet: "v4.00",
-};
 
 export default function HomeScreen() {
   const styles = useStyles();
@@ -395,7 +388,7 @@ export default function HomeScreen() {
                   tier === "blueprint" && { color: colors.onSuccess },
                 ]}
               >
-                {TIER_VERSION[tier]}
+                {tierVersion(tier)}
               </Text>
             </View>
             <Text style={styles.tplCategory}>{item.category}</Text>

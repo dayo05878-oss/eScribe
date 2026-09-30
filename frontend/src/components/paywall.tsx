@@ -20,10 +20,19 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { iap, TIER_INFO, type Tier } from "@/src/lib/iap";
 import { useEntitlements, FEATURE_LABEL, type FeatureKey } from "@/src/lib/entitlements";
+import { BASELINE_TIER, PAID_TIERS, tierRank, tierVersion } from "@/src/lib/tier";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
-const TIER_FEATURES: Record<Tier, FeatureKey[]> = {
-  blueprint: [], // Blueprint bullets are the app baseline (see TIER_BASELINES below).
+// ─────────────────────────────────────────────────────────────────────
+// PAYWALL COPY MAPS
+// ─────────────────────────────────────────────────────────────────────
+// Each map below is Partial<Record<Tier, …>> so adding a new tier to
+// TIER_ORDER doesn't break the paywall — missing entries fall back to
+// safe defaults. Fill these in when v5 lands to give the new card its
+// real personality (bullets + tagline + templates).
+
+const TIER_FEATURES: Partial<Record<Tier, FeatureKey[]>> = {
+  // Blueprint bullets are the app baseline (see the baseline card).
   author: [
     "spellcheck_author",
     "themes_author",
@@ -63,26 +72,23 @@ const TIER_FEATURES: Record<Tier, FeatureKey[]> = {
     "handwriting",
     "version_history_carpet",
   ],
+  // publisher: [ ...v5 keys... ],
 };
 
-const TIER_TAGLINE: Record<Tier, string> = {
+const TIER_TAGLINE: Partial<Record<Tier, string>> = {
   blueprint: "English writer's kit. Paper theme, custom sizing, offline.",
   author: "Adds French/Spanish/Portuguese, app lock, tables & user templates.",
   studio: "Adds Russian/Hindi, cloud sync, print-ready PDF, 3 more themes.",
   carpet: "Adds German/Chinese, auto-lock, handwriting, custom fonts.",
+  // publisher: "…v5 tagline…",
 };
 
-// Version tag per tier. Blueprint = v1.00; each paid tier bumps the minor.
-const TIER_VERSION: Record<Tier, string> = {
-  blueprint: "v1.00",
-  author: "v2.00",
-  studio: "v3.00",
-  carpet: "v4.00",
-};
+// Version tag per tier is sourced from `tier.ts` (tierVersion) so
+// adding a new tier auto-versions across every screen.
 
 // Template names bundled in each version. Blueprint (v1.00) ships with every
 // install; every paid tier adds four more templates on top.
-const TIER_TEMPLATES: Record<Tier, string[]> = {
+const TIER_TEMPLATES: Partial<Record<Tier, string[]>> = {
   blueprint: [
     "Freestyle Document",
     "Meeting Agenda",
@@ -109,6 +115,7 @@ const TIER_TEMPLATES: Record<Tier, string[]> = {
     "Time Sheet",
     "Purchase Order Form",
   ],
+  // publisher: [ …v5 templates… ],
 };
 
 export function Paywall({
@@ -135,7 +142,7 @@ export function Paywall({
   const ent = useEntitlements();
   const [busyTier, setBusyTier] = useState<Tier | null>(null);
 
-  const highlight = highlightTier ?? ent.nextTier ?? "author";
+  const highlight = highlightTier ?? ent.nextTier ?? PAID_TIERS[0];
 
   const buy = useCallback(
     async (tier: Tier) => {
@@ -227,24 +234,26 @@ export function Paywall({
         <ScrollView contentContainerStyle={{ paddingBottom: spacing.lg }}>
           <Text style={styles.currentBanner}>
             You&apos;re on <Text style={styles.currentBannerBold}>{TIER_INFO[ent.tier].name}</Text>
-            {" "}({TIER_VERSION[ent.tier]}).
+            {" "}({tierVersion(ent.tier)}).
             {ent.isTrialActive ? " Trial active." : ""}
           </Text>
 
-          {/* v1.00 blueprint baseline — always included with Blueprint */}
+          {/* Baseline card — always included with the starter tier */}
           <View style={styles.baselineBox} testID="paywall-baseline">
             <View style={styles.baselineHead}>
-              <Text style={styles.baselineTitle}>Included in v1.00 · Blueprint</Text>
+              <Text style={styles.baselineTitle}>
+                Included in {tierVersion(BASELINE_TIER)} · {TIER_INFO[BASELINE_TIER].name}
+              </Text>
               <View style={styles.baselineChip}>
-                <Text style={styles.baselineChipText}>v1.00</Text>
+                <Text style={styles.baselineChipText}>{tierVersion(BASELINE_TIER)}</Text>
               </View>
             </View>
             <Text style={styles.baselineHint}>
-              Every Blueprint install ships with 30 open-source fonts, English
+              Every {TIER_INFO[BASELINE_TIER].name} install ships with 30 open-source fonts, English
               spellcheck, custom sizing, and these 4 templates:
             </Text>
             <View style={styles.templatesList}>
-              {TIER_TEMPLATES.blueprint.map((name) => (
+              {(TIER_TEMPLATES[BASELINE_TIER] ?? []).map((name) => (
                 <View key={name} style={styles.templateRow}>
                   <Feather name="check-circle" size={11} color={colors.brandPrimary} />
                   <Text style={styles.templateText}>{name}</Text>
@@ -253,7 +262,7 @@ export function Paywall({
             </View>
             <Text style={[styles.baselineHint, { marginTop: 12 }]}>
               Plus 8 free Cover Options — customisable colours, fonts, text
-              and portrait/landscape — bundled forever from v1.00:
+              and portrait/landscape — bundled forever from {tierVersion(BASELINE_TIER)}:
             </Text>
             <View style={styles.templatesList}>
               {[
@@ -274,10 +283,13 @@ export function Paywall({
             </View>
           </View>
 
-          {(["author", "studio", "carpet"] as const).map((tier) => {
-            const owned = ent.tier === tier || (ent.tier === "studio" && tier === "author") ||
-              (ent.tier === "carpet" && (tier === "author" || tier === "studio"));
+          {PAID_TIERS.map((tier) => {
+            const owned = tierRank(ent.tier) >= tierRank(tier);
             const isHighlight = tier === highlight && !owned;
+            const bullets = TIER_FEATURES[tier] ?? [];
+            const templates = TIER_TEMPLATES[tier] ?? [];
+            const tagline = TIER_TAGLINE[tier] ?? "";
+            const version = tierVersion(tier);
             return (
               <View
                 key={tier}
@@ -289,10 +301,10 @@ export function Paywall({
                     <View style={styles.tierNameRow}>
                       <Text style={styles.tierName}>{TIER_INFO[tier].name}</Text>
                       <View style={styles.tierVersionChip}>
-                        <Text style={styles.tierVersionChipText}>{TIER_VERSION[tier]}</Text>
+                        <Text style={styles.tierVersionChipText}>{version}</Text>
                       </View>
                     </View>
-                    <Text style={styles.tierTagline}>{TIER_TAGLINE[tier]}</Text>
+                    <Text style={styles.tierTagline}>{tagline}</Text>
                   </View>
                   <View style={styles.priceBox}>
                     <Text style={styles.priceMain}>${TIER_INFO[tier].priceUSD?.toFixed(2)}</Text>
@@ -301,7 +313,7 @@ export function Paywall({
                 </View>
 
                 <View style={styles.featuresBox}>
-                  {TIER_FEATURES[tier].map((f) => (
+                  {bullets.map((f) => (
                     <View key={f} style={styles.featureRow}>
                       <Feather name="check" size={13} color={colors.brandPrimary} />
                       <Text style={styles.featureText}>{FEATURE_LABEL[f]}</Text>
@@ -310,28 +322,30 @@ export function Paywall({
                 </View>
 
                 {/* Templates included in this version */}
-                <View style={styles.templatesBox}>
-                  <Text style={styles.templatesLabel}>
-                    NEW TEMPLATES IN {TIER_VERSION[tier].toUpperCase()}
-                  </Text>
-                  <View style={styles.templatesList}>
-                    {TIER_TEMPLATES[tier].map((name) => (
-                      <View key={name} style={styles.templateRow}>
-                        <Feather
-                          name={owned ? "check-circle" : "lock"}
-                          size={11}
-                          color={owned ? colors.brandPrimary : colors.muted}
-                        />
-                        <Text style={styles.templateText}>{name}</Text>
-                      </View>
-                    ))}
-                  </View>
-                  {!owned ? (
-                    <Text style={styles.upgradeHint}>
-                      Requires upgrade to {TIER_INFO[tier].name}
+                {templates.length > 0 ? (
+                  <View style={styles.templatesBox}>
+                    <Text style={styles.templatesLabel}>
+                      NEW TEMPLATES IN {version.toUpperCase()}
                     </Text>
-                  ) : null}
-                </View>
+                    <View style={styles.templatesList}>
+                      {templates.map((name) => (
+                        <View key={name} style={styles.templateRow}>
+                          <Feather
+                            name={owned ? "check-circle" : "lock"}
+                            size={11}
+                            color={owned ? colors.brandPrimary : colors.muted}
+                          />
+                          <Text style={styles.templateText}>{name}</Text>
+                        </View>
+                      ))}
+                    </View>
+                    {!owned ? (
+                      <Text style={styles.upgradeHint}>
+                        Requires upgrade to {TIER_INFO[tier].name}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
 
                 {owned ? (
                   <View style={[styles.buyBtn, styles.buyBtnOwned]}>

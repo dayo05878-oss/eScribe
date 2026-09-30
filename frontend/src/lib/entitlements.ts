@@ -145,7 +145,15 @@ export const FEATURE_LABEL: Record<FeatureKey, string> = {
 
 // tierRank, nextTier, tierMeets, TIER_ORDER re-exported for backwards
 // compat (they moved to `./tier` to break a require cycle).
-export { TIER_ORDER, tierRank, nextTier, tierMeets } from "./tier";
+export {
+  TIER_ORDER,
+  tierRank,
+  nextTier,
+  tierMeets,
+  tierVersion,
+  BASELINE_TIER,
+  PAID_TIERS,
+} from "./tier";
 
 export function hasFeature(current: Tier, feature: FeatureKey): boolean {
   return tierMeets(current, FEATURE_TIER[feature]);

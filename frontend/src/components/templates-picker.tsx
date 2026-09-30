@@ -20,7 +20,7 @@ import {
 } from "react-native";
 
 import { api } from "@/src/lib/api";
-import { tierRank, useEntitlements } from "@/src/lib/entitlements";
+import { tierRank, tierVersion, useEntitlements } from "@/src/lib/entitlements";
 import { TIER_INFO, type Tier } from "@/src/lib/iap";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
@@ -30,14 +30,6 @@ const CATEGORY_ORDER = [
   "Career & HR",
   "Data & Forms",
 ];
-
-// Version tag per tier. Basic = base v1.00, each paid tier adds a minor jump.
-const TIER_VERSION: Record<Tier, string> = {
-  blueprint: "v1.00",
-  author: "v2.00",
-  studio: "v3.00",
-  carpet: "v4.00",
-};
 
 export function TemplatesPicker({
   visible,
@@ -74,7 +66,7 @@ export function TemplatesPicker({
         t.name.toLowerCase().includes(q) ||
         t.category.toLowerCase().includes(q) ||
         t.description.toLowerCase().includes(q) ||
-        (TIER_VERSION[t.min_tier as Tier] ?? "").toLowerCase().includes(q) ||
+        (tierVersion(t.min_tier as Tier) ?? "").toLowerCase().includes(q) ||
         (TIER_INFO[t.min_tier as Tier]?.name ?? "").toLowerCase().includes(q)
       );
     });
@@ -95,7 +87,7 @@ export function TemplatesPicker({
 
   const showInfo = (t: any) => {
     const tier = t.min_tier as Tier;
-    const version = TIER_VERSION[tier];
+    const version = tierVersion(tier);
     const tierName = TIER_INFO[tier].name;
     const locked = tierRank(ent.effectiveTier) < tierRank(tier);
     const tierLine =
@@ -210,7 +202,7 @@ export function TemplatesPicker({
                   <View style={twoCol ? styles.grid : undefined}>
                     {items.map((t: any) => {
                       const tier = t.min_tier as Tier;
-                      const version = TIER_VERSION[tier];
+                      const version = tierVersion(tier);
                       const locked =
                         tierRank(ent.effectiveTier) < tierRank(tier);
                       const tierName = TIER_INFO[tier].name;

@@ -1405,3 +1405,53 @@ upper-roman list-style-type, counts.
 - Touched: `src/lib/docx-import.ts`, `src/lib/user-templates.ts`,
   `app/editor/[id].tsx`, `app/(tabs)/index.tsx`.
 
+
+
+## Iteration — v5 wiring prep
+
+Preparation only. No new tier is live yet. This iteration makes the
+codebase tier-array driven so that when v5 (working name: **Publisher**)
+ships, it's a one-line add to `TIER_ORDER`.
+
+### What changed
+- **`src/lib/tier.ts`** — canonical source. Exports `TIER_ORDER`,
+  `BASELINE_TIER`, `PAID_TIERS`, `tierRank`, `tierMeets`, `nextTier`,
+  `tierVersion` (derived `v{N}.00`), and `highestActiveTier(isActive)`
+  helper for RevenueCat mapping. Includes an in-file block comment
+  listing the exact three places a new tier needs a row plus commented
+  scaffolding for a `"publisher"` slot.
+- **`src/lib/iap.ts`** — `tierFromCustomerInfo` no longer hard-codes
+  each tier; it iterates `TIER_ORDER` in reverse via `highestActiveTier`.
+  `ENTITLEMENTS` and `PRODUCT_TO_TIER` maps carry a commented v5 row.
+- **`src/lib/iap.mock.ts`** — `TIER_INFO` also carries a commented v5
+  row; existing purchase/restore logic already walks `TIER_ORDER` via
+  `indexOf`, so nothing else changes.
+- **`src/components/paywall.tsx`** — hardcoded `["author","studio","carpet"]`
+  is now `PAID_TIERS.map(...)`. `TIER_FEATURES`, `TIER_TAGLINE`, and
+  `TIER_TEMPLATES` became `Partial<Record<Tier, …>>` with `?? []` /
+  `?? ""` fallbacks so an unfilled v5 card still renders safely. The
+  "owned" ladder is now a `tierRank` compare. Baseline card references
+  `BASELINE_TIER` instead of literal "blueprint" / "v1.00".
+- **`src/components/app-header.tsx`, `src/components/templates-picker.tsx`,
+  `app/(tabs)/index.tsx`** — three private `TIER_VERSION` copies deleted;
+  each screen now calls `tierVersion(t)` from `tier.ts`. Also fixed a
+  latent bug in `app-header.tsx` where the map still referenced the
+  pre-rename `"free"` key (would have shown `Ver. undefined`).
+- **`src/lib/entitlements.ts`** — re-exports `tierVersion`,
+  `BASELINE_TIER`, and `PAID_TIERS` for backwards-compat imports.
+
+### To ship v5 later
+1. Add `"publisher"` (or your final name) to the `Tier` union + append
+   to `TIER_ORDER` in `tier.ts`.
+2. Fill in the four commented rows: `TIER_INFO`, `ENTITLEMENTS`,
+   `PRODUCT_TO_TIER`, and (optional but nice) `TIER_TAGLINE` +
+   `TIER_TEMPLATES` in the paywall.
+3. Register `my_escribe_engine_publisher` in App Store Connect + Google
+   Play, and wire the RevenueCat entitlement.
+4. Build & submit; every screen picks up the new tier automatically.
+
+No test regressions expected — every consumer already used
+`tierRank`/`tierMeets` for ordering. Lint clean; app boots to EULA
+with the paywall preview correctly rendering "Blueprint · v1.00" via
+the new central helper.
+

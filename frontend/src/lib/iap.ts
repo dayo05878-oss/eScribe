@@ -19,15 +19,26 @@ import Constants from "expo-constants";
 import { Platform } from "react-native";
 
 import { iap as mockIap, TIER_ORDER, type Tier } from "./iap.mock";
+import { highestActiveTier, BASELINE_TIER } from "./tier";
 
 export { TIER_INFO, TIER_ORDER } from "./iap.mock";
 export type { Tier } from "./iap.mock";
+
+// ─────────────────────────────────────────────────────────────────────
+// ADDING A NEW TIER (v5+)
+// ─────────────────────────────────────────────────────────────────────
+// Only two maps in this file need a new row: ENTITLEMENTS and
+// PRODUCT_TO_TIER. `tierFromCustomerInfo` scans TIER_ORDER in reverse
+// via `highestActiveTier`, so it picks up the new tier automatically.
+// Remember to also register the SKU in App Store Connect + Google Play
+// Console and hook the entitlement in RevenueCat's dashboard.
 
 const ENTITLEMENTS: Record<Tier, string> = {
   blueprint: "blueprint_access",
   author: "author_access",
   studio: "studio_access",
   carpet: "carpet_access",
+  // publisher: "publisher_access",  // ← v5 lands here.
 };
 
 const PRODUCT_TO_TIER: Record<string, Tier> = {
@@ -35,6 +46,7 @@ const PRODUCT_TO_TIER: Record<string, Tier> = {
   my_escribe_engine_author: "author",
   my_escribe_engine_studio: "studio",
   my_escribe_engine_carpet: "carpet",
+  // my_escribe_engine_publisher: "publisher",  // ← v5 lands here.
 };
 
 // Runtime state ---------------------------------------------------------------
@@ -114,14 +126,10 @@ async function rcActive(): Promise<boolean> {
 
 function tierFromCustomerInfo(info: any): Tier {
   const active = info?.entitlements?.active ?? {};
-  if (active[ENTITLEMENTS.carpet]?.isActive) return "carpet";
-  if (active[ENTITLEMENTS.studio]?.isActive) return "studio";
-  if (active[ENTITLEMENTS.author]?.isActive) return "author";
-  // Blueprint is the entry paid tier. If nothing else is active but the
-  // blueprint entitlement is, that's Blueprint; otherwise the caller decides
-  // whether to treat "no license" as trial-in-progress or paywall.
-  if (active[ENTITLEMENTS.blueprint]?.isActive) return "blueprint";
-  return "blueprint";
+  // Scans TIER_ORDER top-down so the highest paid entitlement wins.
+  // Adding a new tier to TIER_ORDER + ENTITLEMENTS is enough — no
+  // extra branch here.
+  return highestActiveTier((t) => !!active[ENTITLEMENTS[t]]?.isActive);
 }
 
 // ---------- Public API (matches iap.mock.ts exactly) ----------
@@ -193,7 +201,7 @@ export const iap = {
       emit();
       return { ok: true, tier: tierFromCustomerInfo(info) };
     } catch {
-      return { ok: false, tier: "blueprint" };
+      return { ok: false, tier: BASELINE_TIER };
     }
   },
 

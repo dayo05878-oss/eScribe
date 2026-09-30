@@ -10,18 +10,9 @@ import { Animated, StyleSheet, Text, TouchableOpacity, View } from "react-native
 
 import { LogoWithTm } from "@/src/components/logo-with-tm";
 import { useEntitlements } from "@/src/lib/entitlements";
-import { type Tier } from "@/src/lib/iap";
 import { readSecurity } from "@/src/lib/security";
+import { tierRank, tierVersion } from "@/src/lib/tier";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
-
-const TIER_VERSION: Record<Tier, string> = {
-  free: "1.00",
-  author: "2.00",
-  studio: "3.00",
-  carpet: "4.00",
-};
-
-const TIER_RANK: Record<Tier, number> = { free: 0, author: 1, studio: 2, carpet: 3 };
 
 export function AppHeader() {
   const styles = useStyles();
@@ -30,12 +21,13 @@ export function AppHeader() {
   const router = useRouter();
   const nav = useNavigation();
   const canGoBack = typeof (nav as any)?.canGoBack === "function" ? (nav as any).canGoBack() : false;
-  const version = TIER_VERSION[ent.effectiveTier];
+  // Strip the leading "v" — the header renders "Ver. 1.00" not "Ver. v1.00".
+  const version = tierVersion(ent.effectiveTier).replace(/^v/, "");
 
   // Bump animation on tier upgrade: scale up + colour flash for ~1.6s.
   const scale = useRef(new Animated.Value(1)).current;
   const flash = useRef(new Animated.Value(0)).current;
-  const prevRank = useRef<number>(TIER_RANK[ent.effectiveTier]);
+  const prevRank = useRef<number>(tierRank(ent.effectiveTier));
   const [showConfetti, setShowConfetti] = useState(false);
   const [lockArmed, setLockArmed] = useState(false);
 
@@ -53,7 +45,7 @@ export function AppHeader() {
   }, []);
 
   useEffect(() => {
-    const nextRank = TIER_RANK[ent.effectiveTier];
+    const nextRank = tierRank(ent.effectiveTier);
     if (nextRank > prevRank.current) {
       setShowConfetti(true);
       Animated.sequence([
