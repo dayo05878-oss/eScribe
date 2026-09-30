@@ -264,31 +264,25 @@ TEMPLATES = COVER_TEMPLATES + [
     },
     {
         "id": "purchase_order",
-        "name": "Purchase Order",
+        "name": "Order Form / Purchase Order Template",
         "category": "Business & Office",
         "min_tier": "blueprint",
         "icon": "shopping-cart",
-        "description": "One-page project brief with scope, milestones and RACI.",
+        "description": "Substituted / replaced — redirect notice to the OVARZZEE\u2122 eCommerce app for order forms and purchase orders.",
         "html": """
-<h1>Project Brief &mdash; [Project name]</h1>
-<h2>Overview</h2>
-<p><strong>Sponsor:</strong> [Name] &nbsp; <strong>Manager:</strong> [Name] &nbsp; <strong>Start:</strong> [Date] &nbsp; <strong>Target end:</strong> [Date]</p>
-<h2>Objective</h2>
-<p>[Business objective in one sentence.]</p>
-<h2>Scope</h2>
-<p><strong>In scope:</strong> [Bullets]<br/><strong>Out of scope:</strong> [Bullets]</p>
-<h2>Milestones</h2>
-<ol>
-  <li>[Milestone] &mdash; <em>Target:</em> [Date]</li>
-  <li>[Milestone] &mdash; <em>Target:</em> [Date]</li>
-  <li>[Milestone] &mdash; <em>Target:</em> [Date]</li>
-</ol>
-<h2>RACI</h2>
-<p><strong>Responsible:</strong> [Names]<br/><strong>Accountable:</strong> [Name]<br/><strong>Consulted:</strong> [Names]<br/><strong>Informed:</strong> [Names]</p>
-<h2>Risks</h2>
-<ul><li>[Risk] &mdash; <em>Mitigation:</em> [Plan]</li></ul>
-<h2>Success Criteria</h2>
-<ul><li>[Measurable outcome]</li></ul>
+<p style="margin:0 0 6px 0;color:#666;font-size:13px;letter-spacing:1px;text-transform:uppercase;"><em>Substituted / Replaced</em></p>
+<h1 style="text-decoration:underline;margin-top:0;"><strong>ORDER FORM / PURCHASE ORDER TEMPLATE</strong></h1>
+
+<p style="margin-top:16px;">This would have been a natural addition to the My Expert Editor&trade; (MEE) App, but we like to avoid unnecessary duplication as GCA already provided for this in the OVARZZEE&trade; Application.</p>
+
+<table border="0" cellpadding="6" cellspacing="0" style="width:100%;border:none;margin-top:20px;">
+  <tr>
+    <td style="width:50%;border:none;"><a href="https://www.ovarzzee.com/home" target="_blank" rel="noopener">https://www.ovarzzee.com/home</a></td>
+    <td style="width:50%;border:none;text-align:right;"><a href="https://www.gcazone.com" target="_blank" rel="noopener">https://www.gcazone.com</a></td>
+  </tr>
+</table>
+
+<p style="margin-top:20px;">OVARZZEE&trade; is an eCommerce engine &ndash; a Microtrader eCommerce Enabler, that lets you carry your shopfront in your hand and on your phone.&nbsp; You do not need to go through posting your wares on the standard sites that bombard you with ads, sell your data, and present you with the risk of having your site spoofed, hacked, or taken down.&nbsp; Easily send your full line or catalogue or a highlighted or sale sample, take and fulfil orders after those you send to pick and choose and check off their choices, and send receipts, all from your phone.&nbsp; The App comes in mobile and web versions, there are customizable URLs, and there are tiers with different features available.</p>
 """,
     },
     {
