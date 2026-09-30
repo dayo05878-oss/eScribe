@@ -107,6 +107,7 @@ const TIER_TEMPLATES: Partial<Record<Tier, string[]>> = {
     "Daily/Weekly Meal Planner",
     "Business Case with Executive Summary",
     "Behavioural Interview Questions",
+    "Online Community Code of Conduct",
   ],
   carpet: [
     "Generic Checklist",

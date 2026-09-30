@@ -1358,6 +1358,53 @@ TEMPLATES = COVER_TEMPLATES + [
 </ul>
 """,
     },
+    {
+        "id": "community_policy",
+        "name": "Online Community Code of Conduct",
+        "category": "Business & Office",
+        "min_tier": "studio",
+        "icon": "shield",
+        "description": "Scaffold for an online community code of conduct \u2014 definition, regulatory notices, acceptable uses, mandatory rules, complaints and escalation.",
+        "attribution": "Adapted from \u201cSuccess in Business: Your Blue-Printed Inside Guide\u201d \u2014 Volume IV: Sailing, by Ekundayo George. https://www.books.by/ekundayo-george",
+        "html": """
+<h1 style="text-decoration:underline;"><strong>ONLINE COMMUNITY CODE OF CONDUCT</strong></h1>
+
+<h2 style="margin-top:22px;"><strong>DEFINITION OF COMMUNITY</strong></h2>
+<p>&nbsp;</p>
+
+<h2 style="margin-top:22px;"><strong>REGULATORY NOTICES</strong></h2>
+<p>&nbsp;</p>
+
+<h2 style="margin-top:22px;"><strong>ACCEPTABLE PLATFORM USES</strong></h2>
+
+<p style="margin-left:36px;margin-top:10px;"><strong>Acceptable</strong></p>
+<p>&nbsp;</p>
+
+<p style="margin-left:36px;margin-top:10px;"><strong>Unacceptable</strong></p>
+<p>&nbsp;</p>
+
+<h2 style="margin-top:22px;"><strong>MANDATORY RULES</strong></h2>
+
+<p style="margin-left:36px;margin-top:10px;"><strong>Professional</strong></p>
+<p style="margin-left:36px;"><strong>Respectful</strong></p>
+<p style="margin-left:36px;"><strong>Observant</strong></p>
+<p style="margin-left:36px;"><strong>Protective</strong></p>
+<p style="margin-left:36px;"><strong>Ethical</strong></p>
+<p style="margin-left:36px;"><strong>Responsible</strong></p>
+
+<h2 style="margin-top:22px;"><strong>ADVISORIES AND CAUTION</strong></h2>
+<p>&nbsp;</p>
+
+<h2 style="margin-top:22px;"><strong>TRANSITIONAL OR TANGENTIAL LAWS AND POLICIES, AND THIRD-PARTY DISPUTES</strong></h2>
+<p>&nbsp;</p>
+
+<h2 style="margin-top:22px;"><strong>IMPLICATIONS OF OFFSITE CONDUCT</strong></h2>
+<p>&nbsp;</p>
+
+<h2 style="margin-top:22px;"><strong>COMPLAINT AND ESCALATION PROCEDURE</strong></h2>
+<p>&nbsp;</p>
+""",
+    },
 
     # ===== Premium (v4.00) — 4 templates =====
     {
