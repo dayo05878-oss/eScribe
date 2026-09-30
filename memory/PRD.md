@@ -1509,3 +1509,54 @@ table when funding/time returns:
 Agent recommendation was B2 (starts the multi-module suite story).
 User has NOT chosen; deferred until budget/time available.
 
+
+
+## Planner tweaks — pending, not built
+
+User confirmed **Path A** for Daily & Weekly Task Planner enhancements
+but requested we hold execution until every template has been re-loaded.
+Feature reserved for after the template-loading pass.
+
+### Path A — ship after templates are all reloaded
+
+Small popup helpers that write structured strings into planner cells.
+No backend changes; pure editor UI.
+
+- **Tap-forward popup**: opens when the caret enters a tap-forward cell.
+  Fields: Name, Verb (free text — Meet / Collect / Sign / Read / Reply
+  / …), Target Month, Target Day, Target Time-of-day (Morning /
+  Afternoon / Evening), Target Category (Planned / Sundry).
+  On confirm, writes into the cell as:
+  `<Verb> <Name> → <Mon> · <Weekday> · <Time-of-day> · <Category>`
+
+- **Expedited popup**: same shape, labelled "pulled from". Writes:
+  `<Verb> <Name> ← from <Mon> · <Weekday> · <Time-of-day>`
+
+- Discovery: an "Add as item" prompt appears when the cursor enters a
+  tap-forward or expedited cell so the convention becomes the path of
+  least resistance. Writers can still free-type.
+
+Effort: ~2-4 hours of editor UI work. No API changes.
+
+### Reserved for Extant (v5) — Path B + Search
+
+Bigger cross-planner behaviours that earn their own release moment
+under the $59.99 Extant tier:
+
+- **Real `planner_items` collection** in the backend — id, planner_id,
+  day, time, category, verb, name, target_planner_id, target_slot,
+  origin_planner_id, origin_slot.
+- **Cross-document auto-fill**: a tap-forward creates an item that is
+  pre-inserted into the destination planner when it's opened / created
+  next.
+- **Expedited puller** picks a real future item and moves it back;
+  mutual bookkeeping removes it from the source future planner.
+- **Multi-filter Planner Search**: header pill opens a filter sheet —
+  Category / Month / Day / Time / Verb / free-text; results tap-jump
+  to the source cell. Works across every planner the writer owns.
+- Because verbs are free strings, the "user-specific function category"
+  is naturally infinite.
+
+Estimated effort for the full v5 Planner package: ~1 week focused work.
+Fits well with the wider Extant thesis of "offline planner suite."
+
