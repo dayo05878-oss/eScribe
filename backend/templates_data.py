@@ -672,6 +672,236 @@ TEMPLATES = COVER_TEMPLATES + [
 <ul><li>[Measurable outcome]</li></ul>
 """,
     },
+    {
+        "id": "project_risk_register",
+        "name": "Project Risk Register",
+        "category": "Agility & Plans",
+        "min_tier": "author",
+        "icon": "alert-triangle",
+        "description": "Structured risk register with grouped core risks, likelihood, impact, mitigation and owner columns.",
+        "attribution": "Adapted from \u201cSuccess in Business: Your Blue-Printed Inside Guide\u201d \u2014 Vol. III: Situations, by Ekundayo George. https://www.books.by/ekundayo-george",
+        "html": """
+<h1 style="text-decoration: underline;"><strong>PROJECT RISK REGISTER &ndash; [PROJECT NAME]</strong></h1>
+<p style="margin-top:6px;"><strong>OWNER:</strong> [NAME] [NAME] &nbsp; &nbsp; &nbsp; &nbsp; <strong>LAST UPDATED:</strong> [YYYY-MM-DD]</p>
+
+<table style="border-collapse:collapse;width:100%;margin-top:14px;">
+  <thead>
+    <tr>
+      <th style="border:1px solid #333;padding:6px 8px;text-align:center;text-decoration:underline;">GROUPING</th>
+      <th style="border:1px solid #333;padding:6px 8px;text-align:center;text-decoration:underline;">CORE RISK</th>
+      <th style="border:1px solid #333;padding:6px 8px;text-align:center;text-decoration:underline;">LIKELIHOOD</th>
+      <th style="border:1px solid #333;padding:6px 8px;text-align:center;text-decoration:underline;">IMPACT</th>
+      <th style="border:1px solid #333;padding:6px 8px;text-align:center;text-decoration:underline;">MITIGATION</th>
+      <th style="border:1px solid #333;padding:6px 8px;text-align:center;text-decoration:underline;">OWNER</th>
+      <th style="border:1px solid #333;padding:6px 8px;text-align:center;text-decoration:underline;">NEW IMPACT</th>
+    </tr>
+  </thead>
+  <tbody>
+    <!-- Scope/Schedule -->
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;vertical-align:top;" rowspan="3">Scope/Schedule</td>
+      <td style="border:1px solid #333;padding:6px 8px;">Vague Concept</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">Scope Creep</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">Decision Delays</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+
+    <!-- External/Organizational -->
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;vertical-align:top;" rowspan="4">External/Organizational</td>
+      <td style="border:1px solid #333;padding:6px 8px;">Market</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">Regulatory</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">Security/Violence</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">Acts of God</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+
+    <!-- Costs/Resources -->
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;vertical-align:top;" rowspan="6">Costs/Resources</td>
+      <td style="border:1px solid #333;padding:6px 8px;">Bad Estimates</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">Budget and Costs</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">QUADS (<em>Quality, Delay, Shortage</em>)</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">Staff Conflict</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">Staff Outage</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">Key Person loss</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+
+    <!-- Technical/Operational -->
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;vertical-align:top;" rowspan="3">Technical/Operational</td>
+      <td style="border:1px solid #333;padding:6px 8px;">Miscommunication</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">Hardware Outage</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">Software Outage</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+
+    <!-- [I.T.] Project-specific -->
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;vertical-align:top;font-weight:bold;text-decoration:underline;" rowspan="4">[I.T.] Project-specific</td>
+      <td style="border:1px solid #333;padding:6px 8px;font-style:italic;">*New Vulnerabilities</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;font-style:italic;">*Integration Issues</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;font-style:italic;">*Backup &amp; Recovery</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;font-style:italic;">*SLA Downtime</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+
+    <!-- Sundry/Miscellaneous -->
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;vertical-align:top;" rowspan="3">Sundry/Miscellaneous</td>
+      <td style="border:1px solid #333;padding:6px 8px;">Unknown Knowns</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">Known Unknowns</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">Unknown Unknowns</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+  </tbody>
+</table>
+""",
+    },
 
     # ===== Advanced (v3.00) — 4 templates =====
     {

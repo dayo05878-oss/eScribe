@@ -101,12 +101,12 @@ const TIER_TEMPLATES: Partial<Record<Tier, string[]>> = {
     "Meeting Minutes",
     "Cover Letter",
     "Project Management Template",
+    "Project Risk Register",
   ],
   studio: [
     "Meal & Task Planner",
     "Executive Summary",
     "Behavioural Questionnaire",
-    "Project Risk Register",
   ],
   carpet: [
     "Generic Checklist",
