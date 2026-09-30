@@ -1,0 +1,46 @@
+{
+  "summary": "Regression pass for the June-2026 Blueprint-trial retirement + Table Cell Merge feature. 7 of 8 review items PASS; 1 residual copy issue in /app/frontend/app/onboarding.tsx STEP 1 (title still reads '10 days on the house', eyebrow still reads 'STEP 1 · YOUR TRIAL', body still promises trial semantics, and one bullet 'Countdown lives in Settings any time' still references a countdown that no longer exists). Backend: 29/29 pytest suite green (unchanged). Frontend (viewport 390x844, fresh localStorage → EULA gate → onboarding → paywall): (a) EULA gate renders on cold boot; scroll-to-accept works. (b) After Accept, writer lands on /onboarding (STEP 1) — copy is stale (see above). (c) After Skip, writer lands on / with the hard paywall gate rendering — verified body contains 'UNLOCK MEE', 'Pick a version to start writing', 'Blueprint' + '$9.99'. (d) `start-trial-dashboard` testID is NOT in the DOM anywhere on / (start-screen widget confirmed removed). (e) `settings-trial-banner` testID is NOT in the DOM. (f) After seeding `iap.paid_tier=carpet` in localStorage and reloading, the paywall gate disappears — useLicense now returns reason='paid' (verified indirectly: paywall gone, tabs/editor accessible). (g) Editor loads for a real document ID (Freestyle Document, 3bb5953b-…) with ZERO 'Rendered more hooks' errors and ZERO console/page errors — hooks fix from iteration_17 holds. (h) Table Cell Merge — the actual bundled script `__meeTableCellDelete__` self-installs on WebEditor mount (confirmed `window.__meeTableCellDelete__ === true`); after injecting a 3x3 <table> and right-clicking cell #c11, the menu appears with EXACTLY 4 options — '▬ Delete row', '▯ Delete column', '→ Merge right', '↓ Merge down'; clicking 'Merge right' correctly sets colspan=2 on the current cell, concatenates innerHTML with a space separator ('E F'), and reduces the row's child <td> count from 3 → 2. All merge semantics work as specified.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "onboarding STEP 1",
+        "issue": "Copy contradicts the trial-removal change. /app/frontend/app/onboarding.tsx STEPS[0] still uses eyebrow 'STEP 1 · YOUR TRIAL', title '10 days on the house', and bullet 'Countdown lives in Settings any time'. This copy promises a trial + countdown that no longer exists (trialCountdown is hardcoded to null in settings.tsx, start-trial-dashboard was removed, computeSnapshot no longer returns a trial state). Writers who read STEP 1 then hit the paywall immediately will feel misled. Reference: /app/frontend/app/onboarding.tsx:37-49.",
+        "testID": "onboarding-next",
+        "priority": "MEDIUM"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "Animated (useNativeDriver)", "issue": "Console warning 'useNativeDriver is not supported... Falling back to JS-based animation.' Carried over from prior iterations — noisy but non-functional."},
+      {"component": "textShadow style prop", "issue": "RN-Web deprecation: '\"textShadow*\" style props are deprecated. Use \"textShadow\".' Carried over."},
+      {"component": "props.pointerEvents", "issue": "RN-Web deprecation: 'props.pointerEvents is deprecated. Use style.pointerEvents.' Carried over."}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_freetype_api.py",
+    "/app/backend/tests/test_document_versions.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Rewrite /app/frontend/app/onboarding.tsx STEPS[0] to remove trial framing. Suggested replacement — eyebrow: 'STEP 1 · WHAT YOU GET', title: 'Every core writing tool, unlocked', body: 'Welcome to My eScribe Engine — pick the tier that fits and start writing immediately. No watermark, no capped word count, no ads.', bullet 3: replace 'Countdown lives in Settings any time' with something tier-neutral like 'Upgrade any time from Settings'.",
+    "Optional cleanup: address the three RN-Web deprecation warnings (useNativeDriver, textShadow, pointerEvents) — carried across many iterations.",
+    "Optional cleanup: /app/frontend/src/lib/license.ts still exports resetBasicTrial() and expireBasicTrialNow() which are wired into Settings' Dev rows (setting-dev-reset-trial, setting-dev-expire-trial) — these are dead affordances now that the Blueprint trial has been retired. Consider removing the two dev rows and the two helpers, or keep them but rename to avoid confusion."
+  ],
+  "critical_code_review_comments": [
+    "/app/frontend/src/lib/license.ts: the LicenseSnapshot type still declares reason as 'basic_trial_active' | 'basic_trial_expired' in the union. computeSnapshot no longer produces those values but the trial-gate still branches on `reason === 'basic_trial_expired'` at line 31. Since that branch is now unreachable dead code, either (a) drop the two legacy union members and the trial-gate branch, or (b) keep them but leave a TODO explaining they exist purely for old installs — the current inline comment mentions 'legacy — kept for any old installs mid-trial' which is fine but the trial-gate branch should probably still be pruned since computeSnapshot no longer produces the value even for legacy state.",
+    "/app/frontend/app/(tabs)/settings.tsx line 49 hardcodes `trialCountdown: string | null = null;` — this defeats the purpose of importing useLicense above it (used only for `_lic; void _lic;`). If the plan is to bring back a tier-upgrade-trial pill later, add a TODO here linking to the intended replacement (useEntitlements' trialTier/isTrialActive is already imported via ent).",
+    "/app/frontend/src/lib/table-cell-delete-script.ts is a large template-literal string — VERIFIED that the bundled version installs correctly and the merge behaviour matches the spec (colspan increment, HTML concatenation with space separator, sibling removal). Solid implementation."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100% (29/29 pytest)", "frontend": "88% (7/8 review items — onboarding STEP 1 copy still mentions trial)"},
+  "seed_data_creation": "Reused the 7 existing seeded documents. For paywall-bypass path, wrote localStorage `iap.paid_tier: \"carpet\"` and reloaded — no backend seed change. Table Cell Merge verified by injecting a 3x3 <table> via evaluate() into the RichEditor contenteditable of doc 3bb5953b-82c0-4657-9127-5a57e5298f17.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "1) TrialGate no longer branches on 'basic_trial_expired' in practice — only on 'no_license'. If a future iteration returns to a tier-upgrade-trial pill, the useLicense() hook has room in the reason union but computeSnapshot must be updated too. 2) On fresh install the flow is: /eula?mode=gate → /onboarding → /(tabs) with TrialGate overlay showing paywall. To bypass, seed localStorage `iap.paid_tier: '\"carpet\"'` (JSON-encoded string) and reload — this satisfies hasAnyPurchase() which reads the same key. 3) Table Cell Merge testing pattern that worked: navigate to /editor/{doc_id}, wait 5s, run `document.querySelector('[contenteditable=true]').innerHTML = '<table>...</table>'`, verify `window.__meeTableCellDelete__ === true`, right-click via `page.mouse.click(x, y, button='right')`, then check for `[data-mee-table-menu]` element in the DOM. Menu buttons have textContent like '→ Merge right'. 4) Onboarding uses testIDs `onboarding-skip`, `onboarding-back`, `onboarding-next`, `onboarding-finish` (last step only). 5) Backend template counts stay at 26 (13 blueprint / 4 author / 4 studio / 5 carpet); document versions still 30-day retention.",
+  "rca_of_issue": "The onboarding STEP 1 mismatch was overlooked in the trial-retirement change. The main agent updated eula.tsx / _layout.tsx / license.ts / trial-gate.tsx / start.tsx / settings.tsx, but /app/frontend/app/onboarding.tsx STEPS[0] (lines 37-49) was not touched — the eyebrow still says 'YOUR TRIAL', the title still says '10 days on the house', and one bullet still references the countdown that was deleted. Fix is text-only: rewrite STEPS[0] eyebrow/title/body/bullet[2] to tier-neutral framing. No code paths need to change. Everything else — computeSnapshot returning 'no_license', TrialGate showing paywall, start-trial-dashboard/settings-trial-banner removed, table cell merge menu rendering all 4 options, merge right functionally correct — is working as specified."
+}

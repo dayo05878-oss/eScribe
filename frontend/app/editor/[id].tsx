@@ -63,7 +63,10 @@ import { VersionHistoryModal } from "@/src/components/editor/version-history-mod
 import { textToInsertableHtml } from "@/src/lib/digital-ink";
 import { parseSlashCommands } from "@/src/lib/editor-commands";
 import { tableCellDeleteScript } from "@/src/lib/table-cell-delete-script";
-import { importFileAsUserTemplate } from "@/src/lib/user-templates";
+import {
+  pickAndParseImportableFile,
+  saveDocAsUserTemplate,
+} from "@/src/lib/user-templates";
 import { useEntitlements } from "@/src/lib/entitlements";
 import { useWriterPrefs } from "@/src/lib/writer-prefs";
 import { storage } from "@/src/utils/storage";
@@ -1257,6 +1260,7 @@ export default function EditorScreen() {
         toggles={moreToggles}
         hasFindReplace={ent.has("snippet_presets")}
         hasUserTemplates={ent.has("user_templates")}
+        hasDocxImport={ent.has("docx_import")}
         hasHandwritingRaw={ent.has("handwriting_raw")}
         hasHandwritingPolished={ent.has("handwriting")}
         onFindReplace={() => {
@@ -1307,9 +1311,16 @@ export default function EditorScreen() {
             return;
           }
           setShowMore(false);
-          const r = await importFileAsUserTemplate();
+          const allowDocx = ent.has("docx_import");
+          const r = await pickAndParseImportableFile({ allowDocx });
           if (!r.ok) {
             if (r.reason === "cancelled") return;
+            if (r.reason === "docx-not-allowed") {
+              // Shouldn't happen (we only offer it when allowed), but
+              // guard anyway.
+              setShowPaywall(true);
+              return;
+            }
             Alert.alert(
               "Couldn't import",
               r.reason === "empty-file"
@@ -1318,9 +1329,57 @@ export default function EditorScreen() {
             );
             return;
           }
+          const kindLine = r.fromDocx
+            ? `Word .docx • ${r.wordCount} word${r.wordCount === 1 ? "" : "s"}`
+            : `${r.originalName.split(".").pop()?.toUpperCase() ?? "TEXT"} • ${r.wordCount} word${r.wordCount === 1 ? "" : "s"}`;
           Alert.alert(
-            "Template saved",
-            `“${r.tpl.name}” is now in your Templates picker under My Templates.`,
+            `Import “${r.name}”`,
+            `${kindLine}\n\nWhere should this land?`,
+            [
+              { text: "Cancel", style: "cancel" },
+              {
+                text: "New document",
+                onPress: async () => {
+                  try {
+                    const doc = await api.createDocument({
+                      title: r.name,
+                      content_html: r.html,
+                      content_text: r.text,
+                      font_family: prefs.fontFamily,
+                      font_size: prefs.fontSize,
+                    });
+                    await qc.invalidateQueries({ queryKey: ["documents"] });
+                    router.push(`/editor/${doc.id}`);
+                  } catch (e: any) {
+                    Alert.alert(
+                      "Couldn't open",
+                      e?.message ?? "Failed to create the document.",
+                    );
+                  }
+                },
+              },
+              {
+                text: "Save as template",
+                onPress: async () => {
+                  try {
+                    const tpl = await saveDocAsUserTemplate({
+                      name: r.name,
+                      description: "Imported from " + r.originalName,
+                      html: r.html,
+                    });
+                    Alert.alert(
+                      "Template saved",
+                      `“${tpl.name}” is now in your Templates picker under My Templates.`,
+                    );
+                  } catch (e: any) {
+                    Alert.alert(
+                      "Couldn't save",
+                      e?.message ?? "Failed to save the template.",
+                    );
+                  }
+                },
+              },
+            ],
           );
         }}
         onImportMarkdown={() => {

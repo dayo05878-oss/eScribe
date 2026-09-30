@@ -50,6 +50,7 @@ export type MoreOptionsModalProps = {
 
   hasFindReplace: boolean;
   hasUserTemplates: boolean;
+  hasDocxImport: boolean;
   hasHandwritingRaw: boolean;
   hasHandwritingPolished: boolean;
 
@@ -77,6 +78,7 @@ export function MoreOptionsModal({
   toggles,
   hasFindReplace,
   hasUserTemplates,
+  hasDocxImport,
   hasHandwritingRaw,
   hasHandwritingPolished,
   onFindReplace,
@@ -321,11 +323,14 @@ export function MoreOptionsModal({
               <Feather name="upload" size={18} color={colors.brandPrimary} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.moreRowLabel}>
-                  Import as Template
+                  Import file
                   {!hasUserTemplates ? " · Author" : ""}
+                  {hasUserTemplates && hasDocxImport ? " · +.docx" : ""}
                 </Text>
                 <Text style={styles.moreRowHint}>
-                  Pick any .txt / .md / .rtf / .html and save it as a new template
+                  {hasDocxImport
+                    ? "Pick a .docx / .txt / .md / .rtf / .html — choose to save as template or open as a new document."
+                    : "Pick any .txt / .md / .rtf / .html — choose to save as template or open as a new document. Upgrade to Studio for .docx."}
                 </Text>
               </View>
               {!hasUserTemplates ? (

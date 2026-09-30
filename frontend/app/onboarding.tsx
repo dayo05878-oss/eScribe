@@ -1,7 +1,7 @@
 // One-time onboarding tour. Shown right after the writer accepts the
 // EULA and before the first-launch of `/(tabs)`. Three short slides
 // that answer the "what do I have and what am I getting?" question
-// so the 10-day trial isn't wasted on a hunt for value.
+// before the paywall.
 //
 // Skippable at any point — writers who already know the app can
 // dismiss and jump straight in. Marking complete is version-tagged
@@ -35,16 +35,16 @@ interface Step {
 
 const STEPS: Step[] = [
   {
-    icon: "gift",
-    eyebrow: "STEP 1 · YOUR TRIAL",
-    title: "10 days on the house",
+    icon: "book-open",
+    eyebrow: "STEP 1 · WELCOME",
+    title: "A quiet writing app that respects your files",
     body:
-      "You just started a 10-day free trial of My eScribe Engine Blueprint. Every core writing tool is on right now — no paywall, no watermark, no capped word count.",
+      "My eScribe Engine is a distraction-free word processor built on open-source fonts. Pick a version that fits, and every core writing tool is on immediately — no watermark, no capped word count, no ads.",
     cta: "Show me what I have",
     bullets: [
-      "Every core writing tool unlocked",
-      "Full offline access on this device",
-      "Countdown lives in Settings any time",
+      "Open-source fonts only — safe for commercial use",
+      "Full offline writing on this device",
+      "Export to DOCX-compatible formats any time",
     ],
   },
   {

@@ -33,7 +33,6 @@ import {
   EULA_VERSION,
 } from "@/src/lib/eula";
 import { markEulaAccepted } from "@/src/lib/eula-storage";
-import { startBasicTrialIfNeeded } from "@/src/lib/license";
 import { isOnboardingComplete } from "@/src/lib/onboarding-storage";
 import { colors } from "@/src/theme";
 
@@ -55,13 +54,13 @@ export default function EulaScreen() {
 
   const accept = async () => {
     await markEulaAccepted(EULA_VERSION);
-    // Kick off the 10-day Basic trial. Idempotent: on a re-accept
-    // (fresh install after uninstall) we just carry the existing
-    // countdown forward if one exists.
-    await startBasicTrialIfNeeded();
-    // First-run writers get the 3-slide tour so they know what the
-    // trial actually unlocks. Returning writers skip straight into
-    // the tabs.
+    // No trial to auto-start — the 10-day Blueprint trial was retired in
+    // June 2026 (writers felt the docs / words counter on their own
+    // device was spooky). Post-EULA writers go straight to onboarding or
+    // the tabs; the hard paywall gate handles the actual "buy Blueprint"
+    // step.
+    // First-run writers get the 3-slide tour so they know what each tier
+    // unlocks. Returning writers skip straight into the tabs.
     const done = await isOnboardingComplete();
     router.replace(done ? "/(tabs)" : "/onboarding");
   };

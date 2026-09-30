@@ -34,6 +34,8 @@ import {
 import {
   deleteUserTemplate,
   listUserTemplates,
+  pickAndParseImportableFile,
+  saveDocAsUserTemplate,
   subscribeUserTemplates,
   type UserTemplate,
 } from "@/src/lib/user-templates";
@@ -273,6 +275,81 @@ export default function HomeScreen() {
     }
   };
 
+  const handleImportFile = useCallback(async () => {
+    if (!ent.has("user_templates")) {
+      setShowPaywall(true);
+      return;
+    }
+    const allowDocx = ent.has("docx_import");
+    const r = await pickAndParseImportableFile({ allowDocx });
+    if (!r.ok) {
+      if (r.reason === "cancelled") return;
+      if (r.reason === "docx-not-allowed") {
+        setShowPaywall(true);
+        return;
+      }
+      Alert.alert(
+        "Couldn't import",
+        r.reason === "empty-file"
+          ? "That file was empty. Pick one with some text in it."
+          : r.reason,
+      );
+      return;
+    }
+    const kindLine = r.fromDocx
+      ? `Word .docx • ${r.wordCount} word${r.wordCount === 1 ? "" : "s"}`
+      : `${r.originalName.split(".").pop()?.toUpperCase() ?? "TEXT"} • ${r.wordCount} word${r.wordCount === 1 ? "" : "s"}`;
+    Alert.alert(
+      `Import “${r.name}”`,
+      `${kindLine}\n\nWhere should this land?`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "New document",
+          onPress: async () => {
+            try {
+              const doc = await api.createDocument({
+                title: r.name,
+                content_html: r.html,
+                content_text: r.text,
+                font_family: prefs.fontFamily,
+                font_size: prefs.fontSize,
+              });
+              await qc.invalidateQueries({ queryKey: ["documents"] });
+              router.push(`/editor/${doc.id}`);
+            } catch (e: any) {
+              Alert.alert(
+                "Couldn't open",
+                e?.message ?? "Failed to create the document.",
+              );
+            }
+          },
+        },
+        {
+          text: "Save as template",
+          onPress: async () => {
+            try {
+              const tpl = await saveDocAsUserTemplate({
+                name: r.name,
+                description: "Imported from " + r.originalName,
+                html: r.html,
+              });
+              Alert.alert(
+                "Template saved",
+                `“${tpl.name}” is now under My Templates.`,
+              );
+            } catch (e: any) {
+              Alert.alert(
+                "Couldn't save",
+                e?.message ?? "Failed to save the template.",
+              );
+            }
+          },
+        },
+      ],
+    );
+  }, [ent, prefs.fontFamily, prefs.fontSize, qc, router]);
+
   const renderTemplate = ({ item, index }: { item: any; index: number }) => {
     const selected = prefs.templateId === item.id;
     const tier = item.min_tier as Tier;
@@ -371,11 +448,10 @@ export default function HomeScreen() {
                   ) : null}
                 </View>
 
-                {/* Studio+: user-saved templates strip. Hidden entirely
-                    when the writer hasn't saved any and isn't on
-                    Studio+ — no point advertising a locked, empty
-                    slot. */}
-                {ent.has("user_templates") && userTemplates.length > 0 ? (
+                {/* Author+: user-saved templates strip. Always shown when
+                    the writer is entitled so the "Import file" pill is
+                    discoverable — even before they've saved anything. */}
+                {ent.has("user_templates") ? (
                   <View
                     style={styles.userTplBlock}
                     testID="home-user-templates"
@@ -389,82 +465,121 @@ export default function HomeScreen() {
                       <Text style={styles.userTplHeadText}>
                         MY TEMPLATES · {userTemplates.length}
                       </Text>
+                      <View style={{ flex: 1 }} />
+                      <TouchableOpacity
+                        onPress={handleImportFile}
+                        style={styles.userTplImportPill}
+                        testID="home-import-pill"
+                        accessibilityLabel="Import a file as template or new document"
+                      >
+                        <Feather
+                          name="upload"
+                          size={11}
+                          color={colors.onBrandPrimary}
+                        />
+                        <Text style={styles.userTplImportPillText}>
+                          {ent.has("docx_import")
+                            ? "Import .docx / .md / .txt"
+                            : "Import .md / .txt / .rtf"}
+                        </Text>
+                      </TouchableOpacity>
                     </View>
-                    {userTemplates.slice(0, 6).map((tpl) => {
-                      const pid = `user:${tpl.id}`;
-                      const selected = prefs.templateId === pid;
-                      return (
-                        <TouchableOpacity
-                          key={tpl.id}
-                          style={[
-                            styles.userTplRow,
-                            selected && styles.userTplRowSelected,
-                          ]}
-                          onPress={() => prefs.setTemplateId(pid)}
-                          onLongPress={() => {
-                            Alert.alert(
-                              "Delete template?",
-                              `Remove “${tpl.name}” from your local templates. This won't touch documents you've already created from it.`,
-                              [
-                                { text: "Cancel", style: "cancel" },
-                                {
-                                  text: "Delete",
-                                  style: "destructive",
-                                  onPress: async () => {
-                                    await deleteUserTemplate(tpl.id);
-                                    if (prefs.templateId === pid) {
-                                      prefs.setTemplateId("freestyle");
-                                    }
+                    {userTemplates.length === 0 ? (
+                      <View style={styles.userTplEmpty}>
+                        <Feather
+                          name="inbox"
+                          size={18}
+                          color={colors.muted}
+                        />
+                        <Text style={styles.userTplEmptyText}>
+                          No saved templates yet. Tap{" "}
+                          <Text style={{ fontWeight: "700" }}>Import</Text> above
+                          to pick a file, or open the editor and use{" "}
+                          <Text style={{ fontWeight: "700" }}>
+                            Save as Template
+                          </Text>{" "}
+                          in the more menu.
+                        </Text>
+                      </View>
+                    ) : (
+                      userTemplates.slice(0, 6).map((tpl) => {
+                        const pid = `user:${tpl.id}`;
+                        const selected = prefs.templateId === pid;
+                        return (
+                          <TouchableOpacity
+                            key={tpl.id}
+                            style={[
+                              styles.userTplRow,
+                              selected && styles.userTplRowSelected,
+                            ]}
+                            onPress={() => prefs.setTemplateId(pid)}
+                            onLongPress={() => {
+                              Alert.alert(
+                                "Delete template?",
+                                `Remove “${tpl.name}” from your local templates. This won't touch documents you've already created from it.`,
+                                [
+                                  { text: "Cancel", style: "cancel" },
+                                  {
+                                    text: "Delete",
+                                    style: "destructive",
+                                    onPress: async () => {
+                                      await deleteUserTemplate(tpl.id);
+                                      if (prefs.templateId === pid) {
+                                        prefs.setTemplateId("freestyle");
+                                      }
+                                    },
                                   },
-                                },
-                              ],
-                            );
-                          }}
-                          testID={`home-user-template-${tpl.id}`}
-                        >
-                          <View style={styles.userTplIcon}>
-                            <Feather
-                              name="file-text"
-                              size={13}
-                              color={colors.brandPrimary}
-                            />
-                          </View>
-                          <View style={{ flex: 1 }}>
-                            <Text
-                              style={styles.userTplName}
-                              numberOfLines={1}
-                            >
-                              {tpl.name}
-                            </Text>
-                            <Text
-                              style={styles.userTplHint}
-                              numberOfLines={1}
-                            >
-                              {tpl.wordCount} word
-                              {tpl.wordCount === 1 ? "" : "s"} · {tpl.category}
-                            </Text>
-                          </View>
-                          {selected ? (
-                            <View style={styles.tplCheck}>
+                                ],
+                              );
+                            }}
+                            testID={`home-user-template-${tpl.id}`}
+                          >
+                            <View style={styles.userTplIcon}>
                               <Feather
-                                name="check"
-                                size={12}
-                                color={colors.onBrandPrimary}
+                                name="file-text"
+                                size={13}
+                                color={colors.brandPrimary}
                               />
                             </View>
-                          ) : (
-                            <Feather
-                              name="chevron-right"
-                              size={16}
-                              color={colors.muted}
-                            />
-                          )}
-                        </TouchableOpacity>
-                      );
-                    })}
-                    <Text style={styles.userTplFoot}>
-                      Long-press a template to delete it. Save more from the editor&apos;s more menu.
-                    </Text>
+                            <View style={{ flex: 1 }}>
+                              <Text
+                                style={styles.userTplName}
+                                numberOfLines={1}
+                              >
+                                {tpl.name}
+                              </Text>
+                              <Text
+                                style={styles.userTplHint}
+                                numberOfLines={1}
+                              >
+                                {tpl.wordCount} word
+                                {tpl.wordCount === 1 ? "" : "s"} · {tpl.category}
+                              </Text>
+                            </View>
+                            {selected ? (
+                              <View style={styles.tplCheck}>
+                                <Feather
+                                  name="check"
+                                  size={12}
+                                  color={colors.onBrandPrimary}
+                                />
+                              </View>
+                            ) : (
+                              <Feather
+                                name="chevron-right"
+                                size={16}
+                                color={colors.muted}
+                              />
+                            )}
+                          </TouchableOpacity>
+                        );
+                      })
+                    )}
+                    {userTemplates.length > 0 ? (
+                      <Text style={styles.userTplFoot}>
+                        Long-press a template to delete it. Save more from the editor&apos;s more menu.
+                      </Text>
+                    ) : null}
                   </View>
                 ) : null}
               </View>
@@ -790,6 +905,34 @@ const useStyles = makeStyles((colors) => ({
     fontSize: 10,
     letterSpacing: 1.5,
     fontWeight: "800",
+  },
+  userTplImportPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: colors.brandPrimary,
+  },
+  userTplImportPillText: {
+    color: colors.onBrandPrimary,
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.3,
+  },
+  userTplEmpty: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+  },
+  userTplEmptyText: {
+    flex: 1,
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 17,
   },
   userTplRow: {
     flexDirection: "row",

@@ -93,19 +93,17 @@ export interface LicenseSnapshot {
   // Which state got us here — useful for the gate UI copy.
   reason:
     | "loading"
-    | "paid" // user has bought at least Basic
-    | "basic_trial_active" // still inside the 10-day window
-    | "basic_trial_expired" // window closed and no purchase → paywall
-    | "no_trial_yet"; // very first launch, EULA not accepted yet
+    | "paid" // user has bought at least Blueprint
+    | "no_license" // first launch / EULA accepted / no purchase yet
+    | "basic_trial_active" // legacy — kept for any old installs mid-trial
+    | "basic_trial_expired"; // legacy — same
 }
 
 async function computeSnapshot(): Promise<LicenseSnapshot> {
   const paidTier = await iap.getPaidTier();
   const basicTrial = await readBasicTrial();
 
-  // Any paid tier — Basic through Premium — counts as a valid license.
-  // We treat "blueprint" as valid even when it might just be the default
-  // enum value; the real question is whether the trial has expired.
+  // Any paid tier — Blueprint through Carpet — counts as a valid licence.
   const hasPurchased = paidTier && (await hasAnyPurchase());
   if (hasPurchased) {
     return {
@@ -116,30 +114,15 @@ async function computeSnapshot(): Promise<LicenseSnapshot> {
       reason: "paid",
     };
   }
-  if (!basicTrial) {
-    return {
-      loading: false,
-      hasLicense: false,
-      paidTier,
-      basicTrial: null,
-      reason: "no_trial_yet",
-    };
-  }
-  if (basicTrial.active) {
-    return {
-      loading: false,
-      hasLicense: true,
-      paidTier,
-      basicTrial,
-      reason: "basic_trial_active",
-    };
-  }
+  // No purchase → hard paywall. The 10-day Blueprint trial has been retired
+  // (June 2026 — writers were spooked by the "docs / words written" counter
+  // on their own devices). First-launch is now: EULA → paywall → in.
   return {
     loading: false,
     hasLicense: false,
     paidTier,
     basicTrial,
-    reason: "basic_trial_expired",
+    reason: "no_license",
   };
 }
 

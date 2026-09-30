@@ -108,29 +108,11 @@ export default function StartScreen() {
     [docs],
   );
 
-  const lic = useLicense();
-
-  // Trial-momentum stats. Only computed while the Basic trial is
-  // ticking — after purchase or expiry we hide the widget so the
-  // writer doesn't feel like they're still being nagged.
-  const trialStats = useMemo(() => {
-    if (!lic.basicTrial || !lic.basicTrial.active) return null;
-    const ms = lic.basicTrial.remainingMs;
-    const days = Math.floor(ms / (24 * 60 * 60 * 1000));
-    const hours = Math.floor(
-      (ms % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000),
-    );
-    const daysLabel =
-      days >= 1
-        ? `${days} day${days === 1 ? "" : "s"}`
-        : `${hours} hour${hours === 1 ? "" : "s"}`;
-    const docsCount = docs?.length ?? 0;
-    const wordsCount = (docs ?? []).reduce(
-      (sum, d) => sum + (d.word_count || 0),
-      0,
-    );
-    return { daysLabel, docsCount, wordsCount };
-  }, [lic.basicTrial, docs]);
+  const _lic = useLicense();
+  // Trial-momentum widget was retired in June 2026 — the docs/words
+  // counter felt like surveillance on writers' own devices. The
+  // `useLicense` hook is still called for future upgrade-trial pills.
+  void _lic;
 
   // Refresh the security config every time this screen gains focus so
   // toggling the lock from Settings takes effect immediately.
@@ -198,39 +180,9 @@ export default function StartScreen() {
         <Text style={styles.name}>My eScribe Engine</Text>
         <Text style={styles.tagline}>Free · Open-source fonts · Offline</Text>
 
-        {/* Trial dashboard — small momentum widget so writers see their
-            countdown alongside how much they've already made. Only
-            shown while the Basic trial is active. */}
-        {trialStats ? (
-          <View style={styles.trialCard} testID="start-trial-dashboard">
-            <View style={styles.trialCardHead}>
-              <Feather name="clock" size={12} color={colors.brandPrimary} />
-              <Text style={styles.trialCardEyebrow}>10-DAY BASIC TRIAL</Text>
-            </View>
-            <View style={styles.trialStatsRow}>
-              <View style={styles.trialStat}>
-                <Text style={styles.trialStatValue}>{trialStats.daysLabel}</Text>
-                <Text style={styles.trialStatLabel}>remaining</Text>
-              </View>
-              <View style={styles.trialStatDivider} />
-              <View style={styles.trialStat}>
-                <Text style={styles.trialStatValue}>{trialStats.docsCount}</Text>
-                <Text style={styles.trialStatLabel}>
-                  doc{trialStats.docsCount === 1 ? "" : "s"}
-                </Text>
-              </View>
-              <View style={styles.trialStatDivider} />
-              <View style={styles.trialStat}>
-                <Text style={styles.trialStatValue}>
-                  {trialStats.wordsCount.toLocaleString()}
-                </Text>
-                <Text style={styles.trialStatLabel}>
-                  word{trialStats.wordsCount === 1 ? "" : "s"}
-                </Text>
-              </View>
-            </View>
-          </View>
-        ) : null}
+        {/* Trial-momentum widget was retired in June 2026 — the
+            docs/words counter on-device felt like surveillance.
+            An upgrade-trial pill (days only) can slot in here later. */}
 
         {showRecents ? (
           <View style={styles.recentsBlock} testID="start-recents">

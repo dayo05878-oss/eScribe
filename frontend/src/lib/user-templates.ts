@@ -13,6 +13,7 @@ import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import { Platform } from "react-native";
 
+import { parseDocxFromUri } from "@/src/lib/docx-import";
 import { htmlToText } from "@/src/lib/exporters";
 import {
   looksLikeMarkdown,
@@ -103,13 +104,53 @@ export async function deleteUserTemplate(id: string): Promise<void> {
 // Pick a text-based file and drop it into the user-templates store.
 // Returns null when the writer cancels the picker — the caller
 // distinguishes cancel from error via the union type.
-export async function importFileAsUserTemplate(): Promise<
+export async function importFileAsUserTemplate(options?: {
+  allowDocx?: boolean;
+}): Promise<
   { ok: true; tpl: UserTemplate } | { ok: false; reason: string }
 > {
+  const parsed = await pickAndParseImportableFile(options);
+  if (!parsed.ok) return parsed;
+  const tpl = await saveDocAsUserTemplate({
+    name: parsed.name,
+    description: "Imported from " + parsed.originalName,
+    html: parsed.html,
+  });
+  return { ok: true, tpl };
+}
+
+// Pick a file and parse it to HTML *without* saving it anywhere. Handy
+// for flows where the writer chooses (template vs. new document) after
+// the parse, so we don't create an orphan template if they cancel.
+export type PickedDocument = {
+  name: string;
+  originalName: string;
+  html: string;
+  text: string;
+  wordCount: number;
+  fromDocx: boolean;
+};
+
+export async function pickAndParseImportableFile(options?: {
+  allowDocx?: boolean;
+}): Promise<{ ok: true } & PickedDocument | { ok: false; reason: string }> {
+  const allowDocx = options?.allowDocx ?? false;
+  const types = allowDocx
+    ? [
+        "text/*",
+        "application/rtf",
+        "text/html",
+        "application/json",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        // Some Android pickers report .docx as octet-stream; the wildcard
+        // helps but we also keep the specific mime above to hint UIs that
+        // support it.
+      ]
+    : ["text/*", "application/rtf", "text/html", "application/json"];
   let pick;
   try {
     pick = await DocumentPicker.getDocumentAsync({
-      type: ["text/*", "application/rtf", "text/html", "application/json"],
+      type: types,
       copyToCacheDirectory: true,
     });
   } catch (e: any) {
@@ -119,53 +160,80 @@ export async function importFileAsUserTemplate(): Promise<
   const asset = pick.assets?.[0];
   if (!asset?.uri) return { ok: false, reason: "no-file" };
 
-  const name = asset.name ?? "Imported template";
-  let raw = "";
-  try {
-    if (Platform.OS === "web") {
-      const res = await fetch(asset.uri);
-      raw = await res.text();
-    } else {
-      raw = await FileSystem.readAsStringAsync(asset.uri, {
-        encoding: FileSystem.EncodingType.UTF8,
-      });
+  const originalName = asset.name ?? "Imported file";
+  const lower = originalName.toLowerCase();
+  const isDocx =
+    lower.endsWith(".docx") ||
+    asset.mimeType ===
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+  if (isDocx && !allowDocx) {
+    return { ok: false, reason: "docx-not-allowed" };
+  }
+
+  let html = "";
+  let text = "";
+
+  if (isDocx) {
+    try {
+      const r = await parseDocxFromUri(asset.uri);
+      if (!r.html.trim()) return { ok: false, reason: "empty-file" };
+      html = r.html;
+      text = r.text;
+    } catch (e: any) {
+      return {
+        ok: false,
+        reason:
+          e?.message === "not-a-docx"
+            ? "That file didn't look like a valid .docx. Try re-saving it from Word."
+            : `docx-parse-failed: ${e?.message ?? e}`,
+      };
     }
-  } catch (e: any) {
-    return { ok: false, reason: `read-failed: ${e?.message ?? e}` };
-  }
-  if (!raw.trim()) {
-    return { ok: false, reason: "empty-file" };
-  }
-
-  // Convert to HTML based on extension. Fall back to plain-text
-  // wrapping so we never lose the writer's content — worst case they
-  // get a valid template with un-styled paragraphs.
-  const lower = name.toLowerCase();
-  let html: string;
-  if (lower.endsWith(".html") || lower.endsWith(".htm")) {
-    html = raw;
-  } else if (lower.endsWith(".md") || looksLikeMarkdown(raw)) {
-    html = markdownToHtml(raw);
-  } else if (lower.endsWith(".rtf")) {
-    // Cheap RTF-to-text — strip control words and braces, then wrap.
-    const stripped = raw
-      .replace(/\\'[0-9a-f]{2}/gi, "")
-      .replace(/\\[a-zA-Z]+-?\d*\s?/g, "")
-      .replace(/[{}]/g, "")
-      .replace(/\r?\n/g, "\n");
-    html = plainTextToHtml(stripped);
   } else {
-    html = plainTextToHtml(raw);
+    let raw = "";
+    try {
+      if (Platform.OS === "web") {
+        const res = await fetch(asset.uri);
+        raw = await res.text();
+      } else {
+        raw = await FileSystem.readAsStringAsync(asset.uri, {
+          encoding: FileSystem.EncodingType.UTF8,
+        });
+      }
+    } catch (e: any) {
+      return { ok: false, reason: `read-failed: ${e?.message ?? e}` };
+    }
+    if (!raw.trim()) return { ok: false, reason: "empty-file" };
+
+    if (lower.endsWith(".html") || lower.endsWith(".htm")) {
+      html = raw;
+    } else if (lower.endsWith(".md") || looksLikeMarkdown(raw)) {
+      html = markdownToHtml(raw);
+    } else if (lower.endsWith(".rtf")) {
+      const stripped = raw
+        .replace(/\\'[0-9a-f]{2}/gi, "")
+        .replace(/\\[a-zA-Z]+-?\d*\s?/g, "")
+        .replace(/[{}]/g, "")
+        .replace(/\r?\n/g, "\n");
+      html = plainTextToHtml(stripped);
+    } else {
+      html = plainTextToHtml(raw);
+    }
+    text = htmlToText(html);
   }
 
-  const cleanName = name.replace(/\.[^.]+$/, "").slice(0, 80) ||
-    "Imported template";
-  const tpl = await saveDocAsUserTemplate({
+  const cleanName =
+    originalName.replace(/\.[^.]+$/, "").slice(0, 80) || "Imported document";
+
+  return {
+    ok: true,
     name: cleanName,
-    description: "Imported from " + name,
+    originalName,
     html,
-  });
-  return { ok: true, tpl };
+    text,
+    wordCount: countWords(text),
+    fromDocx: isDocx,
+  };
 }
 
 // ---------- pub/sub ----------

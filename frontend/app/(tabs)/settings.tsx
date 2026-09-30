@@ -38,19 +38,15 @@ export default function SettingsScreen() {
   const [showPaywall, setShowPaywall] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const updateReady = useUpdateReady();
-  const lic = useLicense();
+  const _lic = useLicense();
+  void _lic;
 
-  // Human-readable "N days / N hours remaining" for the trial banner.
-  const trialCountdown = (() => {
-    if (!lic.basicTrial || !lic.basicTrial.active) return null;
-    const ms = lic.basicTrial.remainingMs;
-    const days = Math.floor(ms / (24 * 60 * 60 * 1000));
-    const hours = Math.floor((ms % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
-    if (days >= 1) {
-      return `${days} day${days === 1 ? "" : "s"} left`;
-    }
-    return `${hours} hour${hours === 1 ? "" : "s"} left`;
-  })();
+  // Trial banner retired (June 2026) — the docs/words counter felt like
+  // surveillance on writers' own devices. An upgrade-trial pill that
+  // shows only "N days left" can slot back in here when we wire the
+  // upgrade-trial UX. `trialCountdown` intentionally kept `null` for now
+  // so the settings row simply doesn't render.
+  const trialCountdown: string | null = null;
 
   const currentPrice = ent.nextTier
     ? `$${TIER_INFO[ent.nextTier].priceUSD?.toFixed(2)}`

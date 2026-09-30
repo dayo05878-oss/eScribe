@@ -1305,3 +1305,58 @@ match the June 2026 tier design. Key moves:
 - Touched: `backend/server.py`, `src/lib/api.ts`,
   `app/editor/[id].tsx`.
 
+
+
+## Iteration — .docx import (Studio+)
+
+### Scope
+Studio and Carpet writers can now pick a Microsoft Word `.docx`
+file and either save it as a User Template OR open it as a brand-new
+document. Every import shows a 3-way chooser (Cancel / New document /
+Save as template) so writers pick the right destination each time.
+
+### What we built
+- **Pure-JS DOCX parser** — `src/lib/docx-import.ts` unzips a `.docx`
+  archive with `jszip`, reads `word/document.xml`, and walks the
+  WordprocessingML nodes into clean HTML. Covers:
+    - Paragraphs, alignment (left/center/right/justify)
+    - Headings 1-4 (`w:pStyle` incl. localised variants)
+    - Runs w/ bold, italic, underline, strikethrough
+    - Line breaks (`w:br`) and tabs (`w:tab`)
+    - Bullet & numbered lists (`w:numPr`) — grouped into `<ul>`/`<ol>`
+    - Hyperlink runs (renders styled anchor; target dropped in MVP)
+    - Basic tables (`w:tbl` → `<table>` with borders)
+- **Unified import flow** — `pickAndParseImportableFile({allowDocx})`
+  in `user-templates.ts` handles the picker + parse without saving.
+  The old `importFileAsUserTemplate` still works for backward-compat.
+- **Editor** — the "Import as Template" row is now a general "Import
+  file" row. After a successful parse it shows an Alert with three
+  buttons: **Cancel**, **New document** (creates via
+  `api.createDocument` + navigates), **Save as template** (persists
+  through `saveDocAsUserTemplate`). Label suffix reads `· +.docx`
+  when the Studio+ tier is active.
+- **Home tab** — MY TEMPLATES card is now always visible for Author+
+  and grows a top-right **Import** pill. Label auto-adjusts between
+  `Import .md / .txt / .rtf` (Author) and `Import .docx / .md / .txt`
+  (Studio+). Empty-state copy invites writers to import.
+- **Gating** — `.docx` mime type only offered when
+  `ent.has("docx_import")` (Studio+). Blueprint users don't see the
+  card at all; the pill / menu handler routes to the paywall as a
+  defensive guard.
+
+### Trade-offs
+- No `numbering.xml` lookup — every list defaults to `<ul>` unless the
+  `pStyle` name hints "ListNumber". Good enough for the 95% case; a
+  future pass can wire the numbering definitions for perfect fidelity.
+- Hyperlink targets are dropped (kept the visual style). Chasing
+  `_rels/document.xml.rels` is a follow-up.
+- Images embedded in the .docx aren't imported yet — the runs render
+  without them. Writers keep every piece of *text* content.
+
+### Files
+- New: `src/lib/docx-import.ts`, `backend/tests/test_docx_import_regression.py`.
+- Touched: `src/lib/user-templates.ts`, `app/editor/[id].tsx`,
+  `src/components/editor/modals/more-options-modal.tsx`,
+  `app/(tabs)/index.tsx`.
+- Deps: added `jszip@3.10.2`.
+

@@ -16,7 +16,6 @@ import { BackgroundProvider } from "@/src/lib/background";
 import { EULA_VERSION } from "@/src/lib/eula";
 import { isEulaCurrent } from "@/src/lib/eula-storage";
 import { initIAP } from "@/src/lib/iap";
-import { startBasicTrialIfNeeded } from "@/src/lib/license";
 import { UpdatesStore } from "@/src/lib/updates-store";
 import { WriterPrefsProvider } from "@/src/lib/writer-prefs";
 import { queryClient } from "@/src/query-client";
@@ -56,15 +55,8 @@ export default function RootLayout() {
   useEffect(() => {
     void initIAP();
     void pollForOtaUpdate();
-    // If the writer has already accepted the EULA from a previous run,
-    // make sure the Basic trial countdown is ticking. First-launch
-    // starts it right after EULA acceptance (in eula.tsx); this
-    // handles the "already accepted, first launch of this build"
-    // case so the timer never gets skipped.
-    void (async () => {
-      const ok = await isEulaCurrent(EULA_VERSION);
-      if (ok) await startBasicTrialIfNeeded();
-    })();
+    // The 10-day Blueprint trial has been retired (June 2026). Nothing
+    // to auto-start here anymore — the paywall gate does the rest.
   }, []);
 
   useEffect(() => {

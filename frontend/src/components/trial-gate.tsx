@@ -1,9 +1,11 @@
-// Hard paywall gate. Rendered over every screen when the writer's
-// 10-day Blueprint trial has expired without a purchase. Non-dismissible —
-// the only way out is Buy or Restore.
+// Hard paywall gate. Rendered over every screen when the writer has no
+// licence yet — i.e. they've accepted the EULA but not purchased any tier.
+// Non-dismissible: the only way out is Buy or Restore.
 //
-// Placed near the root of the layout tree so it sits above tabs +
-// stack routes but below platform-native pieces (keyboard, safe area).
+// Note (June 2026): the previous "10-day Blueprint trial" flow was
+// retired — writers found the trial-dashboard's "docs / words written"
+// counter on their own devices spooky (felt like they were being
+// monitored). First-launch is now EULA → paywall → in.
 
 import { useCallback } from "react";
 import { View } from "react-native";
@@ -24,7 +26,9 @@ export function TrialGate({ children }: { children: React.ReactNode }) {
   // useful (writer can read what they have) and hiding it just for a
   // ~200ms IAP check feels worse than briefly seeing the tabs.
   const showGate =
-    !lic.loading && !lic.hasLicense && lic.reason === "basic_trial_expired";
+    !lic.loading &&
+    !lic.hasLicense &&
+    (lic.reason === "no_license" || lic.reason === "basic_trial_expired");
 
   return (
     <View style={{ flex: 1 }}>
@@ -36,10 +40,10 @@ export function TrialGate({ children }: { children: React.ReactNode }) {
           dismissible={false}
           highlightTier="blueprint"
           gateHeader={{
-            eyebrow: "TRIAL ENDED",
-            title: "Your 10-day Blueprint trial is up",
+            eyebrow: "UNLOCK MEE",
+            title: "Pick a version to start writing",
             hint:
-              "Buy Blueprint for $9.99 to keep writing, pick a higher tier for more features, or restore an existing purchase.",
+              "Buy Blueprint for $9.99 to unlock the full writing app, pick a higher tier for more features, or restore an existing purchase.",
           }}
         />
       ) : null}

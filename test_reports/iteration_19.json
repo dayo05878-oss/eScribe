@@ -1,0 +1,55 @@
+{
+  "summary": "Regression pass for the new .docx import feature (Studio+). All 8 backend regression tests PASS (root /api/, templates, fonts, documents CRUD, auth/me 401, auth/session 401 for bogus, auth/logout 200 no-auth). Frontend: Home tab Import pill and Editor 'Import file' row verified across Blueprint / Author / Studio tiers via localStorage tier seeding (iap.paid_tier + mee.eula.accepted_version). Results: (1) Blueprint hides the MY TEMPLATES card entirely — no home-import-pill rendered, correct because ent.has('user_templates') is false; (2) Author renders home-import-pill with label 'Import .md / .txt / .rtf' (no .docx) — PASS; (3) Studio renders home-import-pill with label 'Import .docx / .md / .txt' — PASS; (4) Editor > More menu on Studio shows editor-import-as-template row with title 'Import file · +.docx' and hint 'Pick a .docx / .txt / .md / .rtf / .html — choose to save as template or open as a new document.' — PASS; (5) Editor Author shows title 'Import file' (no +.docx suffix) but hint reads 'Pick any .txt / .md / .rtf / .html — choose to save as template or open as a new document. Upgrade to Studio for .docx.' — PASS with a caveat (spec said hint should NOT include '.docx' at all for Author; current copy mentions .docx only inside an 'Upgrade to Studio' upsell sentence, which is arguably intentional but strictly deviates from spec). Cancel-picker semantics verified via code review of both Home (index.tsx:286) and Editor ([id].tsx:1317) handlers — both early-return silently when reason==='cancelled', no Alert shown. Note: the actual DocumentPicker cannot be driven from Playwright on the web preview, so real .docx parsing is validated only through the developer's Node smoke test (as reported by the main agent). Existing MY TEMPLATES store / user-template picker still renders and subscribes on Home. No regressions detected. React Native deprecation warnings (useNativeDriver, textShadow, pointerEvents) still present but unchanged from prior iterations.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {
+        "component": "MoreOptionsModal (Author tier)",
+        "issue": "Spec: 'Editor Import file row hint DOES NOT include .docx for Author'. Actual hint text is 'Pick any .txt / .md / .rtf / .html — choose to save as template or open as a new document. Upgrade to Studio for .docx.' — contains the substring '.docx' inside the upsell sentence. If the spec is strict, drop 'Upgrade to Studio for .docx.'; if intent was to advertise the upgrade path, mark this as expected and update the spec. Reference: /app/frontend/src/components/editor/modals/more-options-modal.tsx:331-334.",
+        "testID": "editor-import-as-template",
+        "priority": "LOW"
+      },
+      {
+        "component": "Home Import pill (Blueprint tier)",
+        "issue": "Spec: 'Tapping the Home Import pill on Blueprint tier routes to the paywall (setShowPaywall).' Actual behaviour: the entire MY TEMPLATES card (and therefore the Import pill) is wrapped in `ent.has('user_templates')` at /app/frontend/app/(tabs)/index.tsx:454, so Blueprint users NEVER see the pill in the first place. The handleImportFile guard at line 279 does contain `if (!ent.has('user_templates')) setShowPaywall(true)` but it's currently unreachable from Blueprint via UI. Either (a) surface the pill on Blueprint (with a lock/upgrade look) so the paywall CTA is reachable, or (b) leave the code guard as defensive dead-code and drop the spec item.",
+        "testID": "home-import-pill",
+        "priority": "LOW"
+      }
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "Animated (useNativeDriver)", "issue": "Console warning 'useNativeDriver is not supported... Falling back to JS-based animation.' Carried from prior iterations."},
+      {"component": "textShadow style prop", "issue": "RN-Web deprecation: 'textShadow* style props are deprecated. Use textShadow.' Carried."},
+      {"component": "props.pointerEvents", "issue": "RN-Web deprecation: 'props.pointerEvents is deprecated. Use style.pointerEvents.' Carried."}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_docx_import_regression.py",
+    "/app/test_reports/pytest/docx_import_regression.xml"
+  ],
+  "action_items": [
+    "Decide the intended Author hint copy for editor-import-as-template. If the spec is strict about hint not mentioning .docx at all, remove the 'Upgrade to Studio for .docx.' sentence from more-options-modal.tsx:333. If the upsell is intended, update the review spec.",
+    "Decide whether the Home Import pill should be visible on Blueprint (currently hidden because the whole MY TEMPLATES card requires user_templates entitlement). Spec item '#4 blueprint pill -> paywall' is currently unreachable via UI.",
+    "Optional cleanup: address the three carried-over RN-Web deprecation warnings (useNativeDriver, textShadow, pointerEvents).",
+    "Note: real .docx picker interaction cannot be automated on the web preview — DocumentPicker on RN-Web opens a native file dialog Playwright can't reliably drive. Consider adding a jest/node test that exercises pickAndParseImportableFile with a mocked expo-document-picker return, plus an in-memory .docx buffer via parseDocxFromArrayBuffer, to keep the parse path covered."
+  ],
+  "critical_code_review_comments": [
+    "/app/frontend/src/lib/docx-import.ts: solid, defensively written. Handles headings (multi-locale via regex on style names), lists, tables (including nested tables via recursion in tableToHtml), hyperlinks, br/tab preservation, XML entity decoding + HTML escaping. One minor risk: the numPr → 'ul' bias heuristic (line 189-198) will render every ordered/numbered list as a bullet UL unless the pStyle name happens to contain 'listnumber' / 'orderedlist' — good-enough for MVP but flag as known-loss.",
+    "/app/frontend/src/lib/user-templates.ts:pickAndParseImportableFile — cleanly separates parse from persist so the 3-way chooser in Home/Editor doesn't create orphan templates. Good pattern.",
+    "/app/frontend/app/editor/[id].tsx:1315 and /app/frontend/app/(tabs)/index.tsx:284 — Alert.alert on RN-Web doesn't actually block execution and buttons resolve synchronously; the two onPress handlers should still work but note that on web the Alert renders as a browser confirm/prompt-style shim. Fine for MVP.",
+    "MY TEMPLATES card visibility is gated by user_templates (Author+), but the spec suggests Blueprint should also see the pill (routed to paywall). Currently the pill lives inside the gated block — flag for design decision."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_docx_import_regression.py (new pytest file, 8 tests)"
+  ],
+  "success_rate": {"backend": "100% (8/8 pytest)", "frontend": "5/5 verifiable review items PASS; item #4 (Blueprint pill -> paywall) unreachable via UI due to card-level gating"},
+  "seed_data_creation": "None. Reused the existing seeded document (id 3bb5953b-82c0-4657-9127-5a57e5298f17) for editor-tier tests. Tier switching done via localStorage keys `iap.paid_tier` (JSON-encoded string: 'blueprint' | 'author' | 'studio') and `mee.eula.accepted_version` = '\"1.0.0\"' to bypass the EULA gate.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "1) Tier-switching pattern: localStorage.setItem('iap.paid_tier', JSON.stringify('studio')) + localStorage.setItem('mee.eula.accepted_version', '\"1.0.0\"'), then page.goto('/(tabs)') or '/editor/{id}'. Reload to re-run useEntitlements. 2) DocumentPicker on RN-Web opens a native browser file dialog Playwright can't drive with .set_input_files unless you can locate the underlying <input type=file>; getDocumentAsync uses a synthesised input attached to document.body — attempts to fill it may or may not trigger the promise. 3) EXPO_PUBLIC_BACKEND_URL (not EXPO_BACKEND_URL) is the frontend env key for the public API. 4) All 26 seeded templates + fonts still intact. 5) Documents CRUD endpoints work anonymously (no auth). 6) The Home 'Start or Home?' modal appears every focus — dismiss via [data-testid=home-choice-home] if it blocks other interactions. 7) home-user-templates block is gated by ent.has('user_templates') — Blueprint users don't see it at all. 8) editor-import-as-template label suffix format: '' (Author, no docx) or ' · +.docx' (Studio+). 9) docx-import.ts is pure client-side; no server round-trip. jszip is bundled.",
+  "rca_of_issue": "Not applicable — no bug reproduction requested. Two minor spec-vs-implementation deviations noted (see ui_bugs) that are design-decisions for the main agent, not defects."
+}
