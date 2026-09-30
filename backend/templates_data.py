@@ -418,36 +418,83 @@ TEMPLATES = COVER_TEMPLATES + [
 """,
     },
 
-    # ===== Studio (v2.00) — 4 templates =====
+    # ===== Author (v2.00) — 4 templates =====
     {
         "id": "calendar_dw",
-        "name": "Daily & Weekly Calendar",
+        "name": "Daily & Weekly Task Planner",
         "category": "Agility & Plans",
         "min_tier": "author",
         "icon": "grid",
-        "description": "Grid to plan the week ahead — hours across, days down.",
+        "description": "Week-across grid with three time-of-day blocks and six planning categories per cell.",
+        "attribution": "Adapted from \u201cSuccess in Business: Your Blue-Printed Inside Guide\u201d \u2014 Vol. V: Sustaining, by Ekundayo George. https://www.books.by/ekundayo-george",
+        # Enables the "Recreate forwards…" action in the editor's more
+        # menu. The template's HTML uses <span data-mee-field="month">
+        # and <span data-mee-field="year"> hidden markers so the editor
+        # can extract the writer's chosen month/year and generate a
+        # sequence of blank forward copies.
+        "recreate_forward": True,
         "html": """
-<h1>Weekly Plan &mdash; Week of [Monday date]</h1>
-<h2>Top 3 for the Week</h2>
-<ol><li>[Priority 1]</li><li>[Priority 2]</li><li>[Priority 3]</li></ol>
-<h2>Schedule</h2>
-<table style="border-collapse:collapse;width:100%;">
-  <thead><tr>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Time</th>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Mon</th>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Tue</th>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Wed</th>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Thu</th>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Fri</th>
-  </tr></thead>
+<style id="mee-planner-view">/* week view: nothing hidden */</style>
+<h1 style="text-decoration: underline;"><strong>DAILY/WEEKLY TASK PLANNER</strong></h1>
+<p style="color:#666;font-size:12px;margin-top:4px;">Tip: this grid is best viewed on a tablet. On a phone, scroll horizontally to see all seven days, or use the Day/Week toggle above the editor.</p>
+
+<div style="overflow-x:auto;-webkit-overflow-scrolling:touch;margin-top:14px;">
+<table class="mee-planner-table" border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;min-width:820px;">
+  <thead>
+    <tr>
+      <th style="text-align:left;padding:6px 8px;"><strong><u>YEAR</u></strong><br/><span data-mee-field="year">[xxxx]</span></th>
+      <th style="text-align:left;padding:6px 8px;"><strong><u>MONTH</u></strong><br/><span data-mee-field="month">[xxxxx]</span></th>
+      <th style="padding:6px 8px;"><strong>Date</strong><br/>[xx]</th>
+      <th style="padding:6px 8px;"><strong>Date</strong><br/>[xx]</th>
+      <th style="padding:6px 8px;"><strong>Date</strong><br/>[xx]</th>
+      <th style="padding:6px 8px;"><strong>Date</strong><br/>[xx]</th>
+      <th style="padding:6px 8px;"><strong>Date</strong><br/>[xx]</th>
+      <th style="padding:6px 8px;"><strong>Date</strong><br/>[xx]</th>
+      <th style="padding:6px 8px;"><strong>Date</strong><br/>[xx]</th>
+    </tr>
+    <tr>
+      <th style="padding:6px 8px;"><strong><u>TIMING</u></strong></th>
+      <th style="padding:6px 8px;"><strong><u>CATEGORY</u></strong></th>
+      <th style="padding:6px 8px;">MONDAY</th>
+      <th style="padding:6px 8px;">TUESDAY</th>
+      <th style="padding:6px 8px;">WEDNESDAY</th>
+      <th style="padding:6px 8px;">THURSDAY</th>
+      <th style="padding:6px 8px;">FRIDAY</th>
+      <th style="padding:6px 8px;">SATURDAY</th>
+      <th style="padding:6px 8px;">SUNDAY</th>
+    </tr>
+  </thead>
   <tbody>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Morning</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Afternoon</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Evening</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="padding:6px 8px;"><strong>Morning</strong></td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;"><strong><em>*PLANNED*</em></strong></td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">Actioned</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">Sundry</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">Tap-forward</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">Expedited</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">Dropped</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td></tr>
+
+    <tr><td colspan="9" style="padding:6px 8px;">&nbsp;</td></tr>
+
+    <tr><td style="padding:6px 8px;"><strong>Afternoon</strong></td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;"><strong><em>*PLANNED*</em></strong></td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">Actioned</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">Sundry</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">Tap-forward</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">Expedited</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">Dropped</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td></tr>
+
+    <tr><td colspan="9" style="padding:6px 8px;">&nbsp;</td></tr>
+
+    <tr><td style="padding:6px 8px;"><strong>Evening</strong></td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;"><strong><em>*PLANNED*</em></strong></td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">Actioned</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">Sundry</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">Tap-forward</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">Expedited</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">Dropped</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td><td style="padding:6px 8px;">&nbsp;</td></tr>
   </tbody>
 </table>
-<h2>Notes</h2>
-<p>&nbsp;</p>
+</div>
 """,
     },
     {

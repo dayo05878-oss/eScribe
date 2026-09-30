@@ -100,6 +100,11 @@ class TemplateSummary(BaseModel):
     # in the picker). Deliberately NOT part of the html payload so the
     # writer's document stays clean when they open it from this template.
     attribution: Optional[str] = None
+    # When true, the editor exposes a "Recreate forwards…" action for any
+    # document created from this template. The template's HTML must include
+    # <span data-mee-field="year"> and <span data-mee-field="month">
+    # marker spans so the editor can advance them into forward copies.
+    recreate_forward: Optional[bool] = None
 
 
 class TemplateFull(TemplateSummary):
@@ -567,6 +572,7 @@ async def list_templates():
             description=t["description"],
             type=t.get("type"),
             attribution=t.get("attribution"),
+            recreate_forward=t.get("recreate_forward"),
         )
         for t in TEMPLATES
     ]

@@ -53,6 +53,7 @@ import { HandwritingModal } from "@/src/components/editor/handwriting-modal";
 import { CreateCoverModal } from "@/src/components/editor/modals/create-cover-modal";
 import { ImportTextModal } from "@/src/components/editor/modals/import-text-modal";
 import { MoreOptionsModal, type MoreOptionsToggle } from "@/src/components/editor/modals/more-options-modal";
+import { PlannerControls } from "@/src/components/editor/planner-controls";
 import { SaveAsModal } from "@/src/components/editor/modals/save-as-modal";
 import { TableModal } from "@/src/components/editor/modals/table-modal";
 import { ReadingThemesModal } from "@/src/components/editor/reading-themes-modal";
@@ -1069,6 +1070,42 @@ export default function EditorScreen() {
         style={{ flex: 1 }}
         keyboardVerticalOffset={0}
       >
+        <PlannerControls
+          html={latestHtml.current}
+          baseTitle={title}
+          onSetHtml={(next) => {
+            latestHtml.current = next;
+            if (isWeb) webEditorRef.current?.setContentHTML(next);
+            else editorRef.current?.setContentHTML(next);
+            const text = htmlToText(next);
+            scheduleSave({ content_html: next, content_text: text });
+          }}
+          onRecreateForwards={async (copies) => {
+            try {
+              const created = [];
+              for (const c of copies) {
+                const d = await api.createDocument({
+                  title: c.title,
+                  content_html: c.html,
+                  content_text: htmlToText(c.html),
+                  font_family: prefs.fontFamily,
+                  font_size: prefs.fontSize,
+                });
+                created.push(d);
+              }
+              await qc.invalidateQueries({ queryKey: ["documents"] });
+              Alert.alert(
+                `Created ${created.length} planner${created.length === 1 ? "" : "s"}`,
+                `You can find them on the Documents tab.`,
+              );
+            } catch (e: any) {
+              Alert.alert(
+                "Couldn't create planners",
+                e?.message ?? "Something went wrong while creating the forward copies.",
+              );
+            }
+          }}
+        />
         <ScrollView
           style={[styles.editorScroll, { backgroundColor: READING_THEMES[readingTheme].bg }]}
           keyboardShouldPersistTaps="handled"
