@@ -33,7 +33,6 @@ import { AppHeader } from "@/src/components/app-header";
 import { ImportSheet } from "@/src/components/import-sheet";
 import { Paywall } from "@/src/components/paywall";
 import { api, DocumentListItem } from "@/src/lib/api";
-import { useAuth } from "@/src/lib/auth";
 import { useBackground } from "@/src/lib/background";
 import { tierRank, useEntitlements } from "@/src/lib/entitlements";
 import { TIER_INFO, type Tier } from "@/src/lib/iap";
@@ -77,7 +76,8 @@ export default function DocumentsScreen() {
   const insets = useSafeAreaInsets();
   const tabBarHeight = useBottomTabBarHeight() ?? 0;
   const bottomChrome = usesNativeTabs ? insets.bottom : 0;
-  const auth = useAuth();
+  // Auth retired Sep 2026 — documents are always local, keyed only
+  // by the writer's device. No user_id, no cloud query scope.
   const ent = useEntitlements();
   const { bg } = useBackground();
   const { width } = useWindowDimensions();
@@ -102,7 +102,7 @@ export default function DocumentsScreen() {
   }, []);
 
   const { data, isRefetching, refetch } = useQuery({
-    queryKey: ["documents", auth.user?.user_id ?? null],
+    queryKey: ["documents"],
     queryFn: () => api.listDocuments(),
   });
 

@@ -17,7 +17,6 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { BootSplash } from "@/src/components/boot-splash";
 import { ErrorBoundary } from "@/src/components/error-boundary";
-import { AuthProvider } from "@/src/lib/auth";
 import { useAutoLock } from "@/src/lib/auto-lock";
 import { BackgroundProvider } from "@/src/lib/background";
 import { initIAP } from "@/src/lib/iap";
@@ -66,17 +65,15 @@ export default function RootLayout() {
           <QueryClientProvider client={queryClient}>
             <BackgroundProvider>
               <WriterPrefsProvider>
-                <AuthProvider>
-                  <KeyboardProvider>
-                    <StatusBar barStyle="dark-content" />
-                    <View style={{ flex: 1 }}>
-                      <Stack screenOptions={{ headerShown: false }} />
-                      {!splashDone ? (
-                        <BootSplash onDone={() => setSplashDone(true)} />
-                      ) : null}
-                    </View>
-                  </KeyboardProvider>
-                </AuthProvider>
+                <KeyboardProvider>
+                  <StatusBar barStyle="dark-content" />
+                  <View style={{ flex: 1 }}>
+                    <Stack screenOptions={{ headerShown: false }} />
+                    {!splashDone ? (
+                      <BootSplash onDone={() => setSplashDone(true)} />
+                    ) : null}
+                  </View>
+                </KeyboardProvider>
               </WriterPrefsProvider>
             </BackgroundProvider>
           </QueryClientProvider>

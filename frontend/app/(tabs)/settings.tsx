@@ -95,7 +95,7 @@ export default function SettingsScreen() {
       if (!check.isAvailable) {
         Alert.alert(
           "You're up to date",
-          `My eScribe Engine v${Updates.runtimeVersion ?? "1.0.0"} — no new update available.`,
+          `My eScribe Engine™ v${Updates.runtimeVersion ?? "1.0.0"} — no new update available.`,
         );
         return;
       }
@@ -286,7 +286,7 @@ export default function SettingsScreen() {
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
               <Text style={styles.rowLabel}>App</Text>
-              <Text style={styles.rowValue}>My eScribe Engine</Text>
+              <Text style={styles.rowValue}>My eScribe Engine™</Text>
             </View>
           </View>
           <View style={styles.rowDivider} />

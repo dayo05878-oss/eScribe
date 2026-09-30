@@ -103,7 +103,7 @@ export function AppHeader() {
         <Feather name={canGoBack ? "arrow-left" : "home"} size={18} color={colors.onSurface} />
       </TouchableOpacity>
       <Text style={styles.brand} numberOfLines={1}>
-        My eScribe Engine
+        My eScribe Engine™
       </Text>
 
       <LogoWithTm

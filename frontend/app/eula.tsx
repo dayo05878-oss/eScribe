@@ -89,7 +89,7 @@ export default function EulaScreen() {
       const canShare = await Sharing.isAvailableAsync();
       if (canShare) {
         await Sharing.shareAsync(uri, {
-          dialogTitle: "Save My eScribe Engine EULA",
+          dialogTitle: "Save My eScribe Engine™ EULA",
           mimeType: "text/plain",
           UTI: "public.plain-text",
         });

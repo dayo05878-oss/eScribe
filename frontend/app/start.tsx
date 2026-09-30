@@ -202,7 +202,7 @@ export default function StartScreen() {
         <View style={styles.logoBox}>
           <LogoWithTm width={240} height={50} scale="md" />
         </View>
-        <Text style={styles.name}>My eScribe Engine</Text>
+        <Text style={styles.name}>My eScribe Engine™</Text>
         <Text style={styles.tagline}>Free · Open-source fonts · Offline</Text>
 
         {/* Owned-tier chip — only shown for licensed writers so they
