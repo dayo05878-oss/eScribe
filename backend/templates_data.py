@@ -946,8 +946,8 @@ TEMPLATES = COVER_TEMPLATES + [
   <tbody>
     <!-- MEAL / FOOD GROUP header -->
     <tr>
-      <td style="border:1px solid #333;padding:6px 8px;background:#C6EFCE;font-weight:bold;text-decoration:underline;">MEAL</td>
-      <td style="border:1px solid #333;padding:6px 8px;background:#C6EFCE;font-weight:bold;text-decoration:underline;">FOOD GROUP</td>
+      <td style="border:1px solid #333;padding:6px 8px;font-weight:bold;text-decoration:underline;">MEAL</td>
+      <td style="border:1px solid #333;padding:6px 8px;font-weight:bold;text-decoration:underline;">FOOD GROUP</td>
       <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
       <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
       <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
@@ -959,7 +959,7 @@ TEMPLATES = COVER_TEMPLATES + [
 
     <!-- ==== BREAKFAST ==== -->
     <tr>
-      <td style="border:1px solid #333;padding:6px 8px;color:#C00000;font-weight:bold;">Breakfast</td>
+      <td style="border:1px solid #333;padding:6px 8px;font-weight:bold;">Breakfast</td>
       <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
       <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
       <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
@@ -1038,7 +1038,7 @@ TEMPLATES = COVER_TEMPLATES + [
 
     <!-- ==== LUNCH ==== -->
     <tr>
-      <td style="border:1px solid #333;padding:6px 8px;color:#C00000;font-weight:bold;">Lunch</td>
+      <td style="border:1px solid #333;padding:6px 8px;font-weight:bold;">Lunch</td>
       <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
       <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
       <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
@@ -1117,7 +1117,7 @@ TEMPLATES = COVER_TEMPLATES + [
 
     <!-- ==== DINNER ==== -->
     <tr>
-      <td style="border:1px solid #333;padding:6px 8px;color:#C00000;font-weight:bold;">Dinner</td>
+      <td style="border:1px solid #333;padding:6px 8px;font-weight:bold;">Dinner</td>
       <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
       <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
       <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
