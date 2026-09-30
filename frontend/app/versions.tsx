@@ -34,7 +34,7 @@ import {
   type FeatureKey,
 } from "@/src/lib/entitlements";
 import { TIER_ORDER, tierRank, tierVersion } from "@/src/lib/tier";
-import { colors } from "@/src/theme";
+import { colors, TIER_PALETTES } from "@/src/theme";
 
 // ─────────────────────────────────────────────────────────────────────
 // COPY MAPS (mirrored from the retired bottom-sheet paywall so the
@@ -285,20 +285,43 @@ export default function VersionsScreen() {
           const templates = TIER_TEMPLATES[tier] ?? [];
           const version = tierVersion(tier);
           const price = TIER_INFO[tier].priceUSD?.toFixed(2) ?? "";
+          // Per-tier palette drives every accent on this card — the
+          // version chip fill, the selection border, the bullet ticks,
+          // the price colour, and the "templates included" eyebrow.
+          // Match to the tinting the writer sees inside the tabs once
+          // they've bought this version.
+          const palette = TIER_PALETTES[tier];
           return (
             <TouchableOpacity
               key={tier}
               activeOpacity={0.85}
               onPress={() => setSelected(tier)}
-              style={[styles.card, isSelected && styles.cardSelected]}
+              style={[
+                styles.card,
+                isSelected && styles.cardSelected,
+                isSelected && { borderColor: palette.brandPrimary },
+                { backgroundColor: isSelected ? palette.brandTertiary : "rgba(255,255,255,0.55)" },
+              ]}
               testID={`versions-card-${tier}`}
             >
               <View style={styles.cardHead}>
                 <View style={{ flex: 1 }}>
                   <View style={styles.cardNameRow}>
                     <Text style={styles.cardName}>{TIER_INFO[tier].name}</Text>
-                    <View style={styles.versionChip}>
-                      <Text style={styles.versionChipText}>{version}</Text>
+                    <View
+                      style={[
+                        styles.versionChip,
+                        { backgroundColor: palette.brandTertiary },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.versionChipText,
+                          { color: palette.onBrandTertiary },
+                        ]}
+                      >
+                        {version}
+                      </Text>
                     </View>
                     {tier === "blueprint" ? (
                       <View style={styles.starterChip}>
@@ -315,7 +338,11 @@ export default function VersionsScreen() {
                   <Text style={styles.tagline}>{TIER_TAGLINE[tier]}</Text>
                 </View>
                 <View style={styles.priceBox}>
-                  <Text style={styles.priceMain}>${price}</Text>
+                  <Text
+                    style={[styles.priceMain, { color: palette.brandPrimary }]}
+                  >
+                    ${price}
+                  </Text>
                   <Text style={styles.priceHint}>one-time</Text>
                 </View>
               </View>
@@ -327,7 +354,7 @@ export default function VersionsScreen() {
                       <Feather
                         name="check"
                         size={13}
-                        color={colors.brandPrimary}
+                        color={palette.brandPrimary}
                       />
                       <Text style={styles.bulletText}>{b}</Text>
                     </View>
@@ -342,7 +369,7 @@ export default function VersionsScreen() {
                       <Feather
                         name="check"
                         size={13}
-                        color={colors.brandPrimary}
+                        color={palette.brandPrimary}
                       />
                       <Text style={styles.bulletText}>{FEATURE_LABEL[f]}</Text>
                     </View>
@@ -352,7 +379,12 @@ export default function VersionsScreen() {
 
               {templates.length > 0 ? (
                 <View style={styles.templatesBox}>
-                  <Text style={styles.templatesLabel}>
+                  <Text
+                    style={[
+                      styles.templatesLabel,
+                      { color: palette.brandPrimary },
+                    ]}
+                  >
                     {tier === "blueprint"
                       ? `TEMPLATES INCLUDED IN ${version.toUpperCase()}`
                       : `NEW TEMPLATES IN ${version.toUpperCase()}`}
@@ -362,7 +394,7 @@ export default function VersionsScreen() {
                       <Feather
                         name={owned ? "check-circle" : "lock"}
                         size={11}
-                        color={owned ? colors.brandPrimary : colors.muted}
+                        color={owned ? palette.brandPrimary : colors.muted}
                       />
                       <Text style={styles.templateText}>{name}</Text>
                     </View>
@@ -407,6 +439,11 @@ export default function VersionsScreen() {
           style={[
             styles.ctaPill,
             (!selected || busy) && styles.ctaPillDisabled,
+            // Tint the CTA to match the selected tier — reinforces
+            // "you're about to buy THIS version" visually.
+            selected && !busy
+              ? { backgroundColor: TIER_PALETTES[selected].brandPrimary }
+              : null,
           ]}
           disabled={!selected || busy}
           onPress={proceed}

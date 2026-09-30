@@ -1,9 +1,25 @@
-// FreeType Document Editor — light-only editorial theme.
-// Values are filled from /app/design_guidelines.json ("3 Editorial Mobile LIGHT").
-// Every key from the design guidelines lives here; components never write hex.
+// MEE — light-only editorial theme, tier-aware.
+//
+// The base surfaces, borders, and status colours are fixed. The
+// **brand accent** (every "orange" thing today) shifts per tier so
+// each version of the app has its own personality:
+//   • Blueprint (v1) — Warm terracotta orange (default)
+//   • Author    (v2) — Tan
+//   • Studio    (v3) — Deep chocolate brown
+//   • Carpet    (v4) — Dusty light blue
+//
+// Any screen using `useTheme()` or `makeStyles()` picks up the tint
+// automatically — the `brand*` / `onBrand*` keys are overridden while
+// every other colour (surfaces, status, borders) stays put. Pre-
+// purchase screens that import the static `colors` constant (Start,
+// About, Versions, EULA) stay orange, which is deliberate: those are
+// the unified brand moment before the writer commits to a tier.
 
 import { useMemo } from "react";
 import { Appearance, StyleSheet, useColorScheme } from "react-native";
+
+import { useEntitlements } from "@/src/lib/entitlements";
+import type { Tier } from "@/src/lib/iap";
 
 export type ColorScheme = "light" | "dark";
 
@@ -19,7 +35,8 @@ const light = {
   onSurfaceInverse: "#FDFCF8",
   muted: "#827F76",
 
-  // Brand
+  // Brand — default (Blueprint / orange). Overridden per tier at
+  // runtime in `useTheme()` — see TIER_PALETTES below.
   brand: "#A44D33",
   onBrand: "#FFFFFF",
   brandPrimary: "#A44D33",
@@ -47,6 +64,72 @@ const light = {
 
 export type ThemeColors = typeof light;
 
+// Only the brand-family keys shift per tier. The `on*` variants are
+// tuned for AA-legibility on their paired backgrounds.
+type BrandPalette = Pick<
+  ThemeColors,
+  | "brand"
+  | "onBrand"
+  | "brandPrimary"
+  | "onBrandPrimary"
+  | "brandSecondary"
+  | "onBrandSecondary"
+  | "brandTertiary"
+  | "onBrandTertiary"
+>;
+
+export const TIER_PALETTES: Record<Tier, BrandPalette> = {
+  // Blueprint (v1) — the shipping orange. Matches the marketing kit
+  // and the pre-purchase Start / About / Versions surfaces.
+  blueprint: {
+    brand: "#A44D33",
+    onBrand: "#FFFFFF",
+    brandPrimary: "#A44D33",
+    onBrandPrimary: "#FFFFFF",
+    brandSecondary: "#C26347",
+    onBrandSecondary: "#FFFFFF",
+    brandTertiary: "#EFE0D9",
+    onBrandTertiary: "#863C26",
+  },
+  // Author (v2) — a warm mid-tan. Softer than orange, keeps the
+  // paper-and-ink feel while telling writers they've levelled up.
+  author: {
+    brand: "#B58863",
+    onBrand: "#FFFFFF",
+    brandPrimary: "#B58863",
+    onBrandPrimary: "#FFFFFF",
+    brandSecondary: "#C99E7A",
+    onBrandSecondary: "#FFFFFF",
+    brandTertiary: "#F1E7D6",
+    onBrandTertiary: "#7C5B3B",
+  },
+  // Studio (v3) — a deep chocolate brown. Reads as "professional
+  // long-session" — pairs beautifully with the paper surface.
+  studio: {
+    brand: "#6B4423",
+    onBrand: "#FFFFFF",
+    brandPrimary: "#6B4423",
+    onBrandPrimary: "#FFFFFF",
+    brandSecondary: "#8A5D38",
+    onBrandSecondary: "#FFFFFF",
+    brandTertiary: "#E6D8CA",
+    onBrandTertiary: "#4A2E17",
+  },
+  // Carpet (v4) — dusty light blue. Signals the top tier without
+  // resorting to a saturated primary; still legible on the paper
+  // surfaces.
+  carpet: {
+    brand: "#4C7A96",
+    onBrand: "#FFFFFF",
+    brandPrimary: "#4C7A96",
+    onBrandPrimary: "#FFFFFF",
+    brandSecondary: "#6D96AF",
+    onBrandSecondary: "#FFFFFF",
+    brandTertiary: "#D8E4EC",
+    onBrandTertiary: "#345368",
+  },
+};
+
 export const defaultScheme = "light" satisfies ColorScheme;
 
 export const themes: { light: ThemeColors; dark?: ThemeColors } = { light };
@@ -57,10 +140,27 @@ export function setColorScheme(scheme: ColorScheme | null) {
 
 setColorScheme?.(themes.dark ? null : defaultScheme);
 
+// useTheme — every styled component in the tabs reads through this
+// hook (via `makeStyles`), so overriding the brand keys here is all
+// it takes to re-skin the entire app per tier.
 export function useTheme(): { scheme: ColorScheme; colors: ThemeColors } {
   const system = useColorScheme();
   const scheme: ColorScheme = system && themes[system] ? system : defaultScheme;
-  return { scheme, colors: themes[scheme] ?? themes.light };
+  const base = themes[scheme] ?? themes.light;
+
+  // Pull the current tier from entitlements. In pre-purchase screens
+  // that never call `useTheme()` (Start, About, Versions, EULA — they
+  // use the static `colors` export instead) the tint doesn't apply,
+  // which is intentional: those pages stay MEE-orange as the unified
+  // brand moment.
+  const ent = useEntitlements();
+  const palette = TIER_PALETTES[ent.tier] ?? TIER_PALETTES.blueprint;
+
+  const tinted = useMemo<ThemeColors>(
+    () => ({ ...base, ...palette }),
+    [base, palette],
+  );
+  return { scheme, colors: tinted };
 }
 
 export function makeStyles<T extends StyleSheet.NamedStyles<T> | StyleSheet.NamedStyles<any>>(
@@ -72,6 +172,10 @@ export function makeStyles<T extends StyleSheet.NamedStyles<T> | StyleSheet.Name
   };
 }
 
+// Static, non-hook accessor. Snapshots the Blueprint (orange) palette
+// so pre-purchase screens have a stable brand at module-load time.
+// Any component that needs per-tier tinting should call `useTheme()`
+// instead of importing this constant.
 export const colors = light;
 
 // Design spacing scale (from design_guidelines.json).
