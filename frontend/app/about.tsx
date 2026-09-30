@@ -82,11 +82,19 @@ export default function AboutScreen() {
           </Text>
 
           <Text style={styles.paragraph}>
-            Pick a version that fits, and every core writing tool opens
-            up – no watermarks, no capped word counts, and no annoying
-            third-party ads. This was built by serious workers for those
-            who want to do serious work, anywhere or everywhere, and
-            anytime.
+            Across the 4 available tiers or versions, we pack-in over a
+            dozen customized templates spanning Agility &amp; Plans,
+            Business &amp; Office, Career &amp; Human Resources, and
+            Data &amp; Forms. With no tricks or surprises, we even
+            tell you up-front which ones you get for each Version.
+          </Text>
+
+          <Text style={styles.paragraph}>
+            So, pick a version that fits, and every core writing tool
+            opens up – no watermarks, no capped word counts, and no
+            annoying third-party ads. This was built by serious
+            workers for those who want to do serious work, anywhere or
+            everywhere, and anytime.
           </Text>
         </View>
 
