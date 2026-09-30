@@ -119,20 +119,28 @@ export function AppHeader() {
             <Feather name="lock" size={10} color={colors.brandPrimary} />
           </View>
         ) : null}
+        {/* Nest the two animated layers to avoid Android's
+            "JS animation on a node already moved to native" crash.
+            The outer view runs the scale on the native driver
+            (transforms are natively supported); the inner view runs
+            the colour flash on the JS driver (colours can't be
+            natively interpolated). Keeping the drivers on separate
+            Animated nodes lets both run simultaneously. */}
         <Animated.View
-          style={[
-            styles.versionChip,
-            { transform: [{ scale }], backgroundColor: flashBg },
-          ]}
+          style={{ transform: [{ scale }] }}
           testID="app-header-version-chip"
         >
-          <Animated.Text
-            style={[styles.versionText, { color: flashText }]}
-            numberOfLines={1}
-            testID="app-header-version"
+          <Animated.View
+            style={[styles.versionChip, { backgroundColor: flashBg }]}
           >
-            Ver. {version}
-          </Animated.Text>
+            <Animated.Text
+              style={[styles.versionText, { color: flashText }]}
+              numberOfLines={1}
+              testID="app-header-version"
+            >
+              Ver. {version}
+            </Animated.Text>
+          </Animated.View>
         </Animated.View>
         {showConfetti ? (
           <View style={[styles.confetti, styles.confettiNoTouch]}>
