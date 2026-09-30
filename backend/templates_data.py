@@ -1449,19 +1449,75 @@ TEMPLATES = COVER_TEMPLATES + [
         "category": "Business & Office",
         "min_tier": "carpet",
         "icon": "flag",
-        "description": "Formal board resolution suitable for corporate records.",
+        "description": "Formal board resolution with company header, voting counts, WHEREAS clauses, resolved clauses and dual signature blocks.",
         "html": """
-<h1>BOARD RESOLUTION</h1>
-<p><strong>Company:</strong> [Legal name]<br/>
-<strong>Resolution No.:</strong> [YYYY-###]<br/>
-<strong>Date:</strong> [YYYY-MM-DD]</p>
-<p><strong>WHEREAS</strong> the Board of Directors of [Company] has considered [matter]; and</p>
-<p><strong>WHEREAS</strong> it is in the best interests of the Company to [rationale];</p>
-<p><strong>NOW, THEREFORE, BE IT RESOLVED THAT</strong> the Board hereby [action taken, authority delegated, or decision recorded].</p>
-<p><strong>FURTHER RESOLVED THAT</strong> the officers of the Company are authorised and directed to take all actions necessary to give effect to this resolution.</p>
-<p>Adopted by unanimous / majority vote of the Board on the date first above written.</p>
-<p><br/>_________________________<br/>[Chair] &mdash; Chair of the Board</p>
-<p>_________________________<br/>[Secretary] &mdash; Corporate Secretary</p>
+<h1 style="text-align:center;text-decoration:underline;"><strong>BOARD RESOLUTION</strong></h1>
+<p style="text-align:center;"><strong>Resolution No. [xx-xx-xx]</strong></p>
+
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;border:none;margin-top:22px;">
+  <tr>
+    <td style="width:60%;vertical-align:top;border:none;"><strong>[NAME OF COMPANY]</strong></td>
+    <td style="width:40%;vertical-align:top;border:none;"><strong>OFFICE OF THE [TITLE]</strong></td>
+  </tr>
+  <tr>
+    <td style="border:none;"><strong>[ADDRESS OF COMPANY]</strong></td>
+    <td style="border:none;">&nbsp;</td>
+  </tr>
+  <tr>
+    <td style="border:none;"><strong>[ADDRESS OF COMPANY]</strong></td>
+    <td style="border:none;"><strong>DATE:</strong> [YYYY-MM-DD]</td>
+  </tr>
+  <tr>
+    <td style="border:none;">&nbsp;</td>
+    <td style="border:none;"><strong>TIME:</strong> [XX:YY]</td>
+  </tr>
+</table>
+
+<p style="margin-top:14px;"><strong>VOTING YES:</strong> [NUMBER]</p>
+<p style="margin:2px 0;"><strong>VOTING NO:</strong> [NUMBER]</p>
+
+<table border="0" cellpadding="6" cellspacing="0" style="width:100%;border:none;margin-top:18px;">
+  <tr>
+    <td style="width:33%;border:none;text-align:center;"><strong>CARRIED</strong></td>
+    <td style="width:34%;border:none;text-align:center;"><strong>DEFEATED</strong></td>
+    <td style="width:33%;border:none;text-align:center;"><strong>POSTPONED</strong></td>
+  </tr>
+</table>
+
+<p style="margin-top:20px;text-align:justify;"><strong>WHEREAS,</strong> a meeting of the Board of Directors of [Company Name] [(hereinafter &ldquo;the Company&rdquo;)] was properly called and scheduled and a Quorum found attending; <strong>AND</strong></p>
+
+<p style="margin-top:14px;text-align:justify;"><strong>WHEREAS,</strong> the Board of Directors has considered [the matter] and found it to be [Worthwhile / Advisable / Meritorious / in the best interests of the company to [proposed result or action]:</p>
+
+<p style="margin-top:16px;"><strong>BE IT RESOLVED AND KNOWN,</strong> on this [numbered in numbers] [&ldquo;numbered in words&rdquo;] day of [month] , in the Year of Our Lord [yyyy], that:</p>
+
+<p style="margin-top:12px;">1.</p>
+<p style="margin-top:28px;">2.</p>
+
+<p style="margin-top:24px;"><strong>BE IT FURTHER RESOLVED, THAT:</strong></p>
+
+<p style="margin-top:8px;">3. The Officers of the Company are hereby [authorized and] directed to [do all things reasonably necessary to actualize this Resolution.] / [cease and desist in accordance with this Resolution.]</p>
+
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;border:none;margin-top:40px;">
+  <tr>
+    <td style="width:55%;vertical-align:bottom;border:none;">&nbsp;</td>
+    <td style="width:45%;vertical-align:top;border:none;">[NAME]<br/>[TITLE]<br/>[COMPANY NAME]</td>
+  </tr>
+  <tr>
+    <td style="border:none;border-top:1px solid #333;padding-top:4px;">[RESPONSIBLE OFFICER SIGNATURE]</td>
+    <td style="border:none;">&nbsp;</td>
+  </tr>
+</table>
+
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;border:none;margin-top:40px;">
+  <tr>
+    <td style="width:55%;vertical-align:bottom;border:none;">&nbsp;</td>
+    <td style="width:45%;vertical-align:top;border:none;">[NAME]<br/>[TITLE]<br/>[COMPANY NAME]</td>
+  </tr>
+  <tr>
+    <td style="border:none;border-top:1px solid #333;padding-top:4px;">[CORPORATE SECRETARY SIGNATURE]</td>
+    <td style="border:none;">&nbsp;</td>
+  </tr>
+</table>
 """,
     },
     {
