@@ -1690,3 +1690,29 @@ paywall. Iterates `TIER_ORDER` (blueprint → carpet). CTA pill morphs:
 
 EULA post-accept now goes directly to `/(tabs)` — the onboarding tour
 was folded into `/start`, so there's nothing to route to in between.
+
+## Sep 2026 — Start / About Split (2×2 pill grid)
+
+The marketing spiel has moved out of the Start screen. Start is now
+the "brand moment" (logo + name + tagline + version + GCA credit +
+EULA link) with a 2×2 pill grid at the base:
+
+|            | Left        | Right   |
+|------------|-------------|---------|
+| **Top**    | Start       | About   |
+| **Bottom** | Versions    | Exit    |
+
+Behaviour:
+- **Start** — the writing entry point. If `useLicense().hasLicense`
+  is true, replaces the stack with `/(tabs)`. If false, pushes
+  `/versions?firstRun=1` so the writer picks a tier before Home.
+- **About** — new `/app/frontend/app/about.tsx` route. Static
+  marketing copy (exact prose supplied by the user, verbatim) with
+  four bullets, no CTAs.
+- **Versions** — pushes `/versions?firstRun=<license-state>`.
+- **Exit** — short tap arms (3s auto-disarm), second tap or long-press
+  (450 ms) executes. Label reads "Exit" on Android/web, "Minimise" on
+  iOS where Apple forbids programmatic exit.
+
+The old "Home / Close" pair used previously is retired. All flow
+routing still lands here via `/` → `/start`.

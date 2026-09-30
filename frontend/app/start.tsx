@@ -1,24 +1,40 @@
 // Start — the branded landing screen shown on EVERY app launch.
 //
-// Flow (June 2026 rebuild — no more split-screen paywall overlay):
-//   • New writer   → Full page: logo · marketing spiel · version.
-//                    Single "Next" pill  →  /versions?firstRun=1
-//                                     →  /eula?mode=gate
-//                                     →  /(tabs)
-//   • Returning    → Full page: logo · welcome-back spiel · version.
-//                    Three pills: Home / Versions / Close.
-//     "Close" is short-tap = arm confirmation, long-press = exit app
-//     immediately (Android) or minimise-hint (iOS).
+// Layout (June 2026 clean rebuild):
+//   ┌─────────────────────────────┐
+//   │       MEE™ logo             │
+//   │    My eScribe Engine        │
+//   │  FREE · OPEN-SOURCE FONTS · │
+//   │           OFFLINE           │
+//   │                             │
+//   │  ─────                      │
+//   │  Version 1.0.0              │
+//   │  Brought to you by GCA      │
+//   │  www.gcazone.com            │
+//   │  End-User License Agreement │
+//   │                             │
+//   │  ┌────────┐  ┌────────┐    │  ← Start (Home flow) · About
+//   │  └────────┘  └────────┘    │
+//   │  ┌────────┐  ┌────────┐    │  ← Versions · Exit
+//   │  └────────┘  └────────┘    │
+//   └─────────────────────────────┘
 //
-// A configured Start-page lock (5-digit PIN or alphanumeric passcode)
-// still hides the "Pick up where you left off" recents block until
-// the writer unlocks the current session.
+// Same layout for first-run and returning writers — only the Start
+// pill's target differs:
+//   • First-run (no license)  → Start opens /versions?firstRun=1
+//   • Returning (has license) → Start opens /(tabs)
+//
+// Exit pill: short tap arms (3-second auto-disarm) so a second tap
+// commits; long-press (450 ms) exits immediately on Android and
+// minimises (no-op) on iOS where Apple forbids programmatic exit.
+//
+// If a Start-page lock (PIN / passcode) is configured, the "Enter
+// PIN / Passcode" unlock pill appears above the 2x2 grid.
 
 import Feather from "@react-native-vector-icons/feather";
 import Constants from "expo-constants";
 import { router, useFocusEffect } from "expo-router";
-import { useQuery } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   BackHandler,
@@ -26,7 +42,6 @@ import {
   Modal,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -36,9 +51,6 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LogoWithTm } from "@/src/components/logo-with-tm";
-import { api, type DocumentListItem } from "@/src/lib/api";
-import { EULA_VERSION } from "@/src/lib/eula";
-import { isEulaCurrent } from "@/src/lib/eula-storage";
 import { useLicense } from "@/src/lib/license";
 import {
   attemptRecovery,
@@ -52,19 +64,7 @@ import {
 import { colors } from "@/src/theme";
 
 const GCA_URL = "https://www.gcazone.com";
-const CLOSE_LABEL = Platform.OS === "ios" ? "Minimise" : "Close";
-
-function timeAgo(iso: string): string {
-  if (!iso) return "";
-  const t = Date.parse(iso);
-  if (Number.isNaN(t)) return "";
-  const s = Math.max(0, Math.round((Date.now() - t) / 1000));
-  if (s < 45) return "just now";
-  if (s < 60 * 60) return `${Math.max(1, Math.round(s / 60))}m`;
-  if (s < 60 * 60 * 24) return `${Math.round(s / 3600)}h`;
-  if (s < 60 * 60 * 24 * 30) return `${Math.round(s / 86400)}d`;
-  return `${Math.round(s / (86400 * 30))}mo`;
-}
+const EXIT_LABEL = Platform.OS === "ios" ? "Minimise" : "Exit";
 
 function formatLockTimeLeft(untilMs: number): string {
   const s = Math.max(0, Math.round((untilMs - Date.now()) / 1000));
@@ -76,7 +76,6 @@ function formatLockTimeLeft(untilMs: number): string {
 export default function StartScreen() {
   const insets = useSafeAreaInsets();
   const lic = useLicense();
-  const [eulaOk, setEulaOk] = useState<boolean | null>(null);
   const [sec, setSec] = useState<SecurityConfig>({
     mode: "none",
     hint: "",
@@ -85,7 +84,7 @@ export default function StartScreen() {
   });
   const [unlocked, setUnlocked] = useState(false);
   const [unlockOpen, setUnlockOpen] = useState(false);
-  const [closeArmed, setCloseArmed] = useState(false);
+  const [exitArmed, setExitArmed] = useState(false);
 
   const version =
     (Constants.expoConfig?.version ??
@@ -93,38 +92,12 @@ export default function StartScreen() {
       Constants.manifest?.version ??
       "1.0.0") as string;
 
-  const { data: docs = [] } = useQuery({
-    queryKey: ["documents"],
-    queryFn: () => api.listDocuments(),
-    staleTime: 60_000,
-  });
-
-  const recents: DocumentListItem[] = useMemo(
-    () =>
-      (docs ?? [])
-        .slice()
-        .sort(
-          (a, b) =>
-            Date.parse(b.updated_at || b.created_at) -
-            Date.parse(a.updated_at || a.created_at),
-        )
-        .slice(0, 3),
-    [docs],
-  );
-
-  // Refresh security config + EULA state every time this screen gains focus.
   useFocusEffect(
     useCallback(() => {
       let alive = true;
       (async () => {
-        const [cfg, eula] = await Promise.all([
-          readSecurity(),
-          isEulaCurrent(EULA_VERSION),
-        ]);
-        if (alive) {
-          setSec(cfg);
-          setEulaOk(eula);
-        }
+        const cfg = await readSecurity();
+        if (alive) setSec(cfg);
       })();
       return () => {
         alive = false;
@@ -132,47 +105,46 @@ export default function StartScreen() {
     }, []),
   );
 
+  // ─── Auto-disarm the Exit pill after 3s so a stray tap doesn't
+  //     leave the app in "one tap to quit" state indefinitely.
+  useEffect(() => {
+    if (!exitArmed) return;
+    const t = setTimeout(() => setExitArmed(false), 3000);
+    return () => clearTimeout(t);
+  }, [exitArmed]);
+
   const locked = sec.mode !== "none" && !unlocked;
-  const showRecents = !locked && recents.length > 0;
 
-  // A returning writer is anyone who has (a) accepted the current
-  // EULA AND (b) purchased at least one tier. Anything else = new
-  // writer path (marketing spiel → pick version → EULA → tabs).
-  const isReturning = !lic.loading && lic.hasLicense && eulaOk === true;
-  const stateSettled = !lic.loading && eulaOk !== null;
+  // ─── Actions ────────────────────────────────────────────────────
 
-  // ─── Actions ───────────────────────────────────────────────────
+  const goStart = () => {
+    // First-time writers have no license — send them into the buy
+    // flow. Returning writers with a license jump straight to Home.
+    if (lic.loading) return;
+    if (lic.hasLicense) {
+      router.replace("/(tabs)");
+    } else {
+      router.push("/versions?firstRun=1" as any);
+    }
+  };
+
+  const goAbout = () => router.push("/about" as any);
 
   const goVersions = () => {
-    router.push("/versions?firstRun=0" as any);
-  };
-
-  const goFirstRunVersions = () => {
-    router.push("/versions?firstRun=1" as any);
-  };
-
-  const goHome = () => {
-    router.replace("/(tabs)");
-  };
-
-  const openDoc = (id: string) => {
-    router.push(`/editor/${id}` as any);
+    // If the writer has no license we treat this as a first-run
+    // pick — no back arrow, forces them through the EULA gate.
+    if (!lic.loading && !lic.hasLicense) {
+      router.push("/versions?firstRun=1" as any);
+    } else {
+      router.push("/versions?firstRun=0" as any);
+    }
   };
 
   const openGca = () => {
     Linking.openURL(GCA_URL).catch(() => {});
   };
 
-  // Close pill — short tap arms, long-press exits immediately.
-  // The armed state auto-disarms after 3s so an accidental tap
-  // doesn't leave the app in a "one tap to quit" state.
-  useEffect(() => {
-    if (!closeArmed) return;
-    const t = setTimeout(() => setCloseArmed(false), 3000);
-    return () => clearTimeout(t);
-  }, [closeArmed]);
-
-  const commitClose = () => {
+  const commitExit = () => {
     if (Platform.OS === "web") {
       const w: any = globalThis as any;
       if (w?.window?.close) w.window.close();
@@ -183,127 +155,51 @@ export default function StartScreen() {
       BackHandler.exitApp();
       return;
     }
-    // iOS: Apple forbids programmatic exit. Nothing to do.
+    // iOS: Apple forbids programmatic exit; there is no way to
+    // background from JS. The Minimise label sets the writer's
+    // expectation so they can hit the home indicator manually.
   };
 
-  const onClosePress = () => {
-    if (closeArmed) {
-      commitClose();
-      setCloseArmed(false);
+  const onExitPress = () => {
+    if (exitArmed) {
+      commitExit();
+      setExitArmed(false);
     } else {
-      setCloseArmed(true);
+      setExitArmed(true);
     }
   };
 
-  const onCloseLongPress = () => {
-    commitClose();
-  };
+  const onExitLongPress = () => commitExit();
+
+  const startPillLabel = lic.loading
+    ? "Loading…"
+    : lic.hasLicense
+      ? "Start"
+      : "Start";
+
+  const startPillHint = lic.loading
+    ? "Checking your kit"
+    : lic.hasLicense
+      ? "Jump into Home"
+      : "Pick a version";
 
   return (
     <View
       style={[
         styles.wrap,
         {
-          paddingTop: insets.top + 10,
+          paddingTop: insets.top,
           paddingBottom: Math.max(insets.bottom, 20),
         },
       ]}
       testID="start-screen"
     >
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
+      <View style={styles.content}>
         <View style={styles.logoBox}>
-          <LogoWithTm width={260} height={54} scale="md" />
+          <LogoWithTm width={240} height={50} scale="md" />
         </View>
         <Text style={styles.name}>My eScribe Engine</Text>
-        <Text style={styles.tagline}>Local-first · Offline · Open-source fonts</Text>
-
-        {/* Marketing spiel — always shown, replaces the previous
-            "share the app between EULA & tabs" onboarding tour so the
-            writer's first page in the app is a single, unified brand
-            moment instead of a modal-under-modal. */}
-        <View style={styles.spielCard}>
-          <Text style={styles.spielLead}>
-            My eScribe Engine&trade; is a mobile-first, distraction-free
-            word processor with real teeth — offline, no subscription
-            required, and packed with open-source fonts.
-          </Text>
-          <Text style={styles.spielBody}>
-            Pick a version that fits and every core writing tool opens
-            up: no watermarks, no capped word counts, no third-party
-            ads. Built by serious workers for serious work — anywhere,
-            everywhere, anytime.
-          </Text>
-          <View style={styles.spielBullets}>
-            <View style={styles.spielBullet}>
-              <Feather name="check" size={13} color={colors.brandPrimary} />
-              <Text style={styles.spielBulletText}>
-                Open-source fonts only — safe for commercial use
-              </Text>
-            </View>
-            <View style={styles.spielBullet}>
-              <Feather name="check" size={13} color={colors.brandPrimary} />
-              <Text style={styles.spielBulletText}>
-                Full offline writing on this device
-              </Text>
-            </View>
-            <View style={styles.spielBullet}>
-              <Feather name="check" size={13} color={colors.brandPrimary} />
-              <Text style={styles.spielBulletText}>
-                Export to DOCX-compatible formats any time
-              </Text>
-            </View>
-            <View style={styles.spielBullet}>
-              <Feather name="check" size={13} color={colors.brandPrimary} />
-              <Text style={styles.spielBulletText}>
-                One-time payments · never a subscription
-              </Text>
-            </View>
-          </View>
-        </View>
-
-        {showRecents ? (
-          <View style={styles.recentsBlock} testID="start-recents">
-            <Text style={styles.recentsLabel}>PICK UP WHERE YOU LEFT OFF</Text>
-            {recents.map((d) => (
-              <TouchableOpacity
-                key={d.id}
-                style={styles.recentRow}
-                onPress={() => openDoc(d.id)}
-                testID={`start-recent-${d.id}`}
-              >
-                <View style={styles.recentIcon}>
-                  <Feather
-                    name="file-text"
-                    size={13}
-                    color={colors.brandPrimary}
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.recentTitle} numberOfLines={1}>
-                    {d.title || "Untitled document"}
-                  </Text>
-                  <Text style={styles.recentMeta} numberOfLines={1}>
-                    {timeAgo(d.updated_at || d.created_at)}
-                    {d.word_count ? ` · ${d.word_count} words` : ""}
-                  </Text>
-                </View>
-                <Feather name="chevron-right" size={14} color={colors.muted} />
-              </TouchableOpacity>
-            ))}
-          </View>
-        ) : locked && recents.length > 0 ? (
-          <View style={styles.recentsMask} testID="start-recents-mask">
-            <Feather name="lock" size={13} color={colors.muted} />
-            <Text style={styles.recentsMaskText}>Recents hidden</Text>
-            <Text style={styles.recentsMaskHint}>
-              Unlock below to reveal {recents.length} recent doc
-              {recents.length === 1 ? "" : "s"}.
-            </Text>
-          </View>
-        ) : null}
+        <Text style={styles.tagline}>Free · Open-source fonts · Offline</Text>
 
         <View style={styles.rule} />
         <Text style={styles.version} testID="start-version">
@@ -320,11 +216,11 @@ export default function StartScreen() {
         >
           <Text style={styles.eulaLink}>End-User License Agreement</Text>
         </Pressable>
-      </ScrollView>
+      </View>
 
       <View style={styles.footer}>
-        {/* Unlock pill — only when a lock is configured AND this session
-            hasn't unlocked yet. Sits above the main action row. */}
+        {/* Unlock pill — only when a lock is configured AND the
+            session hasn't unlocked yet. */}
         {locked ? (
           <TouchableOpacity
             style={styles.unlockPill}
@@ -338,21 +234,34 @@ export default function StartScreen() {
           </TouchableOpacity>
         ) : null}
 
-        {!stateSettled ? (
-          <View style={styles.settlingRow}>
-            <ActivityIndicator color={colors.brandPrimary} />
-            <Text style={styles.settlingText}>Loading your writing kit…</Text>
-          </View>
-        ) : isReturning ? (
+        <View style={styles.pillGrid}>
+          {/* Row 1 — Start (primary) · About */}
           <View style={styles.pillRow}>
             <TouchableOpacity
               style={[styles.pill, styles.pillPrimary]}
-              onPress={goHome}
-              testID="start-pill-home"
+              onPress={goStart}
+              disabled={lic.loading}
+              testID="start-pill-start"
             >
-              <Feather name="home" size={13} color={colors.onBrandPrimary} />
-              <Text style={styles.pillPrimaryText}>Home</Text>
+              <Feather
+                name={lic.hasLicense ? "home" : "arrow-right"}
+                size={13}
+                color={colors.onBrandPrimary}
+              />
+              <Text style={styles.pillPrimaryText}>{startPillLabel}</Text>
             </TouchableOpacity>
+            <TouchableOpacity
+              style={[styles.pill, styles.pillSecondary]}
+              onPress={goAbout}
+              testID="start-pill-about"
+            >
+              <Feather name="info" size={13} color={colors.onSurface} />
+              <Text style={styles.pillSecondaryText}>About</Text>
+            </TouchableOpacity>
+          </View>
+
+          {/* Row 2 — Versions · Exit */}
+          <View style={styles.pillRow}>
             <TouchableOpacity
               style={[styles.pill, styles.pillSecondary]}
               onPress={goVersions}
@@ -364,43 +273,34 @@ export default function StartScreen() {
             <TouchableOpacity
               style={[
                 styles.pill,
-                closeArmed ? styles.pillDanger : styles.pillSecondary,
+                exitArmed ? styles.pillDanger : styles.pillSecondary,
               ]}
-              onPress={onClosePress}
-              onLongPress={onCloseLongPress}
+              onPress={onExitPress}
+              onLongPress={onExitLongPress}
               delayLongPress={450}
-              testID="start-pill-close"
+              testID="start-pill-exit"
             >
               <Feather
-                name={closeArmed ? "power" : "x"}
+                name={exitArmed ? "power" : "x"}
                 size={13}
-                color={
-                  closeArmed ? colors.onBrandPrimary : colors.onSurface
-                }
+                color={exitArmed ? colors.onBrandPrimary : colors.onSurface}
               />
               <Text
                 style={
-                  closeArmed
+                  exitArmed
                     ? styles.pillPrimaryText
                     : styles.pillSecondaryText
                 }
               >
-                {closeArmed ? "Tap again" : CLOSE_LABEL}
+                {exitArmed ? "Tap again" : EXIT_LABEL}
               </Text>
             </TouchableOpacity>
           </View>
-        ) : (
-          <TouchableOpacity
-            style={[styles.pill, styles.pillPrimary, styles.pillFull]}
-            onPress={goFirstRunVersions}
-            testID="start-pill-next"
-          >
-            <Feather name="arrow-right" size={15} color={colors.onBrandPrimary} />
-            <Text style={styles.pillPrimaryText}>
-              Next · Pick your version
-            </Text>
-          </TouchableOpacity>
-        )}
+        </View>
+
+        <Text style={styles.pillHint}>
+          {lic.loading ? " " : startPillHint}
+        </Text>
       </View>
 
       <UnlockSheet
@@ -419,7 +319,7 @@ export default function StartScreen() {
 }
 
 // ---------------------------------------------------------------------
-// Unlock sheet — unchanged from the previous Start build.
+// Unlock sheet — unchanged.
 // ---------------------------------------------------------------------
 
 function UnlockSheet({
@@ -696,140 +596,39 @@ const styles = StyleSheet.create({
   wrap: {
     flex: 1,
     backgroundColor: "#FBF6E9",
-    paddingHorizontal: 20,
-  },
-  scrollContent: {
     alignItems: "center",
-    paddingBottom: 24,
-    paddingTop: 8,
+    justifyContent: "space-between",
+    paddingHorizontal: 24,
+  },
+  content: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    width: "100%",
+    maxWidth: 360,
   },
   logoBox: {
-    width: 260,
-    height: 54,
-    marginBottom: 16,
+    width: 240,
+    height: 50,
+    marginBottom: 20,
     alignItems: "center",
     justifyContent: "center",
   },
   name: {
     color: colors.onSurface,
-    fontSize: 28,
-    fontWeight: "800",
-    letterSpacing: -0.5,
+    fontSize: 26,
+    fontWeight: "700",
+    letterSpacing: -0.4,
     textAlign: "center",
   },
   tagline: {
     color: colors.muted,
     fontSize: 11,
     letterSpacing: 2.2,
-    marginTop: 6,
-    textTransform: "uppercase",
-    fontWeight: "700",
-    textAlign: "center",
-  },
-  spielCard: {
-    width: "100%",
-    maxWidth: 380,
-    marginTop: 22,
-    padding: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "rgba(0,0,0,0.08)",
-    backgroundColor: "rgba(255,255,255,0.6)",
-  },
-  spielLead: {
-    color: colors.onSurface,
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: "600",
-  },
-  spielBody: {
-    color: colors.onSurfaceSecondary,
-    fontSize: 13,
-    lineHeight: 19,
     marginTop: 8,
-  },
-  spielBullets: {
-    marginTop: 12,
-    gap: 6,
-  },
-  spielBullet: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  spielBulletText: {
-    color: colors.onSurface,
-    fontSize: 12,
-    fontWeight: "500",
-    flex: 1,
-    flexWrap: "wrap",
-  },
-  recentsBlock: {
-    width: "100%",
-    maxWidth: 380,
-    marginTop: 16,
-    padding: 12,
-    borderRadius: 10,
-    backgroundColor: "rgba(255,255,255,0.5)",
-    borderWidth: 1,
-    borderColor: "rgba(0,0,0,0.06)",
-  },
-  recentsLabel: {
-    color: colors.brandPrimary,
-    fontSize: 9,
-    letterSpacing: 2,
-    fontWeight: "700",
-    marginBottom: 6,
-  },
-  recentRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    paddingVertical: 6,
-  },
-  recentIcon: {
-    width: 24,
-    height: 24,
-    borderRadius: 4,
-    backgroundColor: "rgba(139, 61, 47, 0.10)",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  recentTitle: {
-    color: colors.onSurface,
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  recentMeta: {
-    color: colors.muted,
-    fontSize: 10,
-    marginTop: 1,
-  },
-  recentsMask: {
-    width: "100%",
-    maxWidth: 380,
-    marginTop: 16,
-    paddingVertical: 20,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    backgroundColor: "rgba(255,255,255,0.35)",
-    borderWidth: 1,
-    borderStyle: "dashed",
-    borderColor: "rgba(0,0,0,0.14)",
-    alignItems: "center",
-    gap: 4,
-  },
-  recentsMaskText: {
-    color: colors.muted,
-    fontSize: 12,
-    fontWeight: "700",
-    letterSpacing: 1.4,
     textTransform: "uppercase",
-  },
-  recentsMaskHint: {
-    color: colors.muted,
-    fontSize: 11,
-    fontStyle: "italic",
+    fontWeight: "600",
+    textAlign: "center",
   },
   rule: {
     width: 40,
@@ -848,7 +647,7 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
     fontSize: 12,
     fontWeight: "600",
-    marginTop: 6,
+    marginTop: 8,
     letterSpacing: 0.4,
   },
   website: {
@@ -869,9 +668,9 @@ const styles = StyleSheet.create({
   },
   footer: {
     width: "100%",
-    alignItems: "center",
-    gap: 10,
-    paddingTop: 8,
+    maxWidth: 360,
+    alignItems: "stretch",
+    gap: 8,
   },
   unlockPill: {
     flexDirection: "row",
@@ -879,11 +678,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     gap: 6,
     paddingVertical: 12,
-    paddingHorizontal: 20,
     borderRadius: 999,
     backgroundColor: colors.brandPrimary,
-    width: "100%",
-    maxWidth: 380,
   },
   unlockPillText: {
     color: colors.onBrandPrimary,
@@ -891,44 +687,28 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: 0.4,
   },
-  settlingRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    paddingVertical: 14,
-  },
-  settlingText: {
-    color: colors.muted,
-    fontSize: 13,
-    fontWeight: "600",
+  pillGrid: {
+    gap: 10,
   },
   pillRow: {
     flexDirection: "row",
-    width: "100%",
-    maxWidth: 380,
-    gap: 8,
+    gap: 10,
   },
   pill: {
     flex: 1,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 5,
-    paddingVertical: 13,
+    gap: 6,
+    paddingVertical: 14,
     borderRadius: 999,
-  },
-  pillFull: {
-    width: "100%",
-    maxWidth: 380,
-    paddingVertical: 15,
   },
   pillPrimary: {
     backgroundColor: colors.brandPrimary,
   },
   pillPrimaryText: {
     color: colors.onBrandPrimary,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: "800",
     letterSpacing: 0.3,
   },
@@ -939,12 +719,19 @@ const styles = StyleSheet.create({
   },
   pillSecondaryText: {
     color: colors.onSurface,
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: "700",
     letterSpacing: 0.3,
   },
   pillDanger: {
     backgroundColor: colors.danger,
+  },
+  pillHint: {
+    color: colors.muted,
+    fontSize: 11,
+    textAlign: "center",
+    marginTop: 4,
+    fontStyle: "italic",
   },
 });
 
