@@ -24,6 +24,7 @@ import { Paywall } from "@/src/components/paywall";
 import { useBackground } from "@/src/lib/background";
 import { useEntitlements } from "@/src/lib/entitlements";
 import { iap, TIER_INFO } from "@/src/lib/iap";
+import { tierVersion } from "@/src/lib/tier";
 import { useLicense } from "@/src/lib/license";
 import { UpdatesStore, useUpdateReady } from "@/src/lib/updates-store";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
@@ -292,10 +293,39 @@ export default function SettingsScreen() {
           <View style={styles.rowDivider} />
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowLabel}>Version</Text>
-              <Text style={styles.rowValue}>1.0.0</Text>
+              <Text style={styles.rowLabel}>App build</Text>
+              <Text style={styles.rowValue}>
+                1.0.0 (semantic build; separate from the tier version)
+              </Text>
             </View>
           </View>
+          <View style={styles.rowDivider} />
+          <View style={styles.row}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Tier version</Text>
+              <Text style={styles.rowValue}>
+                {TIER_INFO[ent.tier].name} · {tierVersion(ent.tier)}
+              </Text>
+            </View>
+          </View>
+        </View>
+
+        <Text style={styles.sectionTitle}>NAVIGATE</Text>
+        <View style={styles.card}>
+          <TouchableOpacity
+            style={styles.row}
+            onPress={() => router.push("/start" as any)}
+            testID="settings-return-start"
+          >
+            <Feather name="log-in" size={16} color={colors.onSurface} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Return to Start</Text>
+              <Text style={styles.rowSubtitle}>
+                Jump back to the branded landing (About · Versions · Exit).
+              </Text>
+            </View>
+            <Feather name="chevron-right" size={16} color={colors.muted} />
+          </TouchableOpacity>
         </View>
 
         <View style={styles.aboutBox}>

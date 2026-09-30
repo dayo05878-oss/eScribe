@@ -53,6 +53,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LogoWithTm } from "@/src/components/logo-with-tm";
 import { TIER_INFO } from "@/src/lib/iap";
 import { useLicense } from "@/src/lib/license";
+import { tierVersion } from "@/src/lib/tier";
 import {
   attemptRecovery,
   attemptUnlock,
@@ -219,7 +220,9 @@ export default function StartScreen() {
 
         <View style={styles.rule} />
         <Text style={styles.version} testID="start-version">
-          Version {version}
+          {!lic.loading && lic.hasLicense
+            ? `${TIER_INFO[lic.paidTier].name} · ${tierVersion(lic.paidTier)}`
+            : `App build ${version}`}
         </Text>
         <Text style={styles.credit}>Brought to you by GCA</Text>
         <Pressable onPress={openGca} hitSlop={8} testID="start-website">

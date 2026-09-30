@@ -18,7 +18,7 @@ import {
   View,
 } from "react-native";
 
-import { makeStyles, useTheme } from "@/src/theme";
+import { makeStyles, spacing, useTheme } from "@/src/theme";
 import {
   MONTHS,
   forwardMonths,
@@ -192,7 +192,7 @@ export function PlannerControls({
   );
 }
 
-const useStyles = makeStyles((colors, spacing) => ({
+const useStyles = makeStyles((colors) => ({
   wrap: {
     paddingHorizontal: spacing.md,
     paddingVertical: 10,

@@ -447,7 +447,7 @@ export default function HomeScreen() {
                   <Text style={styles.heroEyebrow}>
                     MY ESCRIBE ENGINE · {TIER_INFO[ent.effectiveTier].name.toUpperCase()}
                   </Text>
-                  <Text style={styles.heroTitle}>Pick a starting point</Text>
+                  <Text style={styles.heroTitle}>Pick a template to launch</Text>
                   <Text style={styles.heroSubtitle}>
                     {availableTemplates.length} template
                     {availableTemplates.length === 1 ? "" : "s"} at your tier. Tap one, then follow the 2, 3, 4, 5 steps to Go.
