@@ -1,11 +1,11 @@
-// User-owned templates (Studio+ feature). Writers can save any doc
+// User-owned templates (Author+ feature). Writers can save any doc
 // they've written as a starter template, then reuse it via the
 // Templates picker on the Home tab. Import lets them turn any local
 // .txt / .md / .rtf / .html into a template without having to open
 // it as a document first.
 //
 // Persistence is device-local (AsyncStorage). Cloud sync of user
-// templates is a future feature — Plus tier already syncs regular
+// templates is a future feature — Studio tier already syncs regular
 // documents, we'd fold this in there when we build it.
 
 import AsyncStorage from "@react-native-async-storage/async-storage";

@@ -8,10 +8,10 @@ export const AUTOSAVE_DELAY = 800;
 export const READING_THEME_KEY = "editor.reading_theme";
 
 // Reading themes ship in 4 tier tranches that mirror the pricing story:
-//   Basic   — paper (v1.00 default)
-//   Studio  — +sepia, blue, dark
-//   Plus    — +focus, yellow, green, red
-//   Premium — +indigo, violet, mono (black-and-white)
+//   Blueprint (v1) — paper (default)
+//   Author    (v2) — +sepia, blue, dark
+//   Studio    (v3) — +focus, yellow, green, red
+//   Carpet    (v4) — +indigo, violet, mono (black-and-white)
 export type ReadingTheme =
   | "paper"
   | "sepia"
@@ -81,7 +81,7 @@ export const READING_THEMES: Record<
     scale: 1.12,
     hideChrome: true,
   },
-  // Studio additions — cool, low-glare backgrounds for long sessions.
+  // Author additions — cool, low-glare backgrounds for long sessions.
   blue: {
     label: "Blue",
     bg: "#E7EEF5",
@@ -100,7 +100,7 @@ export const READING_THEMES: Record<
     scale: 1,
     hideChrome: false,
   },
-  // Plus additions — brighter accents, still comfortable to read on.
+  // Studio additions — brighter accents, still comfortable to read on.
   yellow: {
     label: "Yellow",
     bg: "#FDF7DC",
@@ -128,7 +128,7 @@ export const READING_THEMES: Record<
     scale: 1,
     hideChrome: false,
   },
-  // Premium additions — rich, expressive; useful for headline writers.
+  // Carpet additions — rich, expressive; useful for headline writers.
   indigo: {
     label: "Indigo",
     bg: "#E2E1F1",

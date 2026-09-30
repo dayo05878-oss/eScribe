@@ -75,7 +75,7 @@ export const FEATURE_TIER: Record<FeatureKey, Tier> = {
   user_templates: "author",
   app_lock: "author",
   spellcheck_author: "author",
-  // Studio (v3.00) — old "Plus"
+  // Studio (v3.00)
   focus_theme: "studio",
   themes_studio: "studio",
   distraction_timer: "studio",
@@ -89,7 +89,7 @@ export const FEATURE_TIER: Record<FeatureKey, Tier> = {
   print_ready_pdf: "studio",
   spellcheck_studio: "studio",
   handwriting_raw: "studio",
-  // Carpet (v4.00) — old "Premium"
+  // Carpet (v4.00)
   themes_carpet: "carpet",
   custom_font_upload: "carpet",
   version_history_carpet: "carpet",
