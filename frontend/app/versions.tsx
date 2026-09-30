@@ -17,6 +17,8 @@ import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Modal,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -146,6 +148,12 @@ export default function VersionsScreen() {
   const initialSelection: Tier = isFirstRun ? "blueprint" : ent.tier;
   const [selected, setSelected] = useState<Tier | null>(initialSelection);
   const [busy, setBusy] = useState(false);
+  // "What does Restore Purchases do?" — small explainer popover
+  // written for non-technical writers. Apple/Google require the
+  // Restore button on every IAP app but almost no writer knows why
+  // it's there, so this info tap sets expectations before they
+  // trigger a real receipt refresh.
+  const [restoreInfoOpen, setRestoreInfoOpen] = useState(false);
 
   const ownedTier = ent.tier;
   const selectionOwned = useMemo(
@@ -365,15 +373,30 @@ export default function VersionsScreen() {
           );
         })}
 
-        <TouchableOpacity
-          onPress={restore}
-          style={styles.restoreBtn}
-          disabled={busy}
-          testID="versions-restore"
-        >
-          <Feather name="refresh-cw" size={12} color={colors.brandPrimary} />
-          <Text style={styles.restoreBtnText}>Restore purchases</Text>
-        </TouchableOpacity>
+        <View style={styles.restoreRow}>
+          <TouchableOpacity
+            onPress={restore}
+            style={styles.restoreBtn}
+            disabled={busy}
+            testID="versions-restore"
+          >
+            <Feather name="refresh-cw" size={12} color={colors.brandPrimary} />
+            <Text style={styles.restoreBtnText}>Restore purchases</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={() => setRestoreInfoOpen(true)}
+            style={styles.restoreInfoBtn}
+            hitSlop={10}
+            accessibilityLabel="What does Restore Purchases do?"
+            testID="versions-restore-info"
+          >
+            <Feather
+              name="help-circle"
+              size={16}
+              color={colors.brandPrimary}
+            />
+          </TouchableOpacity>
+        </View>
         <Text style={styles.footNote}>
           One-time payments · No subscriptions · No refunds
         </Text>
@@ -418,6 +441,66 @@ export default function VersionsScreen() {
           )}
         </TouchableOpacity>
       </View>
+
+      {/* Info popover — explains Restore Purchases in plain English.
+          Kept as a centered card (not a bottom sheet) so it feels
+          like a tooltip rather than another buy step. */}
+      <Modal
+        visible={restoreInfoOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRestoreInfoOpen(false)}
+      >
+        <Pressable
+          style={infoStyles.backdrop}
+          onPress={() => setRestoreInfoOpen(false)}
+          testID="restore-info-backdrop"
+        >
+          <Pressable style={infoStyles.card} onPress={() => {}}>
+            <View style={infoStyles.iconWrap}>
+              <Feather
+                name="help-circle"
+                size={22}
+                color={colors.brandPrimary}
+              />
+            </View>
+            <Text style={infoStyles.title}>What does this do?</Text>
+            <Text style={infoStyles.body}>
+              Restore Purchases asks the App Store or Google Play
+              whether your Apple ID or Google Account has already paid
+              for MEE somewhere before — on an old phone, a
+              factory-reset device, or a re-install. If it finds a
+              receipt, your version unlocks again at no extra cost.
+            </Text>
+            <View style={infoStyles.bulletRow}>
+              <Feather name="check" size={13} color={colors.brandPrimary} />
+              <Text style={infoStyles.bulletText}>
+                Free to tap — never charges you again
+              </Text>
+            </View>
+            <View style={infoStyles.bulletRow}>
+              <Feather name="check" size={13} color={colors.brandPrimary} />
+              <Text style={infoStyles.bulletText}>
+                Signed in with the same store account? You’re covered.
+              </Text>
+            </View>
+            <View style={infoStyles.bulletRow}>
+              <Feather name="check" size={13} color={colors.brandPrimary} />
+              <Text style={infoStyles.bulletText}>
+                Nothing to restore? You’ll just see a &ldquo;no
+                purchases found&rdquo; note — safe to try.
+              </Text>
+            </View>
+            <TouchableOpacity
+              style={infoStyles.gotIt}
+              onPress={() => setRestoreInfoOpen(false)}
+              testID="restore-info-close"
+            >
+              <Text style={infoStyles.gotItText}>Got it</Text>
+            </TouchableOpacity>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </View>
   );
 }
@@ -593,18 +676,28 @@ const styles = StyleSheet.create({
     flex: 1,
     flexWrap: "wrap",
   },
+  restoreRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 2,
+    marginTop: 8,
+  },
   restoreBtn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 6,
-    marginTop: 8,
     paddingVertical: 10,
+    paddingHorizontal: 10,
   },
   restoreBtnText: {
     color: colors.brandPrimary,
     fontSize: 12,
     fontWeight: "700",
+  },
+  restoreInfoBtn: {
+    padding: 6,
   },
   footNote: {
     color: colors.muted,
@@ -639,5 +732,75 @@ const styles = StyleSheet.create({
   },
   ctaPillTextDisabled: {
     color: colors.muted,
+  },
+});
+
+
+const infoStyles = StyleSheet.create({
+  backdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 24,
+  },
+  card: {
+    width: "100%",
+    maxWidth: 340,
+    backgroundColor: colors.surface,
+    borderRadius: 14,
+    padding: 22,
+    alignItems: "stretch",
+    gap: 8,
+  },
+  iconWrap: {
+    alignSelf: "center",
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.brandTertiary,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 6,
+  },
+  title: {
+    color: colors.onSurface,
+    fontSize: 18,
+    fontWeight: "800",
+    textAlign: "center",
+    letterSpacing: -0.3,
+    marginBottom: 4,
+  },
+  body: {
+    color: colors.onSurface,
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 6,
+  },
+  bulletRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    paddingVertical: 3,
+  },
+  bulletText: {
+    color: colors.onSurfaceSecondary,
+    fontSize: 12,
+    lineHeight: 17,
+    flex: 1,
+    flexWrap: "wrap",
+  },
+  gotIt: {
+    marginTop: 14,
+    paddingVertical: 12,
+    borderRadius: 999,
+    backgroundColor: colors.brandPrimary,
+    alignItems: "center",
+  },
+  gotItText: {
+    color: colors.onBrandPrimary,
+    fontSize: 14,
+    fontWeight: "800",
+    letterSpacing: 0.4,
   },
 });
