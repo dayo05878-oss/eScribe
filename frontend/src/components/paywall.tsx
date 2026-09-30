@@ -94,7 +94,7 @@ const TIER_TEMPLATES: Partial<Record<Tier, string[]>> = {
     "Meeting Agenda",
     "Memo",
     "Order Form / Purchase Order Template",
-    "Time Sheet",
+    "Time Sheet Template",
     "Resume",
     "Grant or Funding Application",
   ],

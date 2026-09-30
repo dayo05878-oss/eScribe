@@ -287,37 +287,34 @@ TEMPLATES = COVER_TEMPLATES + [
     },
     {
         "id": "timesheet",
-        "name": "Time Sheet",
+        "name": "Time Sheet Template",
         "category": "Career & HR",
         "min_tier": "blueprint",
         "icon": "clock",
-        "description": "Weekly time entry with start, end, break and daily totals.",
+        "description": "Substituted / replaced — redirect notice to the FAMILIGI™ App in the FopFo™ Suite for time sheets and rate cards.",
         "html": """
-<h1>Weekly Time Sheet</h1>
-<p><strong>Employee:</strong> [Name] &nbsp; <strong>ID:</strong> [####] &nbsp; <strong>Week ending:</strong> [Date]</p>
-<p><strong>Manager:</strong> [Name] &nbsp; <strong>Department:</strong> [Dept]</p>
-<table style="border-collapse:collapse;width:100%;">
-  <thead><tr>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Day</th>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Start</th>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">End</th>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Break</th>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Total</th>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Notes</th>
-  </tr></thead>
-  <tbody>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Mon</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Tue</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Wed</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Thu</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Fri</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Sat</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Sun</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-  </tbody>
+<p style="margin:0 0 6px 0;color:#666;font-size:13px;letter-spacing:1px;text-transform:uppercase;"><em>Substituted / Replaced</em></p>
+<h1 style="text-decoration:underline;margin-top:0;"><strong>TIME SHEET TEMPLATE</strong></h1>
+
+<p style="margin-top:16px;">This would have been a natural addition to the <strong>My eScribe Engine&trade;</strong> (MEE) App, but we like to avoid unnecessary duplication as GCA has already provided for this in the FAMILIGI&trade; Application. Within the FopFo&trade; Suite of Applications.</p>
+
+<table border="0" cellpadding="6" cellspacing="0" style="width:100%;border:none;margin-top:20px;">
+  <tr>
+    <td style="width:60%;border:none;"><a href="https://www.gcafopfo.simprime-ca.com/solutions" target="_blank" rel="noopener">https://www.gcafopfo.simprime-ca.com/solutions</a></td>
+    <td style="width:40%;border:none;text-align:right;"><a href="https://www.gcazone.com" target="_blank" rel="noopener">https://www.gcazone.com</a></td>
+  </tr>
 </table>
-<p><strong>Week total (hours):</strong> [Total] &nbsp; <strong>Overtime:</strong> [Hours]</p>
-<p><strong>Employee signature:</strong> _______________________ &nbsp; <strong>Date:</strong> _______</p>
-<p><strong>Manager signature:</strong> ________________________ &nbsp; <strong>Date:</strong> _______</p>
+
+<p style="margin-top:20px;">FopFo&trade; is the Full Option Family Office, composed of 4 (&ldquo;four&rdquo;) distinct Applications that can function separately, or together as and through the fifth, FopFo.</p>
+
+<ul style="margin-top:14px;margin-left:22px;">
+  <li style="margin-bottom:14px;"><strong>FAMILIGI&trade;</strong> &ndash; This is the Family Tree maker application you can use for making basic family trees, as well as organizational charts, link and forensic analysis, and correlating and sequencing events.&nbsp; Ready with the Org charts and for synch. with payroll, Familigi&trade; includes exportable time sheets and rate cards with categories, absences, and sign offs.</li>
+  <li style="margin-bottom:14px;"><strong>BOXALONG&trade;</strong> &ndash; This is the holdings management Application optimized for tracking your assets and investments, whether short-term rentals, financial investments and instruments, operating businesses, or vehicles out to hire for ride-hailing, even if in multiple jurisdictions, timezones, or tax and revenue code jurisdictions.</li>
+  <li style="margin-bottom:14px;"><strong>CURRENCIDA&trade;</strong> &ndash; This is the robust, purpose-built application to manage all of your different physical, virtual, and crypto accounts.&nbsp; You will likely not see another mobile or desktop consumer Bank Ledger/Register and Statement Creator combination with more granular capability, anywhere.</li>
+  <li style="margin-bottom:14px;"><strong>SEBAA&trade;</strong> &ndash; This is the Simple, Efficient Benefits Administration Application.&nbsp; This is a must-have for those managing third-party benefits, and other &ldquo;Accredited Professionals who always have funds flowing in and out for collection and collation, accounting, evaluation, and estimation, or even legal or fiduciary, custodial and escrow, disbursement and fulfilment,&rdquo; and otherwise.</li>
+</ul>
+
+<p style="margin-top:18px;font-style:italic;">&ldquo;But the real beauty, the true magic, comes when you have all 4 Applications installed and working together. This is when you engage the Full Option Family Office. Select one or more beneficiaries on Familigi&trade; (or select or make a group by any factor you choose, such as age, need, or status). Pay them a benefit that you define on SEBAA&trade;, and have Currencida&trade; automatically deduct that amount from the applicable account in the applicable currency. Then, if that account reaches or drops below a certain level also pre-defined by you, BoxAlong&trade; will automatically top it up with whatever you told it to, from the funding source you named in advance. You can even deduct withholding taxes, input transaction fees, and add bank charges, all on automatic presets.&rdquo;</p>
 """,
     },
     {
