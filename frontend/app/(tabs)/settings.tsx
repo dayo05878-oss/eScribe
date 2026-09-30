@@ -23,8 +23,7 @@ import { Paywall } from "@/src/components/paywall";
 import { useBackground } from "@/src/lib/background";
 import { useEntitlements } from "@/src/lib/entitlements";
 import { iap, TIER_INFO } from "@/src/lib/iap";
-import { resetBasicTrial, expireBasicTrialNow, useLicense } from "@/src/lib/license";
-import { resetOnboarding } from "@/src/lib/onboarding-storage";
+import { useLicense } from "@/src/lib/license";
 import { UpdatesStore, useUpdateReady } from "@/src/lib/updates-store";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
@@ -212,96 +211,6 @@ export default function SettingsScreen() {
             <View style={{ flex: 1 }} />
             <Feather name="chevron-right" size={16} color={colors.muted} />
           </TouchableOpacity>
-          {__DEV__ ? (
-            <>
-              <View style={styles.rowDivider} />
-              <TouchableOpacity
-                style={styles.row}
-                onPress={async () => {
-                  await iap._devReset();
-                  Alert.alert("Local plan reset.", "Reload the app to see effect.");
-                }}
-                testID="setting-dev-reset"
-              >
-                <Feather name="alert-triangle" size={16} color={colors.warning} />
-                <Text style={[styles.rowLabel, { color: colors.warning }]}>
-                  Dev · Reset plan
-                </Text>
-              </TouchableOpacity>
-              <View style={styles.rowDivider} />
-              <TouchableOpacity
-                style={styles.row}
-                onPress={() => {
-                  UpdatesStore.setReady(!updateReady);
-                }}
-                testID="setting-dev-toggle-update"
-              >
-                <Feather name="zap" size={16} color={colors.warning} />
-                <Text style={[styles.rowLabel, { color: colors.warning }]}>
-                  Dev · {updateReady ? "Clear" : "Simulate"} update-ready badge
-                </Text>
-              </TouchableOpacity>
-              <View style={styles.rowDivider} />
-              <TouchableOpacity
-                style={styles.row}
-                onPress={async () => {
-                  await resetBasicTrial();
-                  Alert.alert(
-                    "Blueprint trial reset.",
-                    "Reload the app to see the first-launch flow again.",
-                  );
-                }}
-                testID="setting-dev-reset-trial"
-              >
-                <Feather name="rotate-ccw" size={16} color={colors.warning} />
-                <Text style={[styles.rowLabel, { color: colors.warning }]}>
-                  Dev · Reset Blueprint trial
-                </Text>
-              </TouchableOpacity>
-              <View style={styles.rowDivider} />
-              <TouchableOpacity
-                style={styles.row}
-                onPress={async () => {
-                  await iap._devReset();
-                  await expireBasicTrialNow();
-                }}
-                testID="setting-dev-expire-trial"
-              >
-                <Feather name="clock" size={16} color={colors.warning} />
-                <Text style={[styles.rowLabel, { color: colors.warning }]}>
-                  Dev · Expire Blueprint trial (simulate lock)
-                </Text>
-              </TouchableOpacity>
-              <View style={styles.rowDivider} />
-              <TouchableOpacity
-                style={styles.row}
-                onPress={async () => {
-                  await resetOnboarding();
-                  Alert.alert(
-                    "Onboarding reset.",
-                    "Re-accept the EULA (or open /onboarding directly) to replay the tour.",
-                  );
-                }}
-                testID="setting-dev-reset-onboarding"
-              >
-                <Feather name="compass" size={16} color={colors.warning} />
-                <Text style={[styles.rowLabel, { color: colors.warning }]}>
-                  Dev · Reset onboarding tour
-                </Text>
-              </TouchableOpacity>
-              <View style={styles.rowDivider} />
-              <TouchableOpacity
-                style={styles.row}
-                onPress={() => router.push("/onboarding")}
-                testID="setting-dev-open-onboarding"
-              >
-                <Feather name="play-circle" size={16} color={colors.warning} />
-                <Text style={[styles.rowLabel, { color: colors.warning }]}>
-                  Dev · Preview onboarding tour
-                </Text>
-              </TouchableOpacity>
-            </>
-          ) : null}
         </View>
 
         <Text style={styles.sectionTitle}>SECURITY</Text>

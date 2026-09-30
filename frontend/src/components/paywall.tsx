@@ -232,7 +232,12 @@ export function Paywall({
           ) : null}
         </View>
 
-        <ScrollView contentContainerStyle={{ paddingBottom: spacing.lg }}>
+        <ScrollView
+          style={{ flex: 1 }}
+          contentContainerStyle={{ paddingBottom: spacing.lg }}
+          showsVerticalScrollIndicator
+          nestedScrollEnabled
+        >
           <Text style={styles.currentBanner}>
             You&apos;re on <Text style={styles.currentBannerBold}>{TIER_INFO[ent.tier].name}</Text>
             {" "}({tierVersion(ent.tier)}).
@@ -414,6 +419,12 @@ const useStyles = makeStyles((colors) => ({
     borderTopRightRadius: 14,
     padding: spacing.lg,
     maxHeight: "92%",
+    // Let the sheet shrink to fit the ScrollView inside its maxHeight
+    // bounds. Without this the sheet grows to content-size on Android,
+    // pushing the ScrollView's lower half outside the touch region and
+    // freezing scroll gestures in the bottom half.
+    minHeight: 0,
+    flexShrink: 1,
   },
   header: {
     flexDirection: "row",

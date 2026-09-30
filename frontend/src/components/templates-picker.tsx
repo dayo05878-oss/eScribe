@@ -195,7 +195,12 @@ export function TemplatesPicker({
             </Text>
           </View>
         ) : (
-          <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl }}>
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={{ paddingBottom: spacing.xxl }}
+            showsVerticalScrollIndicator
+            nestedScrollEnabled
+          >
             {CATEGORY_ORDER.map((cat) => {
               const items = (grouped.get(cat) as any) ?? [];
               if (items.length === 0) return null;
@@ -343,6 +348,11 @@ const useStyles = makeStyles((colors) => ({
     borderTopRightRadius: 14,
     padding: spacing.lg,
     maxHeight: "92%",
+    // Bottom-sheet flex trap: without minHeight:0 / flexShrink:1 the
+    // sheet grows to content-size on Android and the inner ScrollView
+    // spills past the visible bounds, freezing scroll in the lower half.
+    minHeight: 0,
+    flexShrink: 1,
   },
   header: {
     flexDirection: "row",

@@ -162,8 +162,11 @@ export function PlannerComposerModal({
 
           {tab === "compose" ? (
             <ScrollView
+              style={{ flex: 1 }}
               contentContainerStyle={{ paddingBottom: spacing.xl }}
               keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator
+              nestedScrollEnabled
             >
               <FieldLabel text="VERB" />
               <ChipRow
@@ -275,7 +278,12 @@ export function PlannerComposerModal({
                   </Text>
                 </View>
               ) : (
-                <ScrollView contentContainerStyle={{ paddingBottom: spacing.xl }}>
+                <ScrollView
+                  style={{ flex: 1 }}
+                  contentContainerStyle={{ paddingBottom: spacing.xl }}
+                  showsVerticalScrollIndicator
+                  nestedScrollEnabled
+                >
                   <Text style={styles.hitCount}>
                     {searchHits.length} match{searchHits.length === 1 ? "" : "es"}
                   </Text>
@@ -393,6 +401,8 @@ const useStyles = makeStyles((colors) => ({
     borderTopRightRadius: 14,
     padding: spacing.lg,
     maxHeight: "92%",
+    minHeight: 0,
+    flexShrink: 1,
   },
   header: {
     flexDirection: "row",
