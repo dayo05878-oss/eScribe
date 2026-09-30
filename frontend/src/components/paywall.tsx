@@ -418,13 +418,12 @@ const useStyles = makeStyles((colors) => ({
     borderTopLeftRadius: 14,
     borderTopRightRadius: 14,
     padding: spacing.lg,
-    maxHeight: "92%",
-    // Let the sheet shrink to fit the ScrollView inside its maxHeight
-    // bounds. Without this the sheet grows to content-size on Android,
-    // pushing the ScrollView's lower half outside the touch region and
-    // freezing scroll gestures in the bottom half.
-    minHeight: 0,
-    flexShrink: 1,
+    // Use a fixed 92% height (not maxHeight) so the child ScrollView's
+    // `flex: 1` has a determinate parent to fill. `maxHeight` alone
+    // gives the sheet no intrinsic height, which collapses the sheet
+    // down to just its header and dumps a huge grey backdrop in the
+    // middle of the screen.
+    height: "92%",
   },
   header: {
     flexDirection: "row",

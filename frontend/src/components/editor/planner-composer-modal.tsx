@@ -400,9 +400,7 @@ const useStyles = makeStyles((colors) => ({
     borderTopLeftRadius: 14,
     borderTopRightRadius: 14,
     padding: spacing.lg,
-    maxHeight: "92%",
-    minHeight: 0,
-    flexShrink: 1,
+    height: "92%",
   },
   header: {
     flexDirection: "row",

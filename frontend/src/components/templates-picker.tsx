@@ -347,12 +347,7 @@ const useStyles = makeStyles((colors) => ({
     borderTopLeftRadius: 14,
     borderTopRightRadius: 14,
     padding: spacing.lg,
-    maxHeight: "92%",
-    // Bottom-sheet flex trap: without minHeight:0 / flexShrink:1 the
-    // sheet grows to content-size on Android and the inner ScrollView
-    // spills past the visible bounds, freezing scroll in the lower half.
-    minHeight: 0,
-    flexShrink: 1,
+    height: "92%",
   },
   header: {
     flexDirection: "row",
