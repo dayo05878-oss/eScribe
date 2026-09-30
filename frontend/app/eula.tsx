@@ -33,7 +33,6 @@ import {
   EULA_VERSION,
 } from "@/src/lib/eula";
 import { markEulaAccepted } from "@/src/lib/eula-storage";
-import { isOnboardingComplete } from "@/src/lib/onboarding-storage";
 import { colors } from "@/src/theme";
 
 export default function EulaScreen() {
@@ -54,15 +53,11 @@ export default function EulaScreen() {
 
   const accept = async () => {
     await markEulaAccepted(EULA_VERSION);
-    // No trial to auto-start — the 10-day Blueprint trial was retired in
-    // June 2026 (writers felt the docs / words counter on their own
-    // device was spooky). Post-EULA writers go straight to onboarding or
-    // the tabs; the hard paywall gate handles the actual "buy Blueprint"
-    // step.
-    // First-run writers get the 3-slide tour so they know what each tier
-    // unlocks. Returning writers skip straight into the tabs.
-    const done = await isOnboardingComplete();
-    router.replace(done ? "/(tabs)" : "/onboarding");
+    // June 2026 flow rebuild: the marketing spiel now lives on /start
+    // itself and the tier picker (/versions) runs BEFORE this screen,
+    // so post-accept the writer goes straight into the tabs. The old
+    // /onboarding tour has been retired.
+    router.replace("/(tabs)");
   };
 
   const share = async () => {

@@ -1,6 +1,14 @@
+// Root layout. Wires up all app-wide providers, kicks off the OTA
+// update poller, and mounts the Stack navigator. As of the June 2026
+// flow rebuild there is NO paywall gate here — every launch lands on
+// /start (via app/index.tsx) which then routes forward to /versions,
+// /eula, or /(tabs) depending on license + EULA state. Keeping the
+// gate out of the root eliminates the "grey band between the tab bar
+// and a partial-height paywall sheet" bug entirely.
+
 import * as Updates from "expo-updates";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { Stack, useRouter } from "expo-router";
+import { Stack } from "expo-router";
 import { useEffect, useState } from "react";
 import { LogBox, StatusBar, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -9,12 +17,9 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { BootSplash } from "@/src/components/boot-splash";
 import { ErrorBoundary } from "@/src/components/error-boundary";
-import { TrialGate } from "@/src/components/trial-gate";
 import { AuthProvider } from "@/src/lib/auth";
 import { useAutoLock } from "@/src/lib/auto-lock";
 import { BackgroundProvider } from "@/src/lib/background";
-import { EULA_VERSION } from "@/src/lib/eula";
-import { isEulaCurrent } from "@/src/lib/eula-storage";
 import { initIAP } from "@/src/lib/iap";
 import { UpdatesStore } from "@/src/lib/updates-store";
 import { WriterPrefsProvider } from "@/src/lib/writer-prefs";
@@ -47,34 +52,12 @@ async function pollForOtaUpdate() {
 
 export default function RootLayout() {
   const [splashDone, setSplashDone] = useState(false);
-  const [eulaChecked, setEulaChecked] = useState(false);
-  const [eulaOk, setEulaOk] = useState(false);
-  const router = useRouter();
   useAutoLock();
 
   useEffect(() => {
     void initIAP();
     void pollForOtaUpdate();
-    // The 10-day Blueprint trial has been retired (June 2026). Nothing
-    // to auto-start here anymore — the paywall gate does the rest.
   }, []);
-
-  useEffect(() => {
-    (async () => {
-      const ok = await isEulaCurrent(EULA_VERSION);
-      setEulaOk(ok);
-      setEulaChecked(true);
-    })();
-  }, []);
-
-  useEffect(() => {
-    if (!eulaChecked || !splashDone) return;
-    if (!eulaOk) {
-      // Push writers onto the read-scroll-accept gate. The gate itself
-      // navigates to /(tabs) after acceptance.
-      router.replace({ pathname: "/eula", params: { mode: "gate" } });
-    }
-  }, [eulaChecked, splashDone, eulaOk, router]);
 
   return (
     <ErrorBoundary>
@@ -87,9 +70,7 @@ export default function RootLayout() {
                   <KeyboardProvider>
                     <StatusBar barStyle="dark-content" />
                     <View style={{ flex: 1 }}>
-                      <TrialGate>
-                        <Stack screenOptions={{ headerShown: false }} />
-                      </TrialGate>
+                      <Stack screenOptions={{ headerShown: false }} />
                       {!splashDone ? (
                         <BootSplash onDone={() => setSplashDone(true)} />
                       ) : null}

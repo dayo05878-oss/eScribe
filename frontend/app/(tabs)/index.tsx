@@ -12,7 +12,6 @@ import {
   ActivityIndicator,
   Alert,
   FlatList,
-  Modal,
   Text,
   TouchableOpacity,
   View,
@@ -20,17 +19,12 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppHeader } from "@/src/components/app-header";
-import { Paywall } from "@/src/components/paywall";
 import { api } from "@/src/lib/api";
 import { useBackground } from "@/src/lib/background";
 import { customiseCoverHtml } from "@/src/lib/cover-customize";
 import { combineCoverAndBody } from "@/src/lib/cover-frame";
 import { tierRank, tierVersion, useEntitlements } from "@/src/lib/entitlements";
 import { TIER_INFO, type Tier } from "@/src/lib/iap";
-import {
-  canOpenTemplate,
-  setPreviewUsedTemplate,
-} from "@/src/lib/preview-limit";
 import {
   deleteUserTemplate,
   listUserTemplates,
@@ -46,11 +40,6 @@ import {
 } from "@/src/lib/orientation";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
-// Session-scoped flag so the "Start or Home?" chooser only pops the
-// first time Home receives focus in a cold app launch. Reset when the
-// JS bundle reloads (i.e. next cold start).
-let homeChoiceShownThisSession = false;
-
 export default function HomeScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -61,8 +50,15 @@ export default function HomeScreen() {
   const ent = useEntitlements();
   const prefs = useWriterPrefs();
   const [busy, setBusy] = useState(false);
-  const [showPaywall, setShowPaywall] = useState(false);
   const [userTemplates, setUserTemplates] = useState<UserTemplate[]>([]);
+
+  // Open the full-page /versions picker any time the writer wants to
+  // compare tiers or upgrade — from the header pill, the parked-tier
+  // hint below the list, or the import-file gate above.
+  const openVersions = useCallback(() => {
+    router.push("/versions?firstRun=0" as any);
+  }, [router]);
+
 
   // Watch the local user-templates store so a fresh save on the
   // editor screen immediately shows up in the "My Templates" strip.
@@ -125,21 +121,11 @@ export default function HomeScreen() {
   const isCoverArt = prefs.coverOptionId?.startsWith("coverart_");
   const coverLabel = coverOption?.name ?? (isCoverArt ? "Photo cover" : "");
 
-  // "Start or Home?" landing chooser — pops ONCE per cold app launch
-  // when the writer first lands on Home, so they can leap to the
-  // branded Start page or stay here. A module-level flag keeps the
-  // modal from re-triggering every tab focus (which felt intrusive).
-  // Lightweight — one modal, two pills.
-  const [choiceOpen, setChoiceOpen] = useState(false);
-  useFocusEffect(
-    useCallback(() => {
-      if (!homeChoiceShownThisSession) {
-        homeChoiceShownThisSession = true;
-        setChoiceOpen(true);
-      }
-      return () => {};
-    }, []),
-  );
+  // June 2026 flow rebuild: the "Start or Home?" chooser modal that
+  // used to pop here was removed. Writers now always launch onto the
+  // full /start screen and pick Home there — anyone who reaches this
+  // Home screen was either sent here by /start's Home pill or is
+  // navigating between tabs. No modal, no preview-limit gates.
 
   // One-time migration: if the persisted templateId points at a cover
   // (older sessions used to allow this), silently promote it to the
@@ -159,7 +145,6 @@ export default function HomeScreen() {
     mutationFn: async () => {
       let html = "";
       let title = "Untitled document";
-      let tplTier: Tier = "blueprint";
       let tplIdUsed: string | null = null;
       // When set, we'll auto-prompt the writer to rotate after the doc is
       // created and the editor opens. Only set for landscape templates.
@@ -174,16 +159,12 @@ export default function HomeScreen() {
           if (tpl) {
             html = tpl.html;
             title = tpl.name;
-            // User templates require Studio, and by definition the
-            // writer already had Studio to create them — don't gate.
-            tplTier = "author";
           }
         } else {
           try {
             const tpl = await api.getTemplate(prefs.templateId);
             html = tpl.html;
             title = tpl.name;
-            tplTier = (tpl.min_tier ?? "blueprint") as Tier;
             tplIdUsed = tpl.id;
             // If the template declares a landscape layout, brand the doc
             // HTML with a persistent orientation marker so the editor and
@@ -199,25 +180,12 @@ export default function HomeScreen() {
           }
         }
       }
-      // Preview-mode template limit: allow ONE preview-tier template per
-      // active trial. If a different template above the paid tier is
-      // attempted, block with alert and let the caller show upgrade CTA.
-      if (tplIdUsed) {
-        const check = await canOpenTemplate({
-          paidTier: ent.tier,
-          effective: ent.effectiveTier,
-          tplTier,
-          tplId: tplIdUsed,
-        });
-        if (!check.allowed) {
-          const err = new Error("preview_used");
-          (err as any).previewBlocked = true;
-          throw err;
-        }
-        if (check.consumesPreview) {
-          await setPreviewUsedTemplate(tplIdUsed);
-        }
-      }
+      // June 2026 flow rebuild: the preview-mode template limit was
+      // retired. Every writer reaching Home owns at least Blueprint,
+      // so higher-tier templates simply don't appear here — the
+      // /versions picker gates purchases upfront instead of after
+      // the fact. No preview slot to check, no consumesPreview to
+      // record.
 
       // Prepend the customised Cover Option (if any) so the writer's
       // freshly launched document starts with their picked cover page,
@@ -272,19 +240,6 @@ export default function HomeScreen() {
       router.push(`/editor/${doc.id}`);
     },
     onError: (e: Error) => {
-      if ((e as any).previewBlocked) {
-        Alert.alert(
-          "Preview limit reached",
-          `Trial mode lets you open one template above your ${TIER_INFO[ent.tier].name} tier. ` +
-            `You've already saved a preview template. Upgrade to unlock every ` +
-            `template in this tier.`,
-          [
-            { text: "Not now", style: "cancel" },
-            { text: "See upgrade", onPress: () => setShowPaywall(true) },
-          ],
-        );
-        return;
-      }
       Alert.alert("Could not launch", e.message);
     },
   });
@@ -301,7 +256,7 @@ export default function HomeScreen() {
 
   const handleImportFile = useCallback(async () => {
     if (!ent.has("user_templates")) {
-      setShowPaywall(true);
+      openVersions();
       return;
     }
     const allowDocx = ent.has("docx_import");
@@ -309,7 +264,7 @@ export default function HomeScreen() {
     if (!r.ok) {
       if (r.reason === "cancelled") return;
       if (r.reason === "docx-not-allowed") {
-        setShowPaywall(true);
+        openVersions();
         return;
       }
       Alert.alert(
@@ -381,7 +336,7 @@ export default function HomeScreen() {
         },
       ],
     );
-  }, [ent, prefs.fontFamily, prefs.fontSize, qc, router]);
+  }, [ent, openVersions, prefs.fontFamily, prefs.fontSize, qc, router]);
 
   const renderTemplate = ({ item, index }: { item: any; index: number }) => {
     const selected = prefs.templateId === item.id;
@@ -472,19 +427,41 @@ export default function HomeScreen() {
                     {availableTemplates.length} template
                     {availableTemplates.length === 1 ? "" : "s"} at your tier. Tap one, then follow the 2, 3, 4, 5 steps to Go.
                   </Text>
-                  {coverOption || isCoverArt ? (
+                  <View style={styles.heroPillRow}>
                     <TouchableOpacity
-                      style={styles.coverPill}
-                      onPress={() => router.push("/(tabs)/cover-options" as any)}
-                      testID="home-cover-pill"
+                      style={styles.versionsPill}
+                      onPress={openVersions}
+                      testID="home-versions-pill"
+                      accessibilityLabel="Open the full-page versions picker"
                     >
-                      <Feather name="bookmark" size={12} color={colors.onBrandPrimary} />
-                      <Text style={styles.coverPillText}>
-                        Cover · {coverLabel}
+                      <Feather
+                        name="layers"
+                        size={12}
+                        color={colors.onBrandPrimary}
+                      />
+                      <Text style={styles.versionsPillText}>
+                        Versions · {TIER_INFO[ent.tier].name}
                       </Text>
-                      <Feather name="edit-2" size={11} color={colors.onBrandPrimary} />
+                      <Feather
+                        name="chevron-right"
+                        size={12}
+                        color={colors.onBrandPrimary}
+                      />
                     </TouchableOpacity>
-                  ) : null}
+                    {coverOption || isCoverArt ? (
+                      <TouchableOpacity
+                        style={styles.coverPill}
+                        onPress={() => router.push("/(tabs)/cover-options" as any)}
+                        testID="home-cover-pill"
+                      >
+                        <Feather name="bookmark" size={12} color={colors.onBrandPrimary} />
+                        <Text style={styles.coverPillText}>
+                          Cover · {coverLabel}
+                        </Text>
+                        <Feather name="edit-2" size={11} color={colors.onBrandPrimary} />
+                      </TouchableOpacity>
+                    ) : null}
+                  </View>
                 </View>
 
                 {/* Author+: user-saved templates strip. Always shown when
@@ -638,10 +615,10 @@ export default function HomeScreen() {
                   </View>
                   <TouchableOpacity
                     style={styles.footerBtn}
-                    onPress={() => setShowPaywall(true)}
+                    onPress={openVersions}
                     testID="home-parked-upgrade"
                   >
-                    <Text style={styles.footerBtnText}>See plans</Text>
+                    <Text style={styles.footerBtnText}>See versions</Text>
                   </TouchableOpacity>
                 </View>
               ) : null
@@ -673,62 +650,6 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </>
       )}
-
-      <Modal
-        visible={showPaywall}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowPaywall(false)}
-      >
-        <Paywall visible={showPaywall} onClose={() => setShowPaywall(false)} />
-      </Modal>
-
-      {/* Start or Home? — pops on focus so writers can leap to the
-          Start splash page or stay here on Home. Dismissable via the
-          Home pill; tapping the backdrop stays on Home too. */}
-      <Modal
-        visible={choiceOpen}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setChoiceOpen(false)}
-      >
-        <TouchableOpacity
-          style={styles.choiceBackdrop}
-          activeOpacity={1}
-          onPress={() => setChoiceOpen(false)}
-          testID="home-choice-backdrop"
-        >
-          <View style={styles.choiceCard}>
-            <Text style={styles.choiceEyebrow}>WELCOME BACK</Text>
-            <Text style={styles.choiceTitle}>Start or Home?</Text>
-            <Text style={styles.choiceHint}>
-              Jump to the branded Start page (with a Close pill) or stay on
-              Home and build a document.
-            </Text>
-            <View style={styles.choicePillRow}>
-              <TouchableOpacity
-                style={[styles.choicePill, styles.choicePillSecondary]}
-                onPress={() => {
-                  setChoiceOpen(false);
-                  router.push("/start" as any);
-                }}
-                testID="home-choice-start"
-              >
-                <Feather name="log-in" size={13} color={colors.onSurface} />
-                <Text style={styles.choicePillSecondaryText}>Start</Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                style={[styles.choicePill, styles.choicePillPrimary]}
-                onPress={() => setChoiceOpen(false)}
-                testID="home-choice-home"
-              >
-                <Feather name="home" size={13} color={colors.onBrandPrimary} />
-                <Text style={styles.choicePillPrimaryText}>Home</Text>
-              </TouchableOpacity>
-            </View>
-          </View>
-        </TouchableOpacity>
-      </Modal>
     </View>
   );
 }
@@ -736,75 +657,6 @@ export default function HomeScreen() {
 const useStyles = makeStyles((colors) => ({
   container: { flex: 1, backgroundColor: colors.surface },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
-
-  choiceBackdrop: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.55)",
-    alignItems: "center",
-    justifyContent: "center",
-    padding: 24,
-  },
-  choiceCard: {
-    width: "100%",
-    maxWidth: 340,
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    padding: 24,
-    alignItems: "stretch",
-  },
-  choiceEyebrow: {
-    color: colors.brandPrimary,
-    fontSize: 10,
-    letterSpacing: 2,
-    fontWeight: "700",
-    marginBottom: 4,
-  },
-  choiceTitle: {
-    color: colors.onSurface,
-    fontSize: 22,
-    fontWeight: "700",
-    letterSpacing: -0.4,
-  },
-  choiceHint: {
-    color: colors.muted,
-    fontSize: 13,
-    lineHeight: 18,
-    marginTop: 6,
-  },
-  choicePillRow: {
-    flexDirection: "row",
-    gap: 10,
-    marginTop: 20,
-  },
-  choicePill: {
-    flex: 1,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    paddingVertical: 12,
-    borderRadius: 999,
-  },
-  choicePillPrimary: {
-    backgroundColor: colors.brandPrimary,
-  },
-  choicePillPrimaryText: {
-    color: colors.onBrandPrimary,
-    fontSize: 14,
-    fontWeight: "700",
-    letterSpacing: 0.3,
-  },
-  choicePillSecondary: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: "transparent",
-  },
-  choicePillSecondaryText: {
-    color: colors.onSurface,
-    fontSize: 14,
-    fontWeight: "700",
-    letterSpacing: 0.3,
-  },
 
   hero: {
     paddingHorizontal: spacing.xl,
@@ -831,12 +683,31 @@ const useStyles = makeStyles((colors) => ({
     marginTop: 4,
   },
 
-  coverPill: {
-    alignSelf: "flex-start",
+  heroPillRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+    marginTop: spacing.md,
+  },
+  versionsPill: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    marginTop: spacing.md,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: colors.brandPrimary,
+  },
+  versionsPillText: {
+    color: colors.onBrandPrimary,
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 0.3,
+  },
+  coverPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 999,

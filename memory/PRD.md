@@ -1636,3 +1636,57 @@ every `useFocusEffect` on Home. Guarded by a module-level flag in
 `(tabs)/index.tsx` (`homeChoiceShownThisSession`). Reset only when the
 JS bundle reloads (i.e. next cold start). This preserves the choice
 without nagging writers who tab back to Home mid-session.
+
+## Sep 2026 Flow Rebuild — Start → Versions → EULA → Tabs
+
+Full teardown of the "TrialGate overlay + bottom-sheet Paywall" model
+that caused the persistent grey-band bug. Every launch now lands on
+the full-page `/start` screen; the paywall is a full-page route at
+`/versions`; the EULA is only shown once the writer has committed to
+a tier. No sheets, no overlays, no split-screen.
+
+Routes:
+| Route                    | Role                                           |
+|--------------------------|------------------------------------------------|
+| `/`                      | Redirect to `/start`                           |
+| `/start`                 | Landing (logo + spiel + version), always full page |
+| `/versions?firstRun=1`   | First-run tier picker (no back arrow)          |
+| `/versions?firstRun=0`   | In-app tier picker (X close arrow)             |
+| `/eula?mode=gate`        | First-run EULA — must scroll to bottom to accept |
+| `/eula` (default view)   | Read-only EULA viewer (Settings / Start link)  |
+| `/(tabs)`                | Home + everything else                         |
+
+First-run flow: `/` → `/start` → tap "Next · Pick your version" →
+`/versions?firstRun=1` → tap a card + "Buy $x.xx" or "Continue with
+$tier" → `/eula?mode=gate` → scroll + Accept → `/(tabs)`.
+
+Returning flow: `/` → `/start` (three pills: **Home** / **Versions**
+/ **Close**). Close: short tap arms (3s auto-disarm), second tap
+executes; long-press (450 ms) exits immediately on Android /
+minimises on iOS.
+
+Home now surfaces a **"Versions · $tier"** pill in the hero header;
+tapping it routes to `/versions?firstRun=0`.
+
+Retired:
+- `TrialGate` component — shimmed to a no-op pass-through for backward
+  compat with any lingering import.
+- `Paywall` component — shimmed: when `visible` flips true it navigates
+  to `/versions?firstRun=0` and immediately calls `onClose()`. Every
+  caller (`documents.tsx`, `settings.tsx`, `environment.tsx`,
+  `fonts.tsx`, `(tabs)/index.tsx`) continues to compile unchanged.
+- `preview-limit.ts` — shimmed: `canOpenTemplate` always returns
+  `{ allowed: true, consumesPreview: false }`. Higher-tier templates
+  are simply not shown on Home now that every writer owns at least
+  Blueprint at time of entry.
+- `/onboarding` marketing tour — folded into the `/start` spiel card
+  so the writer's first impression is a single, unified brand moment.
+
+New file: `/app/frontend/app/versions.tsx` — replaces the bottom-sheet
+paywall. Iterates `TIER_ORDER` (blueprint → carpet). CTA pill morphs:
+- No selection → "Pick a version to continue" (disabled)
+- Selected + owned → "Continue with $tier"
+- Selected + not owned → "Buy $tier · $x.xx"
+
+EULA post-accept now goes directly to `/(tabs)` — the onboarding tour
+was folded into `/start`, so there's nothing to route to in between.
