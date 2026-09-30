@@ -106,8 +106,11 @@ const TIER_TEMPLATES: Record<Tier, string[]> = {
     "Freestyle Document",
     "Meeting Agenda",
     "Memo",
-    "Order Form / Purchase Order Template",
-    "Time Sheet Template",
+    // The Order Form / Purchase Order and Time Sheet entries are
+    // hand-offs to GCA's sister apps; the "(*alternate*)" marker
+    // matches the label on the Home template list.
+    "Order Form / Purchase Order (*alternate*)",
+    "Time Sheet (*alternate*)",
     "Resume",
     "Grant or Funding Application",
   ],
@@ -372,7 +375,7 @@ export default function VersionsScreen() {
           <Text style={styles.restoreBtnText}>Restore purchases</Text>
         </TouchableOpacity>
         <Text style={styles.footNote}>
-          One-time payments · No subscriptions · Cancel via the app store any time
+          One-time payments · No subscriptions · No refunds
         </Text>
       </ScrollView>
 

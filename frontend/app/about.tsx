@@ -22,7 +22,9 @@ import { colors } from "@/src/theme";
 
 const BULLETS = [
   "Full offline writing on your device",
-  "Anytime export-ready formats (.docx, .pdf)",
+  // Reality-check: exports are currently .txt, .html, .rtf, and .pdf
+  // (see Settings → Export). DOCX round-trip is on the V5 roadmap.
+  "Anytime export-ready formats (.txt, .html, .rtf, .pdf)",
   "No fluff, no trial periods, no-hassle upgrades",
   "Single-payment unlock, never a subscription",
 ];
@@ -99,8 +101,7 @@ export default function AboutScreen() {
 
         <View style={styles.rule} />
         <Text style={styles.footNote}>
-          Ready to pick a version? Tap Done, then head to Versions from
-          the Start screen.
+          Ready to pick a version? Head back to Versions on the Start Screen.
         </Text>
       </ScrollView>
 

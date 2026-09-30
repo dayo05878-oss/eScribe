@@ -264,7 +264,7 @@ TEMPLATES = COVER_TEMPLATES + [
     },
     {
         "id": "purchase_order",
-        "name": "Order Form / Purchase Order Template",
+        "name": "Order Form / Purchase Order (*alternate*)",
         "category": "Business & Office",
         "min_tier": "blueprint",
         "icon": "shopping-cart",
@@ -287,7 +287,7 @@ TEMPLATES = COVER_TEMPLATES + [
     },
     {
         "id": "timesheet",
-        "name": "Time Sheet Template",
+        "name": "Time Sheet (*alternate*)",
         "category": "Career & HR",
         "min_tier": "blueprint",
         "icon": "clock",

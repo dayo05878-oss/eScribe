@@ -64,7 +64,10 @@ import {
 import { colors } from "@/src/theme";
 
 const GCA_URL = "https://www.gcazone.com";
-const EXIT_LABEL = Platform.OS === "ios" ? "Minimise" : "Exit";
+// iOS forbids programmatic exit, so the pill just reads "Minimize"
+// there (writer uses the home indicator manually). Everywhere else
+// short-tap arms + second tap or long-press quits.
+const EXIT_LABEL = Platform.OS === "ios" ? "Minimize" : "Exit";
 
 function formatLockTimeLeft(untilMs: number): string {
   const s = Math.max(0, Math.round((untilMs - Date.now()) / 1000));
@@ -156,7 +159,7 @@ export default function StartScreen() {
       return;
     }
     // iOS: Apple forbids programmatic exit; there is no way to
-    // background from JS. The Minimise label sets the writer's
+    // background from JS. The Minimize label sets the writer's
     // expectation so they can hit the home indicator manually.
   };
 
