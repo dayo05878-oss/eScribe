@@ -125,11 +125,11 @@ export const api = {
   listLicenses: () => request<LicenseDetail[]>("/fonts/licenses"),
   searchFonts: (q: string) => request<FontItem[]>(`/fonts/search?q=${encodeURIComponent(q)}`),
   listTemplates: () =>
-    request<Array<{ id: string; name: string; category: string; min_tier: string; icon: string; description: string; type?: string; attribution?: string; recreate_forward?: boolean }>>(
+    request<Array<{ id: string; name: string; category: string; min_tier: string; icon: string; description: string; type?: string; attribution?: string; recreate_forward?: boolean; orientation?: "portrait" | "landscape" }>>(
       "/templates",
     ),
   getTemplate: (id: string) =>
-    request<{ id: string; name: string; category: string; min_tier: string; icon: string; description: string; html: string; type?: string; attribution?: string; recreate_forward?: boolean }>(
+    request<{ id: string; name: string; category: string; min_tier: string; icon: string; description: string; html: string; type?: string; attribution?: string; recreate_forward?: boolean; orientation?: "portrait" | "landscape" }>(
       `/templates/${id}`,
     ),
   startTrial: (device_id: string, tier: string) =>

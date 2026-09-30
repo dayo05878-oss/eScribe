@@ -54,6 +54,7 @@ import { CreateCoverModal } from "@/src/components/editor/modals/create-cover-mo
 import { ImportTextModal } from "@/src/components/editor/modals/import-text-modal";
 import { MoreOptionsModal, type MoreOptionsToggle } from "@/src/components/editor/modals/more-options-modal";
 import { PlannerControls } from "@/src/components/editor/planner-controls";
+import { PlannerComposerModal } from "@/src/components/editor/planner-composer-modal";
 import { SaveAsModal } from "@/src/components/editor/modals/save-as-modal";
 import { TableModal } from "@/src/components/editor/modals/table-modal";
 import { ReadingThemesModal } from "@/src/components/editor/reading-themes-modal";
@@ -111,6 +112,9 @@ export default function EditorScreen() {
   const [showSnippet, setShowSnippet] = useState(false);
   const [showTableModal, setShowTableModal] = useState(false);
   const [showPaywall, setShowPaywall] = useState(false);
+  // Planner Path A composer/search — modal + which tab to open on.
+  const [composerVisible, setComposerVisible] = useState(false);
+  const [composerTab, setComposerTab] = useState<"compose" | "search">("compose");
 
   // ----- View toggles (persisted per-session) -----
   const [showWordCount, setShowWordCount] = useState(true);
@@ -1073,6 +1077,10 @@ export default function EditorScreen() {
         <PlannerControls
           html={latestHtml.current}
           baseTitle={title}
+          onOpenComposer={(tab) => {
+            setComposerTab(tab);
+            setComposerVisible(true);
+          }}
           onSetHtml={(next) => {
             latestHtml.current = next;
             if (isWeb) webEditorRef.current?.setContentHTML(next);
@@ -1104,6 +1112,20 @@ export default function EditorScreen() {
                 e?.message ?? "Something went wrong while creating the forward copies.",
               );
             }
+          }}
+        />
+        <PlannerComposerModal
+          visible={composerVisible}
+          onClose={() => setComposerVisible(false)}
+          initialTab={composerTab}
+          html={latestHtml.current}
+          onInsertText={(text) => {
+            // Escape into safe HTML so ampersands / brackets survive.
+            const safe = text
+              .replace(/&/g, "&amp;")
+              .replace(/</g, "&lt;")
+              .replace(/>/g, "&gt;");
+            insertHtmlAtCaret(safe);
           }}
         />
         <ScrollView

@@ -44,6 +44,11 @@ type Props = {
   // Human-readable base title (e.g. the current doc's title) used to
   // stem the generated copy titles.
   baseTitle: string;
+  // Path A hook — opens the Tap-forward / Search modal in the parent.
+  // Kept as a callback (rather than owning modal state here) so the
+  // editor can inject at the current caret and share the modal with
+  // slash commands.
+  onOpenComposer: (initialTab: "compose" | "search") => void;
 };
 
 const DAY_PILLS: { key: PlannerView; label: string }[] = [
@@ -70,6 +75,7 @@ export function PlannerControls({
   onSetHtml,
   onRecreateForwards,
   baseTitle,
+  onOpenComposer,
 }: Props) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -139,6 +145,23 @@ export function PlannerControls({
         <Text style={styles.label}>PLANNER VIEW</Text>
         <View style={{ flex: 1 }} />
         <TouchableOpacity
+          style={styles.iconPill}
+          onPress={() => onOpenComposer("search")}
+          testID="planner-search"
+          accessibilityLabel="Search planner cells"
+        >
+          <Feather name="search" size={12} color={colors.brandPrimary} />
+        </TouchableOpacity>
+        <TouchableOpacity
+          style={styles.composePill}
+          onPress={() => onOpenComposer("compose")}
+          testID="planner-compose"
+          accessibilityLabel="Compose tap-forward line"
+        >
+          <Feather name="edit-3" size={11} color={colors.onBrandPrimary} />
+          <Text style={styles.composeText}>Tap-forward</Text>
+        </TouchableOpacity>
+        <TouchableOpacity
           style={styles.recreatePill}
           onPress={startRecreate}
           testID="planner-recreate"
@@ -203,6 +226,33 @@ const useStyles = makeStyles((colors, spacing) => ({
     fontSize: 11,
     fontWeight: "700",
     letterSpacing: 0.3,
+  },
+  composePill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: colors.brandPrimary,
+    marginRight: 6,
+  },
+  composeText: {
+    color: colors.onBrandPrimary,
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.3,
+  },
+  iconPill: {
+    width: 28,
+    height: 24,
+    borderRadius: 999,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surface,
+    borderWidth: 0.5,
+    borderColor: colors.brandPrimary,
+    marginRight: 6,
   },
   pillsRow: {
     flexDirection: "row",

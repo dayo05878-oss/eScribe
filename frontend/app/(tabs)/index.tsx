@@ -40,6 +40,10 @@ import {
   type UserTemplate,
 } from "@/src/lib/user-templates";
 import { useWriterPrefs } from "@/src/lib/writer-prefs";
+import {
+  promptRotateForLandscape,
+  withOrientationMarker,
+} from "@/src/lib/orientation";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
 export default function HomeScreen() {
@@ -148,6 +152,9 @@ export default function HomeScreen() {
       let title = "Untitled document";
       let tplTier: Tier = "blueprint";
       let tplIdUsed: string | null = null;
+      // When set, we'll auto-prompt the writer to rotate after the doc is
+      // created and the editor opens. Only set for landscape templates.
+      let orientationName: string | null = null;
       if (prefs.templateId && prefs.templateId !== "blank") {
         // User templates are device-local and prefixed with "user:"
         // in the writer-prefs store. Everything else is a backend
@@ -169,6 +176,15 @@ export default function HomeScreen() {
             title = tpl.name;
             tplTier = (tpl.min_tier ?? "blueprint") as Tier;
             tplIdUsed = tpl.id;
+            // If the template declares a landscape layout, brand the doc
+            // HTML with a persistent orientation marker so the editor and
+            // future export/print flows can honour it. We remember the
+            // template name too so the post-create prompt can be
+            // contextual.
+            if ((tpl as any).orientation === "landscape") {
+              html = withOrientationMarker(html, "landscape");
+              orientationName = tpl.name;
+            }
           } catch {
             // Fall through to a blank doc.
           }
@@ -228,16 +244,22 @@ export default function HomeScreen() {
       const contentText = html
         ? html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()
         : "";
-      return api.createDocument({
+      const doc = await api.createDocument({
         title,
         content_html: html,
         content_text: contentText,
         font_family: prefs.fontFamily,
         font_size: prefs.fontSize,
       });
+      return { doc, orientationName };
     },
-    onSuccess: async (doc) => {
+    onSuccess: async ({ doc, orientationName }) => {
       await qc.invalidateQueries({ queryKey: ["documents"] });
+      // For landscape templates, prompt once BEFORE navigating so the
+      // editor screen opens in the writer's chosen orientation.
+      if (orientationName) {
+        await promptRotateForLandscape(orientationName);
+      }
       router.push(`/editor/${doc.id}`);
     },
     onError: (e: Error) => {
@@ -391,6 +413,12 @@ export default function HomeScreen() {
                 {tierVersion(tier)}
               </Text>
             </View>
+            {item.orientation === "landscape" ? (
+              <View style={styles.landscapeChip}>
+                <View style={styles.landscapeMini} />
+                <Text style={styles.landscapeChipText}>LANDSCAPE</Text>
+              </View>
+            ) : null}
             <Text style={styles.tplCategory}>{item.category}</Text>
           </View>
         </View>
@@ -877,6 +905,31 @@ const useStyles = makeStyles((colors) => ({
     fontSize: 10,
     letterSpacing: 0.5,
     fontWeight: "500",
+  },
+  landscapeChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 3,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.surface,
+  },
+  landscapeMini: {
+    width: 12,
+    height: 8,
+    borderRadius: 1,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    backgroundColor: "transparent",
+  },
+  landscapeChipText: {
+    color: colors.brandPrimary,
+    fontSize: 8,
+    letterSpacing: 0.8,
+    fontWeight: "800",
   },
   tplCheck: {
     width: 24,

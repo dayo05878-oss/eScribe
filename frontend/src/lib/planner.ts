@@ -202,8 +202,172 @@ export function forwardMonths(
 
 // Utility — strip any HTML tags from a marker span's contents (users
 // sometimes format their entry as <strong>June</strong>, etc.).
+// Also decodes the handful of HTML entities that show up in template
+// scaffolding so `&nbsp;` and friends don't masquerade as filled cells
+// in `searchPlanner`.
 function stripTags(s: string): string {
-  return s.replace(/<[^>]+>/g, "");
+  return s
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&ndash;/g, "\u2013")
+    .replace(/&mdash;/g, "\u2014");
 }
 
 export { MONTHS };
+
+// ─────────────────────────────────────────────────────────────────────
+// Path A — Tap-forward composer + planner cell search
+// ─────────────────────────────────────────────────────────────────────
+
+// Structured input for the "tap-forward" composer. Every field is
+// optional except the verb + subject; the formatter silently drops
+// blank fields from the middle dot-separated tail.
+export type TapForwardInput = {
+  verb: string;
+  subject: string;
+  month?: string; // "Aug" | "August" | ""; blank = omit
+  day?: string; // "Wed" | "Wednesday" | ""; blank = omit
+  time?: string; // "Morning" | "09:30" | ""; blank = omit
+  category?: string; // "Planned" | "Urgent" | ""; blank = omit
+};
+
+// Format a tap-forward entry into the visible cell text.
+// Example: { verb: "Meet", subject: "Alex", month: "Aug", day: "Wed",
+//           time: "Morning", category: "Planned" }
+//   → "Meet Alex → Aug · Wed · Morning · Planned"
+// Empty tail becomes "Meet Alex" alone (no arrow). Whitespace and
+// empty entries are trimmed defensively.
+export function formatTapForward(input: TapForwardInput): string {
+  const verb = (input.verb ?? "").trim();
+  const subject = (input.subject ?? "").trim();
+  const head = [verb, subject].filter(Boolean).join(" ").trim();
+  const tail = [input.month, input.day, input.time, input.category]
+    .map((v) => (v ?? "").trim())
+    .filter((v) => v && v !== "—" && v !== "-");
+  if (!head) return tail.join(" \u00b7 ");
+  if (tail.length === 0) return head;
+  return `${head} \u2192 ${tail.join(" \u00b7 ")}`;
+}
+
+// Common verb / category / time presets — surfaced by the composer UI
+// so the writer can tap-and-go without typing.
+export const TAP_FORWARD_VERBS = [
+  "Meet",
+  "Call",
+  "Email",
+  "Send",
+  "Ask",
+  "Buy",
+  "Plan",
+  "Do",
+  "Fix",
+  "Ship",
+  "Review",
+  "Follow up",
+  "Note",
+  "Read",
+  "Write",
+  "Prep",
+];
+
+export const TAP_FORWARD_TIMES = [
+  "Morning",
+  "Midday",
+  "Afternoon",
+  "Evening",
+  "Night",
+  "Overnight",
+];
+
+export const TAP_FORWARD_CATEGORIES = [
+  "Planned",
+  "Tentative",
+  "Flexible",
+  "Urgent",
+  "Delegated",
+  "Waiting",
+  "Blocked",
+  "Done",
+];
+
+// Short month + weekday labels used by the composer selectors.
+export const TAP_FORWARD_MONTHS = MONTHS.map((m) => m.slice(0, 3));
+export const TAP_FORWARD_DAYS = [
+  "Mon",
+  "Tue",
+  "Wed",
+  "Thu",
+  "Fri",
+  "Sat",
+  "Sun",
+];
+
+// A single search hit inside a planner document.
+export type PlannerSearchHit = {
+  // Zero-based row index (planner tbody rows only).
+  rowIndex: number;
+  // Zero-based column index within the row (0 = TIMING column).
+  colIndex: number;
+  // Human-readable column label. Falls back to "Col N" when the header
+  // is missing.
+  columnLabel: string;
+  // Short row label (typically the TIMING cell's text) for the hit list.
+  rowLabel: string;
+  // Snippet of the matching cell text (whitespace-normalised, ≤ 140 chars).
+  snippet: string;
+};
+
+// Walk the planner table and return every non-empty cell whose text
+// contains the query (case-insensitive). When query is empty every
+// non-empty cell is returned so the UI can also work as a general
+// planner index.
+export function searchPlanner(html: string, query: string): PlannerSearchHit[] {
+  const tableMatch = html.match(
+    /<table[^>]*class="[^"]*mee-planner-table[^"]*"[^>]*>([\s\S]*?)<\/table>/,
+  );
+  if (!tableMatch) return [];
+  const table = tableMatch[1];
+
+  // Column labels come from the first row in <thead>.
+  const theadMatch = table.match(/<thead[^>]*>([\s\S]*?)<\/thead>/);
+  const headerCells = theadMatch
+    ? [...theadMatch[1].matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)].map(
+        (m) => stripTags(m[1]).trim(),
+      )
+    : [];
+
+  const tbodyMatch = table.match(/<tbody[^>]*>([\s\S]*?)<\/tbody>/);
+  if (!tbodyMatch) return [];
+
+  const rows = [...tbodyMatch[1].matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)];
+  const q = query.trim().toLowerCase();
+  const hits: PlannerSearchHit[] = [];
+
+  rows.forEach((rowMatch, rowIndex) => {
+    const cells = [...rowMatch[1].matchAll(/<t[hd][^>]*>([\s\S]*?)<\/t[hd]>/g)];
+    if (cells.length === 0) return;
+    const rowLabel = stripTags(cells[0][1]).trim() || `Row ${rowIndex + 1}`;
+    cells.forEach((cellMatch, colIndex) => {
+      const raw = stripTags(cellMatch[1]).replace(/\s+/g, " ").trim();
+      if (!raw) return;
+      if (q && !raw.toLowerCase().includes(q)) return;
+      // Skip the row-label cell itself when it's the ONLY match (noise).
+      if (colIndex === 0 && !q) return;
+      const columnLabel = headerCells[colIndex] || `Col ${colIndex + 1}`;
+      hits.push({
+        rowIndex,
+        colIndex,
+        columnLabel,
+        rowLabel,
+        snippet: raw.slice(0, 140),
+      });
+    });
+  });
+
+  return hits;
+}

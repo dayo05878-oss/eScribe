@@ -259,6 +259,14 @@ export function TemplatesPicker({
                                     {version}
                                   </Text>
                                 </View>
+                                {t.orientation === "landscape" ? (
+                                  <View style={styles.landscapeChip}>
+                                    <View style={styles.landscapeMini} />
+                                    <Text style={styles.landscapeChipText}>
+                                      LANDSCAPE
+                                    </Text>
+                                  </View>
+                                ) : null}
                                 <Text
                                   style={styles.versionHint}
                                   numberOfLines={1}
@@ -487,6 +495,31 @@ const useStyles = makeStyles((colors) => ({
     fontSize: 9,
     fontWeight: "700",
     letterSpacing: 0.5,
+  },
+  landscapeChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 3,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.surface,
+  },
+  landscapeMini: {
+    width: 12,
+    height: 8,
+    borderRadius: 1,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    backgroundColor: "transparent",
+  },
+  landscapeChipText: {
+    color: colors.brandPrimary,
+    fontSize: 9,
+    letterSpacing: 0.8,
+    fontWeight: "800",
   },
   versionHint: {
     color: colors.muted,

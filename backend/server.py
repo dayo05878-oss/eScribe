@@ -105,6 +105,10 @@ class TemplateSummary(BaseModel):
     # <span data-mee-field="year"> and <span data-mee-field="month">
     # marker spans so the editor can advance them into forward copies.
     recreate_forward: Optional[bool] = None
+    # Preferred page orientation for this template. Defaults to "portrait";
+    # wide bordered data-grids (planners, project grids, etc.) declare
+    # "landscape" so the editor can auto-prompt the writer to rotate.
+    orientation: str = "portrait"
 
 
 class TemplateFull(TemplateSummary):
@@ -573,6 +577,7 @@ async def list_templates():
             type=t.get("type"),
             attribution=t.get("attribution"),
             recreate_forward=t.get("recreate_forward"),
+            orientation=t.get("orientation", "portrait"),
         )
         for t in TEMPLATES
     ]
