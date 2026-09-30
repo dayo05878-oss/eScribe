@@ -106,7 +106,7 @@ const TIER_TEMPLATES: Partial<Record<Tier, string[]>> = {
   studio: [
     "Daily/Weekly Meal Planner",
     "Business Case with Executive Summary",
-    "Behavioural Questionnaire",
+    "Behavioural Interview Questions",
   ],
   carpet: [
     "Generic Checklist",

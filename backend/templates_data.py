@@ -1256,52 +1256,106 @@ TEMPLATES = COVER_TEMPLATES + [
     },
     {
         "id": "behavioural",
-        "name": "Behavioural Questionnaire",
+        "name": "Behavioural Interview Questions",
         "category": "Career & HR",
         "min_tier": "studio",
         "icon": "help-circle",
-        "description": "STAR-format behavioural interview questionnaire.",
+        "description": "Full BEBRASSE / STAR-format behavioural interview questionnaire covering commitment, conscientiousness and connection.",
+        "attribution": "Adapted from \u201cSuccess in Business: Your Blue-Printed Inside Guide\u201d \u2014 Volume II: Scaling, by Ekundayo George. https://www.books.by/ekundayo-george",
         "html": """
-<h1>Behavioural Interview Questionnaire</h1>
-<p><strong>Candidate:</strong> [Name] &nbsp; <strong>Interviewer:</strong> [Name] &nbsp; <strong>Date:</strong> [YYYY-MM-DD]</p>
-<p>Please answer each question in the <strong>STAR</strong> format — Situation, Task, Action, Result.</p>
-<h2>1. Tell me about a time you led a team through a difficult change.</h2>
-<p><strong>Situation:</strong><br/><strong>Task:</strong><br/><strong>Action:</strong><br/><strong>Result:</strong></p>
-<h2>2. Describe a decision you made with incomplete information.</h2>
-<p><strong>Situation:</strong><br/><strong>Task:</strong><br/><strong>Action:</strong><br/><strong>Result:</strong></p>
-<h2>3. When did you disagree with a colleague, and how did you resolve it?</h2>
-<p><strong>Situation:</strong><br/><strong>Task:</strong><br/><strong>Action:</strong><br/><strong>Result:</strong></p>
-<h2>4. Give an example of a goal you set and missed. What did you learn?</h2>
-<p><strong>Situation:</strong><br/><strong>Task:</strong><br/><strong>Action:</strong><br/><strong>Result:</strong></p>
-<h2>5. Tell me about a time you influenced someone without authority.</h2>
-<p><strong>Situation:</strong><br/><strong>Task:</strong><br/><strong>Action:</strong><br/><strong>Result:</strong></p>
-""",
-    },
-    {
-        "id": "risk_register",
-        "name": "Project Risk Register",
-        "category": "Data & Forms",
-        "min_tier": "studio",
-        "icon": "alert-triangle",
-        "description": "Track project risks with likelihood, impact and mitigation.",
-        "html": """
-<h1>Project Risk Register &mdash; [Project name]</h1>
-<p><strong>Owner:</strong> [Name] &nbsp; <strong>Last updated:</strong> [Date]</p>
-<table style="border-collapse:collapse;width:100%;">
-  <thead><tr>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">#</th>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Risk</th>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Likelihood</th>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Impact</th>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Mitigation</th>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Owner</th>
-  </tr></thead>
-  <tbody>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">1</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">[Risk]</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">L / M / H</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">L / M / H</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">[Action]</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">[Name]</td></tr>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">2</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">3</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-  </tbody>
+<h1 style="text-decoration:underline;"><strong>BEHAVIOURAL INTERVIEW QUESTIONS</strong></h1>
+
+<table border="0" cellpadding="6" cellspacing="0" style="width:100%;border:none;margin-top:14px;">
+  <tr>
+    <td style="width:42%;vertical-align:top;border:none;">
+      <p style="margin:0 0 4px 0;"><strong>B</strong>-ehaviours</p>
+      <p style="margin:0 0 4px 0;"><strong>E</strong>-motions</p>
+      <p style="margin:0 0 4px 0;"><strong>B</strong>-eyond basic</p>
+      <p style="margin:0 0 4px 0;"><strong>R</strong>-oles</p>
+      <p style="margin:0 0 4px 0;"><strong>A</strong>-ctions</p>
+      <p style="margin:0 0 4px 0;"><strong>S</strong>-kills</p>
+      <p style="margin:0 0 4px 0;"><strong>S</strong>-pecific</p>
+      <p style="margin:0 0 4px 0;"><strong>E</strong>-xamples</p>
+    </td>
+    <td style="width:58%;vertical-align:top;border:none;">
+      <p style="margin:0 0 10px 0;"><strong>SITUATION</strong> &ndash; Explain the situation with sufficient detail to give the concept, but not too much detail.</p>
+      <p style="margin:0 0 10px 0;"><strong>TASK</strong> &ndash; What was the stated challenge or task; what goal or result were you responsible for achieving?</p>
+      <p style="margin:0 0 10px 0;"><strong>ACTIONS</strong> &ndash; What moves did you personally take to get the job done? What skills, character traits or other abilities did you draw-upon in the effort?</p>
+      <p style="margin:0 0 10px 0;"><strong>RESULT</strong> &ndash; What was the quantifiable end result? What did you learn from that case experience? If you did it again, what would you change? Why?</p>
+    </td>
+  </tr>
 </table>
+
+<p style="margin-top:14px;font-style:italic;">&ldquo;Be Brasse as you shine: show behaviours and emotions; go beyond the basic roles; and display your actions and skills (and the choices of your actions and skills) with specific examples. You cannot shine unless you put the spotlight and highlights on your offerings and achievements.&rdquo;</p>
+
+<h2 style="margin-top:26px;"><strong>SHOWING COMMITMENT</strong></h2>
+
+<p style="margin-left:24px;margin-top:10px;"><em><strong>Being a Team Player</strong></em></p>
+<ul style="margin-left:36px;">
+  <li style="margin-bottom:22px;">Do you work better with individual assignments or as a member of a team? Tell me about situations where you have excelled in each respective role?</li>
+  <li style="margin-bottom:22px;">Tell me about a time when the success or failure of a project or the meeting of a key deliverable, landed on your desk or in your hands?</li>
+  <li style="margin-bottom:22px;">Tell me about a time when you had to work, unexpectedly, on your own?</li>
+  <li style="margin-bottom:22px;">What is the best idea that you have developed on a team-based project? Wat were the immediate and ultimate results?</li>
+</ul>
+
+<p style="margin-left:24px;margin-top:10px;"><em><strong>Being Results-Oriented</strong></em></p>
+<ul style="margin-left:36px;">
+  <li style="margin-bottom:22px;">Tell me about a time when you went over and above the call of duty in order to get the job done?</li>
+  <li style="margin-bottom:22px;">Tell me about a time when you had to prioritize one specific task amongst many, with tight deadlines all around?</li>
+  <li style="margin-bottom:22px;">Tell me about a career goal that you had, and the steps you took to achieve it?</li>
+  <li style="margin-bottom:22px;">Tell me about 3 (&ldquo;three&rdquo;) improvements that you made in your last position? Were they targeted at the team, or at the end-user and consumer? What result?</li>
+</ul>
+
+<p style="margin-left:24px;margin-top:10px;"><em><strong>Creating Vision and Strategy and Processes</strong></em></p>
+<ul style="margin-left:36px;">
+  <li style="margin-bottom:22px;">If you were to head your dream department at your dream employer, tell me about how you would create the vision and strategy, and what would they be?</li>
+  <li style="margin-bottom:22px;">Tell me about your problem-solving process. What steps do you take to resolve key issues in your work place or work role?</li>
+</ul>
+
+<h2 style="margin-top:26px;"><strong>SHOWING CONSCIENTIOUSNESS</strong></h2>
+
+<p style="margin-left:24px;margin-top:10px;"><em><strong>Leading By example</strong></em></p>
+<ul style="margin-left:36px;">
+  <li style="margin-bottom:22px;">Tell me about a time when you ignored or went against a rule or policy?</li>
+  <li style="margin-bottom:22px;">Tell me about a time when you made a mistake at work, and how you attended to it?</li>
+  <li style="margin-bottom:22px;">Tell me about a time when you were directly consulted with regard to a key or persistent problem?</li>
+</ul>
+
+<p style="margin-left:24px;margin-top:10px;"><em><strong>Upholding Integrity and Respect</strong></em></p>
+<ul style="margin-left:36px;">
+  <li style="margin-bottom:22px;">Tell me about a time when you were lied about or defamed at work? How did you learn about it and how did you handle it?</li>
+  <li style="margin-bottom:22px;">Tell me about a time when you disagreed with a supervisor&rsquo;s decision?</li>
+  <li style="margin-bottom:22px;">Tell me about a time when you disobeyed a direct order or direction?</li>
+</ul>
+
+<p style="margin-left:24px;margin-top:10px;"><em><strong>Owning one&rsquo;s actions and their results</strong></em></p>
+<ul style="margin-left:36px;">
+  <li style="margin-bottom:22px;">Tell me about a time when you selected or recommended someone for a job, role, or project, and it went badly?</li>
+  <li style="margin-bottom:22px;">Tell me about a time when you failed. How did you handle it?</li>
+</ul>
+
+<h2 style="margin-top:26px;"><strong>SHOWING CONNECTION</strong></h2>
+
+<p style="margin-left:24px;margin-top:10px;"><em><strong>Mobilizing and Managing People</strong></em></p>
+<ul style="margin-left:36px;">
+  <li style="margin-bottom:22px;">Tell me about a time when you had to step-up and show leadership skills?</li>
+  <li style="margin-bottom:22px;">Tell me about a time when you had a conflict with a co-worker. How did you handle it?</li>
+  <li style="margin-bottom:22px;">Tell me about a time when you motivated others with your leadership skills?</li>
+</ul>
+
+<p style="margin-left:24px;margin-top:10px;"><em><strong>Managing change and Expectations</strong></em></p>
+<ul style="margin-left:36px;">
+  <li style="margin-bottom:22px;">Tell me about a time at work when you were freshly-landed in a new unit, and you were asked to do something that you had never done before?</li>
+  <li style="margin-bottom:22px;">How do you handle unexpected changes an challenges?</li>
+  <li style="margin-bottom:22px;">Tell me about a time when you had to adapt quickly to a significant change?</li>
+</ul>
+
+<p style="margin-left:24px;margin-top:10px;"><em><strong>Collaborating with Partners and Stakeholders</strong></em></p>
+<ul style="margin-left:36px;">
+  <li style="margin-bottom:22px;">Tell me about a time when you had to influence or persuade a group of stakeholders, over whom you had no direct control or prior influence?</li>
+  <li style="margin-bottom:22px;">Tell me about a time when you delegated work across an entire time? How did you decide who got what; was there any personality management if you needed to create sub-teams; what other considerations were made; how did it turn out?</li>
+  <li style="margin-bottom:22px;">What is the most difficult or challenging situation that you have ever had to face and resolve in the workplace?</li>
+</ul>
 """,
     },
 
