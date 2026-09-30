@@ -1591,3 +1591,48 @@ Integrity check any time templates change:
 ```
 Ran this after the current pass — all 17 non-cover templates line up.
 
+
+## Paywall — Blueprint on the ladder (Sep 2026)
+
+Blueprint ($9.99) is now rendered as the **first card in the tier
+ladder**, not a separate "baseline included" box above it. Rationale:
+writers arriving from the Trial Gate could not see Blueprint listed
+alongside Author / Studio / Carpet — it was implicit, which made the
+$9.99 starter tier invisible until they read the hint below the title.
+
+Contract:
+- `paywall.tsx` iterates `TIER_ORDER` (blueprint → carpet), not `PAID_TIERS`.
+- Blueprint gets a green **STARTER** chip next to its version chip and
+  its bullets come from the new `TIER_BASELINE_BULLETS` map (plain
+  strings, since no FEATURE_LABEL entry maps to Blueprint — all
+  feature-keys sit at Author or above).
+- The old `baselineBox` styles remain in `StyleSheet` as
+  `display: "none"` stubs so any external re-use keeps compiling.
+
+## Paywall — grey-space overlay fix (Sep 2026)
+
+Root cause of the persistent "grey band between tab bar and paywall
+sheet": `TrialGate` mounts `<Paywall>` as a **sibling** of `children`
+inside a `flex: 1` wrapper. The paywall's `backdrop` was `flex: 1`,
+which under RN Flexbox meant the sheet was slotted BELOW the tabs
+instead of overlaying them.
+
+Fix (paywall.tsx `backdrop`):
+```ts
+...StyleSheet.absoluteFillObject,
+backgroundColor: "rgba(0,0,0,0.45)",
+justifyContent: "flex-end",
+zIndex: 1000,
+elevation: 1000,
+```
+Absolute fill guarantees the paywall covers its parent regardless of
+whether it's rendered inline (TrialGate) or inside a `<Modal>` (Home
+"See plans"). Elevation 1000 keeps it above the native Android tab bar.
+
+## Home — "Start or Home?" chooser (Sep 2026)
+
+Chooser modal now pops **once per cold app launch** rather than on
+every `useFocusEffect` on Home. Guarded by a module-level flag in
+`(tabs)/index.tsx` (`homeChoiceShownThisSession`). Reset only when the
+JS bundle reloads (i.e. next cold start). This preserves the choice
+without nagging writers who tab back to Home mid-session.

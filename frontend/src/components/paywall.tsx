@@ -20,7 +20,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { iap, TIER_INFO, type Tier } from "@/src/lib/iap";
 import { useEntitlements, FEATURE_LABEL, type FeatureKey } from "@/src/lib/entitlements";
-import { BASELINE_TIER, PAID_TIERS, tierRank, tierVersion } from "@/src/lib/tier";
+import { TIER_ORDER, tierRank, tierVersion } from "@/src/lib/tier";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
 // ─────────────────────────────────────────────────────────────────────
@@ -32,7 +32,11 @@ import { makeStyles, spacing, useTheme } from "@/src/theme";
 // real personality (bullets + tagline + templates).
 
 const TIER_FEATURES: Partial<Record<Tier, FeatureKey[]>> = {
-  // Blueprint bullets are the app baseline (see the baseline card).
+  // Blueprint is the entry paid tier ($9.99) — the "starter" step
+  // on the ladder. It has no gated feature keys of its own because
+  // every FEATURE_TIER entry belongs to a higher tier, but we list
+  // the app baseline (English spellcheck, offline, 30 fonts, paper
+  // theme, custom sizing) in the paywall through TIER_BASELINE below.
   author: [
     "spellcheck_author",
     "themes_author",
@@ -81,6 +85,19 @@ const TIER_TAGLINE: Partial<Record<Tier, string>> = {
   studio: "Adds Russian/Hindi, cloud sync, print-ready PDF, 3 more themes.",
   carpet: "Adds German/Chinese, auto-lock, handwriting, custom fonts.",
   // extant: "…v5 tagline…",
+};
+
+// Plain-text bullet points for tiers whose "features" aren't in
+// FEATURE_LABEL (i.e. Blueprint, whose bullets ARE the app baseline).
+// Rendered above the FEATURE_LABEL bullets when present.
+const TIER_BASELINE_BULLETS: Partial<Record<Tier, string[]>> = {
+  blueprint: [
+    "English spellcheck (offline)",
+    "30 open-source fonts",
+    "Paper theme + custom page sizing",
+    "8 free Cover Options (portrait & landscape)",
+    "7 starter templates included",
+  ],
 };
 
 // Version tag per tier is sourced from `tier.ts` (tierVersion) so
@@ -143,7 +160,7 @@ export function Paywall({
   const ent = useEntitlements();
   const [busyTier, setBusyTier] = useState<Tier | null>(null);
 
-  const highlight = highlightTier ?? ent.nextTier ?? PAID_TIERS[0];
+  const highlight = highlightTier ?? ent.nextTier ?? TIER_ORDER[0];
 
   const buy = useCallback(
     async (tier: Tier) => {
@@ -244,55 +261,15 @@ export function Paywall({
             {ent.isTrialActive ? " Trial active." : ""}
           </Text>
 
-          {/* Baseline card — always included with the starter tier */}
-          <View style={styles.baselineBox} testID="paywall-baseline">
-            <View style={styles.baselineHead}>
-              <Text style={styles.baselineTitle}>
-                Included in {tierVersion(BASELINE_TIER)} · {TIER_INFO[BASELINE_TIER].name}
-              </Text>
-              <View style={styles.baselineChip}>
-                <Text style={styles.baselineChipText}>{tierVersion(BASELINE_TIER)}</Text>
-              </View>
-            </View>
-            <Text style={styles.baselineHint}>
-              Every {TIER_INFO[BASELINE_TIER].name} install ships with 30 open-source fonts, English
-              spellcheck, custom sizing, and these 4 templates:
-            </Text>
-            <View style={styles.templatesList}>
-              {(TIER_TEMPLATES[BASELINE_TIER] ?? []).map((name) => (
-                <View key={name} style={styles.templateRow}>
-                  <Feather name="check-circle" size={11} color={colors.brandPrimary} />
-                  <Text style={styles.templateText}>{name}</Text>
-                </View>
-              ))}
-            </View>
-            <Text style={[styles.baselineHint, { marginTop: 12 }]}>
-              Plus 8 free Cover Options — customisable colours, fonts, text
-              and portrait/landscape — bundled forever from {tierVersion(BASELINE_TIER)}:
-            </Text>
-            <View style={styles.templatesList}>
-              {[
-                "Book",
-                "Report",
-                "Résumé",
-                "Thesis",
-                "Proposal",
-                "Newsletter",
-                "Journal",
-                "Pitch Deck",
-              ].map((name) => (
-                <View key={name} style={styles.templateRow}>
-                  <Feather name="bookmark" size={11} color={colors.brandPrimary} />
-                  <Text style={styles.templateText}>{name}</Text>
-                </View>
-              ))}
-            </View>
-          </View>
-
-          {PAID_TIERS.map((tier) => {
+          {/* Ladder — iterates over ALL tiers (Blueprint through Carpet)
+              so writers see the full ladder including the starter tier
+              in one place, without a separate "baseline" card. Blueprint
+              shows plain-text baseline bullets above its templates. */}
+          {TIER_ORDER.map((tier) => {
             const owned = tierRank(ent.tier) >= tierRank(tier);
             const isHighlight = tier === highlight && !owned;
             const bullets = TIER_FEATURES[tier] ?? [];
+            const baseline = TIER_BASELINE_BULLETS[tier] ?? [];
             const templates = TIER_TEMPLATES[tier] ?? [];
             const tagline = TIER_TAGLINE[tier] ?? "";
             const version = tierVersion(tier);
@@ -309,6 +286,11 @@ export function Paywall({
                       <View style={styles.tierVersionChip}>
                         <Text style={styles.tierVersionChipText}>{version}</Text>
                       </View>
+                      {tier === "blueprint" ? (
+                        <View style={styles.starterChip}>
+                          <Text style={styles.starterChipText}>STARTER</Text>
+                        </View>
+                      ) : null}
                     </View>
                     <Text style={styles.tierTagline}>{tagline}</Text>
                   </View>
@@ -318,20 +300,35 @@ export function Paywall({
                   </View>
                 </View>
 
-                <View style={styles.featuresBox}>
-                  {bullets.map((f) => (
-                    <View key={f} style={styles.featureRow}>
-                      <Feather name="check" size={13} color={colors.brandPrimary} />
-                      <Text style={styles.featureText}>{FEATURE_LABEL[f]}</Text>
-                    </View>
-                  ))}
-                </View>
+                {baseline.length > 0 ? (
+                  <View style={styles.featuresBox}>
+                    {baseline.map((b) => (
+                      <View key={b} style={styles.featureRow}>
+                        <Feather name="check" size={13} color={colors.brandPrimary} />
+                        <Text style={styles.featureText}>{b}</Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+
+                {bullets.length > 0 ? (
+                  <View style={styles.featuresBox}>
+                    {bullets.map((f) => (
+                      <View key={f} style={styles.featureRow}>
+                        <Feather name="check" size={13} color={colors.brandPrimary} />
+                        <Text style={styles.featureText}>{FEATURE_LABEL[f]}</Text>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
 
                 {/* Templates included in this version */}
                 {templates.length > 0 ? (
                   <View style={styles.templatesBox}>
                     <Text style={styles.templatesLabel}>
-                      NEW TEMPLATES IN {version.toUpperCase()}
+                      {tier === "blueprint"
+                        ? `TEMPLATES INCLUDED IN ${version.toUpperCase()}`
+                        : `NEW TEMPLATES IN ${version.toUpperCase()}`}
                     </Text>
                     <View style={styles.templatesList}>
                       {templates.map((name) => (
@@ -409,9 +406,17 @@ export function Paywall({
 
 const useStyles = makeStyles((colors) => ({
   backdrop: {
-    flex: 1,
+    // Use absolute fill (not flex: 1) so the paywall overlays every
+    // sibling in its parent — this matters when TrialGate mounts the
+    // Paywall as a sibling to the tabs layout (a plain flex: 1 there
+    // would slot the sheet BELOW the tab bar, leaving a grey band
+    // between the tabs and the sheet). Absolute + high z-index and
+    // elevation keeps the sheet above native tab bars on Android too.
+    ...StyleSheet.absoluteFillObject,
     backgroundColor: "rgba(0,0,0,0.45)",
     justifyContent: "flex-end",
+    zIndex: 1000,
+    elevation: 1000,
   },
   sheet: {
     backgroundColor: colors.surface,
@@ -479,6 +484,18 @@ const useStyles = makeStyles((colors) => ({
     fontWeight: "700",
     letterSpacing: 0.5,
   },
+  starterChip: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 4,
+    backgroundColor: colors.success,
+  },
+  starterChipText: {
+    color: colors.onSuccess,
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+  },
   tierTagline: { color: colors.muted, fontSize: 12, marginTop: 4, lineHeight: 17 },
   priceBox: { alignItems: "flex-end" },
   priceMain: { color: colors.onSurface, fontSize: 22, fontWeight: "700" },
@@ -516,45 +533,16 @@ const useStyles = makeStyles((colors) => ({
   },
 
   baselineBox: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 6,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-    backgroundColor: colors.surfaceSecondary,
+    // Deprecated — baseline is now the Blueprint tier card itself.
+    // Left here so any external re-use keeps compiling; renderer no
+    // longer references it.
+    display: "none",
   },
-  baselineHead: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 4,
-    gap: spacing.sm,
-  },
-  baselineTitle: {
-    color: colors.onSurface,
-    fontSize: 14,
-    fontWeight: "700",
-    flex: 1,
-    flexWrap: "wrap",
-  },
-  baselineChip: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    backgroundColor: colors.success,
-  },
-  baselineChipText: {
-    color: colors.onSuccess,
-    fontSize: 9,
-    fontWeight: "700",
-    letterSpacing: 0.5,
-  },
-  baselineHint: {
-    color: colors.muted,
-    fontSize: 12,
-    lineHeight: 17,
-    marginBottom: 6,
-  },
+  baselineHead: { display: "none" },
+  baselineTitle: { display: "none" },
+  baselineChip: { display: "none" },
+  baselineChipText: { display: "none" },
+  baselineHint: { display: "none" },
   buyBtn: {
     marginTop: spacing.md,
     paddingVertical: spacing.md,

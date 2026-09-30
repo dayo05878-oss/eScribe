@@ -46,6 +46,11 @@ import {
 } from "@/src/lib/orientation";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
+// Session-scoped flag so the "Start or Home?" chooser only pops the
+// first time Home receives focus in a cold app launch. Reset when the
+// JS bundle reloads (i.e. next cold start).
+let homeChoiceShownThisSession = false;
+
 export default function HomeScreen() {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -120,15 +125,19 @@ export default function HomeScreen() {
   const isCoverArt = prefs.coverOptionId?.startsWith("coverart_");
   const coverLabel = coverOption?.name ?? (isCoverArt ? "Photo cover" : "");
 
-  // "Start or Home?" landing chooser — pops up every time the Home
-  // tab receives focus so writers can leap to the branded Start page
-  // (bigger logo + version + Close pill) or stay on Home. Lightweight
-  // — one modal, two pills.
+  // "Start or Home?" landing chooser — pops ONCE per cold app launch
+  // when the writer first lands on Home, so they can leap to the
+  // branded Start page or stay here. A module-level flag keeps the
+  // modal from re-triggering every tab focus (which felt intrusive).
+  // Lightweight — one modal, two pills.
   const [choiceOpen, setChoiceOpen] = useState(false);
   useFocusEffect(
     useCallback(() => {
-      setChoiceOpen(true);
-      return () => setChoiceOpen(false);
+      if (!homeChoiceShownThisSession) {
+        homeChoiceShownThisSession = true;
+        setChoiceOpen(true);
+      }
+      return () => {};
     }, []),
   );
 
