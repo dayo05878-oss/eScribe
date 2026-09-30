@@ -110,21 +110,156 @@ TEMPLATES = COVER_TEMPLATES + [
         "category": "Business & Office",
         "min_tier": "blueprint",
         "icon": "file-text",
-        "description": "Classic internal memorandum: TO / FROM / DATE / SUBJECT.",
+        "description": "Full memorandum with Analytical and Informational sections plus 3-option decision framework.",
         "html": """
-<h1>MEMORANDUM</h1>
-<p><strong>TO:</strong> [Recipient]<br/>
-<strong>FROM:</strong> [Your name]<br/>
-<strong>DATE:</strong> [YYYY-MM-DD]<br/>
-<strong>SUBJECT:</strong> [Brief subject line]</p>
-<h2>Summary</h2>
-<p>[One-paragraph executive summary of the memo.]</p>
-<h2>Background</h2>
-<p>[Context and prior events leading to this memo.]</p>
-<h2>Discussion</h2>
-<p>[Body of the memo — analysis, options, recommendations.]</p>
-<h2>Recommendation</h2>
-<p>[The recommended action or decision required.]</p>
+<h1 style="text-decoration: underline;"><strong>MEMORANDUM</strong></h1>
+
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;margin-top:14px;border:none;">
+  <tr>
+    <td style="width:90px;vertical-align:top;border:none;"><strong>TO:</strong></td>
+    <td style="border:none;">[Names] &nbsp; &nbsp; &nbsp; [Names] &nbsp; &nbsp; &nbsp; [Names] &nbsp; &nbsp; &nbsp; [Names]</td>
+  </tr>
+  <tr>
+    <td style="border:none;">&nbsp;</td>
+    <td style="border:none;">[Names] &nbsp; &nbsp; &nbsp; [Names] &nbsp; &nbsp; &nbsp; [Names] &nbsp; &nbsp; &nbsp; [Names]</td>
+  </tr>
+</table>
+
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;margin-top:10px;border:none;">
+  <tr>
+    <td style="width:90px;vertical-align:top;border:none;"><strong>FROM:</strong></td>
+    <td style="border:none;">[Names] &nbsp; &nbsp; &nbsp; [Names] &nbsp; &nbsp; &nbsp; [Names] &nbsp; &nbsp; &nbsp; [Names]</td>
+  </tr>
+  <tr>
+    <td style="border:none;">&nbsp;</td>
+    <td style="border:none;">[Names] &nbsp; &nbsp; &nbsp; [Names] &nbsp; &nbsp; &nbsp; [Names] &nbsp; &nbsp; &nbsp; [Names]</td>
+  </tr>
+</table>
+
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;margin-top:10px;border:none;">
+  <tr>
+    <td style="width:90px;vertical-align:top;border:none;"><strong>DATE:</strong></td>
+    <td style="border:none;">Date: [yyyy-mm-dd]</td>
+  </tr>
+</table>
+
+<p style="margin-top:16px;">***********</p>
+
+<p style="text-align:center;">[ANALYTICAL]</p>
+
+<p style="text-align:center;"><strong><u>QUESTION</u></strong>:</p>
+<p>&nbsp;</p>
+
+<p style="text-align:center;"><strong><u>SHORT ANSWER</u></strong>:</p>
+<p>&nbsp;</p>
+
+<p><strong>ISSUE:</strong></p>
+<p>&nbsp;</p>
+
+<p><strong>RULE:</strong></p>
+<p>&nbsp;</p>
+
+<p><strong>ANALYSIS</strong></p>
+<p>&nbsp;</p>
+
+<p><strong>CONCLUSION:</strong></p>
+<p>&nbsp;</p>
+
+<p><strong>RECOMMENDATIONS:</strong></p>
+<p>&nbsp;</p>
+
+<p style="text-align:center;">[INFORMATIONAL]</p>
+
+<p style="text-align:center;"><strong><u>SUBJECT</u></strong>:</p>
+<p>&nbsp;</p>
+
+<p style="text-align:center;"><strong><u>PROBLEM</u></strong>:</p>
+<p>&nbsp;</p>
+
+<p style="text-align:center;"><strong><u>RECOMMENDATION</u></strong>:</p>
+<p>&nbsp;</p>
+
+<p><strong>BACKGROUND (IN-DEPTH):</strong></p>
+<p>&nbsp;</p>
+
+<p><strong>CAUSATION</strong></p>
+<p>&nbsp;</p>
+
+<p><strong>CASUALTIES</strong></p>
+<p>&nbsp;</p>
+
+<p><strong>CONSENSUS</strong></p>
+<p>&nbsp;</p>
+
+<p style="text-align:center;"><strong>OPTION 1</strong> [&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;]</p>
+
+<p><strong>CONSIDERATIONS</strong></p>
+<p>&nbsp;</p>
+
+<p><strong>PROPONENTS</strong></p>
+<p>&nbsp;</p>
+
+<p><strong>OPPONENTS</strong></p>
+<p>&nbsp;</p>
+
+<p><strong>REPERCUSSION POTENTIAL</strong></p>
+<p>&nbsp;</p>
+
+<p><strong>CONCLUSION</strong></p>
+<p>&nbsp;</p>
+
+<p style="text-align:center;"><strong>OPTION 2</strong> [&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;]</p>
+
+<p><strong>CONSIDERATIONS</strong></p>
+<p>&nbsp;</p>
+
+<p><strong>PROPONENTS</strong></p>
+<p>&nbsp;</p>
+
+<p><strong>OPPONENTS</strong></p>
+<p>&nbsp;</p>
+
+<p><strong>REPERCUSSION POTENTIAL</strong></p>
+<p>&nbsp;</p>
+
+<p><strong>CONCLUSION</strong></p>
+<p>&nbsp;</p>
+
+<p style="text-align:center;"><strong>OPTION 3</strong> [&nbsp; &nbsp; &nbsp; &nbsp; &nbsp;]</p>
+
+<p><strong>CONSIDERATIONS</strong></p>
+<p>&nbsp;</p>
+
+<p><strong>PROPONENTS</strong></p>
+<p>&nbsp;</p>
+
+<p><strong>OPPONENTS</strong></p>
+<p>&nbsp;</p>
+
+<p><strong>REPERCUSSION POTENTIAL</strong></p>
+<p>&nbsp;</p>
+
+<p><strong>CONCLUSION</strong></p>
+<p>&nbsp;</p>
+
+<p style="text-align:center;"><strong>SUMMARY</strong></p>
+<p>&nbsp;</p>
+
+<p style="text-align:center;"><strong>NEXT STEPS</strong></p>
+<p>&nbsp;</p>
+
+<p><strong>SIGNATURE</strong></p>
+
+<table border="0" cellpadding="4" cellspacing="0" style="width:60%;border:none;">
+  <tr>
+    <td style="width:50%;border:none;">[Name]</td>
+    <td style="width:50%;border:none;">[Name]</td>
+  </tr>
+  <tr>
+    <td style="border:none;">[Name]</td>
+    <td style="border:none;">[Name]</td>
+  </tr>
+</table>
 """,
     },
     {
