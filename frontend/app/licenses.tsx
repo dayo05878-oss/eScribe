@@ -63,6 +63,24 @@ export default function LicensesScreen() {
     queryKey: ["licenses"],
     queryFn: () => api.listLicenses(),
   });
+  const { data: templatesData } = useQuery({
+    queryKey: ["templates"],
+    queryFn: () => api.listTemplates(),
+  });
+
+  // Templates that ship with a manual attribution — surfaced here so
+  // writers (and the app's compliance story) can see exactly which
+  // outside works informed each template, with a tappable link.
+  const attributedTemplates = useMemo(() => {
+    return (templatesData ?? []).filter((t) => !!t.attribution);
+  }, [templatesData]);
+
+  // Pull any http(s) URLs out of a free-form attribution string so we
+  // can render them as tap-to-open links without hard-coding a schema.
+  const extractUrls = (s: string): string[] => {
+    const re = /https?:\/\/[^\s)]+/g;
+    return s.match(re) ?? [];
+  };
 
   const [selectedLicense, setSelectedLicense] = useState<LicenseDetail | null>(null);
 
@@ -99,6 +117,13 @@ export default function LicensesScreen() {
     SOFTWARE_LIBRARIES.forEach((lib) => {
       lines.push(`  • ${lib.name} — ${lib.license} — ${lib.url}`);
     });
+    if (attributedTemplates.length > 0) {
+      lines.push("");
+      lines.push("Template sources:");
+      attributedTemplates.forEach((t) => {
+        lines.push(`  • ${t.name} — ${t.attribution}`);
+      });
+    }
     await Clipboard.setStringAsync(lines.join("\n"));
     Alert.alert("Copied", "Attribution text is on your clipboard.");
   };
@@ -181,6 +206,52 @@ export default function LicensesScreen() {
             </View>
           ))}
         </View>
+
+        {attributedTemplates.length > 0 ? (
+          <>
+            <Text style={styles.section}>TEMPLATE SOURCES</Text>
+            <Text style={[styles.body, { marginTop: 0, marginBottom: spacing.md }]}>
+              Templates below adapt structures published in outside works. Their attribution
+              lives here — not inside the document — so anything you create from them stays
+              clean.
+            </Text>
+            <View style={styles.libCard}>
+              {attributedTemplates.map((t, i) => {
+                const urls = extractUrls(t.attribution ?? "");
+                return (
+                  <View key={t.id}>
+                    <View style={styles.libRow}>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.libName}>{t.name}</Text>
+                        <Text style={styles.libPurpose}>{t.attribution}</Text>
+                        {urls.map((u) => (
+                          <TouchableOpacity
+                            key={u}
+                            onPress={() => Linking.openURL(u)}
+                            style={styles.tplLinkRow}
+                            testID={`template-src-link-${t.id}`}
+                          >
+                            <Feather
+                              name="external-link"
+                              size={12}
+                              color={colors.brandPrimary}
+                            />
+                            <Text style={styles.tplLinkText} numberOfLines={1}>
+                              {u}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+                    {i < attributedTemplates.length - 1 ? (
+                      <View style={styles.divider} />
+                    ) : null}
+                  </View>
+                );
+              })}
+            </View>
+          </>
+        ) : null}
 
         <Text style={styles.disclaimer}>
           My eScribe Engine is an aggregate work: paid tiers unlock features that use these fonts, but
@@ -312,6 +383,19 @@ const useStyles = makeStyles((colors) => ({
   },
   libBadgeText: { color: colors.onBrandTertiary, fontSize: 10, fontWeight: "700" },
   divider: { height: 0.5, backgroundColor: colors.divider, marginLeft: spacing.md },
+
+  tplLinkRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 4,
+  },
+  tplLinkText: {
+    color: colors.brandPrimary,
+    fontSize: 11,
+    fontWeight: "600",
+    flexShrink: 1,
+  },
 
   disclaimer: {
     color: colors.muted,

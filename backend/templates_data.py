@@ -367,25 +367,54 @@ TEMPLATES = COVER_TEMPLATES + [
         "category": "Data & Forms",
         "min_tier": "blueprint",
         "icon": "award",
-        "description": "Funding request template covering project, budget and outcomes.",
+        "description": "Funding request covering applicant, project, methodology, budget, outcomes and after-action review.",
+        "attribution": "Adapted from \u201cSuccess in Business: Your Blue-Printed Inside Guide\u201d \u2014 Volume I: Starting, by Ekundayo George. https://www.books.by/ekundayo-george",
         "html": """
-<h1>Grant / Funding Application</h1>
-<h2>Applicant</h2>
-<p><strong>Organisation:</strong> [Name] &nbsp; <strong>Contact:</strong> [Name / Email / Phone]</p>
-<h2>Project Title</h2>
-<p>[Concise, descriptive project name]</p>
-<h2>Executive Summary</h2>
-<p>[Two paragraphs describing the project, its beneficiaries and the impact of the funding.]</p>
-<h2>Objectives</h2>
-<ol><li>[Objective 1]</li><li>[Objective 2]</li><li>[Objective 3]</li></ol>
-<h2>Methodology</h2>
-<p>[How the project will be delivered — timeline, activities, milestones.]</p>
-<h2>Budget</h2>
-<p>[Item] &mdash; $[amount]<br/>[Item] &mdash; $[amount]<br/><strong>Total request:</strong> $[amount]</p>
-<h2>Expected Outcomes</h2>
-<ul><li>[Measurable outcome]</li><li>[Measurable outcome]</li></ul>
-<h2>Evaluation Plan</h2>
-<p>[How success will be measured and reported to the funder.]</p>
+<h1 style="text-align:center;"><strong>GRANT/FUNDING APPLICATION</strong></h1>
+
+<h2 style="margin-top:16px;">[APPLICANT]</h2>
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;border:none;">
+  <tr>
+    <td style="border:none;"><strong>[Organization Name]</strong></td>
+    <td style="border:none;"><strong>[City, State or Province, Country]</strong></td>
+    <td style="border:none;"><strong>[URL or LinkedIn Profile]</strong></td>
+  </tr>
+  <tr>
+    <td style="border:none;"><strong>[Contact Person Name]</strong></td>
+    <td style="border:none;" colspan="2"><strong>[Email]</strong> &nbsp; <strong>[Mobile #]</strong></td>
+  </tr>
+</table>
+
+<h2 style="margin-top:18px;">PROJECT TITLE</h2>
+<p>[Concise and descriptive project name]</p>
+
+<h2 style="margin-top:18px;">EXECUTIVE SUMMARY</h2>
+<p>[Paragraph or Sentence: Project Genesis and development]</p>
+<p>[Paragraph or Sentence: Project beneficiaries and impact of the funding]</p>
+<p>[Paragraph or Sentence: Upskilling and other multipliers if funding granted]</p>
+
+<h2 style="margin-top:18px;">OBJECTIVES</h2>
+<p>[Number 1]</p>
+<p>[Number 2]</p>
+
+<h2 style="margin-top:18px;">METHODOLOGY</h2>
+<p>[Timelines, Activities, Milestones, Personnel, Exigency, Risks, Financing, Oversight, Gating]</p>
+
+<h2 style="margin-top:18px;">BUDGET AND ALLOCATIONS</h2>
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;border:none;">
+  <tr>
+    <td style="width:33%;border:none;">[Item]</td>
+    <td style="width:33%;border:none;">[Amount]</td>
+    <td style="width:33%;border:none;">[Duration]</td>
+  </tr>
+</table>
+<p>[Travel, Office, Permits, Facilitation, Maintenance, Equipment, Accommodation, Literature, Staff]</p>
+
+<h2 style="margin-top:18px;">EXPECTED OUTCOMES</h2>
+<p>[Measurable, Quantifiable Evidence]</p>
+
+<h2 style="margin-top:18px;">AFTER-ACTION EVALUATION AND LESSONS LEARNED</h2>
+<p>[Proposal for joint with funder, or third-party independent after-action evaluation]</p>
 """,
     },
 

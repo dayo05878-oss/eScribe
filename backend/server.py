@@ -96,6 +96,10 @@ class TemplateSummary(BaseModel):
     icon: str
     description: str
     type: Optional[str] = None
+    # Optional credit line shown in the template's info dialog (ⓘ icon
+    # in the picker). Deliberately NOT part of the html payload so the
+    # writer's document stays clean when they open it from this template.
+    attribution: Optional[str] = None
 
 
 class TemplateFull(TemplateSummary):
@@ -562,6 +566,7 @@ async def list_templates():
             icon=t["icon"],
             description=t["description"],
             type=t.get("type"),
+            attribution=t.get("attribution"),
         )
         for t in TEMPLATES
     ]

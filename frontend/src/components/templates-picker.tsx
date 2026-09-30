@@ -97,10 +97,13 @@ export function TemplatesPicker({
     const upgradeLine = locked
       ? `\n\nRequires upgrade to ${tierName} to use this template.`
       : "";
+    const attributionLine = t.attribution
+      ? `\n\nSource:\n${t.attribution}`
+      : "";
 
     Alert.alert(
       t.name,
-      `${tierLine}\n\n${t.description}${upgradeLine}`,
+      `${tierLine}\n\n${t.description}${attributionLine}${upgradeLine}`,
       locked
         ? [
             { text: "Close", style: "cancel" },
