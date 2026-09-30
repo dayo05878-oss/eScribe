@@ -31,21 +31,61 @@ TEMPLATES = COVER_TEMPLATES + [
         "icon": "calendar",
         "description": "Structured agenda with objectives, discussion items and action points.",
         "html": """
-<h1>Meeting Agenda</h1>
-<p><strong>Date:</strong> [YYYY-MM-DD] &nbsp; <strong>Time:</strong> [HH:MM] &nbsp; <strong>Location:</strong> [Room / Video link]</p>
-<p><strong>Attendees:</strong> [Names]</p>
-<h2>Objectives</h2>
-<ul><li>[Primary outcome for this meeting]</li><li>[Secondary outcome]</li></ul>
-<h2>Discussion Items</h2>
-<ol>
-  <li>[Topic 1] &mdash; <em>Owner:</em> [Name] &mdash; <em>Duration:</em> 10 min</li>
-  <li>[Topic 2] &mdash; <em>Owner:</em> [Name] &mdash; <em>Duration:</em> 15 min</li>
-  <li>[Topic 3] &mdash; <em>Owner:</em> [Name] &mdash; <em>Duration:</em> 10 min</li>
-</ol>
-<h2>Action Items</h2>
-<ul><li>[Action] &mdash; <em>Owner:</em> [Name] &mdash; <em>Due:</em> [Date]</li></ul>
-<h2>Next Meeting</h2>
-<p>[Date / Time / Location]</p>
+<h1 style="text-decoration: underline;"><strong>MEETING AGENDA</strong></h1>
+<p><strong>Date:</strong> [yyyy-mm-dd] &nbsp; &nbsp; <strong>Start Time:</strong> [hh-mm] &nbsp; &nbsp; <strong>Location:</strong> [Room / Remote]</p>
+
+<h2>Attendees:</h2>
+<table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%;">
+  <tr><td>[Names]</td><td>[Names]</td><td>[Names]</td><td>[Names]</td></tr>
+  <tr><td>[Names]</td><td>[Names]</td><td>[Names]</td><td>[Names]</td></tr>
+  <tr><td>[Names]</td><td>[Names]</td><td>[Names]</td><td>[Names]</td></tr>
+</table>
+
+<h2>Objectives:</h2>
+<ul>
+  <li>[Primary Outcome Sought]</li>
+  <li>[Secondary Outcome Sought]</li>
+  <li>[Last-minute developments, time permitting]</li>
+</ul>
+
+<h2>Discussion Items:</h2>
+<table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%;">
+  <tr><td>[Topic #1]</td><td>&nbsp;</td><td>[Discussion Lead]</td><td>[Allotted Time]</td></tr>
+  <tr><td>[Topic #2]</td><td>&nbsp;</td><td>[Discussion Lead]</td><td>[Allotted Time]</td></tr>
+  <tr><td>[Topic #3]</td><td>&nbsp;</td><td>[Discussion Lead]</td><td>[Allotted Time]</td></tr>
+  <tr><td>[Topic #4]</td><td>&nbsp;</td><td>[Discussion Lead]</td><td>[Allotted Time]</td></tr>
+  <tr><td>[Topic #5]</td><td>&nbsp;</td><td>[Discussion Lead]</td><td>[Allotted Time]</td></tr>
+</table>
+
+<h2>Action Items:</h2>
+<table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%;">
+  <tr><td>[Action #A]</td><td>&nbsp;</td><td>[Owner]</td><td>Due Date: [yyyy-mm-dd]</td></tr>
+  <tr><td>[Action #B]</td><td>&nbsp;</td><td>[Owner]</td><td>Due Date: [yyyy-mm-dd]</td></tr>
+  <tr><td>[Action #C]</td><td>&nbsp;</td><td>[Owner]</td><td>Due Date: [yyyy-mm-dd]</td></tr>
+  <tr><td>[Action #D]</td><td>&nbsp;</td><td>[Owner]</td><td>Due Date: [yyyy-mm-dd]</td></tr>
+  <tr><td>[Action #E]</td><td>&nbsp;</td><td>[Owner]</td><td>Due Date: [yyyy-mm-dd]</td></tr>
+</table>
+
+<table border="0" cellpadding="6" cellspacing="0" style="width:100%;margin-top:16px;">
+  <tr>
+    <td style="width:50%;"><strong>End Time:</strong> [hh-mm]</td>
+    <td style="width:50%;text-align:right;"><strong>Agenda By:</strong> [Name]</td>
+  </tr>
+</table>
+
+<table border="0" cellpadding="6" cellspacing="0" style="width:100%;margin-top:12px;">
+  <tr>
+    <td style="width:50%;vertical-align:top;">
+      <p><strong>Next Meeting:</strong></p>
+      <p>[yyyy-mm-dd]</p>
+    </td>
+    <td style="width:50%;vertical-align:top;text-align:right;">
+      <p><strong>Circulation:</strong> &nbsp; Restricted</p>
+      <p>All Current Attendees</p>
+      <p>Broad Call</p>
+    </td>
+  </tr>
+</table>
 """,
     },
     {
