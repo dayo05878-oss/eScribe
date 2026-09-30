@@ -32,57 +32,73 @@ TEMPLATES = COVER_TEMPLATES + [
         "description": "Structured agenda with objectives, discussion items and action points.",
         "html": """
 <h1 style="text-decoration: underline;"><strong>MEETING AGENDA</strong></h1>
-<p><strong>Date:</strong> [yyyy-mm-dd] &nbsp; &nbsp; <strong>Start Time:</strong> [hh-mm] &nbsp; &nbsp; <strong>Location:</strong> [Room / Remote]</p>
+<p><strong>Date:</strong> [yyyy-mm-dd] &nbsp; &nbsp; &nbsp; &nbsp; <strong>Start Time:</strong> [hh-mm] &nbsp; &nbsp; &nbsp; &nbsp; <strong>Location:</strong> [Room / Remote]</p>
 
-<h2>Attendees:</h2>
-<table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%;">
-  <tr><td>[Names]</td><td>[Names]</td><td>[Names]</td><td>[Names]</td></tr>
-  <tr><td>[Names]</td><td>[Names]</td><td>[Names]</td><td>[Names]</td></tr>
-  <tr><td>[Names]</td><td>[Names]</td><td>[Names]</td><td>[Names]</td></tr>
-</table>
-
-<h2>Objectives:</h2>
-<ul>
-  <li>[Primary Outcome Sought]</li>
-  <li>[Secondary Outcome Sought]</li>
-  <li>[Last-minute developments, time permitting]</li>
-</ul>
-
-<h2>Discussion Items:</h2>
-<table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%;">
-  <tr><td>[Topic #1]</td><td>&nbsp;</td><td>[Discussion Lead]</td><td>[Allotted Time]</td></tr>
-  <tr><td>[Topic #2]</td><td>&nbsp;</td><td>[Discussion Lead]</td><td>[Allotted Time]</td></tr>
-  <tr><td>[Topic #3]</td><td>&nbsp;</td><td>[Discussion Lead]</td><td>[Allotted Time]</td></tr>
-  <tr><td>[Topic #4]</td><td>&nbsp;</td><td>[Discussion Lead]</td><td>[Allotted Time]</td></tr>
-  <tr><td>[Topic #5]</td><td>&nbsp;</td><td>[Discussion Lead]</td><td>[Allotted Time]</td></tr>
-</table>
-
-<h2>Action Items:</h2>
-<table border="1" cellpadding="6" cellspacing="0" style="border-collapse:collapse;width:100%;">
-  <tr><td>[Action #A]</td><td>&nbsp;</td><td>[Owner]</td><td>Due Date: [yyyy-mm-dd]</td></tr>
-  <tr><td>[Action #B]</td><td>&nbsp;</td><td>[Owner]</td><td>Due Date: [yyyy-mm-dd]</td></tr>
-  <tr><td>[Action #C]</td><td>&nbsp;</td><td>[Owner]</td><td>Due Date: [yyyy-mm-dd]</td></tr>
-  <tr><td>[Action #D]</td><td>&nbsp;</td><td>[Owner]</td><td>Due Date: [yyyy-mm-dd]</td></tr>
-  <tr><td>[Action #E]</td><td>&nbsp;</td><td>[Owner]</td><td>Due Date: [yyyy-mm-dd]</td></tr>
-</table>
-
-<table border="0" cellpadding="6" cellspacing="0" style="width:100%;margin-top:16px;">
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;margin-top:14px;border:none;">
   <tr>
-    <td style="width:50%;"><strong>End Time:</strong> [hh-mm]</td>
-    <td style="width:50%;text-align:right;"><strong>Agenda By:</strong> [Name]</td>
+    <td style="width:130px;vertical-align:top;border:none;"><strong>Attendees:</strong></td>
+    <td style="border:none;">[Names] &nbsp; &nbsp; &nbsp; [Names] &nbsp; &nbsp; &nbsp; [Names] &nbsp; &nbsp; &nbsp; [Names]</td>
+  </tr>
+  <tr>
+    <td style="border:none;">&nbsp;</td>
+    <td style="border:none;">[Names] &nbsp; &nbsp; &nbsp; [Names] &nbsp; &nbsp; &nbsp; [Names] &nbsp; &nbsp; &nbsp; [Names]</td>
+  </tr>
+  <tr>
+    <td style="border:none;">&nbsp;</td>
+    <td style="border:none;">[Names] &nbsp; &nbsp; &nbsp; [Names] &nbsp; &nbsp; &nbsp; [Names] &nbsp; &nbsp; &nbsp; [Names]</td>
   </tr>
 </table>
 
-<table border="0" cellpadding="6" cellspacing="0" style="width:100%;margin-top:12px;">
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;margin-top:14px;border:none;">
   <tr>
-    <td style="width:50%;vertical-align:top;">
+    <td style="width:130px;vertical-align:top;border:none;"><strong>Objectives:</strong></td>
+    <td style="border:none;">[Primary Outcome Sought]</td>
+  </tr>
+  <tr>
+    <td style="border:none;">&nbsp;</td>
+    <td style="border:none;">[Secondary Outcome Sought]</td>
+  </tr>
+  <tr>
+    <td style="border:none;">&nbsp;</td>
+    <td style="border:none;">[Last-minute developments, time permitting]</td>
+  </tr>
+</table>
+
+<p style="margin-top:14px;"><strong>Discussion Items:</strong></p>
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;border:none;">
+  <tr><td style="width:90px;border:none;">[Topic #1]</td><td style="width:60px;border:none;">[&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]</td><td style="border:none;">[Discussion Lead]</td><td style="border:none;">[Allotted Time]</td></tr>
+  <tr><td style="border:none;">[Topic #2]</td><td style="border:none;">[&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]</td><td style="border:none;">[Discussion Lead]</td><td style="border:none;">[Allotted Time]</td></tr>
+  <tr><td style="border:none;">[Topic #3]</td><td style="border:none;">[&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]</td><td style="border:none;">[Discussion Lead]</td><td style="border:none;">[Allotted Time]</td></tr>
+  <tr><td style="border:none;">[Topic #4]</td><td style="border:none;">[&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]</td><td style="border:none;">[Discussion Lead]</td><td style="border:none;">[Allotted Time]</td></tr>
+  <tr><td style="border:none;">[Topic #5]</td><td style="border:none;">[&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]</td><td style="border:none;">[Discussion Lead]</td><td style="border:none;">[Allotted Time]</td></tr>
+</table>
+
+<p style="margin-top:14px;"><strong>Action Items:</strong></p>
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;border:none;">
+  <tr><td style="width:90px;border:none;">[Action #A]</td><td style="width:60px;border:none;">[&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]</td><td style="border:none;">[Owner]</td><td style="border:none;">Due Date: [yyyy-mm-dd]</td></tr>
+  <tr><td style="border:none;">[Action #B]</td><td style="border:none;">[&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]</td><td style="border:none;">[Owner]</td><td style="border:none;">Due Date: [yyyy-mm-dd]</td></tr>
+  <tr><td style="border:none;">[Action #C]</td><td style="border:none;">[&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]</td><td style="border:none;">[Owner]</td><td style="border:none;">Due Date: [yyyy-mm-dd]</td></tr>
+  <tr><td style="border:none;">[Action #D]</td><td style="border:none;">[&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]</td><td style="border:none;">[Owner]</td><td style="border:none;">Due Date: [yyyy-mm-dd]</td></tr>
+  <tr><td style="border:none;">[Action #E]</td><td style="border:none;">[&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]</td><td style="border:none;">[Owner]</td><td style="border:none;">Due Date: [yyyy-mm-dd]</td></tr>
+</table>
+
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;margin-top:24px;border:none;">
+  <tr>
+    <td style="width:50%;border:none;"><strong>End Time:</strong> [hh-mm]</td>
+    <td style="width:50%;border:none;"><strong>Agenda By:</strong> [Name]</td>
+  </tr>
+</table>
+
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;margin-top:18px;border:none;">
+  <tr>
+    <td style="width:50%;vertical-align:top;border:none;">
       <p><strong>Next Meeting:</strong></p>
       <p>[yyyy-mm-dd]</p>
     </td>
-    <td style="width:50%;vertical-align:top;text-align:right;">
-      <p><strong>Circulation:</strong> &nbsp; Restricted</p>
-      <p>All Current Attendees</p>
-      <p>Broad Call</p>
+    <td style="width:50%;vertical-align:top;border:none;">
+      <p><strong>Circulation:</strong> &nbsp; &nbsp; Restricted</p>
+      <p style="padding-left:96px;">All Current Attendees</p>
+      <p style="padding-left:96px;">Broad Call</p>
     </td>
   </tr>
 </table>
