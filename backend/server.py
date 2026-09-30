@@ -649,90 +649,13 @@ async def get_trial(device_id: str, authorization: Optional[str] = Header(defaul
     )
 
 
-# ---------- Auth (Emergent Google) ----------
-@api_router.post("/auth/session", response_model=SessionExchangeOut)
-async def exchange_session(payload: SessionExchangeIn):
-    session_id = payload.session_id.strip()
-    if not session_id:
-        raise HTTPException(status_code=401, detail="Missing session_id")
-
-    async with httpx.AsyncClient(timeout=15.0) as hc:
-        try:
-            r = await hc.get(
-                "https://demobackend.emergentagent.com/auth/v1/env/oauth/session-data",
-                headers={"X-Session-ID": session_id},
-            )
-        except httpx.HTTPError:
-            raise HTTPException(status_code=401, detail="Auth provider unreachable")
-
-    if r.status_code != 200:
-        raise HTTPException(status_code=401, detail="Invalid session")
-
-    data = r.json()
-    email = data.get("email")
-    name = data.get("name") or email
-    picture = data.get("picture")
-    session_token = data.get("session_token")
-    if not email or not session_token:
-        raise HTTPException(status_code=401, detail="Malformed session payload")
-
-    # Upsert user (by email).
-    existing = await db.users.find_one({"email": email}, {"_id": 0})
-    if existing:
-        user_id = existing["user_id"]
-        await db.users.update_one(
-            {"user_id": user_id},
-            {"$set": {"name": name, "picture": picture}},
-        )
-        user = {**existing, "name": name, "picture": picture}
-    else:
-        user_id = f"user_{uuid.uuid4().hex[:12]}"
-        user = {
-            "user_id": user_id,
-            "email": email,
-            "name": name,
-            "picture": picture,
-            "created_at": datetime.now(timezone.utc),
-        }
-        await db.users.insert_one(user.copy())
-
-    # Persist session.
-    session_doc = {
-        "session_token": session_token,
-        "user_id": user_id,
-        "created_at": datetime.now(timezone.utc),
-        "expires_at": datetime.now(timezone.utc) + timedelta(days=7),
-    }
-    await db.user_sessions.update_one(
-        {"session_token": session_token},
-        {"$set": session_doc},
-        upsert=True,
-    )
-
-    return SessionExchangeOut(
-        session_token=session_token,
-        user=AuthUser(user_id=user_id, email=email, name=name, picture=picture),
-    )
-
-
-@api_router.get("/auth/me", response_model=AuthUser)
-async def me(authorization: Optional[str] = Header(default=None)):
-    user = await require_current_user(authorization)
-    return AuthUser(
-        user_id=user["user_id"],
-        email=user["email"],
-        name=user.get("name", ""),
-        picture=user.get("picture"),
-    )
-
-
-@api_router.post("/auth/logout")
-async def logout(authorization: Optional[str] = Header(default=None)):
-    if authorization and authorization.startswith("Bearer "):
-        token = authorization[len("Bearer "):].strip()
-        if token:
-            await db.user_sessions.delete_one({"session_token": token})
-    return {"success": True}
+# ---------- Auth (retired Sep 2026) ----------
+# The Emergent Google OAuth session-exchange / me / logout routes
+# were removed in the offline-first cleanup. MEE is device-local
+# only; every document lives on the writer's phone. The auth
+# middleware `get_current_user` / `require_current_user` stays in
+# place as a safety net — with no auth headers ever sent, every
+# request naturally falls back to the anonymous document pool.
 
 
 app.include_router(api_router)

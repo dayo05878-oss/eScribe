@@ -93,7 +93,7 @@ export function AppHeader() {
       <TouchableOpacity
         onPress={() => {
           if (canGoBack) router.back();
-          else router.push("/" as any);
+          else router.push("/start" as any);
         }}
         hitSlop={10}
         style={styles.backBtn}
@@ -106,12 +106,24 @@ export function AppHeader() {
         My eScribe Engine™
       </Text>
 
-      <LogoWithTm
-        width={110}
-        height={28}
-        scale="sm"
-        style={styles.logo}
-      />
+      {/* Tapping the MEE logo returns to /start from anywhere in
+          the tabs — a persistent affordance for writers who don't
+          want to open Settings just to reach the branded landing.
+          Long-press is reserved for the Environment tab's icon
+          rotate action; a normal tap is safe. */}
+      <TouchableOpacity
+        onPress={() => router.push("/start" as any)}
+        hitSlop={8}
+        accessibilityLabel="Return to Start"
+        testID="app-header-logo"
+      >
+        <LogoWithTm
+          width={110}
+          height={28}
+          scale="sm"
+          style={styles.logo}
+        />
+      </TouchableOpacity>
 
       <View style={styles.versionWrap}>
         {lockArmed ? (
