@@ -3,10 +3,11 @@
 // The base surfaces, borders, and status colours are fixed. The
 // **brand accent** (every "orange" thing today) shifts per tier so
 // each version of the app has its own personality:
-//   • Blueprint (v1) — Warm terracotta orange (default)
-//   • Author    (v2) — Tan
-//   • Studio    (v3) — Deep chocolate brown
-//   • Carpet    (v4) — Dusty light blue
+//   • Blueprint (v1) — Terracotta orange   (default)
+//   • Author    (v2) — Chocolate brown
+//   • Studio    (v3) — Deep navy blue
+//   • Carpet    (v4) — Bold burgundy
+//   • Extant    (v5) — Near-black          (reserved; palette ready)
 //
 // Any screen using `useTheme()` or `makeStyles()` picks up the tint
 // automatically — the `brand*` / `onBrand*` keys are overridden while
@@ -78,9 +79,16 @@ type BrandPalette = Pick<
   | "onBrandTertiary"
 >;
 
-export const TIER_PALETTES: Record<Tier, BrandPalette> = {
-  // Blueprint (v1) — the shipping orange. Matches the marketing kit
-  // and the pre-purchase Start / About / Versions surfaces.
+export const TIER_PALETTES: Record<Tier, BrandPalette> & {
+  // v5 reservation — palette ready to activate the moment the Extant
+  // tier flips on in `iap.ts` + `tier.ts`. Nothing references it at
+  // runtime yet, but keeping the strong type here means the moment
+  // "extant" joins the Tier union nothing else has to change.
+  extant: BrandPalette;
+} = {
+  // Blueprint (v1) — Terracotta orange. The shipping default, also
+  // used across the pre-purchase surfaces (Start / About / Versions
+  // / EULA) so the unified brand moment stays consistent.
   blueprint: {
     brand: "#A44D33",
     onBrand: "#FFFFFF",
@@ -91,21 +99,9 @@ export const TIER_PALETTES: Record<Tier, BrandPalette> = {
     brandTertiary: "#EFE0D9",
     onBrandTertiary: "#863C26",
   },
-  // Author (v2) — a warm mid-tan. Softer than orange, keeps the
-  // paper-and-ink feel while telling writers they've levelled up.
+  // Author (v2) — Chocolate brown. A grown-up shift up from orange:
+  // warm, high-contrast on paper, still writerly.
   author: {
-    brand: "#B58863",
-    onBrand: "#FFFFFF",
-    brandPrimary: "#B58863",
-    onBrandPrimary: "#FFFFFF",
-    brandSecondary: "#C99E7A",
-    onBrandSecondary: "#FFFFFF",
-    brandTertiary: "#F1E7D6",
-    onBrandTertiary: "#7C5B3B",
-  },
-  // Studio (v3) — a deep chocolate brown. Reads as "professional
-  // long-session" — pairs beautifully with the paper surface.
-  studio: {
     brand: "#6B4423",
     onBrand: "#FFFFFF",
     brandPrimary: "#6B4423",
@@ -115,18 +111,42 @@ export const TIER_PALETTES: Record<Tier, BrandPalette> = {
     brandTertiary: "#E6D8CA",
     onBrandTertiary: "#4A2E17",
   },
-  // Carpet (v4) — dusty light blue. Signals the top tier without
-  // resorting to a saturated primary; still legible on the paper
-  // surfaces.
-  carpet: {
-    brand: "#4C7A96",
+  // Studio (v3) — Deep navy blue. Signals "long-session studio"
+  // without going grey; pairs beautifully with the paper surface.
+  studio: {
+    brand: "#1F3A5F",
     onBrand: "#FFFFFF",
-    brandPrimary: "#4C7A96",
+    brandPrimary: "#1F3A5F",
     onBrandPrimary: "#FFFFFF",
-    brandSecondary: "#6D96AF",
+    brandSecondary: "#375580",
     onBrandSecondary: "#FFFFFF",
-    brandTertiary: "#D8E4EC",
-    onBrandTertiary: "#345368",
+    brandTertiary: "#D6DDE7",
+    onBrandTertiary: "#14273F",
+  },
+  // Carpet (v4) — Bold burgundy. Confident, expensive-feeling; a
+  // clear step up from navy without becoming loud.
+  carpet: {
+    brand: "#7A1F2E",
+    onBrand: "#FFFFFF",
+    brandPrimary: "#7A1F2E",
+    onBrandPrimary: "#FFFFFF",
+    brandSecondary: "#983547",
+    onBrandSecondary: "#FFFFFF",
+    brandTertiary: "#EAD4D8",
+    onBrandTertiary: "#5A1520",
+  },
+  // Extant (v5, reserved) — Near-black. Not pure `#000` so hover /
+  // pressed states still visibly darken; the tertiary is a soft
+  // charcoal wash for backgrounds.
+  extant: {
+    brand: "#1A1A1A",
+    onBrand: "#FFFFFF",
+    brandPrimary: "#1A1A1A",
+    onBrandPrimary: "#FFFFFF",
+    brandSecondary: "#333333",
+    onBrandSecondary: "#FFFFFF",
+    brandTertiary: "#DDDDDD",
+    onBrandTertiary: "#0A0A0A",
   },
 };
 
