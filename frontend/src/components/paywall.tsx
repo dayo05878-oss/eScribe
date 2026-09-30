@@ -112,7 +112,7 @@ const TIER_TEMPLATES: Partial<Record<Tier, string[]>> = {
   carpet: [
     "Corporate Crisis Management: A Checklist",
     "Board Resolution",
-    "HR Onboarding Checklist",
+    "Employee Onboarding Checklist",
     "Time Sheet",
     "Purchase Order Form",
   ],

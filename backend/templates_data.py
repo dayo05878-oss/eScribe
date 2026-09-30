@@ -1522,22 +1522,495 @@ TEMPLATES = COVER_TEMPLATES + [
     },
     {
         "id": "hr_checklist",
-        "name": "HR Onboarding Checklist",
+        "name": "Employee Onboarding Checklist",
         "category": "Career & HR",
         "min_tier": "carpet",
-        "icon": "user-check",
-        "description": "New-hire onboarding checklist across paperwork, systems and culture.",
+        "icon": "user-plus",
+        "description": "Full new-hire onboarding checklist spanning pre-arrival through the one-year mark, with verifier signature blocks at each stage.",
+        "attribution": "Adapted from “Success in Business: Your Blue-Printed Inside Guide” — Vol. II: Scaling, by Ekundayo George. https://www.books.by/ekundayo-george",
         "html": """
-<h1>Onboarding Checklist &mdash; [Employee name]</h1>
-<p><strong>Start date:</strong> [YYYY-MM-DD] &nbsp; <strong>Role:</strong> [Title] &nbsp; <strong>Manager:</strong> [Name]</p>
-<h2>Before Day 1</h2>
-<ul><li>Signed offer letter on file</li><li>Payroll setup complete</li><li>Equipment provisioned</li><li>System accounts created (email, calendar, VPN)</li><li>Welcome message sent</li></ul>
-<h2>Day 1</h2>
-<ul><li>Office / remote workspace tour</li><li>Team introductions</li><li>Access badge / MFA setup</li><li>Review role expectations and 30-60-90 day plan</li></ul>
-<h2>Week 1</h2>
-<ul><li>Complete required training modules</li><li>1:1 with manager scheduled recurring</li><li>Meet key stakeholders across teams</li><li>Documentation review complete</li></ul>
-<h2>Month 1</h2>
-<ul><li>First project or contribution shipped</li><li>Performance objectives set</li><li>Feedback session with manager</li><li>Buddy / mentor pairing active</li></ul>
+<h1 style="text-decoration:underline;"><strong>EMPLOYEE ONBOARDING CHECKLIST</strong></h1>
+<p style="margin-top:8px;"><strong style="text-decoration:underline;">[EMPLOYEE NAME]</strong> &nbsp; &nbsp; &nbsp; &nbsp; <strong style="text-decoration:underline;">[EMPLOYEE IDENTIFIER]</strong></p>
+
+<table border="0" cellpadding="3" cellspacing="0" style="width:100%;border:none;margin-top:18px;">
+  <tr>
+    <td style="width:55%;border:none;vertical-align:top;"><strong>HIRE DATE:</strong> [YYYY-MM-DD]</td>
+    <td style="width:45%;border:none;vertical-align:top;">&nbsp;</td>
+  </tr>
+  <tr>
+    <td style="border:none;vertical-align:top;"><strong>START DATE:</strong> [YYYY-MM-DD]</td>
+    <td style="border:none;vertical-align:top;"><strong>HIRE ROLE:</strong> [ROLE TITLE]</td>
+  </tr>
+  <tr>
+    <td style="border:none;vertical-align:top;"><strong>REPORTING OFFICE:</strong> [OFFICE LOCATION/NAME]</td>
+    <td style="border:none;vertical-align:top;">&nbsp;</td>
+  </tr>
+  <tr>
+    <td style="border:none;vertical-align:top;"><strong>WORKING GROUP:</strong> [GROUP NAME]</td>
+    <td style="border:none;vertical-align:top;"><strong>ROLE DESIGNATION:</strong></td>
+  </tr>
+  <tr>
+    <td style="border:none;vertical-align:top;"><strong>HIRE GRADE:</strong> [IDENTIFIER]</td>
+    <td style="border:none;vertical-align:top;">
+      <table border="0" cellpadding="2" cellspacing="0" style="width:100%;border:none;">
+        <tr>
+          <td style="border:none;text-align:center;">IN OFFICE</td>
+          <td style="border:none;text-align:center;">HYBRID</td>
+          <td style="border:none;text-align:center;">REMOTE</td>
+        </tr>
+        <tr>
+          <td style="border:none;text-align:center;">[&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]</td>
+          <td style="border:none;text-align:center;">[&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]</td>
+          <td style="border:none;text-align:center;">[&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;]</td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+</table>
+
+<h2 style="text-decoration:underline;margin-top:26px;"><strong>PRIOR TO REPORTING</strong></h2>
+<table border="0" cellpadding="2" cellspacing="0" style="width:100%;border:none;margin-top:6px;">
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Signed Offer Letter on File</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">References on File</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Biodata Forms Complete</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Biodata Entered in Systems</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Payroll Forms Complete</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Payroll Data Entered</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Ergonomic Assessment Ordered</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Ergonomic Assessment Completed</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Appropriate Equipment Provisioned</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Accommodation/Ability Aides Needed</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Accommodation/Ability Aides Provisioned</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Delivery/Setup Confirmed</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">System Accounts Created</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Welcome Message Sent</td>
+  </tr>
+</table>
+<p style="margin-top:14px;">Verified by</p>
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;border:none;">
+  <tr>
+    <td style="width:30%;border:none;padding-left:24px;">[Job Title]</td>
+    <td style="width:40%;border:none;text-align:center;">[Verifier Name]</td>
+    <td style="width:30%;border:none;text-align:center;">[Verification Date]</td>
+  </tr>
+  <tr>
+    <td style="border:none;padding:26px 24px 0 24px;border-top:0;"><span style="border-bottom:1px solid #333;padding:0 60px;">&nbsp;</span></td>
+    <td style="border:none;padding-top:26px;text-align:center;"><span style="border-bottom:1px solid #333;padding:0 100px;">&nbsp;</span></td>
+    <td style="border:none;padding-top:26px;text-align:center;"><span style="border-bottom:1px solid #333;padding:0 60px;">&nbsp;</span><br/><span style="color:#333;">YYYY-MM-DD</span></td>
+  </tr>
+</table>
+
+<h2 style="text-decoration:underline;margin-top:26px;"><strong>DAY ONE</strong></h2>
+<table border="0" cellpadding="2" cellspacing="0" style="width:100%;border:none;margin-top:6px;">
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Introduction to Manager</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Office Tour (Actual)</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Accommodation/Ability Aides verified</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Office Tour (Virtual)</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Ergonomically Appropriate Equipment verified</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Access Badge, MFA devices, and/or Key(s) Delivered</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Emergency Contact List provided</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Work Group Orientation</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Introduction to Team</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Employee Handbook Review</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Policies and Procedures discussed</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Dresscode, Working Hours, Meeting Protocols</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Introduction to Mentor</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">30-day plan discussed with Mentor</td>
+  </tr>
+</table>
+<p style="margin-top:14px;">Verified by</p>
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;border:none;">
+  <tr>
+    <td style="width:30%;border:none;padding-left:24px;">[Job Title]</td>
+    <td style="width:40%;border:none;text-align:center;">[Verifier Name]</td>
+    <td style="width:30%;border:none;text-align:center;">[Verification Date]</td>
+  </tr>
+  <tr>
+    <td style="border:none;padding:26px 24px 0 24px;border-top:0;"><span style="border-bottom:1px solid #333;padding:0 60px;">&nbsp;</span></td>
+    <td style="border:none;padding-top:26px;text-align:center;"><span style="border-bottom:1px solid #333;padding:0 100px;">&nbsp;</span></td>
+    <td style="border:none;padding-top:26px;text-align:center;"><span style="border-bottom:1px solid #333;padding:0 60px;">&nbsp;</span><br/><span style="color:#333;">YYYY-MM-DD</span></td>
+  </tr>
+</table>
+
+<h2 style="text-decoration:underline;margin-top:26px;"><strong>WEEK ONE</strong></h2>
+<table border="0" cellpadding="2" cellspacing="0" style="width:100%;border:none;margin-top:6px;">
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Completed Core Training</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Meeting with Manager</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Reporting Lines Discussed</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">60, 90, 180-day goals planned</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Recurring Meetings Scheduled</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Introduction to Additional Teams</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Introductions to Key Stakeholders</td>
+  </tr>
+</table>
+<p style="margin-top:14px;">Verified by</p>
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;border:none;">
+  <tr>
+    <td style="width:30%;border:none;padding-left:24px;">[Job Title]</td>
+    <td style="width:40%;border:none;text-align:center;">[Verifier Name]</td>
+    <td style="width:30%;border:none;text-align:center;">[Verification Date]</td>
+  </tr>
+  <tr>
+    <td style="border:none;padding:26px 24px 0 24px;border-top:0;"><span style="border-bottom:1px solid #333;padding:0 60px;">&nbsp;</span></td>
+    <td style="border:none;padding-top:26px;text-align:center;"><span style="border-bottom:1px solid #333;padding:0 100px;">&nbsp;</span></td>
+    <td style="border:none;padding-top:26px;text-align:center;"><span style="border-bottom:1px solid #333;padding:0 60px;">&nbsp;</span><br/><span style="color:#333;">YYYY-MM-DD</span></td>
+  </tr>
+</table>
+
+<h2 style="text-decoration:underline;margin-top:26px;"><strong>MONTH ONE</strong></h2>
+<table border="0" cellpadding="2" cellspacing="0" style="width:100%;border:none;margin-top:6px;">
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Check-in with HR; Mentor Pairing Discussed</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Change in Mentor</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Continue with Same Mentor</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Feedback session with Manager</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Performance Objectives Set</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Workstyle and Performance Profile (WPP) fixed</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Any Issues Disclosed</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Issues Resolution Planned</td>
+  </tr>
+</table>
+<p style="margin-top:14px;">Verified by</p>
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;border:none;">
+  <tr>
+    <td style="width:30%;border:none;padding-left:24px;">[Job Title]</td>
+    <td style="width:40%;border:none;text-align:center;">[Verifier Name]</td>
+    <td style="width:30%;border:none;text-align:center;">[Verification Date]</td>
+  </tr>
+  <tr>
+    <td style="border:none;padding:26px 24px 0 24px;border-top:0;"><span style="border-bottom:1px solid #333;padding:0 60px;">&nbsp;</span></td>
+    <td style="border:none;padding-top:26px;text-align:center;"><span style="border-bottom:1px solid #333;padding:0 100px;">&nbsp;</span></td>
+    <td style="border:none;padding-top:26px;text-align:center;"><span style="border-bottom:1px solid #333;padding:0 60px;">&nbsp;</span><br/><span style="color:#333;">YYYY-MM-DD</span></td>
+  </tr>
+</table>
+
+<h2 style="text-decoration:underline;margin-top:26px;"><strong>MONTH 2-3</strong></h2>
+<table border="0" cellpadding="2" cellspacing="0" style="width:100%;border:none;margin-top:6px;">
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">1<sup>st</sup> Biweekly Manager to HR Report</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Positive</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Negative</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Action Request</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">2<sup>nd</sup> Biweekly Manager to HR Report</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Positive</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Negative</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Action Request</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">3<sup>rd</sup> Biweekly Manager to HR Report</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Positive</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Negative</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Action Request</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">4<sup>th</sup> Biweekly Manager to HR Report</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Positive</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Negative</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Action Request</td>
+  </tr>
+</table>
+<p style="margin-top:14px;">Verified by</p>
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;border:none;">
+  <tr>
+    <td style="width:30%;border:none;padding-left:24px;">[Job Title]</td>
+    <td style="width:40%;border:none;text-align:center;">[Verifier Name]</td>
+    <td style="width:30%;border:none;text-align:center;">[Verification Date]</td>
+  </tr>
+  <tr>
+    <td style="border:none;padding:26px 24px 0 24px;border-top:0;"><span style="border-bottom:1px solid #333;padding:0 60px;">&nbsp;</span></td>
+    <td style="border:none;padding-top:26px;text-align:center;"><span style="border-bottom:1px solid #333;padding:0 100px;">&nbsp;</span></td>
+    <td style="border:none;padding-top:26px;text-align:center;"><span style="border-bottom:1px solid #333;padding:0 60px;">&nbsp;</span><br/><span style="color:#333;">YYYY-MM-DD</span></td>
+  </tr>
+</table>
+
+<h2 style="text-decoration:underline;margin-top:26px;"><strong>MONTH 4-6</strong></h2>
+<table border="0" cellpadding="2" cellspacing="0" style="width:100%;border:none;margin-top:6px;">
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">1<sup>st</sup> Monthly Manager to HR Report</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Positive</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Negative</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Action Request</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">2<sup>nd</sup> Monthly Manager to HR Report</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Positive</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Negative</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Action Request</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">3<sup>rd</sup> Monthly Manager to HR Report</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Positive</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Negative</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Action Request</td>
+  </tr>
+</table>
+<p style="margin-top:14px;">Verified by</p>
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;border:none;">
+  <tr>
+    <td style="width:30%;border:none;padding-left:24px;">[Job Title]</td>
+    <td style="width:40%;border:none;text-align:center;">[Verifier Name]</td>
+    <td style="width:30%;border:none;text-align:center;">[Verification Date]</td>
+  </tr>
+  <tr>
+    <td style="border:none;padding:26px 24px 0 24px;border-top:0;"><span style="border-bottom:1px solid #333;padding:0 60px;">&nbsp;</span></td>
+    <td style="border:none;padding-top:26px;text-align:center;"><span style="border-bottom:1px solid #333;padding:0 100px;">&nbsp;</span></td>
+    <td style="border:none;padding-top:26px;text-align:center;"><span style="border-bottom:1px solid #333;padding:0 60px;">&nbsp;</span><br/><span style="color:#333;">YYYY-MM-DD</span></td>
+  </tr>
+</table>
+
+<h2 style="text-decoration:underline;margin-top:26px;"><strong>MONTH 6-9</strong></h2>
+<table border="0" cellpadding="2" cellspacing="0" style="width:100%;border:none;margin-top:6px;">
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">6-month Performance Review</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Positive</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Negative</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Action Request</td>
+  </tr>
+</table>
+<p style="margin-top:14px;">Verified by</p>
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;border:none;">
+  <tr>
+    <td style="width:30%;border:none;padding-left:24px;">[Job Title]</td>
+    <td style="width:40%;border:none;text-align:center;">[Verifier Name]</td>
+    <td style="width:30%;border:none;text-align:center;">[Verification Date]</td>
+  </tr>
+  <tr>
+    <td style="border:none;padding:26px 24px 0 24px;border-top:0;"><span style="border-bottom:1px solid #333;padding:0 60px;">&nbsp;</span></td>
+    <td style="border:none;padding-top:26px;text-align:center;"><span style="border-bottom:1px solid #333;padding:0 100px;">&nbsp;</span></td>
+    <td style="border:none;padding-top:26px;text-align:center;"><span style="border-bottom:1px solid #333;padding:0 60px;">&nbsp;</span><br/><span style="color:#333;">YYYY-MM-DD</span></td>
+  </tr>
+</table>
+
+<h2 style="text-decoration:underline;margin-top:26px;"><strong>ONE YEAR MARK</strong></h2>
+<table border="0" cellpadding="2" cellspacing="0" style="width:100%;border:none;margin-top:6px;">
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Annual Performance Review and Objectives Set</td>
+  </tr>
+  <tr>
+    <td style="width:80px;border:none;vertical-align:top;padding-left:24px;">(&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;)</td>
+    <td style="border:none;vertical-align:top;">Resolving any Issues Arising</td>
+  </tr>
+</table>
+<p style="margin-top:14px;">Verified by</p>
+<table border="0" cellpadding="4" cellspacing="0" style="width:100%;border:none;">
+  <tr>
+    <td style="width:30%;border:none;padding-left:24px;">[Job Title]</td>
+    <td style="width:40%;border:none;text-align:center;">[Verifier Name]</td>
+    <td style="width:30%;border:none;text-align:center;">[Verification Date]</td>
+  </tr>
+  <tr>
+    <td style="border:none;padding:26px 24px 0 24px;border-top:0;"><span style="border-bottom:1px solid #333;padding:0 60px;">&nbsp;</span></td>
+    <td style="border:none;padding-top:26px;text-align:center;"><span style="border-bottom:1px solid #333;padding:0 100px;">&nbsp;</span></td>
+    <td style="border:none;padding-top:26px;text-align:center;"><span style="border-bottom:1px solid #333;padding:0 60px;">&nbsp;</span><br/><span style="color:#333;">YYYY-MM-DD</span></td>
+  </tr>
+</table>
 """,
     },
     {
