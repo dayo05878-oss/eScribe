@@ -1198,27 +1198,60 @@ TEMPLATES = COVER_TEMPLATES + [
 """,
     },
     {
-        "id": "exec_summary",
-        "name": "Executive Summary",
+        "id": "business_case",
+        "name": "Business Case with Executive Summary",
         "category": "Business & Office",
         "min_tier": "studio",
         "icon": "briefcase",
-        "description": "Board-ready one-page executive summary with KPIs.",
+        "description": "Five-in-one business case (Strategic, Economic, Commercial, Financial, Management) with an executive summary up front.",
         "html": """
-<h1>Executive Summary &mdash; [Topic / Period]</h1>
-<p><strong>Prepared by:</strong> [Name] &nbsp; <strong>For:</strong> [Recipient] &nbsp; <strong>Date:</strong> [YYYY-MM-DD]</p>
-<h2>Bottom Line</h2>
-<p>[Two sentences: the one thing the reader needs to know, and the decision requested.]</p>
-<h2>Context</h2>
-<p>[The situation, opportunity or problem prompting this summary.]</p>
-<h2>Analysis</h2>
-<p>[Key findings, quantified where possible. Compare options if applicable.]</p>
-<h2>Recommendation</h2>
-<p>[The recommended action, timing and required investment.]</p>
-<h2>Key Metrics</h2>
-<ul><li>[Metric] &mdash; [Current] &rarr; [Target]</li><li>[Metric] &mdash; [Current] &rarr; [Target]</li></ul>
-<h2>Next Steps</h2>
-<ol><li>[Step]</li><li>[Step]</li></ol>
+<h1 style="text-decoration:underline;"><strong>BUSINESS CASE WITH EXECUTIVE SUMMARY</strong></h1>
+<p>[A Business case is essentially 5 cases in one, as you try to sell a specific project or line of action that you have already assessed as the winner amongst other alternatives]</p>
+
+<h2 style="margin-top:22px;"><strong>EXECUTIVE SUMMARY</strong></h2>
+<p>[Problem, Proposed Solution, Promoted Rationale, Priority over other funding recipients]</p>
+
+<h2 style="margin-top:22px;"><strong>PROBLEM STATEMENT - STRATEGIC CASE</strong></h2>
+<ul>
+  <li>Why is the project necessary?</li>
+  <li>How does it align with overall company goals and strategies?</li>
+</ul>
+<p>[Nature of the matter: Product Problem, or Profit Problem, or Purposive Exploit of a market opportunity?]</p>
+
+<h2 style="margin-top:22px;"><strong>PROPOSED SOLUTION - ECONOMIC CASE</strong></h2>
+<ul>
+  <li>What are the available options and alternatives?</li>
+  <li>Why should the company choose the proposed one?</li>
+</ul>
+<p>[Available Options]</p>
+<p>[Market Analysis &ndash; why do we think we&rsquo;ll be successful and how critical is the issue?]</p>
+<p>[Customer Analysis &ndash; how this will benefit the employer and its customers]</p>
+<p>[Product Description]</p>
+<p>[Justification for Stakeholders]</p>
+
+<h2 style="margin-top:22px;"><strong>EXECUTION PLAN &ndash; COMMERCIAL CASE</strong></h2>
+<ul>
+  <li>If greenlighted, how will it be carried out?</li>
+  <li>If greenlighted, which partners will you use?</li>
+</ul>
+<p>[Vendors and Contractors]</p>
+<p>Delivery [Feasibility of implementation, Responsibilities, Oversight, Support, and Tasking]</p>
+
+<h2 style="margin-top:22px;"><strong>VIABILITY PROOF &ndash; FINANCIAL CASE</strong></h2>
+<ul>
+  <li>Why is it not a costly distraction; do the projected numbers hit the right targets?</li>
+  <li>How will the payback and/or multipliers fit into longer-term objectives?</li>
+</ul>
+<p>[Costs]</p>
+<p>[Finding Sources]</p>
+<p>[Liquidity /Comparators]</p>
+
+<h2 style="margin-top:22px;"><strong>DELIVERY &amp; IMPLEMENTATION - MANAGEMENT CASE</strong></h2>
+<ul>
+  <li>Plans &ndash; On receiving the green light, how will you proceed?</li>
+  <li>Preparations - What advance preparations have you completed?</li>
+</ul>
+<p>[Gating, Risks, Economics, Administration &amp; Accountability, Timing]</p>
 """,
     },
     {
