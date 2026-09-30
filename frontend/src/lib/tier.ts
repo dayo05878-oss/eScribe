@@ -9,11 +9,11 @@
 // in June 2026.
 //
 // ─────────────────────────────────────────────────────────────────────
-// ADDING A NEW TIER (e.g. v5)
+// ADDING A NEW TIER (v5+)
 // ─────────────────────────────────────────────────────────────────────
 // The whole app is TIER_ORDER-driven, so shipping a new tier is a
 // three-line change plus the actual features:
-//   1. Extend the `Tier` union below with the new key (e.g. "publisher").
+//   1. Extend the `Tier` union below with the new key (e.g. "extant").
 //   2. Append that key to `TIER_ORDER` (must stay in ascending price
 //      order — rank is derived from array position).
 //   3. Add matching entries in these three maps:
@@ -26,6 +26,8 @@
 //      then wire the entitlement in RevenueCat.
 // That's it. Feature-key gating in `entitlements.ts` picks up the new
 // tier automatically because it also reads TIER_ORDER for rank checks.
+//
+// Reserved v5 name (confirmed by product): "Extant" · $59.99.
 
 export type Tier = "blueprint" | "author" | "studio" | "carpet";
 
@@ -33,14 +35,14 @@ export type Tier = "blueprint" | "author" | "studio" | "carpet";
 // you) sees the exact ADD-ONE-LINE step. Do NOT uncomment until the
 // paid product + RC entitlement are actually live, otherwise the
 // paywall will render a card you can't purchase.
-// export type Tier = "blueprint" | "author" | "studio" | "carpet" | "publisher";
+// export type Tier = "blueprint" | "author" | "studio" | "carpet" | "extant";
 
 export const TIER_ORDER: readonly Tier[] = [
   "blueprint",
   "author",
   "studio",
   "carpet",
-  // "publisher",  // ← v5 lands here (see block comment above).
+  // "extant",  // ← v5 lands here (Extant · $59.99). See block comment above.
 ] as const;
 
 // The tier every user starts on (also the free-baseline label on the

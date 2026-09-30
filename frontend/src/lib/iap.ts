@@ -38,7 +38,7 @@ const ENTITLEMENTS: Record<Tier, string> = {
   author: "author_access",
   studio: "studio_access",
   carpet: "carpet_access",
-  // publisher: "publisher_access",  // ← v5 lands here.
+  // extant: "extant_access",  // ← v5 lands here (Extant · $59.99).
 };
 
 const PRODUCT_TO_TIER: Record<string, Tier> = {
@@ -46,7 +46,7 @@ const PRODUCT_TO_TIER: Record<string, Tier> = {
   my_escribe_engine_author: "author",
   my_escribe_engine_studio: "studio",
   my_escribe_engine_carpet: "carpet",
-  // my_escribe_engine_publisher: "publisher",  // ← v5 lands here.
+  // my_escribe_engine_extant: "extant",  // ← v5 lands here (Extant · $59.99).
 };
 
 // Runtime state ---------------------------------------------------------------

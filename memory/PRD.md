@@ -1455,3 +1455,57 @@ No test regressions expected — every consumer already used
 with the paywall preview correctly rendering "Blueprint · v1.00" via
 the new central helper.
 
+
+
+## Decisions parked for a future session
+
+Not on the current build slate — captured here so the next agent (or
+future you) doesn't lose the context.
+
+### v5 tier — confirmed but not started
+- **Name**: `Extant`
+- **Price**: `$59.99` (one-time, +$20 over Carpet)
+- **Version tag**: `v5.00` (auto-derived from TIER_ORDER position)
+- **Product ID convention**: `my_escribe_engine_extant`
+- **RC entitlement**: `extant_access`
+- **Scaffolding**: commented rows already reserved in `tier.ts`,
+  `iap.ts`, `iap.mock.ts`, and `paywall.tsx` — just uncomment when the
+  paid product exists in the stores. See the block comment at the top
+  of `tier.ts` for the full checklist.
+- **No feature set decided yet.** During this session we sketched
+  three shapes for what v5 could contain (see "v5 shape options" note
+  below), but the user is not building any of it yet.
+
+### 0.1 add-ons for v1-4 — parked
+The eleven surface features we allocated across the current four tiers
+are also NOT being built right now. When the user returns to them,
+build in this order (small → large, so v1 users see fresh value first):
+
+Blueprint / Author batch (~1 wk):
+  Bookmarks → Cross-refs → Table of contents → Extended captions
+  → Word-count stats → Per-doc PIN (Document protection)
+
+Studio batch (~1 wk):
+  Mail merge → Compare documents → ODT import
+
+Carpet batch (~4-5 days):
+  ODT export → Accessibility checker → Digital signatures
+
+### v5 shape options (from this session, for reference)
+Three shapes were discussed with the user. All are still on the
+table when funding/time returns:
+
+- **Option A** — 2-3 wk depth pass inside Documents: pagination
+  platform + page/two-page/print-preview views + headers & footers +
+  footnotes + DOCX export.
+- **Option B1** — 4-6 wk "Word done properly": Option A + native
+  Apple Pencil / S-Pen ink layer in the main editor + track changes
+  + compare documents + sections & columns.
+- **Option B2** — 4-6 wk suite kickoff: Option A + launch a second
+  module (MEE Notes — freeform canvas, PDF annotation, backlinks,
+  search over handwritten + typed content, leverages the existing
+  handwriting native module).
+
+Agent recommendation was B2 (starts the multi-module suite story).
+User has NOT chosen; deferred until budget/time available.
+

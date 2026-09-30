@@ -25,7 +25,7 @@ export const TIER_INFO: Record<Tier, { name: string; priceUSD: number | null; pr
   author: { name: "Author", priceUSD: 19.99, productId: "my_escribe_engine_author" },
   studio: { name: "Studio", priceUSD: 29.99, productId: "my_escribe_engine_studio" },
   carpet: { name: "Carpet", priceUSD: 39.99, productId: "my_escribe_engine_carpet" },
-  // publisher: { name: "Publisher", priceUSD: 59.99, productId: "my_escribe_engine_publisher" },  // ← v5 lands here.
+  // extant: { name: "Extant", priceUSD: 59.99, productId: "my_escribe_engine_extant" },  // ← v5 lands here.
 };
 
 const PAID_TIER_KEY = "iap.paid_tier";

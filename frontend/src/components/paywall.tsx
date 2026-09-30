@@ -72,7 +72,7 @@ const TIER_FEATURES: Partial<Record<Tier, FeatureKey[]>> = {
     "handwriting",
     "version_history_carpet",
   ],
-  // publisher: [ ...v5 keys... ],
+  // extant: [ ...v5 keys... ],
 };
 
 const TIER_TAGLINE: Partial<Record<Tier, string>> = {
@@ -80,7 +80,7 @@ const TIER_TAGLINE: Partial<Record<Tier, string>> = {
   author: "Adds French/Spanish/Portuguese, app lock, tables & user templates.",
   studio: "Adds Russian/Hindi, cloud sync, print-ready PDF, 3 more themes.",
   carpet: "Adds German/Chinese, auto-lock, handwriting, custom fonts.",
-  // publisher: "…v5 tagline…",
+  // extant: "…v5 tagline…",
 };
 
 // Version tag per tier is sourced from `tier.ts` (tierVersion) so
@@ -115,7 +115,7 @@ const TIER_TEMPLATES: Partial<Record<Tier, string[]>> = {
     "Time Sheet",
     "Purchase Order Form",
   ],
-  // publisher: [ …v5 templates… ],
+  // extant: [ …v5 templates… ],
 };
 
 export function Paywall({
