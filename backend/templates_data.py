@@ -263,6 +263,70 @@ TEMPLATES = COVER_TEMPLATES + [
 """,
     },
     {
+        "id": "purchase_order",
+        "name": "Purchase Order",
+        "category": "Business & Office",
+        "min_tier": "blueprint",
+        "icon": "shopping-cart",
+        "description": "One-page project brief with scope, milestones and RACI.",
+        "html": """
+<h1>Project Brief &mdash; [Project name]</h1>
+<h2>Overview</h2>
+<p><strong>Sponsor:</strong> [Name] &nbsp; <strong>Manager:</strong> [Name] &nbsp; <strong>Start:</strong> [Date] &nbsp; <strong>Target end:</strong> [Date]</p>
+<h2>Objective</h2>
+<p>[Business objective in one sentence.]</p>
+<h2>Scope</h2>
+<p><strong>In scope:</strong> [Bullets]<br/><strong>Out of scope:</strong> [Bullets]</p>
+<h2>Milestones</h2>
+<ol>
+  <li>[Milestone] &mdash; <em>Target:</em> [Date]</li>
+  <li>[Milestone] &mdash; <em>Target:</em> [Date]</li>
+  <li>[Milestone] &mdash; <em>Target:</em> [Date]</li>
+</ol>
+<h2>RACI</h2>
+<p><strong>Responsible:</strong> [Names]<br/><strong>Accountable:</strong> [Name]<br/><strong>Consulted:</strong> [Names]<br/><strong>Informed:</strong> [Names]</p>
+<h2>Risks</h2>
+<ul><li>[Risk] &mdash; <em>Mitigation:</em> [Plan]</li></ul>
+<h2>Success Criteria</h2>
+<ul><li>[Measurable outcome]</li></ul>
+""",
+    },
+    {
+        "id": "timesheet",
+        "name": "Time Sheet",
+        "category": "Career & HR",
+        "min_tier": "blueprint",
+        "icon": "clock",
+        "description": "Weekly time entry with start, end, break and daily totals.",
+        "html": """
+<h1>Weekly Time Sheet</h1>
+<p><strong>Employee:</strong> [Name] &nbsp; <strong>ID:</strong> [####] &nbsp; <strong>Week ending:</strong> [Date]</p>
+<p><strong>Manager:</strong> [Name] &nbsp; <strong>Department:</strong> [Dept]</p>
+<table style="border-collapse:collapse;width:100%;">
+  <thead><tr>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Day</th>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Start</th>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">End</th>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Break</th>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Total</th>
+    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Notes</th>
+  </tr></thead>
+  <tbody>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Mon</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Tue</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Wed</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Thu</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Fri</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Sat</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Sun</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
+  </tbody>
+</table>
+<p><strong>Week total (hours):</strong> [Total] &nbsp; <strong>Overtime:</strong> [Hours]</p>
+<p><strong>Employee signature:</strong> _______________________ &nbsp; <strong>Date:</strong> _______</p>
+<p><strong>Manager signature:</strong> ________________________ &nbsp; <strong>Date:</strong> _______</p>
+""",
+    },
+    {
         "id": "resume",
         "name": "Resume",
         "category": "Career & HR",
@@ -641,35 +705,6 @@ TEMPLATES = COVER_TEMPLATES + [
 
 <p style="margin-top:14px;">Sincerely,</p>
 <p>[Your Full Name]</p>
-""",
-    },
-    {
-        "id": "pm_template",
-        "name": "Project Management Template",
-        "category": "Data & Forms",
-        "min_tier": "author",
-        "icon": "layers",
-        "description": "One-page project brief with scope, milestones and RACI.",
-        "html": """
-<h1>Project Brief &mdash; [Project name]</h1>
-<h2>Overview</h2>
-<p><strong>Sponsor:</strong> [Name] &nbsp; <strong>Manager:</strong> [Name] &nbsp; <strong>Start:</strong> [Date] &nbsp; <strong>Target end:</strong> [Date]</p>
-<h2>Objective</h2>
-<p>[Business objective in one sentence.]</p>
-<h2>Scope</h2>
-<p><strong>In scope:</strong> [Bullets]<br/><strong>Out of scope:</strong> [Bullets]</p>
-<h2>Milestones</h2>
-<ol>
-  <li>[Milestone] &mdash; <em>Target:</em> [Date]</li>
-  <li>[Milestone] &mdash; <em>Target:</em> [Date]</li>
-  <li>[Milestone] &mdash; <em>Target:</em> [Date]</li>
-</ol>
-<h2>RACI</h2>
-<p><strong>Responsible:</strong> [Names]<br/><strong>Accountable:</strong> [Name]<br/><strong>Consulted:</strong> [Names]<br/><strong>Informed:</strong> [Names]</p>
-<h2>Risks</h2>
-<ul><li>[Risk] &mdash; <em>Mitigation:</em> [Plan]</li></ul>
-<h2>Success Criteria</h2>
-<ul><li>[Measurable outcome]</li></ul>
 """,
     },
     {
@@ -2240,77 +2275,6 @@ TEMPLATES = COVER_TEMPLATES + [
     </tr>
   </tbody>
 </table>
-""",
-    },
-    {
-        "id": "timesheet",
-        "name": "Time Sheet",
-        "category": "Data & Forms",
-        "min_tier": "carpet",
-        "icon": "clock",
-        "description": "Weekly time entry with start, end, break and daily totals.",
-        "html": """
-<h1>Weekly Time Sheet</h1>
-<p><strong>Employee:</strong> [Name] &nbsp; <strong>ID:</strong> [####] &nbsp; <strong>Week ending:</strong> [Date]</p>
-<p><strong>Manager:</strong> [Name] &nbsp; <strong>Department:</strong> [Dept]</p>
-<table style="border-collapse:collapse;width:100%;">
-  <thead><tr>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Day</th>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Start</th>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">End</th>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Break</th>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Total</th>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Notes</th>
-  </tr></thead>
-  <tbody>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Mon</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Tue</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Wed</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Thu</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Fri</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Sat</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">Sun</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-  </tbody>
-</table>
-<p><strong>Week total (hours):</strong> [Total] &nbsp; <strong>Overtime:</strong> [Hours]</p>
-<p><strong>Employee signature:</strong> _______________________ &nbsp; <strong>Date:</strong> _______</p>
-<p><strong>Manager signature:</strong> ________________________ &nbsp; <strong>Date:</strong> _______</p>
-""",
-    },
-    {
-        "id": "order_form",
-        "name": "Purchase Order Form",
-        "category": "Data & Forms",
-        "min_tier": "carpet",
-        "icon": "shopping-cart",
-        "description": "Purchase-order form with line items, quantities, unit prices and totals.",
-        "html": """
-<h1>Purchase Order</h1>
-<p><strong>PO #:</strong> [####] &nbsp; <strong>Date:</strong> [YYYY-MM-DD] &nbsp; <strong>Date required:</strong> [Date]</p>
-<h2>Buyer</h2>
-<p><strong>Company:</strong> [Name]<br/><strong>Contact:</strong> [Name]<br/><strong>Address:</strong> [Address]<br/><strong>Email / Phone:</strong> [Contact]</p>
-<h2>Vendor</h2>
-<p><strong>Company:</strong> [Name]<br/><strong>Contact:</strong> [Name]<br/><strong>Address:</strong> [Address]<br/><strong>Email / Phone:</strong> [Contact]</p>
-<h2>Items</h2>
-<table style="border-collapse:collapse;width:100%;">
-  <thead><tr>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Item</th>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Description</th>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Qty</th>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Unit price</th>
-    <th style="border:1px solid #C9C7BE;padding:6px 8px;">Total</th>
-  </tr></thead>
-  <tbody>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-    <tr><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td><td style="border:1px solid #C9C7BE;padding:6px 8px;">&nbsp;</td></tr>
-  </tbody>
-</table>
-<p><strong>Subtotal:</strong> $[amount]<br/><strong>Tax:</strong> $[amount]<br/><strong>Shipping:</strong> $[amount]<br/><strong>Total:</strong> $[amount]</p>
-<h2>Terms &amp; Notes</h2>
-<p>[Payment terms, delivery instructions, special conditions.]</p>
-<p><strong>Authorised by:</strong> _______________________ &nbsp; <strong>Date:</strong> _______</p>
 """,
     },
 ]

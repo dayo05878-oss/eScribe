@@ -93,6 +93,8 @@ const TIER_TEMPLATES: Partial<Record<Tier, string[]>> = {
     "Freestyle Document",
     "Meeting Agenda",
     "Memo",
+    "Purchase Order",
+    "Time Sheet",
     "Resume",
     "Grant or Funding Application",
   ],
@@ -100,7 +102,6 @@ const TIER_TEMPLATES: Partial<Record<Tier, string[]>> = {
     "Daily & Weekly Task Planner",
     "Meeting Minutes",
     "Cover Letter",
-    "Project Management Template",
     "Project Risk Register",
   ],
   studio: [
@@ -114,8 +115,6 @@ const TIER_TEMPLATES: Partial<Record<Tier, string[]>> = {
     "Board Resolution",
     "Employee Onboarding Checklist",
     "Project Organization, Provisioning, and Sequencing Checklist",
-    "Time Sheet",
-    "Purchase Order Form",
   ],
   // extant: [ …v5 templates… ],
 };
