@@ -612,17 +612,35 @@ TEMPLATES = COVER_TEMPLATES + [
         "category": "Career & HR",
         "min_tier": "author",
         "icon": "mail",
-        "description": "Personalised cover letter tailored to a role and company.",
+        "description": "Formal cover letter with sender / recipient blocks, subject line and body scaffold.",
         "html": """
-<p>[Your name]<br/>[Address]<br/>[Email / Phone]</p>
+<h1 style="text-align:center;text-decoration: underline;"><strong>COVER LETTER</strong></h1>
+
+<p style="margin-top:16px;">[FULL NAME]</p>
+<p>[Address]</p>
+<p>[Address]</p>
+<p>[Email] / [Mobile #]</p>
 <p>[Date]</p>
-<p>[Hiring manager name]<br/>[Company name]<br/>[Company address]</p>
-<p><strong>Re: [Role title]</strong></p>
-<p>Dear [Hiring manager name],</p>
-<p>I am writing to express my interest in the [Role title] position at [Company]. With [X years] of experience in [field], I bring a track record of [key achievement] and a passion for [what excites you about their mission].</p>
-<p>In my current role at [Company], I have [quantified impact]. I am particularly drawn to [specific thing about the company] because [reason].</p>
-<p>I would welcome the chance to discuss how my background aligns with your needs. Thank you for considering my application.</p>
-<p>Sincerely,<br/>[Your name]</p>
+
+<p style="margin-top:14px;">[Hiring Manager Name]</p>
+<p>[Employer Name]</p>
+<p>[Employer Address]</p>
+<p>[Employer Address]</p>
+
+<p style="margin-top:14px;">Re. ROLE</p>
+
+<p style="margin-top:14px;">Dear [Hiring Manager Name]:</p>
+
+<p style="margin-top:14px;">I am writing to express my interest in the [Role Title] position at [Employer/Company Name]. With [xx years] of experience in [field] / as a [Role], I bring a track record [insert key or core achievement] as well as a passion for [this is the key draw, what excites you about that company or prospective employer &ndash; whether mission, vision, values, or achievements to date].</p>
+
+<p style="margin-top:12px;">In my current role at [Current Employer], I have [measurable impact action item]. As a result,/ Building upon this, / Flowing naturally from that, is my desire to [again, a specific reason why you want to join the new company, with a special emphasis on what you have shown you can do, or what you can do for them due to your past experience and achievements].</p>
+
+<p style="margin-top:12px;">I would welcome the opportunity to further discuss how my background aligns with your need for a [xxx] / how my experience can further your core mission of [xxx] / how my achievements in [xxx] naturally and seamlessly mesh with your [xxx], which makes me a very good fit for the [Role] and a leading candidate for this position.</p>
+
+<p style="margin-top:12px;">Thank you for considering my application.</p>
+
+<p style="margin-top:14px;">Sincerely,</p>
+<p>[Your Full Name]</p>
 """,
     },
     {
