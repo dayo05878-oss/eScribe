@@ -17,6 +17,10 @@ export type WebEditorHandle = {
   insertHTML: (html: string) => void;
   command: (cmd: string, value?: string) => void;
   focusContentEditor: () => void;
+  // Run an arbitrary JS snippet against the contentEditable surface.
+  // Mirrors RichEditor.injectJavascript on native so the editor screen
+  // can share selection-formatting helpers across both platforms.
+  runScript: (script: string) => void;
 };
 
 type Props = {
@@ -62,6 +66,17 @@ export const WebEditor = forwardRef<WebEditorHandle, Props>(function WebEditor(
       onChange(divRef.current?.innerHTML ?? "");
     },
     focusContentEditor: () => divRef.current?.focus(),
+    runScript: (script: string) => {
+      if (typeof window === "undefined") return;
+      divRef.current?.focus();
+      try {
+        // Wrap in an IIFE so top-level `const`/`let` don't leak between
+        // successive script calls, and the caller can `return` early
+        // without breaking the whole app.
+        new Function(`(function(){ ${script} }).call(window);`)();
+      } catch {}
+      onChange(divRef.current?.innerHTML ?? "");
+    },
   }));
 
   // Set initial HTML once.

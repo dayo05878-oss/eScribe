@@ -27,6 +27,13 @@ import {
   View,
 } from "react-native";
 import { RichEditor, RichToolbar, actions } from "react-native-pell-rich-editor";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+  runOnJS,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api } from "@/src/lib/api";
@@ -56,6 +63,7 @@ import { MoreOptionsModal, type MoreOptionsToggle } from "@/src/components/edito
 import { PlannerControls } from "@/src/components/editor/planner-controls";
 import { PlannerComposerModal } from "@/src/components/editor/planner-composer-modal";
 import { SaveAsModal } from "@/src/components/editor/modals/save-as-modal";
+import { SelectionFormatter } from "@/src/components/editor/selection-formatter";
 import { TableModal } from "@/src/components/editor/modals/table-modal";
 import { ReadingThemesModal } from "@/src/components/editor/reading-themes-modal";
 import { SpellcheckModal } from "@/src/components/editor/spellcheck-modal";
@@ -64,6 +72,11 @@ import { SaveAsTemplateSheet } from "@/src/components/save-as-template-sheet";
 import { VersionHistoryModal } from "@/src/components/editor/version-history-modal";
 import { textToInsertableHtml } from "@/src/lib/digital-ink";
 import { parseSlashCommands } from "@/src/lib/editor-commands";
+import {
+  clearSizeScript,
+  fontFamilyScript,
+  fontSizeScript,
+} from "@/src/lib/selection-formatting";
 import { tableCellDeleteScript } from "@/src/lib/table-cell-delete-script";
 import {
   pickAndParseImportableFile,
@@ -137,6 +150,49 @@ export default function EditorScreen() {
   const [coverTitle, setCoverTitle] = useState("");
   const [coverSubtitle, setCoverSubtitle] = useState("");
   const [coverAuthor, setCoverAuthor] = useState("");
+
+  // ----- Page zoom (pinch to scale the paper) -----
+  // pageScale is the "committed" scale used by React for the zoom pill;
+  // pinchScale is the live gesture value driving the Animated transform.
+  const MIN_SCALE = 0.5;
+  const MAX_SCALE = 3.0;
+  const [pageScale, setPageScale] = useState(1);
+  const pinchScale = useSharedValue(1);
+  const baseScale = useSharedValue(1);
+
+  const commitScale = useCallback((s: number) => {
+    setPageScale(Math.round(s * 100) / 100);
+  }, []);
+
+  const pinchGesture = useMemo(
+    () =>
+      Gesture.Pinch()
+        .onStart(() => {
+          baseScale.value = pinchScale.value;
+        })
+        .onUpdate((e) => {
+          const next = Math.max(
+            MIN_SCALE,
+            Math.min(MAX_SCALE, baseScale.value * e.scale),
+          );
+          pinchScale.value = next;
+        })
+        .onEnd(() => {
+          runOnJS(commitScale)(pinchScale.value);
+        }),
+    [baseScale, pinchScale, commitScale],
+  );
+
+  const paperAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pinchScale.value }],
+  }));
+
+  const resetZoom = useCallback(() => {
+    pinchScale.value = withTiming(1, { duration: 180 });
+    baseScale.value = 1;
+    setPageScale(1);
+  }, [pinchScale, baseScale]);
+
 
   // ----- Now timer for "Saved · Xs ago" -----
   const [now, setNow] = useState(Date.now());
@@ -252,6 +308,36 @@ export default function EditorScreen() {
   // as `extendCurrentTable` but with delete-row / delete-column semantics.
   // If deleting the last row/col would leave a 0×0 table, the whole
   // `<table>` is removed instead.
+  const runEditorScript = useCallback(
+    (script: string) => {
+      if (isWeb) {
+        webEditorRef.current?.runScript(script);
+        return;
+      }
+      try {
+        editorRef.current?.injectJavascript?.(script);
+      } catch {}
+    },
+    [isWeb],
+  );
+
+  // Selection-scoped formatters wired to the left rail dropdowns.
+  const applyFamilyToSelection = useCallback(
+    (family: string) => {
+      runEditorScript(fontFamilyScript(family, googleFontCssUrl(family)));
+    },
+    [runEditorScript],
+  );
+  const applySizeToSelection = useCallback(
+    (px: number) => {
+      runEditorScript(fontSizeScript(px));
+    },
+    [runEditorScript],
+  );
+  const clearSelectionSize = useCallback(() => {
+    runEditorScript(clearSizeScript());
+  }, [runEditorScript]);
+
   const deleteCurrentTableRowOrCol = useCallback(
     (mode: "row" | "col") => {
       const script = `
@@ -1128,65 +1214,93 @@ export default function EditorScreen() {
             insertHtmlAtCaret(safe);
           }}
         />
-        <ScrollView
-          style={[styles.editorScroll, { backgroundColor: READING_THEMES[readingTheme].bg }]}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={styles.editorScrollContent}
-          testID="editor-scroll"
-        >
-          <View style={styles.editorPaper} testID="editor-paper">
-          {showGuides ? (
-            <>
-              <View style={styles.marginGuideLeft} />
-              <View style={styles.marginGuideRight} />
-            </>
+        <View style={{ flex: 1, position: "relative" }}>
+          <ScrollView
+            style={[styles.editorScroll, { backgroundColor: READING_THEMES[readingTheme].bg }]}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={styles.editorScrollContent}
+            testID="editor-scroll"
+          >
+            <GestureDetector gesture={pinchGesture}>
+              <Animated.View
+                style={[styles.editorPaper, paperAnimatedStyle]}
+                testID="editor-paper"
+              >
+                {showGuides ? (
+                  <>
+                    <View style={styles.marginGuideLeft} />
+                    <View style={styles.marginGuideRight} />
+                  </>
+                ) : null}
+                {isWeb ? (
+                  <>
+                    <View style={styles.webNotice} testID="editor-web-notice">
+                      <Feather name="smartphone" size={12} color={colors.brandPrimary} />
+                      <Text style={styles.webNoticeText}>
+                        Preview & light edit. Scan the QR to open in Expo Go for the full rich editor.
+                      </Text>
+                    </View>
+                    <WebEditor
+                      ref={webEditorRef}
+                      initialContentHTML={doc.content_html || ""}
+                      onChange={onEditorChange}
+                      fontFamily={fontFamily}
+                      fontSize={Math.round(fontSize * READING_THEMES[readingTheme].scale)}
+                      bg={READING_THEMES[readingTheme].bg}
+                      text={READING_THEMES[readingTheme].text}
+                      placeholder="Start writing…"
+                    />
+                  </>
+                ) : (
+                  <RichEditor
+                    ref={editorRef}
+                    initialContentHTML={doc.content_html || ""}
+                    onChange={onEditorChange}
+                    placeholder="Start writing…"
+                    useContainer={false}
+                    initialHeight={480}
+                    editorInitializedCallback={() => {
+                      // Install the long-press "delete row / column" affordance
+                      // once the editor's WebView is fully mounted. Idempotent, so
+                      // rebinding on hot-reload is safe.
+                      try {
+                        editorRef.current?.injectJavascript?.(tableCellDeleteScript);
+                      } catch {}
+                    }}
+                    editorStyle={{
+                      backgroundColor: "#FDFCF8",
+                      color: "#1C1C1A",
+                      placeholderColor: "#827F76",
+                      contentCSSText: initialCss,
+                    }}
+                    style={styles.richEditor}
+                  />
+                )}
+              </Animated.View>
+            </GestureDetector>
+          </ScrollView>
+
+          {/* Left-rail selection formatter (font + size on selected text) */}
+          <SelectionFormatter
+            onApplyFamily={applyFamilyToSelection}
+            onApplySize={applySizeToSelection}
+            onClearSize={clearSelectionSize}
+          />
+
+          {/* Zoom indicator — only visible once the paper has been scaled */}
+          {pageScale !== 1 ? (
+            <TouchableOpacity
+              style={styles.zoomPill}
+              onPress={resetZoom}
+              testID="editor-zoom-reset"
+              accessibilityLabel="Reset page zoom"
+            >
+              <Feather name="maximize-2" size={12} color={colors.onBrandPrimary} />
+              <Text style={styles.zoomPillText}>{Math.round(pageScale * 100)}%</Text>
+              <Text style={styles.zoomPillHint}>Reset</Text>
+            </TouchableOpacity>
           ) : null}
-          {isWeb ? (
-            <>
-              <View style={styles.webNotice} testID="editor-web-notice">
-                <Feather name="smartphone" size={12} color={colors.brandPrimary} />
-                <Text style={styles.webNoticeText}>
-                  Preview & light edit. Scan the QR to open in Expo Go for the full rich editor.
-                </Text>
-              </View>
-              <WebEditor
-                ref={webEditorRef}
-                initialContentHTML={doc.content_html || ""}
-                onChange={onEditorChange}
-                fontFamily={fontFamily}
-                fontSize={Math.round(fontSize * READING_THEMES[readingTheme].scale)}
-                bg={READING_THEMES[readingTheme].bg}
-                text={READING_THEMES[readingTheme].text}
-                placeholder="Start writing…"
-              />
-            </>
-          ) : (
-            <RichEditor
-              ref={editorRef}
-              initialContentHTML={doc.content_html || ""}
-              onChange={onEditorChange}
-              placeholder="Start writing…"
-              useContainer={false}
-              initialHeight={480}
-              editorInitializedCallback={() => {
-                // Install the long-press "delete row / column" affordance
-                // once the editor's WebView is fully mounted. Idempotent, so
-                // rebinding on hot-reload is safe.
-                try {
-                  editorRef.current?.injectJavascript?.(tableCellDeleteScript);
-                } catch {}
-              }}
-              editorStyle={{
-                backgroundColor: "#FDFCF8",
-                color: "#1C1C1A",
-                placeholderColor: "#827F76",
-                contentCSSText: initialCss,
-              }}
-              style={styles.richEditor}
-            />
-          )}
-          </View>
-        </ScrollView>
+        </View>
 
         {showToolbar ? (
           isWeb ? (

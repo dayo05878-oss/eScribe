@@ -66,6 +66,38 @@ export const useEditorStyles = makeStyles((colors) => ({
 
   editorScroll: { flex: 1, backgroundColor: colors.surface },
   editorScrollContent: { padding: spacing.md, minHeight: "100%" },
+  zoomPill: {
+    position: "absolute",
+    right: spacing.md,
+    bottom: spacing.md,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: colors.brandPrimary,
+    shadowColor: "#000",
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 3,
+    zIndex: 15,
+  },
+  zoomPillText: {
+    color: colors.onBrandPrimary,
+    fontWeight: "700",
+    fontSize: 12,
+    letterSpacing: 0.3,
+  },
+  zoomPillHint: {
+    color: colors.onBrandPrimary,
+    opacity: 0.85,
+    fontSize: 10,
+    fontWeight: "600",
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+  },
   editorPaper: {
     // On landscape phones / tablets keep the paper centered at a
     // comfortable reading width so line-length stays legible while the
