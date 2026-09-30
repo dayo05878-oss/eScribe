@@ -77,7 +77,7 @@ export default function AboutScreen() {
             need for monthly payments to any host, and it is packed with
             lots of open-source fonts and other awesome features. You
             might just find yourself boxing-up the desktop, as the
-            eScribe Engine on your Tablet or Smartphone does it best,
+            eScribe Engine&trade; on your Tablet or Smartphone does it best,
             and with far less stress.
           </Text>
 

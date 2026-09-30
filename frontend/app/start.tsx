@@ -51,6 +51,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LogoWithTm } from "@/src/components/logo-with-tm";
+import { TIER_INFO } from "@/src/lib/iap";
 import { useLicense } from "@/src/lib/license";
 import {
   attemptRecovery,
@@ -203,6 +204,18 @@ export default function StartScreen() {
         </View>
         <Text style={styles.name}>My eScribe Engine</Text>
         <Text style={styles.tagline}>Free · Open-source fonts · Offline</Text>
+
+        {/* Owned-tier chip — only shown for licensed writers so they
+            can see what they own at a glance without opening the
+            Versions page. First-run writers see nothing here. */}
+        {!lic.loading && lic.hasLicense ? (
+          <View style={styles.ownedChip} testID="start-owned-chip">
+            <Feather name="check" size={10} color={colors.onSuccess} />
+            <Text style={styles.ownedChipText}>
+              {TIER_INFO[lic.paidTier].name} · Owned
+            </Text>
+          </View>
+        ) : null}
 
         <View style={styles.rule} />
         <Text style={styles.version} testID="start-version">
@@ -632,6 +645,23 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     fontWeight: "600",
     textAlign: "center",
+  },
+  ownedChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    marginTop: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: colors.success,
+  },
+  ownedChipText: {
+    color: colors.onSuccess,
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
   },
   rule: {
     width: 40,

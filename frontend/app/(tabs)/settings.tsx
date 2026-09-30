@@ -207,8 +207,13 @@ export default function SettingsScreen() {
             testID="setting-restore"
           >
             <Feather name="refresh-ccw" size={16} color={colors.onSurface} />
-            <Text style={styles.rowLabel}>Restore purchases</Text>
-            <View style={{ flex: 1 }} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Restore purchases</Text>
+              <Text style={styles.rowSubtitle}>
+                Re-sync a previous MEE receipt from the App Store or
+                Google Play — free to tap, safe on any device.
+              </Text>
+            </View>
             <Feather name="chevron-right" size={16} color={colors.muted} />
           </TouchableOpacity>
         </View>
@@ -419,6 +424,12 @@ const useStyles = makeStyles((colors) => ({
   },
   rowDivider: { height: 0.5, backgroundColor: colors.divider, marginLeft: spacing.lg },
   rowLabel: { color: colors.onSurface, fontSize: 15, fontWeight: "500" },
+  rowSubtitle: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: 2,
+  },
   rowValue: { color: colors.muted, fontSize: 13, marginTop: 2 },
   updatePill: {
     paddingHorizontal: 6,
