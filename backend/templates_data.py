@@ -1408,27 +1408,39 @@ TEMPLATES = COVER_TEMPLATES + [
 
     # ===== Premium (v4.00) — 4 templates =====
     {
-        "id": "generic_checklist",
-        "name": "Generic Checklist",
+        "id": "crisis_checklist",
+        "name": "Corporate Crisis Management: A Checklist",
         "category": "Agility & Plans",
         "min_tier": "carpet",
-        "icon": "check-square",
-        "description": "Clean checklist template for any repeatable process.",
+        "icon": "alert-octagon",
+        "description": "Crisis-type register and necessary-steps checklist for corporate crisis response \u2014 advocacy, coalitions, de-escalation, funding and honest interest.",
+        "attribution": "Adapted from \u201cSuccess in Business: Your Blue-Printed Inside Guide\u201d \u2014 Volume III: Situations, by Ekundayo George. https://www.books.by/ekundayo-george",
         "html": """
-<h1>[Process Name] Checklist</h1>
-<p><strong>Version:</strong> [X.Y] &nbsp; <strong>Owner:</strong> [Name] &nbsp; <strong>Last updated:</strong> [Date]</p>
-<h2>Before starting</h2>
-<ul><li>[Prerequisite]</li><li>[Prerequisite]</li></ul>
-<h2>Steps</h2>
-<ol>
-  <li>[Step] &mdash; <em>Estimated time:</em> [min]</li>
-  <li>[Step] &mdash; <em>Estimated time:</em> [min]</li>
-  <li>[Step] &mdash; <em>Estimated time:</em> [min]</li>
-  <li>[Step] &mdash; <em>Estimated time:</em> [min]</li>
-  <li>[Step] &mdash; <em>Estimated time:</em> [min]</li>
-</ol>
-<h2>Verification</h2>
-<ul><li>[How to confirm the process was completed correctly]</li></ul>
+<h1 style="text-align:center;text-decoration:underline;"><strong>CORPORATE CRISIS MANAGEMENT:</strong></h1>
+<h1 style="text-align:center;text-decoration:underline;"><strong>A CHECKLIST</strong></h1>
+
+<p style="margin-top:24px;"><strong style="text-decoration:underline;">CRISIS TYPE</strong> (<em>*Unordered, Un-ranked*</em>)</p>
+<p style="margin:2px 0;">Service Outage</p>
+<p style="margin:2px 0;">Spill or Leak</p>
+<p style="margin:2px 0;">Food Recall</p>
+<p style="margin:2px 0;">Product Recall</p>
+<p style="margin:2px 0;">Transportation Incident</p>
+<p style="margin:2px 0;">Regulatory Issue</p>
+<p style="margin:2px 0;">Industrial Mishap</p>
+<p style="margin:2px 0;">Catastrophic Fire</p>
+<p style="margin:2px 0;">Human Error</p>
+<p style="margin:2px 0;">Death Event</p>
+<p style="margin:2px 0;">Mass Death Event</p>
+<p style="margin:2px 0;">Induced or Careless Natural Disaster</p>
+
+<h2 style="text-align:center;text-decoration:underline;margin-top:30px;"><strong>NECESSARY STEPS</strong></h2>
+
+<p style="margin-left:36px;margin-top:18px;"><strong>ADVOCACY</strong></p>
+<p style="margin-left:36px;margin-top:18px;"><strong>BUILDING COALITIONS</strong></p>
+<p style="margin-left:36px;margin-top:18px;"><strong>DE-ESCALATION</strong></p>
+<p style="margin-left:36px;margin-top:18px;"><strong>ENSURING EFFICIENCY AND EFFECTIVENESS</strong></p>
+<p style="margin-left:36px;margin-top:18px;"><strong>FUNDING AND GUARANTEES</strong></p>
+<p style="margin-left:36px;margin-top:18px;"><strong>HONEST INTEREST (showing it)</strong></p>
 """,
     },
     {

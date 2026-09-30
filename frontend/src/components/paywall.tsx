@@ -110,7 +110,7 @@ const TIER_TEMPLATES: Partial<Record<Tier, string[]>> = {
     "Online Community Code of Conduct",
   ],
   carpet: [
-    "Generic Checklist",
+    "Corporate Crisis Management: A Checklist",
     "Board Resolution",
     "HR Onboarding Checklist",
     "Time Sheet",
