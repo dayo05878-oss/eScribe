@@ -113,6 +113,7 @@ const TIER_TEMPLATES: Partial<Record<Tier, string[]>> = {
     "Corporate Crisis Management: A Checklist",
     "Board Resolution",
     "Employee Onboarding Checklist",
+    "Project Organization, Provisioning, and Sequencing Checklist",
     "Time Sheet",
     "Purchase Order Form",
   ],

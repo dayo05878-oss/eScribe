@@ -2014,6 +2014,235 @@ TEMPLATES = COVER_TEMPLATES + [
 """,
     },
     {
+        "id": "project_org",
+        "name": "Project Organization, Provisioning, and Sequencing Checklist",
+        "category": "Agility & Plans",
+        "min_tier": "carpet",
+        "icon": "grid",
+        "description": "Landscape 7-P grid crossing people/permits/processes/products/prevention/problems/pathways with the five project phases (Initiate, Plan, Execute, Monitor, Close).",
+        "attribution": "Adapted from “Success in Business: Your Blue-Printed Inside Guide” — Vol. I: Starting, by Ekundayo George. https://www.books.by/ekundayo-george",
+        "html": """
+<h1 style="text-decoration:underline;"><strong>PROJECT ORGANIZATION, PROVISIONING, AND SEQUENCING CHECKLIST</strong></h1>
+
+<table style="border-collapse:collapse;min-width:1100px;margin-top:14px;" border="1" cellpadding="6" cellspacing="0">
+  <thead>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <th style="border:1px solid #333;padding:6px 8px;text-align:center;"><strong>PEOPLE</strong></th>
+      <th style="border:1px solid #333;padding:6px 8px;text-align:center;"><strong>PERMITS</strong></th>
+      <th style="border:1px solid #333;padding:6px 8px;text-align:center;"><strong>PROCESSES</strong></th>
+      <th style="border:1px solid #333;padding:6px 8px;text-align:center;"><strong>PRODUCTS</strong></th>
+      <th style="border:1px solid #333;padding:6px 8px;text-align:center;"><strong>POTENTIAL PREVENTION</strong></th>
+      <th style="border:1px solid #333;padding:6px 8px;text-align:center;"><strong>PROBLEMS</strong></th>
+      <th style="border:1px solid #333;padding:6px 8px;text-align:center;"><strong>PROVEN PATHWAYS</strong></th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;"><em><strong>(4) Monitoring</strong></em></td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">SCOPE</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">SCHEDULES</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">SPENDING</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;"><em><strong>(3) Executing</strong></em></td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">TEAMS</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">TOOLS</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">TASKS</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;"><em><strong>(5) Closing</strong></em></td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">INFORMATION</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">INTEGRATION</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">IMPLEMENTATION</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;"><em><strong>(2) Planning</strong></em></td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">RISKS</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">RESOURCES</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">RECORDS</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;"><em><strong>(1) Initiating</strong></em></td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">SPONSORS</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">STAKEHOLDERS</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+    <tr>
+      <td style="border:1px solid #333;padding:6px 8px;">SUPPLIERS</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+      <td style="border:1px solid #333;padding:6px 8px;">&nbsp;</td>
+    </tr>
+  </tbody>
+</table>
+""",
+    },
+    {
         "id": "timesheet",
         "name": "Time Sheet",
         "category": "Data & Forms",
