@@ -1,0 +1,190 @@
+"""
+Full crucible batch: 3 concepts × 3 variants × 2 engines = 18 PNGs.
+Written to /app/frontend/public_art/ with a readable filename scheme so
+the user can download / screenshot them in order.
+
+Shared art direction (per user, Oct 2026):
+  * Crucible is the HERO — minimal background clutter.
+  * Crucible is ACTIVELY BEING HEATED — live brew / birth / launch / cook.
+  * MORE FIRE, MORE SMOKE, MORE DRAMA. Flames climb the sides, embers
+    churn, forge-roar in every pixel.
+  * 1:1 square. No text. No watermark. No frame.
+"""
+import asyncio
+import base64
+import os
+import sys
+import traceback
+from pathlib import Path
+from typing import List, Tuple
+
+from dotenv import load_dotenv
+
+load_dotenv("/app/backend/.env")
+
+OUT = Path("/app/frontend/public_art")
+OUT.mkdir(parents=True, exist_ok=True)
+
+BASE = (
+    "Hero-shot of a single fire-scorched iron crucible, dented, blackened, "
+    "soot-streaked, with glowing orange-red cracks pulsing along its sides. "
+    "The crucible is ACTIVELY being heated right now — tall roaring flames "
+    "lick up and around the outside, white-hot coals glow underneath, "
+    "thick dark smoke billows upward, sparks and embers churn through the "
+    "air like a live birth / launch / cook. Dark empty background, no "
+    "scenery, no tools, no walls — only pitch blackness so the burning "
+    "crucible dominates the frame. Dramatic cinematic rim light, deep "
+    "shadows, painterly realism, 1:1 square composition, no text, no "
+    "watermark, no frame."
+)
+
+# ------------------------------------------------------------------
+# Concept-specific "what is rising" lines.
+# ------------------------------------------------------------------
+CONCEPTS = {
+    "01_lightbulb": {
+        "a": (
+            "Rising cleanly out of the crucible's mouth — forged within the "
+            "fire — is a classic Edison-filament lightbulb, its warm amber "
+            "coil glowing softly against the raging flames. The bulb floats "
+            "centered above the opening, cradled in a swirl of ember-sparks."
+        ),
+        "b": (
+            "Rising cleanly out of the crucible's mouth is a crisp modern "
+            "glass lightbulb lit a brilliant pure white, so bright it halos "
+            "the smoke around it and casts long shadows across the embers."
+        ),
+        "c": (
+            "Rising cleanly out of the crucible's mouth is a minimal round "
+            "smart-bulb — matte frosted glass glowing from inside with a "
+            "soft blue-white light, surrounded by a slow orbit of golden "
+            "sparks that spiral around it as it ascends."
+        ),
+    },
+    "02_question": {
+        "a": (
+            "Rising from the crucible is a huge glowing RED-HOT question "
+            "mark, as if it was just struck on an anvil — molten iron orange "
+            "with cracks of white heat along its curves, dripping tiny "
+            "molten droplets back into the fire. The question mark is "
+            "unmistakable and centered above the opening."
+        ),
+        "b": (
+            "Rising from the crucible is a huge WHITE-HOT question mark, "
+            "near-blinding plasma white at its core fading to furious orange "
+            "at its edges, radiating heat distortion that warps the smoke "
+            "around it. Shape unmistakable, centered above the opening."
+        ),
+        "c": (
+            "Rising from the crucible is a huge jagged question mark forged "
+            "of lightning and arc-weld sparks — crackling white-blue "
+            "electricity traces the shape of a question mark that pulses "
+            "and shimmers above the burning crucible, bolts of plasma "
+            "jumping between its curves."
+        ),
+    },
+    "03_obscured": {
+        "a": (
+            "Rising from the crucible is SOMETHING — but it is completely "
+            "shrouded in a heavy silver thermal blanket, bulging and "
+            "glowing dully from heat inside, impossible to identify. Only "
+            "the suggestion of a shape; the viewer cannot tell what it is. "
+            "The blanket is scorched at the edges and billows upward."
+        ),
+        "b": (
+            "Rising from the crucible is SOMETHING — but it is lost inside "
+            "a dense roiling column of jet-black and copper-tinted smoke "
+            "and fumes that completely obscure its form. Only a faint "
+            "glowing silhouette hints that an object is in there, "
+            "unidentifiable, mysterious."
+        ),
+        "c": (
+            "Rising from the crucible is SOMETHING draped in a heavy "
+            "weather-worn tarp, soaked and steaming, the shape beneath "
+            "ambiguous and unreadable — curves and bulges that suggest a "
+            "form but reveal nothing. Steam and smoke pour off the tarp "
+            "as it ascends above the fire."
+        ),
+    },
+}
+
+# ------------------------------------------------------------------
+# Engines
+# ------------------------------------------------------------------
+async def gen_gemini(prompt: str, path: Path, session: str) -> None:
+    from emergentintegrations.llm.chat import LlmChat, UserMessage
+
+    key = os.getenv("EMERGENT_LLM_KEY")
+    chat = (
+        LlmChat(api_key=key, session_id=session,
+                system_message="You are an expert concept artist.")
+        .with_model("gemini", "gemini-3.1-flash-image-preview")
+        .with_params(modalities=["image", "text"])
+    )
+    _text, images = await chat.send_message_multimodal_response(UserMessage(text=prompt))
+    if images:
+        path.write_bytes(base64.b64decode(images[0]["data"]))
+        print(f"  OK gemini -> {path.name}")
+    else:
+        print(f"  !! gemini NO IMAGE -> {path.name}")
+
+
+async def gen_openai(prompt: str, path: Path) -> None:
+    from emergentintegrations.llm.openai.image_generation import OpenAIImageGeneration
+
+    key = os.getenv("EMERGENT_LLM_KEY")
+    gen = OpenAIImageGeneration(api_key=key)
+    images = await gen.generate_images(prompt=prompt, model="gpt-image-1", number_of_images=1)
+    if images:
+        path.write_bytes(images[0])
+        print(f"  OK openai -> {path.name}")
+    else:
+        print(f"  !! openai NO IMAGE -> {path.name}")
+
+
+# ------------------------------------------------------------------
+# Task plan
+# ------------------------------------------------------------------
+def build_tasks() -> List[Tuple[str, str, str, str]]:
+    """Returns list of (concept_key, variant_key, engine, prompt)."""
+    tasks: List[Tuple[str, str, str, str]] = []
+    for ck, variants in CONCEPTS.items():
+        for vk, suffix in variants.items():
+            full = f"{BASE} {suffix}"
+            tasks.append((ck, vk, "gemini", full))
+            tasks.append((ck, vk, "openai", full))
+    return tasks
+
+
+async def run_task(ck: str, vk: str, engine: str, prompt: str) -> None:
+    concept_dir = OUT / ck
+    concept_dir.mkdir(parents=True, exist_ok=True)
+    out_path = concept_dir / f"variant_{vk}_{engine}.png"
+    if out_path.exists():
+        print(f"  SKIP (exists) -> {out_path.name}")
+        return
+    try:
+        if engine == "gemini":
+            await gen_gemini(prompt, out_path, session=f"crucible-{ck}-{vk}")
+        else:
+            await gen_openai(prompt, out_path)
+    except Exception as e:
+        print(f"  !! {engine} FAIL for {ck}/{vk}: {type(e).__name__}: {e}",
+              file=sys.stderr)
+        traceback.print_exc(file=sys.stderr)
+
+
+async def main():
+    tasks = build_tasks()
+    # Run in waves of 4 concurrent — balances throughput vs rate limits.
+    WAVE = 4
+    for i in range(0, len(tasks), WAVE):
+        batch = tasks[i:i + WAVE]
+        print(f"\n--- wave {i // WAVE + 1} ({len(batch)} jobs) ---")
+        await asyncio.gather(*(run_task(*t) for t in batch),
+                             return_exceptions=True)
+    print("\nDone.")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

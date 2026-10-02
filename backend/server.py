@@ -1,4 +1,6 @@
 from fastapi import FastAPI, APIRouter, HTTPException, Header, Request
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -659,6 +661,85 @@ async def get_trial(device_id: str, authorization: Optional[str] = Header(defaul
 
 
 app.include_router(api_router)
+
+
+# ---------- Crucible art gallery (one-off asset drop) ----------
+# Serves the generated art directly under /api/art/ so the user can
+# right-click → Save As on each PNG from a browser. The gallery page at
+# /api/art lists every image with a download button.
+_ART_DIRS = {
+    "no-worker": Path("/app/frontend/public_art"),
+    "with-worker": Path("/app/frontend/public_art_with_worker"),
+}
+for _ in _ART_DIRS.values():
+    _.mkdir(parents=True, exist_ok=True)
+app.mount("/api/art/files/no-worker",
+          StaticFiles(directory=str(_ART_DIRS["no-worker"])),
+          name="art-no-worker")
+app.mount("/api/art/files/with-worker",
+          StaticFiles(directory=str(_ART_DIRS["with-worker"])),
+          name="art-with-worker")
+
+
+@app.get("/api/art", response_class=HTMLResponse)
+async def art_gallery():
+    """One-page browsable gallery of the crucible art drop."""
+    sections = []
+    for key, base in _ART_DIRS.items():
+        label = "Without Steelworker" if key == "no-worker" else "With Steelworker"
+        concept_blocks = []
+        if not base.exists():
+            continue
+        for concept_dir in sorted(base.iterdir()):
+            if not concept_dir.is_dir():
+                continue
+            cards = []
+            for f in sorted(concept_dir.iterdir()):
+                if f.suffix.lower() != ".png":
+                    continue
+                rel = f"/api/art/files/{key}/{concept_dir.name}/{f.name}"
+                cards.append(
+                    f'<figure class="card"><a href="{rel}" download>'
+                    f'<img src="{rel}" loading="lazy" alt="{f.name}"/></a>'
+                    f'<figcaption>{f.name}'
+                    f'<a class="dl" href="{rel}" download>⬇ download</a>'
+                    f'</figcaption></figure>'
+                )
+            concept_blocks.append(
+                f'<h3>{concept_dir.name.replace("_", " ").title()}</h3>'
+                f'<div class="grid">{"".join(cards)}</div>'
+            )
+        sections.append(f'<section><h2>{label}</h2>{"".join(concept_blocks)}</section>')
+    body = "".join(sections) or "<p>No art generated yet.</p>"
+    return f"""<!doctype html><html><head><meta charset="utf-8"/>
+<title>Crucible Art Gallery</title>
+<style>
+ body {{ font-family: -apple-system, Georgia, serif; background: #0F0F10;
+         color: #FBF6E9; margin: 0; padding: 32px; }}
+ h1 {{ font-size: 28px; margin: 0 0 8px; }}
+ h2 {{ font-size: 20px; margin: 32px 0 12px; color: #FFB74D; }}
+ h3 {{ font-size: 15px; margin: 20px 0 8px; opacity: 0.75;
+       text-transform: uppercase; letter-spacing: 1px; }}
+ .grid {{ display: grid; gap: 16px;
+          grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }}
+ .card {{ margin: 0; background: #1C1C1A; border-radius: 12px;
+          overflow: hidden; border: 1px solid #333; }}
+ .card img {{ width: 100%; aspect-ratio: 1 / 1; object-fit: cover; display: block; }}
+ figcaption {{ padding: 10px 12px; font-size: 12px;
+               display: flex; justify-content: space-between; align-items: center; gap: 8px; }}
+ .dl {{ color: #FFB74D; text-decoration: none; font-weight: 600; }}
+ .dl:hover {{ text-decoration: underline; }}
+ p.intro {{ opacity: 0.75; max-width: 70ch; line-height: 1.5; margin: 0 0 16px; }}
+</style></head><body>
+<h1>🔥 Crucible Art Drop</h1>
+<p class="intro">Three concepts (lightbulb · question mark · obscured) ×
+three variants (a/b/c) × two engines (Gemini Nano Banana · OpenAI GPT
+Image 1) × two scenes (crucible-only, crucible-with-steelworker).
+Click any thumbnail or ⬇ to download the full-resolution PNG.</p>
+{body}
+</body></html>"""
+
+
 
 app.add_middleware(
     CORSMiddleware,
