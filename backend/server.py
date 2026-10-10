@@ -594,6 +594,14 @@ async def get_template(template_id: str):
     raise HTTPException(status_code=404, detail="Template not found")
 
 
+@api_router.get("/templates-full", response_model=List[TemplateFull])
+async def list_templates_full():
+    """Return every template INCLUDING its full HTML. Used by the editor's
+    Import dropdown so each cover tile can render a live thumbnail
+    without issuing one /templates/{id} round-trip per card."""
+    return [TemplateFull(**t) for t in TEMPLATES]
+
+
 # ---------- Server-side trials ----------
 @api_router.post("/trials", response_model=TrialOut)
 async def start_trial(payload: TrialIn, authorization: Optional[str] = Header(default=None)):

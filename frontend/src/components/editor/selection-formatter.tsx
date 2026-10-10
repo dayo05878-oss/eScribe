@@ -18,7 +18,7 @@
 
 import Feather from "@react-native-vector-icons/feather";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -30,8 +30,11 @@ import {
   View,
 } from "react-native";
 
+import { CoverThumb } from "@/src/components/editor/cover-thumb";
 import { FONT_CATALOG } from "@/src/components/editor/editor-constants";
 import { api } from "@/src/lib/api";
+import { customiseCoverHtml } from "@/src/lib/cover-customize";
+import { listCoverPresets, type CoverPreset } from "@/src/lib/cover-presets";
 import { FONT_SIZE_STEPS } from "@/src/lib/selection-formatting";
 import { useTheme, spacing } from "@/src/theme";
 
@@ -42,6 +45,7 @@ type Props = {
   onApplySize: (px: number) => void;
   onClearSize?: () => void;
   onImportTemplate: (templateId: string, position: ImportPosition) => void;
+  onImportHtml?: (html: string, position: ImportPosition) => void;
   extraFonts?: string[]; // user-uploaded fonts (Carpet)
   topInset?: number;     // pushes the rail below any header
 };
@@ -53,6 +57,7 @@ export function SelectionFormatter({
   onApplySize,
   onClearSize,
   onImportTemplate,
+  onImportHtml,
   extraFonts = [],
   topInset = 0,
 }: Props) {
@@ -66,11 +71,12 @@ export function SelectionFormatter({
 
   const families = [...extraFonts, ...FONT_CATALOG.map((f) => f.family)];
 
-  // Templates are tiny JSON — cached indefinitely once fetched. Only
-  // triggered the first time the user taps "Import".
+  // Full-HTML template list — used by the Import grid for live thumbnails.
+  // Cached for an hour; fetched lazily the first time the user opens
+  // the Import menu.
   const templatesQuery = useQuery({
-    queryKey: ["templates"],
-    queryFn: () => api.listTemplates(),
+    queryKey: ["templates-full"],
+    queryFn: () => api.listTemplatesFull(),
     staleTime: 1000 * 60 * 60,
     enabled: openMenu === "import",
   });
@@ -78,12 +84,58 @@ export function SelectionFormatter({
   const covers = templates.filter((t) => t.type === "cover");
   const bodies = templates.filter((t) => t.type !== "cover");
 
-  const handlePick = useCallback(
+  // User's saved Cover Studio presets. Re-reads AsyncStorage every time
+  // the menu opens so brand-new presets show up immediately.
+  const presetsQuery = useQuery({
+    queryKey: ["cover-presets"],
+    queryFn: () => listCoverPresets(),
+    enabled: openMenu === "import",
+    staleTime: 0,
+  });
+  // Build the "rendered HTML" for each preset once we have both the
+  // preset list and the full template catalog.
+  const presetsRaw = presetsQuery.data;
+  const templatesRaw = templatesQuery.data;
+  const presetsWithHtml = useMemo(() => {
+    const ps = presetsRaw ?? [];
+    const ts = templatesRaw ?? [];
+    if (!ps.length || !ts.length) return [] as {
+      preset: CoverPreset;
+      renderedHtml: string;
+      coverName: string;
+    }[];
+    const byId = new Map(ts.map((t) => [t.id, t]));
+    return ps
+      .map((p) => {
+        const base = byId.get(p.coverId);
+        if (!base) return null;
+        return {
+          preset: p,
+          renderedHtml: customiseCoverHtml(base.html, p.config),
+          coverName: base.name,
+        };
+      })
+      .filter(Boolean) as {
+        preset: CoverPreset;
+        renderedHtml: string;
+        coverName: string;
+      }[];
+  }, [presetsRaw, templatesRaw]);
+
+  const handlePickTemplate = useCallback(
     (id: string) => {
       onImportTemplate(id, importPos);
       closeMenu();
     },
     [onImportTemplate, importPos, closeMenu],
+  );
+
+  const handlePickPreset = useCallback(
+    (renderedHtml: string) => {
+      onImportHtml?.(renderedHtml, importPos);
+      closeMenu();
+    },
+    [onImportHtml, importPos, closeMenu],
   );
 
   return (
@@ -189,7 +241,7 @@ export function SelectionFormatter({
             <FlatList
               data={families}
               keyExtractor={(item) => item}
-              style={{ maxHeight: 420 }}
+              style={{ maxHeight: 460 }}
               renderItem={({ item }) => (
                 <TouchableOpacity
                   style={styles.menuRow}
@@ -199,7 +251,12 @@ export function SelectionFormatter({
                   }}
                   testID={`selection-formatter-family-${item}`}
                 >
-                  <Text style={styles.menuRowText}>{item}</Text>
+                  <Text
+                    style={[styles.menuRowText, { fontFamily: item }]}
+                    numberOfLines={1}
+                  >
+                    {item}
+                  </Text>
                 </TouchableOpacity>
               )}
             />
@@ -225,17 +282,31 @@ export function SelectionFormatter({
             <FlatList
               data={FONT_SIZE_STEPS}
               keyExtractor={(item) => String(item)}
-              style={{ maxHeight: 420 }}
+              style={{ maxHeight: 460 }}
               renderItem={({ item }) => (
                 <TouchableOpacity
-                  style={styles.menuRow}
+                  style={styles.sizeRow}
                   onPress={() => {
                     onApplySize(item);
                     closeMenu();
                   }}
                   testID={`selection-formatter-size-${item}`}
                 >
-                  <Text style={styles.menuRowText}>{item} px</Text>
+                  <Text
+                    style={[
+                      styles.sizePreview,
+                      {
+                        // Clamp preview so super-large sizes don't blow
+                        // the modal, but keep the visual proportion.
+                        fontSize: Math.min(item, 44),
+                        color: colors.onSurface,
+                      },
+                    ]}
+                    numberOfLines={1}
+                  >
+                    Aa
+                  </Text>
+                  <Text style={styles.sizeLabel}>{item} px</Text>
                 </TouchableOpacity>
               )}
             />
@@ -295,39 +366,72 @@ export function SelectionFormatter({
             ) : (
               <FlatList
                 data={[
+                  ...(presetsWithHtml.length
+                    ? [{ _group: "PRESETS" } as const]
+                    : []),
+                  ...presetsWithHtml.map((p) => ({
+                    _preset: p,
+                    id: p.preset.id,
+                  })),
                   ...(covers.length ? [{ _group: "COVERS" } as const] : []),
                   ...covers,
                   ...(bodies.length ? [{ _group: "BODIES" } as const] : []),
                   ...bodies,
                 ]}
                 keyExtractor={(item: any) => item._group ?? item.id}
-                style={{ maxHeight: 420 }}
+                style={{ maxHeight: 460 }}
                 numColumns={2}
-                columnWrapperStyle={{ gap: 8 }}
-                contentContainerStyle={{ padding: 12, gap: 8 }}
+                columnWrapperStyle={{ gap: 10 }}
+                contentContainerStyle={{ padding: 12, gap: 10 }}
                 renderItem={({ item }: { item: any }) => {
                   if (item._group) {
+                    const label =
+                      item._group === "PRESETS"
+                        ? "My presets"
+                        : item._group === "COVERS"
+                          ? "Covers"
+                          : "Document bodies";
                     return (
                       <View style={styles.gridHeader}>
-                        <Text style={styles.gridHeaderText}>
-                          {item._group === "COVERS" ? "Covers" : "Document bodies"}
-                        </Text>
+                        <Text style={styles.gridHeaderText}>{label}</Text>
                       </View>
+                    );
+                  }
+                  if (item._preset) {
+                    const { preset, renderedHtml, coverName } = item._preset;
+                    return (
+                      <TouchableOpacity
+                        style={styles.gridCard}
+                        onPress={() => handlePickPreset(renderedHtml)}
+                        testID={`selection-formatter-import-preset-${preset.id}`}
+                      >
+                        <CoverThumb html={renderedHtml} />
+                        <Text style={styles.gridTitle} numberOfLines={2}>
+                          {preset.name}
+                        </Text>
+                        <Text style={styles.gridTier} numberOfLines={1}>
+                          Preset · {coverName}
+                        </Text>
+                      </TouchableOpacity>
                     );
                   }
                   return (
                     <TouchableOpacity
                       style={styles.gridCard}
-                      onPress={() => handlePick(item.id)}
+                      onPress={() => handlePickTemplate(item.id)}
                       testID={`selection-formatter-import-${item.id}`}
                     >
-                      <View style={styles.gridIcon}>
-                        <Feather
-                          name={item.type === "cover" ? "image" : "file-text"}
-                          size={18}
-                          color={colors.brandPrimary}
-                        />
-                      </View>
+                      {item.html ? (
+                        <CoverThumb html={item.html} />
+                      ) : (
+                        <View style={styles.gridIcon}>
+                          <Feather
+                            name={item.type === "cover" ? "image" : "file-text"}
+                            size={18}
+                            color={colors.brandPrimary}
+                          />
+                        </View>
+                      )}
                       <Text style={styles.gridTitle} numberOfLines={2}>
                         {item.name}
                       </Text>
@@ -478,6 +582,28 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       borderBottomColor: colors.border,
     },
     menuRowText: { color: colors.onSurface, fontSize: 14 },
+    sizeRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+      gap: 12,
+    },
+    sizePreview: {
+      flex: 1,
+      fontWeight: "500",
+    },
+    sizeLabel: {
+      color: colors.muted,
+      fontSize: 12,
+      fontWeight: "700",
+      letterSpacing: 0.4,
+      minWidth: 54,
+      textAlign: "right",
+    },
 
     // --- Import grid ---
     posRow: {
@@ -529,10 +655,10 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       flex: 1,
       backgroundColor: colors.surfaceSecondary,
       borderRadius: 10,
-      padding: 10,
+      padding: 8,
       borderWidth: 1,
       borderColor: colors.border,
-      minHeight: 96,
+      gap: 6,
     },
     gridIcon: {
       width: 30,

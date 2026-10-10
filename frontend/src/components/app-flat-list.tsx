@@ -12,10 +12,8 @@ import React, { forwardRef, useImperativeHandle, useRef } from "react";
 import {
   FlatList,
   FlatListProps,
-  StyleProp,
   StyleSheet,
   View,
-  ViewStyle,
 } from "react-native";
 
 import { ScrollbarTrack, useScrollbarThumb } from "./scrollbar-overlay";
@@ -41,12 +39,14 @@ function AppFlatListInner<ItemT>(
   useImperativeHandle(ref, () => innerRef.current as FlatList<ItemT>);
   const bar = useScrollbarThumb();
 
-  if (horizontal) {
+  const flat = StyleSheet.flatten(style) as { flexGrow?: number } | null;
+  const isTightSize = flat?.flexGrow === 0;
+  if (horizontal || isTightSize) {
     return (
       <FlatList
         {...rest}
         ref={innerRef}
-        horizontal
+        horizontal={horizontal}
         showsVerticalScrollIndicator={showsVerticalScrollIndicator}
         scrollEventThrottle={scrollEventThrottle}
         onScroll={onScroll}
@@ -76,7 +76,7 @@ function AppFlatListInner<ItemT>(
           bar.onContentSizeChange(w, h);
           onContentSizeChange?.(w, h);
         }}
-        style={[style, styles.innerFill] as StyleProp<ViewStyle>}
+        style={[style, styles.innerFill]}
       />
       {bar.needsThumb ? (
         <ScrollbarTrack thumbHeight={bar.thumbHeight} thumbTop={bar.thumbTop} />

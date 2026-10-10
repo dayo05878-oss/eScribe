@@ -23,10 +23,8 @@ import React, { forwardRef, useImperativeHandle, useRef } from "react";
 import {
   ScrollView,
   ScrollViewProps,
-  StyleProp,
   StyleSheet,
   View,
-  ViewStyle,
 } from "react-native";
 
 import { ScrollbarTrack, useScrollbarThumb } from "./scrollbar-overlay";
@@ -52,12 +50,20 @@ export const AppScrollView = forwardRef<ScrollView, ScrollViewProps>(
     // Horizontal case: no overlay thumb needed; return a plain ScrollView
     // so the wrapper doesn't disturb parent flex layout. This is the
     // critical path for toolbars sitting next to a flex:1 editor.
-    if (horizontal) {
+    //
+    // Same early-return when the caller explicitly set `flexGrow: 0` —
+    // that's shorthand for "size me to my content, don't let me steal
+    // flex space from my siblings" (e.g. Cover Art Studio's inner
+    // ScrollView). Wrapping those in an overlay container reintroduces
+    // flex sizing and shoves follow-up siblings off-screen.
+    const flat = StyleSheet.flatten(style) as { flexGrow?: number } | null;
+    const isTightSize = flat?.flexGrow === 0;
+    if (horizontal || isTightSize) {
       return (
         <ScrollView
           {...rest}
           ref={innerRef}
-          horizontal
+          horizontal={horizontal}
           showsVerticalScrollIndicator={showsVerticalScrollIndicator}
           scrollEventThrottle={scrollEventThrottle}
           onScroll={onScroll}
@@ -90,7 +96,7 @@ export const AppScrollView = forwardRef<ScrollView, ScrollViewProps>(
             bar.onContentSizeChange(w, h);
             onContentSizeChange?.(w, h);
           }}
-          style={[style, styles.innerFill] as StyleProp<ViewStyle>}
+          style={[style, styles.innerFill]}
         >
           {children}
         </ScrollView>

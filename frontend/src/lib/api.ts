@@ -132,6 +132,10 @@ export const api = {
     request<{ id: string; name: string; category: string; min_tier: string; icon: string; description: string; html: string; type?: string; attribution?: string; recreate_forward?: boolean; orientation?: "portrait" | "landscape" }>(
       `/templates/${id}`,
     ),
+  listTemplatesFull: () =>
+    request<Array<{ id: string; name: string; category: string; min_tier: string; icon: string; description: string; html: string; type?: string; attribution?: string; recreate_forward?: boolean; orientation?: "portrait" | "landscape" }>>(
+      "/templates-full",
+    ),
   startTrial: (device_id: string, tier: string) =>
     request<{ tier: string; started_at: string; ends_at: string; already_used: boolean }>("/trials", {
       method: "POST",

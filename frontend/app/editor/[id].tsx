@@ -348,6 +348,15 @@ export default function EditorScreen() {
     [runEditorScript],
   );
 
+  // Direct HTML injection — used when the SelectionFormatter has
+  // already rendered a user Cover Studio preset into its final HTML.
+  const importRawHtmlAt = useCallback(
+    (html: string, position: "above" | "below" | "same") => {
+      runEditorScript(insertHtmlScript(html, position));
+    },
+    [runEditorScript],
+  );
+
   const deleteCurrentTableRowOrCol = useCallback(
     (mode: "row" | "col") => {
       const script = `
@@ -1305,6 +1314,7 @@ export default function EditorScreen() {
             onApplySize={applySizeToSelection}
             onClearSize={clearSelectionSize}
             onImportTemplate={importTemplateAt}
+            onImportHtml={importRawHtmlAt}
           />
 
           {/* Zoom indicator — only visible once the paper has been scaled */}

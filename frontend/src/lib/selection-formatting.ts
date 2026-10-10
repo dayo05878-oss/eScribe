@@ -58,56 +58,139 @@ export function fontFamilyScript(family: string, googleFontsUrl?: string): strin
 
 /**
  * Applies an absolute pixel font size to the current selection.
- * See design note above for why we execCommand("fontSize",7) then
- * rewrite the resulting nodes.
+ *
+ * Design notes (and why we no longer use execCommand):
+ *   * execCommand("fontSize", "7") is the legacy approach, but it has
+ *     three bugs that compound and produce the "I picked 72px, text
+ *     shrank to miniscule" complaint:
+ *       1. Many WebViews ignore styleWithCSS and emit <font size="7">
+ *          wrappers that nest around (not replace) existing styled
+ *          spans — so the inner span's old pixel size still wins.
+ *       2. "xx-large" is roughly 32px no matter which target size we
+ *          intended; our rewrite step misses nested cases.
+ *       3. Re-applying size over an already-sized selection stacks a
+ *          new wrapper, so the smallest innermost font-size wins.
+ *
+ * The deterministic replacement below:
+ *   1. Captures the current Range.
+ *   2. extractContents() → DocumentFragment (also splits boundary
+ *      elements so we don't bleed styles into unselected text).
+ *   3. Recursively strips `font-size` inline styles AND legacy
+ *      `size` attributes from every element in the fragment, so no
+ *      inner node fights the new wrapper.
+ *   4. Wraps the stripped fragment in a single
+ *      `<span style="font-size: Xpx;">` wrapper.
+ *   5. Reselects the wrapped contents so chained formatting (e.g.
+ *      font family right after size) applies to the same text.
  */
 export function fontSizeScript(px: number): string {
-  const size = Math.max(6, Math.min(200, Math.round(px)));
+  const size = Math.max(6, Math.min(400, Math.round(px)));
   return wrapIIFE(`
-    var _sel = window.getSelection && window.getSelection();
-    if (!_sel || _sel.rangeCount === 0) return;
-    if (_sel.toString().length === 0) return;
-    document.execCommand("styleWithCSS", false, "true");
-    document.execCommand("fontSize", false, "7");
-    // Rewrite any just-inserted size-7 markers (span with font-size:
-    // xx-large OR legacy <font size="7">) to our pixel value.
-    var spans = document.body.querySelectorAll(
-      'span[style*="xx-large"], font[size="7"]'
-    );
-    spans.forEach(function(s) {
-      if (s.tagName === "FONT") {
-        var span = document.createElement("span");
-        span.style.fontSize = "${size}px";
-        while (s.firstChild) span.appendChild(s.firstChild);
-        s.parentNode && s.parentNode.replaceChild(span, s);
-      } else {
-        s.style.fontSize = "${size}px";
+    var sel = window.getSelection && window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    var range = sel.getRangeAt(0);
+    if (range.collapsed) return;
+    if (sel.toString().length === 0) return;
+
+    // Pull the selected content out of the DOM. extractContents
+    // intentionally splits any boundary elements so our new wrapper
+    // doesn't contaminate neighbors.
+    var frag = range.extractContents();
+
+    // Recursively strip any font-size indicators inside the fragment.
+    // We keep every OTHER style/attribute untouched (bold, color,
+    // font-family, etc.) so size is truly an independent axis.
+    function stripSize(node) {
+      if (!node) return;
+      if (node.nodeType === 1) {
+        try {
+          if (node.tagName === "FONT" && node.hasAttribute("size")) {
+            node.removeAttribute("size");
+          }
+          if (node.style && node.style.fontSize) {
+            node.style.fontSize = "";
+            // Clean up a now-empty style attribute so the DOM stays tidy.
+            if (!node.getAttribute("style")) node.removeAttribute("style");
+          }
+        } catch (e) {}
+        for (var i = 0; i < node.childNodes.length; i++) {
+          stripSize(node.childNodes[i]);
+        }
+      } else if (node.childNodes) {
+        for (var j = 0; j < node.childNodes.length; j++) {
+          stripSize(node.childNodes[j]);
+        }
       }
-    });
+    }
+    stripSize(frag);
+
+    // Wrap and re-insert.
+    var wrap = document.createElement("span");
+    wrap.style.fontSize = "${size}px";
+    wrap.appendChild(frag);
+    range.insertNode(wrap);
+
+    // Reselect the wrapped content so the user can keep chaining
+    // formatting (family, color, etc.) without losing the selection.
+    var newRange = document.createRange();
+    newRange.selectNodeContents(wrap);
+    sel.removeAllRanges();
+    sel.addRange(newRange);
+
+    // Nudge the editor's change tracker on both surfaces.
+    try {
+      if (window.ReactNativeWebView) {
+        document.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    } catch (e) {}
   `);
 }
 
 /**
- * Removes any inline font-size on the current selection (best-effort).
- * Handy for a "Clear size" button on the left rail.
+ * Removes any inline font-size on the current selection.
+ *
+ * Uses the same extract → strip → reinsert pattern as fontSizeScript
+ * so it reliably clears nested size wrappers (which the old
+ * TreeWalker version missed when wrappers were outside
+ * commonAncestorContainer).
  */
 export function clearSizeScript(): string {
   return wrapIIFE(`
-    var _sel = window.getSelection && window.getSelection();
-    if (!_sel || _sel.rangeCount === 0) return;
-    var range = _sel.getRangeAt(0);
-    var walker = document.createTreeWalker(
-      range.commonAncestorContainer,
-      NodeFilter.SHOW_ELEMENT,
-      null,
-      false
-    );
-    var el;
-    while ((el = walker.nextNode())) {
-      if (range.intersectsNode(el) && el.style && el.style.fontSize) {
-        el.style.fontSize = "";
+    var sel = window.getSelection && window.getSelection();
+    if (!sel || sel.rangeCount === 0) return;
+    var range = sel.getRangeAt(0);
+    if (range.collapsed) return;
+
+    var frag = range.extractContents();
+    function stripSize(node) {
+      if (!node) return;
+      if (node.nodeType === 1) {
+        try {
+          if (node.tagName === "FONT" && node.hasAttribute("size")) {
+            node.removeAttribute("size");
+          }
+          if (node.style && node.style.fontSize) {
+            node.style.fontSize = "";
+            if (!node.getAttribute("style")) node.removeAttribute("style");
+          }
+        } catch (e) {}
+        for (var i = 0; i < node.childNodes.length; i++) {
+          stripSize(node.childNodes[i]);
+        }
+      } else if (node.childNodes) {
+        for (var j = 0; j < node.childNodes.length; j++) {
+          stripSize(node.childNodes[j]);
+        }
       }
     }
+    stripSize(frag);
+    range.insertNode(frag);
+
+    try {
+      if (window.ReactNativeWebView) {
+        document.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    } catch (e) {}
   `);
 }
 
