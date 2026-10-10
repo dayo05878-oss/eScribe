@@ -1268,7 +1268,15 @@ export default function EditorScreen() {
                     initialContentHTML={doc.content_html || ""}
                     onChange={onEditorChange}
                     placeholder="Start writing…"
-                    useContainer={false}
+                    // IMPORTANT: useContainer MUST be true so pell-rich-editor
+                    // auto-grows its WebView height as content expands. With
+                    // useContainer=false the WebView stays clamped to
+                    // `initialHeight` forever (480 px) because the library
+                    // only runs `setState({height})` when useContainer is
+                    // true — long docs on a tablet appeared cut off below
+                    // the first page. See
+                    // node_modules/react-native-pell-rich-editor/src/RichEditor.js:229.
+                    useContainer={true}
                     initialHeight={480}
                     editorInitializedCallback={() => {
                       // Install the long-press "delete row / column" affordance
