@@ -1,38 +1,58 @@
 // Left-rail selection formatter. Sits pinned to the left edge of the
-// editor screen; the "Aa" tab pokes out even when collapsed so the user
-// can find it. When expanded, exposes two dropdowns:
-//   * Font family — one of FONT_CATALOG plus any custom fonts the user
-//     has uploaded (Carpet tier feature).
-//   * Font size   — a preset ladder (10-96px) covering "resume name"
-//     down to "footnote" typographic needs.
+// editor screen; the "Aa" tab pokes out even when collapsed so the
+// user can find it. When expanded, exposes four tools acting on the
+// current selection / caret:
+//   1. Font family — one of FONT_CATALOG + any custom-uploaded fonts
+//   2. Font size   — a preset ladder covering "resume name" → footnote
+//   3. Clear size  — reset font-size on the selection
+//   4. Import      — drop a Cover or Body template into the document at
+//                     a chosen position (Above = prior page, Below =
+//                     next page, Same = inline at caret)
 //
-// The parent editor screen owns the ref to whichever editor surface is
-// mounted (RichEditor on native, WebEditor on web) and passes back two
+// Position selection is sticky per rail-open so the user can rapidly
+// insert several items in the same direction without re-tapping.
+//
+// The parent editor screen owns the ref to whichever editor surface
+// is mounted (RichEditor on native, WebEditor on web) and passes back
 // simple callbacks — this component stays presentational.
 
 import Feather from "@react-native-vector-icons/feather";
+import { useQuery } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
-import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+  ActivityIndicator,
+  FlatList,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 
 import { FONT_CATALOG } from "@/src/components/editor/editor-constants";
+import { api } from "@/src/lib/api";
 import { FONT_SIZE_STEPS } from "@/src/lib/selection-formatting";
 import { useTheme, spacing } from "@/src/theme";
-import { AppFlatList as FlatList } from "@/src/components/app-flat-list";
+
+type ImportPosition = "above" | "below" | "same";
 
 type Props = {
   onApplyFamily: (family: string) => void;
   onApplySize: (px: number) => void;
   onClearSize?: () => void;
+  onImportTemplate: (templateId: string, position: ImportPosition) => void;
   extraFonts?: string[]; // user-uploaded fonts (Carpet)
   topInset?: number;     // pushes the rail below any header
 };
 
-type OpenMenu = "family" | "size" | null;
+type OpenMenu = "family" | "size" | "import" | null;
 
 export function SelectionFormatter({
   onApplyFamily,
   onApplySize,
   onClearSize,
+  onImportTemplate,
   extraFonts = [],
   topInset = 0,
 }: Props) {
@@ -40,10 +60,31 @@ export function SelectionFormatter({
   const styles = makeStyles(colors);
   const [expanded, setExpanded] = useState(false);
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
+  const [importPos, setImportPos] = useState<ImportPosition>("same");
 
   const closeMenu = useCallback(() => setOpenMenu(null), []);
 
   const families = [...extraFonts, ...FONT_CATALOG.map((f) => f.family)];
+
+  // Templates are tiny JSON — cached indefinitely once fetched. Only
+  // triggered the first time the user taps "Import".
+  const templatesQuery = useQuery({
+    queryKey: ["templates"],
+    queryFn: () => api.listTemplates(),
+    staleTime: 1000 * 60 * 60,
+    enabled: openMenu === "import",
+  });
+  const templates = templatesQuery.data ?? [];
+  const covers = templates.filter((t) => t.type === "cover");
+  const bodies = templates.filter((t) => t.type !== "cover");
+
+  const handlePick = useCallback(
+    (id: string) => {
+      onImportTemplate(id, importPos);
+      closeMenu();
+    },
+    [onImportTemplate, importPos, closeMenu],
+  );
 
   return (
     <>
@@ -65,7 +106,7 @@ export function SelectionFormatter({
               </TouchableOpacity>
             </View>
             <Text style={styles.hint}>
-              Highlight text first, then pick a font or size.
+              Highlight first, then pick a tool.
             </Text>
 
             <TouchableOpacity
@@ -75,9 +116,7 @@ export function SelectionFormatter({
             >
               <View style={styles.dropdownLabelWrap}>
                 <Text style={styles.dropdownLabel}>Font</Text>
-                <Text style={styles.dropdownValue} numberOfLines={1}>
-                  Choose…
-                </Text>
+                <Text style={styles.dropdownValue} numberOfLines={1}>Choose…</Text>
               </View>
               <Feather name="chevron-down" size={16} color={colors.muted} />
             </TouchableOpacity>
@@ -89,8 +128,20 @@ export function SelectionFormatter({
             >
               <View style={styles.dropdownLabelWrap}>
                 <Text style={styles.dropdownLabel}>Size</Text>
+                <Text style={styles.dropdownValue} numberOfLines={1}>Choose…</Text>
+              </View>
+              <Feather name="chevron-down" size={16} color={colors.muted} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.dropdownRow, styles.importRow]}
+              onPress={() => setOpenMenu("import")}
+              testID="selection-formatter-import-open"
+            >
+              <View style={styles.dropdownLabelWrap}>
+                <Text style={styles.dropdownLabel}>Import</Text>
                 <Text style={styles.dropdownValue} numberOfLines={1}>
-                  Choose…
+                  Cover · Body
                 </Text>
               </View>
               <Feather name="chevron-down" size={16} color={colors.muted} />
@@ -112,7 +163,7 @@ export function SelectionFormatter({
             style={styles.tab}
             onPress={() => setExpanded(true)}
             testID="selection-formatter-open"
-            accessibilityLabel="Open selection font and size tools"
+            accessibilityLabel="Open selection font, size, and import tools"
           >
             <Text style={styles.tabText}>Aa</Text>
             <Feather name="chevron-right" size={14} color={colors.onBrandPrimary} />
@@ -188,6 +239,104 @@ export function SelectionFormatter({
                 </TouchableOpacity>
               )}
             />
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      {/* Import template menu — compact grid of covers + bodies */}
+      <Modal
+        visible={openMenu === "import"}
+        transparent
+        animationType="fade"
+        onRequestClose={closeMenu}
+      >
+        <Pressable style={styles.menuBackdrop} onPress={closeMenu}>
+          <Pressable style={[styles.menuCard, styles.importCard]} onPress={() => {}}>
+            <View style={styles.menuHeader}>
+              <Text style={styles.menuTitle}>Import at…</Text>
+              <TouchableOpacity onPress={closeMenu} hitSlop={10}>
+                <Feather name="x" size={18} color={colors.onSurface} />
+              </TouchableOpacity>
+            </View>
+
+            {/* Position chips */}
+            <View style={styles.posRow}>
+              {(
+                [
+                  { k: "above", label: "Above", hint: "Prior page" },
+                  { k: "below", label: "Below", hint: "Next page" },
+                  { k: "same", label: "Under", hint: "Same page" },
+                ] as const
+              ).map((p) => {
+                const active = importPos === p.k;
+                return (
+                  <TouchableOpacity
+                    key={p.k}
+                    onPress={() => setImportPos(p.k)}
+                    style={[styles.posChip, active && styles.posChipActive]}
+                    testID={`selection-formatter-import-pos-${p.k}`}
+                  >
+                    <Text style={[styles.posChipLabel, active && styles.posChipLabelActive]}>
+                      {p.label}
+                    </Text>
+                    <Text style={[styles.posChipHint, active && styles.posChipHintActive]}>
+                      {p.hint}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {/* Templates grid */}
+            {templatesQuery.isLoading ? (
+              <View style={styles.loading}>
+                <ActivityIndicator size="small" color={colors.brandPrimary} />
+              </View>
+            ) : (
+              <FlatList
+                data={[
+                  ...(covers.length ? [{ _group: "COVERS" } as const] : []),
+                  ...covers,
+                  ...(bodies.length ? [{ _group: "BODIES" } as const] : []),
+                  ...bodies,
+                ]}
+                keyExtractor={(item: any) => item._group ?? item.id}
+                style={{ maxHeight: 420 }}
+                numColumns={2}
+                columnWrapperStyle={{ gap: 8 }}
+                contentContainerStyle={{ padding: 12, gap: 8 }}
+                renderItem={({ item }: { item: any }) => {
+                  if (item._group) {
+                    return (
+                      <View style={styles.gridHeader}>
+                        <Text style={styles.gridHeaderText}>
+                          {item._group === "COVERS" ? "Covers" : "Document bodies"}
+                        </Text>
+                      </View>
+                    );
+                  }
+                  return (
+                    <TouchableOpacity
+                      style={styles.gridCard}
+                      onPress={() => handlePick(item.id)}
+                      testID={`selection-formatter-import-${item.id}`}
+                    >
+                      <View style={styles.gridIcon}>
+                        <Feather
+                          name={item.type === "cover" ? "image" : "file-text"}
+                          size={18}
+                          color={colors.brandPrimary}
+                        />
+                      </View>
+                      <Text style={styles.gridTitle} numberOfLines={2}>
+                        {item.name}
+                      </Text>
+                      <Text style={styles.gridTier}>{item.min_tier}</Text>
+                    </TouchableOpacity>
+                  );
+                }}
+              />
+            )}
           </Pressable>
         </Pressable>
       </Modal>
@@ -270,6 +419,10 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       borderColor: colors.border,
       marginBottom: 8,
     },
+    importRow: {
+      backgroundColor: colors.surfaceSecondary,
+      borderColor: colors.brandPrimary,
+    },
     dropdownLabelWrap: { flex: 1, marginRight: 6 },
     dropdownLabel: {
       color: colors.muted,
@@ -307,6 +460,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       borderColor: colors.border,
       overflow: "hidden",
     },
+    importCard: { maxWidth: 420 },
     menuHeader: {
       flexDirection: "row",
       alignItems: "center",
@@ -324,5 +478,85 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       borderBottomColor: colors.border,
     },
     menuRowText: { color: colors.onSurface, fontSize: 14 },
+
+    // --- Import grid ---
+    posRow: {
+      flexDirection: "row",
+      gap: 6,
+      paddingHorizontal: 12,
+      paddingTop: 10,
+      paddingBottom: 4,
+    },
+    posChip: {
+      flex: 1,
+      paddingVertical: 8,
+      paddingHorizontal: 6,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      alignItems: "center",
+    },
+    posChipActive: {
+      backgroundColor: colors.brandPrimary,
+      borderColor: colors.brandPrimary,
+    },
+    posChipLabel: {
+      color: colors.onSurface,
+      fontSize: 13,
+      fontWeight: "700",
+    },
+    posChipLabelActive: { color: colors.onBrandPrimary },
+    posChipHint: {
+      color: colors.muted,
+      fontSize: 10,
+      marginTop: 2,
+    },
+    posChipHintActive: { color: colors.onBrandPrimary, opacity: 0.85 },
+    gridHeader: {
+      width: "100%",
+      paddingTop: 4,
+      paddingBottom: 2,
+    },
+    gridHeaderText: {
+      color: colors.muted,
+      fontSize: 10,
+      fontWeight: "700",
+      letterSpacing: 0.5,
+      textTransform: "uppercase",
+    },
+    gridCard: {
+      flex: 1,
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 10,
+      padding: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      minHeight: 96,
+    },
+    gridIcon: {
+      width: 30,
+      height: 30,
+      borderRadius: 6,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: colors.surface,
+      marginBottom: 6,
+    },
+    gridTitle: {
+      color: colors.onSurface,
+      fontSize: 12,
+      fontWeight: "600",
+      lineHeight: 15,
+    },
+    gridTier: {
+      color: colors.muted,
+      fontSize: 9,
+      fontWeight: "700",
+      letterSpacing: 0.6,
+      textTransform: "uppercase",
+      marginTop: 4,
+    },
+    loading: { paddingVertical: 32, alignItems: "center" },
   });
 }

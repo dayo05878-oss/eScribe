@@ -62,6 +62,7 @@ import {
   clearSizeScript,
   fontFamilyScript,
   fontSizeScript,
+  insertHtmlScript,
 } from "@/src/lib/selection-formatting";
 import { tableCellDeleteScript } from "@/src/lib/table-cell-delete-script";
 import {
@@ -154,6 +155,9 @@ export default function EditorScreen() {
   const pinchGesture = useMemo(
     () =>
       Gesture.Pinch()
+        // runOnJS keeps the gesture coexisting reliably with the
+        // RichEditor's internal WebView touch handling on Android.
+        .runOnJS(true)
         .onStart(() => {
           baseScale.value = pinchScale.value;
         })
@@ -324,6 +328,25 @@ export default function EditorScreen() {
   const clearSelectionSize = useCallback(() => {
     runEditorScript(clearSizeScript());
   }, [runEditorScript]);
+
+  // Fetches a template's full HTML on-demand and injects it at the
+  // caret with the requested page-break framing. Backed by the same
+  // /api/templates/{id} the Home launcher uses.
+  const importTemplateAt = useCallback(
+    async (templateId: string, position: "above" | "below" | "same") => {
+      try {
+        const full = await api.getTemplate(templateId);
+        if (!full?.html) return;
+        runEditorScript(insertHtmlScript(full.html, position));
+      } catch (e: any) {
+        Alert.alert(
+          "Couldn't import template",
+          e?.message ?? "Please try again in a moment.",
+        );
+      }
+    },
+    [runEditorScript],
+  );
 
   const deleteCurrentTableRowOrCol = useCallback(
     (mode: "row" | "col") => {
@@ -1212,6 +1235,7 @@ export default function EditorScreen() {
               <Animated.View
                 style={[styles.editorPaper, paperAnimatedStyle]}
                 testID="editor-paper"
+                collapsable={false}
               >
                 {showGuides ? (
                   <>
@@ -1267,11 +1291,12 @@ export default function EditorScreen() {
             </GestureDetector>
           </ScrollView>
 
-          {/* Left-rail selection formatter (font + size on selected text) */}
+          {/* Left-rail selection formatter (font + size + import on selected text) */}
           <SelectionFormatter
             onApplyFamily={applyFamilyToSelection}
             onApplySize={applySizeToSelection}
             onClearSize={clearSelectionSize}
+            onImportTemplate={importTemplateAt}
           />
 
           {/* Zoom indicator — only visible once the paper has been scaled */}
