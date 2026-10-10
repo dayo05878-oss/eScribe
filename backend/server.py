@@ -15,6 +15,7 @@ from datetime import datetime, timezone, timedelta
 
 from fonts_data import CURATED_FONTS, LICENSE_INFO
 from extra_fonts import EXTRA_FONTS
+from resume_cover_samples import RESUME_SAMPLES
 from templates_data import TEMPLATES
 
 
@@ -661,6 +662,54 @@ async def get_trial(device_id: str, authorization: Optional[str] = Header(defaul
 
 
 app.include_router(api_router)
+
+
+# ---------- Résumé cover sample preview (one-off picker page) ----------
+@app.get("/api/resume-cover-samples/{sample_id}", response_class=HTMLResponse)
+async def resume_cover_sample_single(sample_id: str):
+    for s in RESUME_SAMPLES:
+        if s["id"] == sample_id:
+            # Fixed 8.5x11 paper-ratio preview container for consistent
+            # screenshots across all 5 samples.
+            return (
+                '<!doctype html><html><head><meta charset="utf-8"/><style>'
+                "html,body{margin:0;background:#F5F1E8;}"
+                ".page{width:816px;height:1056px;margin:0 auto;background:#FFFDF7;"
+                "box-shadow:0 10px 40px rgba(0,0,0,0.15);}"
+                ".page > section{box-sizing:border-box;width:100%;height:100%;}"
+                "</style></head><body>"
+                '<div class="page">' + s["html"] + "</div></body></html>"
+            )
+    raise HTTPException(status_code=404, detail="sample not found")
+
+
+@app.get("/api/resume-cover-samples", response_class=HTMLResponse)
+async def resume_cover_sample_grid():
+    cards = []
+    for s in RESUME_SAMPLES:
+        cards.append(
+            f'<div class="card"><h2>{s["label"]}</h2>'
+            f'<div class="paper">{s["html"]}</div>'
+            f'<p class="id">id: <code>{s["id"]}</code></p></div>'
+        )
+    return (
+        '<!doctype html><html><head><meta charset="utf-8"/>'
+        "<title>Résumé Cover Samples</title><style>"
+        "body{font-family:-apple-system,Georgia,serif;background:#1C1C1A;"
+        "color:#FBF6E9;margin:0;padding:32px;}"
+        "h1{margin:0 0 24px;font-size:26px;}"
+        ".grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:24px;}"
+        ".card{background:#28261F;border-radius:14px;padding:16px;}"
+        ".card h2{margin:0 0 12px;font-size:18px;color:#FFB74D;}"
+        ".paper{aspect-ratio:8.5/11;width:100%;background:#FFFDF7;overflow:hidden;"
+        "transform-origin:top left;position:relative;}"
+        ".paper > section{box-sizing:border-box;width:816px;height:1056px;"
+        "transform:scale(0.43);transform-origin:top left;}"
+        ".id{color:#999;font-size:11px;margin:8px 0 0;}"
+        "code{background:#000;padding:2px 6px;border-radius:4px;}"
+        "</style></head><body><h1>🎨 Résumé Cover Samples</h1>"
+        '<div class="grid">' + "".join(cards) + "</div></body></html>"
+    )
 
 
 # ---------- Crucible art gallery (one-off asset drop) ----------
