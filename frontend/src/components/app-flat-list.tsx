@@ -1,10 +1,22 @@
 // Drop-in replacement for react-native's FlatList that renders the same
 // always-visible, thick right-side thumb overlay as AppScrollView.
 // Virtualization and all FlatList props are preserved — we only wrap
-// in a <View> and attach the overlay <ScrollbarTrack> on top.
+// in a <View> and attach the overlay <ScrollbarTrack> on top for
+// vertical lists.
+//
+// Horizontal lists skip the wrapper entirely so they don't interfere
+// with parent flex layout (see app-scroll-view.tsx for the June-2026
+// Android tablet regression context).
 
 import React, { forwardRef, useImperativeHandle, useRef } from "react";
-import { FlatList, FlatListProps, StyleSheet, View } from "react-native";
+import {
+  FlatList,
+  FlatListProps,
+  StyleProp,
+  StyleSheet,
+  View,
+  ViewStyle,
+} from "react-native";
 
 import { ScrollbarTrack, useScrollbarThumb } from "./scrollbar-overlay";
 
@@ -27,18 +39,30 @@ function AppFlatListInner<ItemT>(
 
   const innerRef = useRef<FlatList<ItemT>>(null);
   useImperativeHandle(ref, () => innerRef.current as FlatList<ItemT>);
-
   const bar = useScrollbarThumb();
 
-  return (
-    <View style={[styles.wrap, style]}>
+  if (horizontal) {
+    return (
       <FlatList
         {...rest}
         ref={innerRef}
-        horizontal={horizontal}
-        showsVerticalScrollIndicator={
-          horizontal ? showsVerticalScrollIndicator : false
-        }
+        horizontal
+        showsVerticalScrollIndicator={showsVerticalScrollIndicator}
+        scrollEventThrottle={scrollEventThrottle}
+        onScroll={onScroll}
+        onLayout={onLayout}
+        onContentSizeChange={onContentSizeChange}
+        style={style}
+      />
+    );
+  }
+
+  return (
+    <View style={styles.wrap}>
+      <FlatList
+        {...rest}
+        ref={innerRef}
+        showsVerticalScrollIndicator={false}
         scrollEventThrottle={scrollEventThrottle}
         onScroll={(e) => {
           bar.onScroll(e);
@@ -52,9 +76,9 @@ function AppFlatListInner<ItemT>(
           bar.onContentSizeChange(w, h);
           onContentSizeChange?.(w, h);
         }}
-        style={styles.inner}
+        style={[style, styles.innerFill] as StyleProp<ViewStyle>}
       />
-      {bar.needsThumb && !horizontal ? (
+      {bar.needsThumb ? (
         <ScrollbarTrack thumbHeight={bar.thumbHeight} thumbTop={bar.thumbTop} />
       ) : null}
     </View>
@@ -66,8 +90,8 @@ export const AppFlatList = forwardRef(AppFlatListInner) as <ItemT>(
 ) => ReturnType<typeof AppFlatListInner>;
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, position: "relative" },
-  inner: { flex: 1 },
+  wrap: { flex: 1 },
+  innerFill: { flex: 1 },
 });
 
 export default AppFlatList;

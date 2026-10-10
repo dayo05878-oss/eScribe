@@ -2,13 +2,32 @@
 // always-visible, thick right-side thumb overlay on top of whatever
 // platform-native indicator the OS already provides.
 //
-// Why: iOS fades the indicator the moment the touch lifts, and even
-// with Android's persistentScrollbar + web's custom CSS scrollbars the
-// UX was inconsistent. This overlay guarantees the user always sees a
-// visible, thick position bar on the right regardless of platform.
+// Layout contract (critical — see June-2026 Android tablet regression):
+//   * For HORIZONTAL ScrollViews we skip the wrapping <View> entirely
+//     and forward straight through to the native ScrollView. Horizontal
+//     scrolls don't need a vertical thumb overlay, and the extra
+//     flex:1 wrapper was fighting the editor's main vertical scroll
+//     for layout space on tablet viewports (half-screen render bug).
+//   * For VERTICAL ScrollViews the user's `style` prop lands on the
+//     INNER ScrollView so dimensions behave *exactly* like a bare
+//     ScrollView would. The outer wrapping View is purely a transparent
+//     positioning anchor for the overlay thumb.
+//
+// Why the extra care: iOS fades the indicator the moment the touch
+// lifts; even with Android's persistentScrollbar + web's custom CSS
+// scrollbars the UX was inconsistent. This overlay guarantees the user
+// always sees a visible, thick position bar on the right regardless of
+// platform.
 
 import React, { forwardRef, useImperativeHandle, useRef } from "react";
-import { ScrollView, ScrollViewProps, StyleSheet, View } from "react-native";
+import {
+  ScrollView,
+  ScrollViewProps,
+  StyleProp,
+  StyleSheet,
+  View,
+  ViewStyle,
+} from "react-native";
 
 import { ScrollbarTrack, useScrollbarThumb } from "./scrollbar-overlay";
 
@@ -28,20 +47,36 @@ export const AppScrollView = forwardRef<ScrollView, ScrollViewProps>(
 
     const innerRef = useRef<ScrollView>(null);
     useImperativeHandle(ref, () => innerRef.current as ScrollView);
-
     const bar = useScrollbarThumb();
 
-    return (
-      <View style={[styles.wrap, style]}>
+    // Horizontal case: no overlay thumb needed; return a plain ScrollView
+    // so the wrapper doesn't disturb parent flex layout. This is the
+    // critical path for toolbars sitting next to a flex:1 editor.
+    if (horizontal) {
+      return (
         <ScrollView
           {...rest}
           ref={innerRef}
-          horizontal={horizontal}
-          // Hide the native vertical indicator since we draw our own —
-          // the horizontal indicator stays on by default.
-          showsVerticalScrollIndicator={
-            horizontal ? showsVerticalScrollIndicator : false
-          }
+          horizontal
+          showsVerticalScrollIndicator={showsVerticalScrollIndicator}
+          scrollEventThrottle={scrollEventThrottle}
+          onScroll={onScroll}
+          onLayout={onLayout}
+          onContentSizeChange={onContentSizeChange}
+          style={style}
+        >
+          {children}
+        </ScrollView>
+      );
+    }
+
+    return (
+      <View style={styles.wrap}>
+        <ScrollView
+          {...rest}
+          ref={innerRef}
+          // Hide the native vertical indicator since we draw our own.
+          showsVerticalScrollIndicator={false}
           scrollEventThrottle={scrollEventThrottle}
           onScroll={(e) => {
             bar.onScroll(e);
@@ -55,11 +90,11 @@ export const AppScrollView = forwardRef<ScrollView, ScrollViewProps>(
             bar.onContentSizeChange(w, h);
             onContentSizeChange?.(w, h);
           }}
-          style={styles.inner}
+          style={[style, styles.innerFill] as StyleProp<ViewStyle>}
         >
           {children}
         </ScrollView>
-        {bar.needsThumb && !horizontal ? (
+        {bar.needsThumb ? (
           <ScrollbarTrack thumbHeight={bar.thumbHeight} thumbTop={bar.thumbTop} />
         ) : null}
       </View>
@@ -68,8 +103,11 @@ export const AppScrollView = forwardRef<ScrollView, ScrollViewProps>(
 );
 
 const styles = StyleSheet.create({
-  wrap: { flex: 1, position: "relative" },
-  inner: { flex: 1 },
+  wrap: { flex: 1 },
+  // Ensures the inner ScrollView fills the wrap even when the user's
+  // `style` prop didn't specify flex sizing. Applied *after* the user's
+  // style so it only kicks in when they didn't.
+  innerFill: { flex: 1 },
 });
 
 export default AppScrollView;
