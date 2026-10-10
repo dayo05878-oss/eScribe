@@ -8,19 +8,7 @@ import Feather from "@react-native-vector-icons/feather";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  Linking,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, Linking, Modal, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useBottomTabBarHeight } from "expo-router/build/react-navigation/bottom-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -34,6 +22,8 @@ import { isFontLoaded, loadGoogleFont } from "@/src/lib/font-loader";
 import { FONT_SIZES, PAGE_SIZES, useWriterPrefs, type FontSize, type PageSize } from "@/src/lib/writer-prefs";
 import { usesNativeTabs } from "@/src/navigation";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
+import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
+import { AppFlatList as FlatList } from "@/src/components/app-flat-list";
 
 type FilterKey = "ALL" | FontLicense;
 

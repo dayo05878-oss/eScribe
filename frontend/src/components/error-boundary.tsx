@@ -4,9 +4,10 @@
 
 import { reloadAppAsync } from "expo";
 import { Component, type ErrorInfo, type PropsWithChildren, useState } from "react";
-import { Platform, Pressable, ScrollView, Text, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
 
 import { makeStyles } from "@/src/theme";
+import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
 
 type ErrorBoundaryState = { error: Error | null };
 

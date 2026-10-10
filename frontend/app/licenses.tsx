@@ -7,22 +7,13 @@ import * as Clipboard from "expo-clipboard";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Linking,
-  Modal,
-  Pressable,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, Alert, Linking, Modal, Pressable, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { api, FontLicense, LicenseDetail } from "@/src/lib/api";
 import { useBackground } from "@/src/lib/background";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
+import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
 
 const SOFTWARE_LIBRARIES: {
   name: string;

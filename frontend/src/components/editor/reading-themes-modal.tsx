@@ -8,14 +8,7 @@
 // "STUDIO" / "CARPET" chip and route to the paywall on tap.
 
 import Feather from "@react-native-vector-icons/feather";
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Modal, Pressable, Text, TouchableOpacity, View } from "react-native";
 
 import {
   READING_THEMES,
@@ -26,6 +19,7 @@ import { useEditorStyles } from "./editor-styles";
 import { TIER_INFO, type Tier } from "@/src/lib/iap";
 import { tierMeets } from "@/src/lib/tier";
 import { useTheme } from "@/src/theme";
+import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
 
 interface Props {
   visible: boolean;

@@ -18,16 +18,7 @@
 
 import Feather from "@react-native-vector-icons/feather";
 import { useMemo, useState } from "react";
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Modal, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
 
 import {
   TAP_FORWARD_CATEGORIES,
@@ -40,6 +31,7 @@ import {
   type PlannerSearchHit,
 } from "@/src/lib/planner";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
+import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
 
 type Tab = "compose" | "search";
 

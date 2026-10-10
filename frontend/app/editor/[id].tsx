@@ -11,21 +11,7 @@ import * as FileSystem from "expo-file-system";
 import * as Print from "expo-print";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  Switch,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  useWindowDimensions,
-  View,
-} from "react-native";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, Switch, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import { RichEditor, RichToolbar, actions } from "react-native-pell-rich-editor";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
@@ -86,6 +72,7 @@ import { useEntitlements } from "@/src/lib/entitlements";
 import { useWriterPrefs } from "@/src/lib/writer-prefs";
 import { storage } from "@/src/utils/storage";
 import { spacing, useTheme } from "@/src/theme";
+import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
 
 export default function EditorScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();

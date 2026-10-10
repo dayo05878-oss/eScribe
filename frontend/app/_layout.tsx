@@ -10,7 +10,7 @@ import * as Updates from "expo-updates";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import { useEffect, useState } from "react";
-import { LogBox, StatusBar, View } from "react-native";
+import { LogBox, Platform, ScrollView, StatusBar, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -25,6 +25,79 @@ import { WriterPrefsProvider } from "@/src/lib/writer-prefs";
 import { queryClient } from "@/src/query-client";
 
 LogBox.ignoreAllLogs(true);
+
+// Make the Android native scrollbar sticky on every ScrollView in the app
+// (iOS auto-fades it per platform convention; web is handled via the
+// runtime <style> injection below). We only patch defaultProps once at
+// module scope so instances created later inherit the override.
+if (Platform.OS === "android") {
+  const existing = (ScrollView as any).defaultProps || {};
+  (ScrollView as any).defaultProps = { ...existing, persistentScrollbar: true };
+}
+
+// On web the Expo dev server serves a bare HTML shell (our +html.tsx
+// customisations only apply to production static builds), so we inject
+// the global "always-visible, thick, right-side" scrollbar styles at
+// runtime instead. Guarded against being installed twice.
+if (Platform.OS === "web" && typeof document !== "undefined") {
+  const STYLE_ID = "mee-global-scrollbars";
+  if (!document.getElementById(STYLE_ID)) {
+    const style = document.createElement("style");
+    style.id = STYLE_ID;
+    style.textContent = `
+      /* Opt the whole app out of overlay/auto-hiding scrollbars so our
+         custom thick-bar styles take effect on Chromium, Safari, and
+         Firefox alike. Linux/ChromeOS default to zero-width overlay
+         bars which would otherwise ignore ::-webkit-scrollbar widths. */
+      html, body, * {
+        scrollbar-color: rgba(0,0,0,0.55) rgba(0,0,0,0.08) !important;
+      }
+      *::-webkit-scrollbar {
+        -webkit-appearance: none !important;
+        appearance: none !important;
+        width: 16px !important;
+        height: 16px !important;
+        display: block !important;
+        background: rgba(0,0,0,0.08) !important;
+      }
+      *::-webkit-scrollbar-track {
+        background: rgba(0,0,0,0.08) !important;
+        border-radius: 10px !important;
+      }
+      *::-webkit-scrollbar-thumb {
+        background-color: rgba(0,0,0,0.55) !important;
+        border-radius: 10px !important;
+        border: 3px solid transparent !important;
+        background-clip: content-box !important;
+        min-height: 40px !important;
+      }
+      *::-webkit-scrollbar-thumb:hover {
+        background-color: rgba(0,0,0,0.78) !important;
+        background-clip: content-box !important;
+      }
+      *::-webkit-scrollbar-corner {
+        background: rgba(0,0,0,0.08) !important;
+      }
+      @media (prefers-color-scheme: dark) {
+        html, body, * {
+          scrollbar-color: rgba(255,255,255,0.55) rgba(255,255,255,0.1) !important;
+        }
+        *::-webkit-scrollbar,
+        *::-webkit-scrollbar-track,
+        *::-webkit-scrollbar-corner {
+          background: rgba(255,255,255,0.1) !important;
+        }
+        *::-webkit-scrollbar-thumb {
+          background-color: rgba(255,255,255,0.55) !important;
+        }
+        *::-webkit-scrollbar-thumb:hover {
+          background-color: rgba(255,255,255,0.78) !important;
+        }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+}
 
 // Kick off an OTA update check on cold launch. This is best-effort —
 // on dev / web / Expo Go the call throws and we silently no-op. When

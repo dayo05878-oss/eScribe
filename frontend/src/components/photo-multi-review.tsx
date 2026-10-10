@@ -12,17 +12,7 @@
 
 import Feather from "@react-native-vector-icons/feather";
 import { useCallback, useEffect, useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Modal,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, Image, Modal, Pressable, Text, TextInput, TouchableOpacity, View } from "react-native";
 
 import type { ProcessedPhoto } from "@/src/lib/photo-import";
 import {
@@ -32,6 +22,7 @@ import {
   type PhotoFrame,
 } from "@/src/lib/photo-suite";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
+import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
 
 interface Props {
   visible: boolean;

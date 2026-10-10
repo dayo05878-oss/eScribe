@@ -9,17 +9,7 @@ import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import {
-  Alert,
-  Linking,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Alert, Linking, Modal, Platform, Pressable, Text, TouchableOpacity, View } from "react-native";
 
 import { api } from "@/src/lib/api";
 import { htmlToText } from "@/src/lib/exporters";
@@ -37,6 +27,7 @@ import {
 } from "@/src/components/photo-insert-options";
 import { useWriterPrefs } from "@/src/lib/writer-prefs";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
+import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
 
 interface Props {
   visible: boolean;

@@ -8,14 +8,7 @@ import Feather from "@react-native-vector-icons/feather";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, Alert, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppHeader } from "@/src/components/app-header";
@@ -39,6 +32,7 @@ import {
   withOrientationMarker,
 } from "@/src/lib/orientation";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
+import { AppFlatList as FlatList } from "@/src/components/app-flat-list";
 
 export default function HomeScreen() {
   const styles = useStyles();

@@ -3,18 +3,12 @@
 // re-injecting the Google Fonts CSS into the RichEditor WebView).
 
 import Feather from "@react-native-vector-icons/feather";
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Modal, Pressable, Text, TouchableOpacity, View } from "react-native";
 
 import { FONT_CATALOG } from "./editor-constants";
 import { useEditorStyles } from "./editor-styles";
 import { useTheme } from "@/src/theme";
+import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
 
 interface Props {
   visible: boolean;

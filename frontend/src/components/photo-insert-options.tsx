@@ -6,21 +6,13 @@
 // through the Photo Multi-Review screen instead.
 
 import Feather from "@react-native-vector-icons/feather";
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, Modal, Pressable, Text, TextInput, TouchableOpacity, View } from "react-native";
 
 import { useCallback, useEffect, useState } from "react";
 import type { ProcessedPhoto } from "@/src/lib/photo-import";
 import { PHOTO_FRAMES, rotatePhoto, type PhotoFrame } from "@/src/lib/photo-suite";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
+import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
 
 export type PhotoInsertStyle = "figure" | "cover";
 

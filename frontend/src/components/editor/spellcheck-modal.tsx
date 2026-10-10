@@ -3,16 +3,7 @@
 
 import Feather from "@react-native-vector-icons/feather";
 import { useEffect, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  Modal,
-  Pressable,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, Modal, Pressable, Text, TouchableOpacity, View } from "react-native";
 
 import {
   initSpellcheck,
@@ -29,6 +20,8 @@ import { TIER_INFO, type Tier } from "@/src/lib/iap";
 import { tierMeets } from "@/src/lib/tier";
 import { htmlToText } from "@/src/lib/exporters";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
+import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
+import { AppFlatList as FlatList } from "@/src/components/app-flat-list";
 
 interface Props {
   visible: boolean;

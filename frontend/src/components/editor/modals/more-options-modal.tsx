@@ -4,19 +4,12 @@
 
 import Feather from "@react-native-vector-icons/feather";
 import React from "react";
-import {
-  Modal,
-  Pressable,
-  ScrollView,
-  Switch,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Modal, Pressable, Switch, Text, TouchableOpacity, View } from "react-native";
 
 import { useEditorStyles } from "@/src/components/editor/editor-styles";
 import type { ExportFormat } from "@/src/lib/exporters";
 import { useTheme } from "@/src/theme";
+import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
 
 type ToggleKey = "word" | "toolbar" | "font" | "guides";
 

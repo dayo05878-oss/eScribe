@@ -5,10 +5,11 @@
 
 import Feather from "@react-native-vector-icons/feather";
 import { useRouter } from "expo-router";
-import { Image, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { Image, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { makeStyles, spacing, useTheme } from "@/src/theme";
+import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
 
 // A neutral placeholder photo (unsplash-style desaturated cityscape) so
 // each mockup uses the same source. Data-URI to keep the preview

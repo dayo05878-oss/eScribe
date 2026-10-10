@@ -4,13 +4,7 @@
 // only, so nothing on this screen phones home.
 
 import Feather from "@react-native-vector-icons/feather";
-import {
-  ScrollView,
-  Switch,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Switch, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppHeader } from "@/src/components/app-header";
@@ -23,6 +17,7 @@ import {
   type PageNumLocation,
 } from "@/src/lib/writer-prefs";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
+import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
 
 export default function EnvironmentScreen() {
   const styles = useStyles();

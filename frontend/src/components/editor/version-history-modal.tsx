@@ -14,22 +14,12 @@
 import Feather from "@react-native-vector-icons/feather";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  FlatList,
-  Modal,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, Alert, Modal, Platform, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 import { api, type DocumentVersionSummary } from "@/src/lib/api";
 import { type Tier } from "@/src/lib/iap";
 import { colors } from "@/src/theme";
+import { AppFlatList as FlatList } from "@/src/components/app-flat-list";
 
 // Retention window per tier (days).
 export const VERSION_RETENTION_DAYS: Record<Tier, number> = {

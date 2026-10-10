@@ -16,18 +16,7 @@
 
 import Feather from "@react-native-vector-icons/feather";
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, Alert, Modal, Platform, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
@@ -44,6 +33,7 @@ import { useEntitlements } from "@/src/lib/entitlements";
 import { useHandwritingSnippets } from "@/src/lib/handwriting-snippets";
 import { InkCanvas, type InkCanvasHandle } from "./ink-canvas";
 import { spacing, useTheme } from "@/src/theme";
+import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
 
 export type HandwritingMode = "raw" | "polished";
 

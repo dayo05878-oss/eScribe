@@ -6,18 +6,7 @@
 
 import Feather from "@react-native-vector-icons/feather";
 import { useCallback, useState } from "react";
-import {
-  ActivityIndicator,
-  Image,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, Image, Modal, Platform, Pressable, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { COVER_FONTS, COVER_PALETTES } from "@/src/lib/cover-customize";
@@ -31,6 +20,7 @@ import {
 } from "@/src/lib/photo-suite";
 import { useWriterPrefs } from "@/src/lib/writer-prefs";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
+import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
 
 type Overlay = "gradient" | "band" | "framed" | "clear";
 

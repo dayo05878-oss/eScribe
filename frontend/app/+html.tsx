@@ -24,6 +24,54 @@ export default function Root({ children }: PropsWithChildren) {
               body > div:first-child { position: fixed !important; top: 0; left: 0; right: 0; bottom: 0; }
               [role="tablist"] [role="tab"] * { overflow: visible !important; }
               [role="heading"], [role="heading"] * { overflow: visible !important; }
+
+              /* -------------------------------------------------------------
+                 Always-visible right-side scrollbars across all screens.
+                 Targets every scrollable container (ScrollView, FlatList,
+                 KeyboardAwareScrollView, Modal interiors, etc.) and gives
+                 them a slim, themed track pinned to the right.
+                 ------------------------------------------------------------- */
+              html { scrollbar-gutter: stable; }
+              * {
+                scrollbar-width: auto !important;
+                scrollbar-color: rgba(0,0,0,0.5) rgba(0,0,0,0.08) !important;
+              }
+              *::-webkit-scrollbar {
+                width: 16px !important;
+                height: 16px !important;
+                display: block !important;
+                -webkit-appearance: auto !important;
+                appearance: auto !important;
+              }
+              *::-webkit-scrollbar-track {
+                background: rgba(0,0,0,0.08) !important;
+                border-radius: 10px !important;
+              }
+              *::-webkit-scrollbar-thumb {
+                background: rgba(0,0,0,0.5) !important;
+                border-radius: 10px !important;
+                border: 3px solid transparent !important;
+                background-clip: content-box !important;
+                min-height: 40px !important;
+              }
+              *::-webkit-scrollbar-thumb:hover {
+                background-color: rgba(0,0,0,0.72) !important;
+                background-clip: content-box !important;
+              }
+              @media (prefers-color-scheme: dark) {
+                * {
+                  scrollbar-color: rgba(255,255,255,0.5) rgba(255,255,255,0.1) !important;
+                }
+                *::-webkit-scrollbar-track {
+                  background: rgba(255,255,255,0.1) !important;
+                }
+                *::-webkit-scrollbar-thumb {
+                  background: rgba(255,255,255,0.5) !important;
+                }
+                *::-webkit-scrollbar-thumb:hover {
+                  background-color: rgba(255,255,255,0.72) !important;
+                }
+              }
             `,
           }}
         />

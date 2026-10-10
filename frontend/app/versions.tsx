@@ -14,17 +14,7 @@
 import Feather from "@react-native-vector-icons/feather";
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import {
-  ActivityIndicator,
-  Alert,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, Alert, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { iap, TIER_INFO, type Tier } from "@/src/lib/iap";
@@ -35,6 +25,7 @@ import {
 } from "@/src/lib/entitlements";
 import { TIER_ORDER, tierRank, tierVersion } from "@/src/lib/tier";
 import { colors, TIER_PALETTES } from "@/src/theme";
+import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
 
 // ─────────────────────────────────────────────────────────────────────
 // COPY MAPS (mirrored from the retired bottom-sheet paywall so the

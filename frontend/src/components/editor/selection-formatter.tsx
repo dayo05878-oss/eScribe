@@ -12,19 +12,12 @@
 
 import Feather from "@react-native-vector-icons/feather";
 import { useCallback, useState } from "react";
-import {
-  FlatList,
-  Modal,
-  Pressable,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 import { FONT_CATALOG } from "@/src/components/editor/editor-constants";
 import { FONT_SIZE_STEPS } from "@/src/lib/selection-formatting";
 import { useTheme, spacing } from "@/src/theme";
+import { AppFlatList as FlatList } from "@/src/components/app-flat-list";
 
 type Props = {
   onApplyFamily: (family: string) => void;

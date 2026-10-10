@@ -10,20 +10,13 @@
 import Feather from "@react-native-vector-icons/feather";
 import { router } from "expo-router";
 import { useState } from "react";
-import {
-  Dimensions,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { Dimensions, Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LogoWithTm } from "@/src/components/logo-with-tm";
 import { markOnboardingComplete } from "@/src/lib/onboarding-storage";
 import { colors } from "@/src/theme";
+import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
 
 interface Step {
   icon: string;
