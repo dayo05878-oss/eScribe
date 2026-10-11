@@ -830,16 +830,39 @@ export default function HomeScreen() {
 
                 {/* Step 5 hint — static textual signpost telling the
                     writer that after picking a cover (step 4) they
-                    should look at Go (step 6) below. No tap target —
-                    purely a wayfinding breadcrumb. */}
-                <View style={styles.step5Hint} testID="home-step5-hint">
-                  <View style={styles.step5Badge}>
+                    should look at Go (step 6) below. "Lights up" (full
+                    brand colours) once step 4 has been acknowledged,
+                    either by picking a cover or by tapping the "No
+                    cover option" pill on the Covers tab. */}
+                <View
+                  style={[
+                    styles.step5Hint,
+                    !prefs.coverStepDone && styles.step5HintDim,
+                  ]}
+                  testID="home-step5-hint"
+                >
+                  <View
+                    style={[
+                      styles.step5Badge,
+                      !prefs.coverStepDone && styles.step5BadgeDim,
+                    ]}
+                  >
                     <Text style={styles.step5BadgeText}>5</Text>
                   </View>
                   <Text style={styles.step5Text}>
-                    Resume your chosen template — tap{" "}
-                    <Text style={{ fontWeight: "800" }}>Go</Text> below
-                    (step 6).
+                    {prefs.coverStepDone ? (
+                      <>
+                        Resume your chosen template — tap{" "}
+                        <Text style={{ fontWeight: "800" }}>Go</Text>{" "}
+                        below (step 6).
+                      </>
+                    ) : (
+                      <>
+                        Pick (or skip) a Cover Option on the Covers
+                        tab first — then this will light up as your
+                        next step.
+                      </>
+                    )}
                   </Text>
                 </View>
 
@@ -1338,6 +1361,11 @@ const useStyles = makeStyles((colors) => ({
     alignItems: "center",
     gap: 10,
   },
+  step5HintDim: {
+    backgroundColor: colors.surfaceSecondary,
+    borderColor: colors.border,
+    opacity: 0.75,
+  },
   step5Badge: {
     width: 26,
     height: 26,
@@ -1345,6 +1373,9 @@ const useStyles = makeStyles((colors) => ({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: colors.brandPrimary,
+  },
+  step5BadgeDim: {
+    backgroundColor: colors.muted,
   },
   step5BadgeText: {
     color: colors.onBrandPrimary,

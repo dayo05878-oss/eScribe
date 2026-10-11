@@ -192,34 +192,68 @@ export default function CoverOptionsScreen() {
                   orientation all customisable. Skip if you don&apos;t need one.
                 </Text>
                 <View style={styles.actionRow}>
-                  <View
+                  <TouchableOpacity
                     style={[
                       styles.currentPill,
-                      selectedCover && styles.currentPillActive,
+                      (selectedCover || prefs.coverStepDone) &&
+                        styles.currentPillActive,
                     ]}
+                    onPress={() => {
+                      // Writer taps the pill to acknowledge "No
+                      // cover option" — step 4 is done, Home step 5
+                      // can light up. We don't change the picked
+                      // cover id (still ""), only the done flag.
+                      if (!selectedCover) {
+                        prefs.setCoverStepDone(true);
+                      }
+                    }}
+                    disabled={!!selectedCover}
+                    testID="cover-option-nocover-pill"
+                    accessibilityLabel={
+                      selectedCover
+                        ? `Current cover ${selectedCover.name}`
+                        : "No cover option — tap to acknowledge and advance"
+                    }
                   >
                     <Feather
-                      name={selectedCover ? "check-circle" : "circle"}
+                      name={
+                        selectedCover || prefs.coverStepDone
+                          ? "check-circle"
+                          : "circle"
+                      }
                       size={13}
-                      color={selectedCover ? colors.onSuccess : colors.muted}
+                      color={
+                        selectedCover || prefs.coverStepDone
+                          ? colors.onSuccess
+                          : colors.muted
+                      }
                     />
                     <Text
                       style={[
                         styles.currentPillText,
-                        selectedCover && styles.currentPillTextActive,
+                        (selectedCover || prefs.coverStepDone) &&
+                          styles.currentPillTextActive,
                       ]}
                     >
                       {selectedCover
                         ? `Using · ${selectedCover.name}`
                         : prefs.coverOptionId?.startsWith("coverart_")
                           ? "Using · Custom photo cover"
-                          : "No cover option"}
+                          : prefs.coverStepDone
+                            ? "No cover — step 4 done · Home ⑤ ready"
+                            : "No cover option · tap to skip"}
                     </Text>
-                  </View>
+                  </TouchableOpacity>
                   {prefs.coverOptionId ? (
                     <TouchableOpacity
                       style={styles.skipBtn}
-                      onPress={skip}
+                      onPress={() => {
+                        skip();
+                        // Clearing a cover still counts as
+                        // acknowledging step 4 — the writer made an
+                        // active choice to "none".
+                        prefs.setCoverStepDone(true);
+                      }}
                       testID="cover-option-skip"
                     >
                       <Text style={styles.skipBtnText}>Skip / Clear</Text>

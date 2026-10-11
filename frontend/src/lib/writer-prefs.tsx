@@ -25,6 +25,7 @@ const PAGE_NUM_LOC_KEY = "writer.page_num_location";
 const PAGE_ROTATION_KEY = "writer.page_rotation";
 const COVER_OPTION_KEY = "writer.cover_option";
 const COVER_CONFIG_KEY = "writer.cover_config";
+const COVER_STEP_DONE_KEY = "writer.cover_step_done";
 
 export const FONT_SIZES = [10, 11, 12, 13, 14, 15, 16, 18, 20, 24, 28, 32] as const;
 export type FontSize = typeof FONT_SIZES[number];
@@ -131,6 +132,10 @@ type WriterPrefs = {
   pageRotation: boolean;
   coverOptionId: string; // "" means "no cover option chosen" (skipped)
   coverConfig: CoverConfig;
+  // True when the writer has acknowledged step 4 — either by picking
+  // a cover or by tapping "No cover option" / "Skip / Clear". Used by
+  // the Home step-5 pill to light up ("your template is waiting").
+  coverStepDone: boolean;
   setFontFamily: (v: string) => void;
   setFontSize: (v: FontSize) => void;
   setPageSize: (v: PageSize) => void;
@@ -142,6 +147,7 @@ type WriterPrefs = {
   setPageRotation: (v: boolean) => void;
   setCoverOptionId: (v: string) => void;
   setCoverConfig: (v: CoverConfig) => void;
+  setCoverStepDone: (v: boolean) => void;
   ready: boolean;
 };
 
@@ -162,6 +168,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
   const [coverConfig, setCoverConfigState] = useState<CoverConfig>(
     defaultCoverConfig(),
   );
+  const [coverStepDone, setCoverStepDoneState] = useState<boolean>(false);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -180,6 +187,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
         COVER_CONFIG_KEY,
         defaultCoverConfig(),
       );
+      const covStep = await storage.getItem<boolean>(COVER_STEP_DONE_KEY, false);
       if (f) setFontFamilyState(f);
       if (s && (FONT_SIZES as readonly number[]).includes(s)) setFontSizeState(s as FontSize);
       if (p && (PAGE_SIZES as readonly string[]).includes(p)) setPageSizeState(p as PageSize);
@@ -194,6 +202,14 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       if (typeof cov === "string") setCoverOptionIdState(cov);
       if (covCfg && typeof covCfg === "object")
         setCoverConfigState({ ...defaultCoverConfig(), ...covCfg });
+      // Legacy writers who picked a cover before this flag existed
+      // should still have the Home step 5 pill lit — any non-empty
+      // cover id implies the step was traversed.
+      if (typeof covStep === "boolean") {
+        setCoverStepDoneState(covStep || Boolean(cov));
+      } else if (cov) {
+        setCoverStepDoneState(true);
+      }
       setReady(true);
     })();
   }, []);
@@ -237,10 +253,21 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
   const setCoverOptionId = useCallback(async (v: string) => {
     setCoverOptionIdState(v);
     await storage.setItem(COVER_OPTION_KEY, v);
+    // Picking any non-empty cover id implicitly marks step 4 done so
+    // the Home step 5 pill lights up without the writer having to
+    // tap another button.
+    if (v) {
+      setCoverStepDoneState(true);
+      await storage.setItem(COVER_STEP_DONE_KEY, true);
+    }
   }, []);
   const setCoverConfig = useCallback(async (v: CoverConfig) => {
     setCoverConfigState(v);
     await storage.setItem(COVER_CONFIG_KEY, v);
+  }, []);
+  const setCoverStepDone = useCallback(async (v: boolean) => {
+    setCoverStepDoneState(v);
+    await storage.setItem(COVER_STEP_DONE_KEY, v);
   }, []);
 
   const value = useMemo<WriterPrefs>(
@@ -256,6 +283,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       pageRotation,
       coverOptionId,
       coverConfig,
+      coverStepDone,
       setFontFamily,
       setFontSize,
       setPageSize,
@@ -267,6 +295,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       setPageRotation,
       setCoverOptionId,
       setCoverConfig,
+      setCoverStepDone,
       ready,
     }),
     [
@@ -281,6 +310,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       pageRotation,
       coverOptionId,
       coverConfig,
+      coverStepDone,
       setFontFamily,
       setFontSize,
       setPageSize,
@@ -292,6 +322,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       setPageRotation,
       setCoverOptionId,
       setCoverConfig,
+      setCoverStepDone,
       ready,
     ],
   );
@@ -316,6 +347,7 @@ export function useWriterPrefs(): WriterPrefs {
       pageRotation: false,
       coverOptionId: "",
       coverConfig: defaultCoverConfig(),
+      coverStepDone: false,
       setFontFamily: () => {},
       setFontSize: () => {},
       setPageSize: () => {},
@@ -327,6 +359,7 @@ export function useWriterPrefs(): WriterPrefs {
       setPageRotation: () => {},
       setCoverOptionId: () => {},
       setCoverConfig: () => {},
+      setCoverStepDone: () => {},
       ready: false,
     };
   }
