@@ -15,12 +15,14 @@
 // screen if their device is still in portrait.
 
 import Feather from "@react-native-vector-icons/feather";
+import Constants from "expo-constants";
 import { Stack, useLocalSearchParams } from "expo-router";
 import * as ScreenOrientation from "expo-screen-orientation";
 import * as Sharing from "expo-sharing";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
+  Image,
   ScrollView,
   StyleSheet,
   Text,
@@ -32,6 +34,32 @@ import ViewShot from "react-native-view-shot";
 
 import { AppHeader } from "@/src/components/app-header";
 import { useTheme, spacing } from "@/src/theme";
+
+// Thumbnail URL helper — mirrors the one in preview-gallery.tsx. Loads
+// the server-rendered PNG at /api/templates/{id}/thumbnail.png so we
+// don't need to re-render HTML on-device.
+const BACKEND_URL =
+  (Constants.expoConfig?.extra?.EXPO_BACKEND_URL as string | undefined) ??
+  (process.env.EXPO_PUBLIC_BACKEND_URL as string | undefined) ??
+  "";
+function thumbUrl(id: string): string {
+  const base = BACKEND_URL.replace(/\/+$/, "");
+  return base
+    ? `${base}/api/templates/${id}/thumbnail.png`
+    : `/api/templates/${id}/thumbnail.png`;
+}
+
+// One cover + one monogram per tier is highlighted in the hero preview
+// strip so writers can see — at a glance — exactly what that tier's
+// design upgrade looks like without needing to open the Preview Gallery.
+const HERO_PICKS: Record<string, { cover: string; mono: string }> = {
+  blueprint: { cover: "cover_book",             mono: "monogram_botanical" },
+  author:    { cover: "cover_journal_v2",       mono: "monogram_quill_v2" },
+  studio:    { cover: "cover_report_v3",        mono: "monogram_deco_v3" },
+  carpet:    { cover: "cover_book_v4",          mono: "monogram_ribbon_v4" },
+  publisher: { cover: "cover_proposal_v7",      mono: "monogram_quill_v5" },
+  v6:        { cover: "cover_report_v7",        mono: "monogram_botanical_v8" },
+};
 
 type ColDef = {
   key: string;
@@ -67,7 +95,7 @@ const ROWS: Row[] = [
 
   // Covers / monograms
   { group: "Design",  label: "Cover templates",              cells: { blueprint: "10", author: "18", studio: "26", carpet: "34", publisher: "42", v6: "50" } },
-  { group: "Design",  label: "Monogram paper motifs",        cells: { blueprint: "5", author: "10", studio: "15", carpet: "20", publisher: "25", v6: "30" } },
+  { group: "Design",  label: "Monogram paper motifs",        cells: { blueprint: "5", author: "10", studio: "15", carpet: "20", publisher: "35", v6: "40" } },
   { group: "Design",  label: "Themes",                       cells: { blueprint: "1", author: "+Dark/Blue", studio: "+Sepia/Grey", carpet: "+3", publisher: "+", v6: "+" } },
 
   // Templates
@@ -261,6 +289,55 @@ export default function FeatureCardScreen() {
               ))}
             </View>
 
+            {/* Hero preview strip — one representative cover + monogram
+                per tier so the writer sees the visual upgrade pull at
+                a glance. Thumbnails come from the backend's cached
+                headless-Chromium renders. */}
+            <View style={styles.row}>
+              <View style={[styles.heroLabelCell, { width: exportColWidth }]}>
+                <Text style={styles.cellHeaderLabel}>HERO PREVIEW</Text>
+                <Text style={styles.heroLabelSub}>Signature cover · monogram paper</Text>
+              </View>
+              {cols.map((c) => {
+                const hero = HERO_PICKS[c.key];
+                const dim = c.highlight === "planned";
+                return (
+                  <View
+                    key={c.key}
+                    style={[
+                      styles.heroCell,
+                      { width: exportColWidth },
+                      dim && styles.cellHeaderPlanned,
+                    ]}
+                  >
+                    {hero ? (
+                      <View style={styles.heroPair}>
+                        <View style={styles.heroThumbWrap}>
+                          <Image
+                            source={{ uri: thumbUrl(hero.cover) }}
+                            style={[styles.heroThumb, dim && styles.heroThumbDim]}
+                            resizeMode="contain"
+                          />
+                        </View>
+                        <View style={styles.heroThumbWrap}>
+                          <Image
+                            source={{ uri: thumbUrl(hero.mono) }}
+                            style={[styles.heroThumb, dim && styles.heroThumbDim]}
+                            resizeMode="contain"
+                          />
+                        </View>
+                      </View>
+                    ) : null}
+                    {dim ? (
+                      <View style={styles.heroReserved}>
+                        <Text style={styles.heroReservedText}>RESERVED</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                );
+              })}
+            </View>
+
             {/* Grouped rows */}
             {groups.map((g, gi) => (
               <View key={g.group}>
@@ -379,6 +456,67 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       color: colors.muted,
       fontSize: 10,
       fontWeight: "800",
+      letterSpacing: 2,
+    },
+    heroLabelCell: {
+      padding: 8,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      justifyContent: "center",
+      gap: 4,
+    },
+    heroLabelSub: {
+      color: colors.muted,
+      fontSize: 9,
+      letterSpacing: 1,
+    },
+    heroCell: {
+      padding: 6,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: "#FFFFFF",
+      minHeight: 150,
+      justifyContent: "center",
+      alignItems: "center",
+      position: "relative",
+    },
+    heroPair: {
+      flexDirection: "row",
+      gap: 6,
+      width: "100%",
+      height: 136,
+    },
+    heroThumbWrap: {
+      flex: 1,
+      backgroundColor: "#FFFFFF",
+      borderRadius: 4,
+      overflow: "hidden",
+      borderWidth: 1,
+      borderColor: colors.border,
+      justifyContent: "center",
+      alignItems: "center",
+    },
+    heroThumb: {
+      width: "100%",
+      height: "100%",
+    },
+    heroThumbDim: {
+      opacity: 0.5,
+    },
+    heroReserved: {
+      position: "absolute",
+      top: 8,
+      alignSelf: "center",
+      backgroundColor: colors.onSurface,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 4,
+    },
+    heroReservedText: {
+      color: colors.surface,
+      fontSize: 9,
+      fontWeight: "900",
       letterSpacing: 2,
     },
     colVersion: {

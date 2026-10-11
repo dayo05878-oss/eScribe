@@ -172,8 +172,8 @@ Plus the standalone Resume → Blueprint.
 - Terra:      8  (7 v6 + Report v7)   — reserved
 
 ### Monograms (35 generated + 5 originals = 40 total)
-5 themes (Quill, Swoosh, Ribbon, Deco, Botanical), each with v1 original BP
-+ v2-v8 variants.
+Themes in catalog order: **Botanical, Deco, Quill, Ribbon, Swoosh**.
+Each with v1 original BP + v2-v8 variants.
 
 | Variant | Tier         | Live?    |
 |---------|--------------|----------|
@@ -182,14 +182,14 @@ Plus the standalone Resume → Blueprint.
 | v3      | Studio       | ✅        |
 | v4      | Carpet       | ✅        |
 | v5      | **Extant**   | 🔒 Reserved |
-| v6      | **Terra**    | 🔒 Reserved |
-| v7      | *pending*    | 📝 unassigned |
-| v8      | *pending*    | 📝 unassigned |
+| v6      | **Extant**   | 🔒 Reserved |
+| v7      | **Extant**   | 🔒 Reserved |
+| v8      | **Terra**    | 🔒 Reserved |
 
 **Final tier counts:**
 - Blueprint: 5 · Author: 5 · Studio: 5 · Carpet: 5
-- Extant: 5 · Terra: 5 (reserved)
-- Pending: 10 (v7+v8 of 5 themes)
+- Extant: 15 (3 variants per theme × 5 themes)
+- Terra: 5  (1 variant per theme × 5 themes)
 
 ### Promotion mechanics when Extant / Terra ship
 To go live, flip `pending_design=True → False` in the matrix inside

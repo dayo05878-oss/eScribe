@@ -1033,11 +1033,13 @@ def make_botanical(variant: int, p: dict) -> str:
 
 
 MONOGRAM_THEMES = {
-    "quill":      {"slot_start": 1,  "fn": make_quill,     "label": "Quill"},
-    "swoosh":     {"slot_start": 9,  "fn": make_swoosh,    "label": "Swoosh"},
-    "ribbon":     {"slot_start": 17, "fn": make_ribbon,    "label": "Ribbon"},
-    "deco":       {"slot_start": 25, "fn": make_deco,      "label": "Deco"},
-    "botanical":  {"slot_start": 33, "fn": make_botanical, "label": "Botanical"},
+    # Order per user request (Oct 2026 M5 close-out):
+    # Botanical, Deco, Quill, Ribbon, Swoosh.
+    "botanical":  {"slot_start": 1,  "fn": make_botanical, "label": "Botanical"},
+    "deco":       {"slot_start": 9,  "fn": make_deco,      "label": "Deco"},
+    "quill":      {"slot_start": 17, "fn": make_quill,     "label": "Quill"},
+    "ribbon":     {"slot_start": 25, "fn": make_ribbon,    "label": "Ribbon"},
+    "swoosh":     {"slot_start": 33, "fn": make_swoosh,    "label": "Swoosh"},
 }
 
 
@@ -1154,15 +1156,19 @@ def _build_monogram_slots() -> list[dict[str, Any]]:
         "botanical": [1, 2, 3, 4, 5, 6, 0],
     }
     out: list[dict[str, Any]] = []
-    # Monograms mirror the cover tier matrix for v2-v6 (Author, Studio,
-    # Carpet, Extant, Terra). v7/v8 remain pending until the writer
-    # directs where to place them — same as the cover v7 extras.
-    MONO_TIER_FOR_V2_TO_V6: dict[int, str] = {
+    # Monogram tier matrix (Oct 2026 user allocation):
+    #   v1 → Blueprint (hand-authored originals in cover_templates_data.py)
+    #   v2 → Author · v3 → Studio · v4 → Carpet
+    #   v5, v6, v7 → Extant (V5, reserved — 3 slots per theme)
+    #   v8        → Terra  (V6, reserved — 1 slot per theme)
+    MONO_TIER_FOR_VARIANT: dict[int, str] = {
         2: "author",
         3: "studio",
         4: "carpet",
         5: "extant",
-        6: "terra",
+        6: "extant",
+        7: "extant",
+        8: "terra",
     }
     MONO_RESERVED_TIERS = {"extant", "terra"}
     for theme_key, cfg in MONOGRAM_THEMES.items():
@@ -1171,10 +1177,8 @@ def _build_monogram_slots() -> list[dict[str, Any]]:
             slot = cfg["slot_start"] + (variant - 1)
             palette = MONO_PALETTES[order[variant - 2]]
             html = cfg["fn"](variant, palette)
-            tier = MONO_TIER_FOR_V2_TO_V6.get(variant)
-            # v7/v8 stay pending (no tier yet). v5/v6 are reserved and
-            # also stay pending so they don't appear in the live catalog.
-            is_live = tier is not None and tier not in MONO_RESERVED_TIERS
+            tier = MONO_TIER_FOR_VARIANT[variant]
+            is_reserved = tier in MONO_RESERVED_TIERS
             out.append({
                 "id": f"monogram_{theme_key}_v{variant}",
                 "name": f"Monogram · {cfg['label']} v{variant}",
@@ -1185,7 +1189,7 @@ def _build_monogram_slots() -> list[dict[str, Any]]:
                 "html": html,
                 "type": "monogram_paper",
                 "slot": slot,
-                "pending_design": not is_live,
+                "pending_design": is_reserved,
                 "theme": theme_key,
                 "variant": variant,
                 "palette": palette["name"],
@@ -1211,9 +1215,9 @@ ORIGINAL_METADATA = {
     "cover_newsletter":  {"theme": "newsletter", "variant": 1, "slot": 29},
     "cover_journal":     {"theme": "journal",    "variant": 1, "slot": 36},
     "cover_pitch":       {"theme": "pitch",      "variant": 1, "slot": 43},
-    "monogram_quill":      {"theme": "quill",     "variant": 1, "slot": 1},
-    "monogram_swoosh":     {"theme": "swoosh",    "variant": 1, "slot": 9},
-    "monogram_ribbon":     {"theme": "ribbon",    "variant": 1, "slot": 17},
-    "monogram_deco":       {"theme": "deco",      "variant": 1, "slot": 25},
-    "monogram_botanical":  {"theme": "botanical", "variant": 1, "slot": 33},
+    "monogram_botanical":  {"theme": "botanical", "variant": 1, "slot": 1},
+    "monogram_deco":       {"theme": "deco",      "variant": 1, "slot": 9},
+    "monogram_quill":      {"theme": "quill",     "variant": 1, "slot": 17},
+    "monogram_ribbon":     {"theme": "ribbon",    "variant": 1, "slot": 25},
+    "monogram_swoosh":     {"theme": "swoosh",    "variant": 1, "slot": 33},
 }

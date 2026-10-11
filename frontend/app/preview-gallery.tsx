@@ -64,16 +64,16 @@ const COVER_THEME_ORDER = [
 ] as const;
 
 const MONO_THEME_ORDER = [
-  { key: "quill",      label: "Quill" },
-  { key: "swoosh",     label: "Swoosh" },
-  { key: "ribbon",     label: "Ribbon" },
-  { key: "deco",       label: "Deco" },
   { key: "botanical",  label: "Botanical" },
-] as const;
+  { key: "deco",       label: "Deco" },
+  { key: "quill",      label: "Quill" },
+  { key: "ribbon",     label: "Ribbon" },
+  { key: "swoosh",     label: "Swoosh" },
+];
 
 const TIER_LABEL: Record<string, string> = {
   blueprint: "BP", author: "AU", studio: "ST", carpet: "CA",
-  publisher: "V5", v6: "V6",
+  publisher: "V5", v6: "V6", extant: "V5", terra: "V6",
 };
 
 function tierColor(colors: ReturnType<typeof useTheme>["colors"], tier: string | null | undefined): string {
