@@ -349,7 +349,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       opacity: 0.85,
     },
     cellShipped: { opacity: 1, borderColor: colors.brandPrimary, borderWidth: 2 },
-    thumb: { backgroundColor: "#F7F3EA" },
+    thumb: { backgroundColor: "#FFFFFF" },
     cellMeta: {
       padding: 6, gap: 2,
       backgroundColor: colors.surface,
@@ -378,7 +378,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     },
     modalTitle: { color: colors.onSurface, fontSize: 16, fontWeight: "800" },
     modalSubtitle: { color: colors.muted, fontSize: 12, marginTop: 2 },
-    modalThumbWrap: { alignItems: "center", backgroundColor: "#F7F3EA", paddingVertical: spacing.md },
+    modalThumbWrap: { alignItems: "center", backgroundColor: "#FFFFFF", paddingVertical: spacing.md },
     modalMeta: { padding: spacing.md },
     modalPending: { color: colors.muted, fontSize: 13, fontStyle: "italic" },
     modalShipped: { color: colors.onSurface, fontSize: 13, fontWeight: "700" },

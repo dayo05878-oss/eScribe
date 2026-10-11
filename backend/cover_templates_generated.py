@@ -42,17 +42,21 @@ from typing import Any
 # ----------------------------------------------------------------------
 
 PALETTES = [
-    {"name": "Navy & Gold",     "bg": "#F9F5EC", "ink": "#1B2A41", "accent": "#C9A227", "muted": "#B8A77C"},
-    {"name": "Burgundy & Cream","bg": "#F5EFE8", "ink": "#5A1F2B", "accent": "#C47F6A", "muted": "#C8B6A3"},
-    {"name": "Forest & Beige",  "bg": "#F3EFE4", "ink": "#1F3B2E", "accent": "#8CA86E", "muted": "#B6A98A"},
-    {"name": "Slate & Copper",  "bg": "#EEEBE6", "ink": "#2E3440", "accent": "#B36B3A", "muted": "#A8A29C"},
-    {"name": "Rose & Charcoal", "bg": "#F7EFEE", "ink": "#2B2B2B", "accent": "#C98A96", "muted": "#B9ADAC"},
-    {"name": "Teal & Ivory",    "bg": "#F1F0EC", "ink": "#1F4D4A", "accent": "#D6B65B", "muted": "#9FB7B4"},
+    # Bold, high-contrast palettes designed to make the Preview Gallery
+    # pop and give writers a visible upgrade pull as they browse tiers.
+    # Every palette pairs a saturated background with a crisp ink and a
+    # second accent that fights hard enough to be the hero on its own.
+    {"name": "Ink & Fire",        "bg": "#111111", "ink": "#F5F2EC", "accent": "#E63946", "muted": "#8A8A8A"},
+    {"name": "Cobalt & Mustard",  "bg": "#1E3A8A", "ink": "#FEF3C7", "accent": "#FBBF24", "muted": "#93C5FD"},
+    {"name": "Oxblood & Rose",    "bg": "#7F1D1D", "ink": "#FDF2F8", "accent": "#F472B6", "muted": "#D8B4A0"},
+    {"name": "Emerald & Brass",   "bg": "#064E3B", "ink": "#FEFCE8", "accent": "#D4AF37", "muted": "#86B690"},
+    {"name": "Chalk & Magma",     "bg": "#FFFFFF", "ink": "#0F172A", "accent": "#EA580C", "muted": "#64748B"},
+    {"name": "Peacock & Coral",   "bg": "#164E63", "ink": "#FFF7ED", "accent": "#FB7185", "muted": "#67E8F9"},
 ]
 
 # Monograms get one extra palette so they fill 7 variants cleanly.
 MONO_PALETTES = PALETTES + [
-    {"name": "Monochrome",      "bg": "#F3F3F3", "ink": "#1E1E1E", "accent": "#555555", "muted": "#A0A0A0"},
+    {"name": "Noir & Chalk",      "bg": "#0A0A0A", "ink": "#FAFAFA", "accent": "#A3A3A3", "muted": "#525252"},
 ]
 
 
@@ -76,17 +80,60 @@ def _wrap(p: dict, body: str) -> str:
 
 
 def _mono_wrap(p: dict, pattern_svg: str, footer_text: str = "Monogram paper") -> str:
-    """Monogram variant wrapper: tiled SVG motif + a small footer tag."""
-    enc = (pattern_svg.replace('"', "'").replace("#", "%23")
-           .replace("<", "%3C").replace(">", "%3E").replace(" ", "%20"))
+    """Monogram variant wrapper: tiled SVG motif + a small footer tag.
+
+    The paper itself is forced to **pure white** so the motif pattern
+    reads crystal clear regardless of palette. The palette's ink and
+    accent are what paint the pattern, giving each variant a distinct
+    personality while keeping the sheet pristine."""
+    # Boost pattern opacity so motifs pop against the pure-white paper.
+    # Each hand-tuned opacity is scaled up to the ~0.75-0.9 range so the
+    # pattern reads clearly without crushing hairlines into solid blocks.
+    # Stroke-widths are also doubled so the motifs survive the gallery
+    # thumbnail downsample (816×1056 → 304×228 is a ~3.5× scale down).
+    boosted = pattern_svg
+    for old, new in (
+        # opacity bumps
+        ("opacity='0.3'",  "opacity='0.70'"),
+        ("opacity='0.35'", "opacity='0.75'"),
+        ("opacity='0.4'",  "opacity='0.80'"),
+        ("opacity='0.45'", "opacity='0.82'"),
+        ("opacity='0.5'",  "opacity='0.85'"),
+        ("opacity='0.55'", "opacity='0.88'"),
+        ("opacity='0.6'",  "opacity='0.90'"),
+        # stroke-width bumps (2.4-2.6× to survive downscale)
+        ("stroke-width='0.6'", "stroke-width='1.6'"),
+        ("stroke-width='0.8'", "stroke-width='2.0'"),
+        ("stroke-width='1'",   "stroke-width='2.6'"),
+        ("stroke-width='1.2'", "stroke-width='3.0'"),
+        ("stroke-width='1.5'", "stroke-width='3.6'"),
+        ("stroke-width='2'",   "stroke-width='4.8'"),
+    ):
+        boosted = boosted.replace(old, new)
+    # URL-encode the SVG into a data URL. Order matters:
+    #  1. Any `"` in the SVG must become `'` (we'll encode those next).
+    #  2. All `'` must become `%27` so they don't close the outer
+    #     `url('...')` delimiter.
+    #  3. Reserved URL chars (`#`, `<`, `>`, space) encoded.
+    enc = (boosted
+           .replace('"', "'")
+           .replace("'", "%27")
+           .replace("#", "%23")
+           .replace("<", "%3C")
+           .replace(">", "%3E")
+           .replace(" ", "%20"))
+    # Override the palette bg to pure white for monogram paper. Keep
+    # ink/accent/muted from the palette so the pattern is still vivid.
+    white_p = {**p, "bg": "#FFFFFF"}
     return (
         '<section class="mee-cover mee-monogram" style="'
-        + _vars(p)
+        + _vars(white_p)
         + "padding:56px;page-break-after:always;min-height:100vh;"
         + "position:relative;overflow:hidden;"
+        + "background-color:#FFFFFF;"
         + "background-image:url('data:image/svg+xml;utf8,"
         + enc
-        + "');background-repeat:repeat;\">"
+        + "');background-repeat:repeat;background-size:240px 240px;\">"
         + "<div style=\"color:var(--mee-muted);font-size:11px;letter-spacing:3px;"
         + "text-transform:uppercase;text-align:center;position:absolute;"
         + f"bottom:24px;left:0;right:0;\">— {footer_text} —</div>"
