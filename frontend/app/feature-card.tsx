@@ -16,7 +16,6 @@
 
 import Feather from "@react-native-vector-icons/feather";
 import Constants from "expo-constants";
-import * as MediaLibrary from "expo-media-library";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import * as ScreenOrientation from "expo-screen-orientation";
 import * as Sharing from "expo-sharing";
@@ -102,7 +101,14 @@ const ROWS: Row[] = [
   { group: "Design",  label: "Themes",                       cells: { blueprint: "1", author: "+Dark/Blue", studio: "+Sepia/Grey", carpet: "+3", publisher: "+", v6: "+" } },
 
   // Templates
-  { group: "Templates", label: "Starter body templates",     cells: { blueprint: "7", author: "+4", studio: "+4", carpet: "+4", publisher: "+", v6: "+" } },
+  { group: "Templates", label: "Starter body templates",     cells: {
+    blueprint: "7\n(Freestyle · Agenda · Memo · PO · Time Sheet · Resume · Grant App)",
+    author:    "+4\n(Task Planner · Meeting Minutes · Cover Letter · Risk Register)",
+    studio:    "+4\n(Meal Planner · Business Case · Interview Qs · Code of Conduct)",
+    carpet:    "+4\n(Crisis Mgmt · Board Resolution · Onboarding · POPS Checklist)",
+    publisher: "+",
+    v6:        "+",
+  } },
   { group: "Templates", label: "User-saved templates",       cells: { blueprint: "", author: "✓", studio: "✓", carpet: "✓", publisher: "✓", v6: "✓" } },
 
   // Security
@@ -176,6 +182,9 @@ export default function FeatureCardScreen() {
       // Android: save straight into the Download album.
       if (Platform.OS === "android") {
         try {
+          // Lazy-load expo-media-library so web + Expo Go without the
+          // native module don't crash at import time.
+          const MediaLibrary = await import("expo-media-library");
           const perm = await MediaLibrary.requestPermissionsAsync(true);
           if (!perm.granted) {
             Alert.alert(
