@@ -141,10 +141,14 @@ export default function PreviewGalleryScreen() {
     .filter((t) => t.type === activeType && t.pending_design).length;
 
   // Cell size: 4-across, letter-paper aspect, capped by viewport.
+  // In focused marketing-screenshot mode (`?focus=<theme>`) we squat
+  // the tiles down to ~0.90 aspect so a 2-row grid (8 variants) renders
+  // fully top-to-bottom inside a standard 1280×720 landscape viewport.
   const sidePad = spacing.md * 2;
   const availW = Math.max(320, width - sidePad);
   const cellW = Math.floor((availW - CELL_GAP * (COLS - 1)) / COLS);
-  const cellH = Math.floor(cellW * 1.32);
+  const aspect = focus ? 0.75 : 1.32;
+  const cellH = Math.floor(cellW * aspect);
 
   const renderCell = (item: GalleryItem) => {
     const shipped = !item.pending_design;
