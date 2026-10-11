@@ -87,9 +87,10 @@ export function SelectionFormatter({
   // for generic covers was proving fragile.
   const [importPos, setImportPos] = useState<ImportPosition>("above");
   // Monogram Paper picker has its own position state so the writer
-  // can switch between placing a motif as a new page (before/after)
-  // vs stacking it as paper (under) without affecting the generic
-  // Import rail's chip state.
+  // can place a motif as a new page (before/after) *or* stack it as
+  // paper (under) without affecting the generic Import rail's chip
+  // state. "Under" is the sensible default — the Monogram tab's
+  // primary use is as paper.
   const [monogramPos, setMonogramPos] = useState<ImportPosition>("same");
 
   const closeMenu = useCallback(() => setOpenMenu(null), []);
@@ -99,11 +100,16 @@ export function SelectionFormatter({
   // Full-HTML template list — used by the Import grid for live thumbnails.
   // Cached for an hour; fetched lazily the first time the user opens
   // the Import menu.
+  // Fetch as soon as the Aa panel is expanded so the Monogram Paper
+  // rail can decide whether to render itself (gated by
+  // `monogramPapers.length > 0`) *before* the writer taps Import.
+  // Previously this was `openMenu === "import"`, which meant the
+  // dedicated Monogram Paper entry was invisible on first expand.
   const templatesQuery = useQuery({
     queryKey: ["templates-full"],
     queryFn: () => api.listTemplatesFull(),
     staleTime: 1000 * 60 * 60,
-    enabled: openMenu === "import",
+    enabled: expanded,
   });
   const templates = useMemo(() => templatesQuery.data ?? [], [templatesQuery.data]);
   const covers = useMemo(() => templates.filter((t) => t.type === "cover"), [templates]);
