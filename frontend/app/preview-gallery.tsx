@@ -18,7 +18,7 @@
 import Feather from "@react-native-vector-icons/feather";
 import Constants from "expo-constants";
 import { useQuery } from "@tanstack/react-query";
-import { Stack, router } from "expo-router";
+import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
 import {
   Image,
@@ -92,8 +92,16 @@ export default function PreviewGalleryScreen() {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   const { width } = useWindowDimensions();
+  const params = useLocalSearchParams<{ focus?: string }>();
+  const focus = (params?.focus ?? "").toString().trim().toLowerCase() || null;
   const [selected, setSelected] = useState<GalleryItem | null>(null);
-  const [activeType, setActiveType] = useState<"cover" | "monogram_paper">("cover");
+  // If a `?focus=<theme>` was passed, default the switcher to the
+  // matching type so the single-theme screenshot has no empty content.
+  const defaultType: "cover" | "monogram_paper" =
+    focus && MONO_THEME_ORDER.some((m) => m.key === focus)
+      ? "monogram_paper"
+      : "cover";
+  const [activeType, setActiveType] = useState<"cover" | "monogram_paper">(defaultType);
 
   const galleryQuery = useQuery({
     queryKey: ["templates-gallery"],
@@ -103,25 +111,28 @@ export default function PreviewGalleryScreen() {
 
   const data = useMemo(() => galleryQuery.data ?? [], [galleryQuery.data]);
 
-  // Group by theme in order.
+  // Group by theme in order. When `?focus=<theme>` is set, only
+  // render that one group so the gallery renders a single clean
+  // theme block (useful for marketing screenshots).
   const grouped = useMemo(() => {
     const order = activeType === "cover" ? COVER_THEME_ORDER : MONO_THEME_ORDER;
-    return order.map(({ key, label }) => ({
+    const filtered = focus ? order.filter((o) => o.key === focus) : order;
+    return filtered.map(({ key, label }) => ({
       key,
       label,
       items: data
         .filter((t) => t.type === activeType && t.theme === key)
         .sort((a, b) => (a.variant ?? 0) - (b.variant ?? 0)),
     }));
-  }, [data, activeType]);
+  }, [data, activeType, focus]);
 
-  // Standalone (Résumé) — covers only, no theme.
+  // Standalone (Résumé) — only when NOT focused on a single theme.
   const standalones = useMemo(
     () =>
-      activeType === "cover"
+      !focus && activeType === "cover"
         ? data.filter((t) => t.type === "cover" && !t.theme)
         : [],
-    [data, activeType],
+    [data, activeType, focus],
   );
 
   const totalShipped = data
