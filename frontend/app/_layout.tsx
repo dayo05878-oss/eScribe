@@ -20,6 +20,7 @@ import { ErrorBoundary } from "@/src/components/error-boundary";
 import { NavHistoryTracker } from "@/src/components/nav-history-tracker";
 import { useAutoLock } from "@/src/lib/auto-lock";
 import { BackgroundProvider } from "@/src/lib/background";
+import { ensureCustomFontsLoaded } from "@/src/lib/custom-fonts";
 import { initIAP } from "@/src/lib/iap";
 import { UpdatesStore } from "@/src/lib/updates-store";
 import { WriterPrefsProvider } from "@/src/lib/writer-prefs";
@@ -130,6 +131,10 @@ export default function RootLayout() {
   useEffect(() => {
     void initIAP();
     void pollForOtaUpdate();
+    // Re-register any writer-uploaded (Carpet) fonts with expo-font so
+    // every Text that references them renders in the right typeface on
+    // this launch, not just the one they were uploaded in.
+    void ensureCustomFontsLoaded();
   }, []);
 
   return (

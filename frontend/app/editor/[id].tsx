@@ -75,6 +75,7 @@ import {
 } from "@/src/lib/user-templates";
 import { useEntitlements } from "@/src/lib/entitlements";
 import { useWriterPrefs } from "@/src/lib/writer-prefs";
+import { useCustomFonts } from "@/src/lib/custom-fonts";
 import { storage } from "@/src/utils/storage";
 import { spacing, useTheme } from "@/src/theme";
 import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
@@ -88,6 +89,7 @@ export default function EditorScreen() {
   const qc = useQueryClient();
   const { width } = useWindowDimensions();
   const prefs = useWriterPrefs();
+  const { fonts: customFonts } = useCustomFonts();
 
   const editorRef = useRef<RichEditor>(null);
   const webEditorRef = useRef<WebEditorHandle>(null);
@@ -328,9 +330,16 @@ export default function EditorScreen() {
   // Selection-scoped formatters wired to the left rail dropdowns.
   const applyFamilyToSelection = useCallback(
     (family: string) => {
-      runEditorScript(fontFamilyScript(family, googleFontCssUrl(family)));
+      // Writer-uploaded (Carpet) fonts don't live on Google Fonts —
+      // route them through a `@font-face` with the local file URI.
+      const custom = customFonts.find((f) => f.family === family);
+      if (custom) {
+        runEditorScript(fontFamilyScript(family, undefined, custom.uri));
+      } else {
+        runEditorScript(fontFamilyScript(family, googleFontCssUrl(family)));
+      }
     },
-    [runEditorScript],
+    [runEditorScript, customFonts],
   );
   const applySizeToSelection = useCallback(
     (px: number) => {
@@ -527,15 +536,33 @@ export default function EditorScreen() {
   // different family).
   const applyFontToSurface = useCallback(
     (family: string, size: number) => {
-      const url = googleFontCssUrl(family);
+      // Writer-uploaded Carpet fonts: inject a `@font-face` rule
+      // pointing at the local file URI. Everything else falls through
+      // to Google Fonts.
+      const custom = customFonts.find((f) => f.family === family);
+      const url = custom ? "" : googleFontCssUrl(family);
+      const customUriJson = custom ? JSON.stringify(custom.uri) : "null";
       const script = `(() => {
         try {
           document.querySelectorAll('link[data-freetype]').forEach(e => e.remove());
-          var l = document.createElement('link');
-          l.rel = 'stylesheet';
-          l.setAttribute('data-freetype', '1');
-          l.href = ${JSON.stringify(url)};
-          document.head.appendChild(l);
+          document.querySelectorAll('style[data-freetype]').forEach(e => e.remove());
+          var customUri = ${customUriJson};
+          if (customUri) {
+            var s = document.createElement('style');
+            s.setAttribute('data-freetype', '1');
+            s.textContent =
+              '@font-face { font-family: "' + ${JSON.stringify(family)} +
+              '"; src: url("' + customUri + '") format("truetype"), ' +
+              'url("' + customUri + '") format("opentype"); ' +
+              'font-display: swap; }';
+            document.head.appendChild(s);
+          } else {
+            var l = document.createElement('link');
+            l.rel = 'stylesheet';
+            l.setAttribute('data-freetype', '1');
+            l.href = ${JSON.stringify(url)};
+            document.head.appendChild(l);
+          }
           document.body.style.fontFamily = ${JSON.stringify(`"${family}", -apple-system, Georgia, serif`)};
           document.body.style.fontSize = ${JSON.stringify(`${size}px`)};
           true;
@@ -553,7 +580,7 @@ export default function EditorScreen() {
         // from any later font change still works.
       }
     },
-    [],
+    [isWeb, customFonts],
   );
 
   const onPickFont = async (family: string) => {
@@ -1432,6 +1459,8 @@ export default function EditorScreen() {
 
           {/* Left-rail selection formatter (font + size + import on selected text) */}
           <SelectionFormatter
+            currentFamily={fontFamily}
+            extraFonts={customFonts.map((f) => f.family)}
             onApplyFamily={applyFamilyToSelection}
             onApplySize={applySizeToSelection}
             onClearSize={clearSelectionSize}

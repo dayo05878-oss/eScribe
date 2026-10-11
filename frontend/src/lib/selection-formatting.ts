@@ -31,24 +31,48 @@ function wrapIIFE(body: string): string {
  * Google Fonts stylesheet for the requested family (once per family)
  * so the font actually renders on both the native WebView and the web
  * contenteditable surface.
+ *
+ * For writer-uploaded (Carpet "custom-font upload") families there is
+ * no Google Fonts URL — pass `customFontUri` instead and the script
+ * injects a `@font-face` rule pointing at the local file:// URI so
+ * the WebView can render it.
  */
-export function fontFamilyScript(family: string, googleFontsUrl?: string): string {
+export function fontFamilyScript(
+  family: string,
+  googleFontsUrl?: string,
+  customFontUri?: string,
+): string {
   const safe = family.replace(/"/g, '\\"');
   const cssHref = googleFontsUrl ? JSON.stringify(googleFontsUrl) : "null";
+  const customUri = customFontUri ? JSON.stringify(customFontUri) : "null";
   return wrapIIFE(`
     var _sel = window.getSelection && window.getSelection();
     if (!_sel || _sel.rangeCount === 0) return;
     // Lazy-load the Google Fonts CSS for this family. Idempotent via a
     // data-attribute key derived from the family name.
     var href = ${cssHref};
+    var customUri = ${customUri};
+    var key = "gf-" + ${JSON.stringify(safe)}.replace(/[^a-z0-9]/gi, "-").toLowerCase();
     if (href) {
-      var key = "gf-" + ${JSON.stringify(safe)}.replace(/[^a-z0-9]/gi, "-").toLowerCase();
       if (!document.querySelector('link[data-gfkey="' + key + '"]')) {
         var l = document.createElement("link");
         l.rel = "stylesheet";
         l.href = href;
         l.setAttribute("data-gfkey", key);
         document.head.appendChild(l);
+      }
+    } else if (customUri) {
+      // Writer-uploaded family — inject a @font-face rule pointing at
+      // the local file URI. Idempotent via the same key.
+      if (!document.querySelector('style[data-gfkey="' + key + '"]')) {
+        var s = document.createElement("style");
+        s.setAttribute("data-gfkey", key);
+        s.textContent =
+          '@font-face { font-family: "' + ${JSON.stringify(safe)} +
+          '"; src: url("' + customUri + '") format("truetype"), ' +
+          'url("' + customUri + '") format("opentype"); ' +
+          'font-display: swap; }';
+        document.head.appendChild(s);
       }
     }
     document.execCommand("styleWithCSS", false, "true");

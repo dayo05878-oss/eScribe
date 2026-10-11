@@ -1887,3 +1887,48 @@ the current strength.
 - `slider.tsx` guards against non-finite `locationX` from RN-Web
   mouse-driven responder events so the slider never writes `NaN`
   into state.
+
+## Iteration 28-29 — Left-rail editor audit (4 tiers × 5 functions)
+
+### Problem
+Cumulative audit of the editor's "Aa" left-rail SelectionFormatter
+revealed systemic defects: no tier gating on Font/Cover/Monogram
+pickers, broken Monogram Paper visibility, missing custom-font
+upload (Carpet feature declared but not plumbed), unloaded font
+previews, no current-family highlight.
+
+### Fixes shipped
+- **Monogram Paper rail** now visible on first panel-expand — the
+  `templatesQuery` is enabled when `expanded` instead of
+  `openMenu === "import"`.
+- **Font picker** now sources all 74 fonts from the backend
+  `/api/fonts` catalog (with FONT_CATALOG as in-flight fallback).
+  Rows above the writer's effective tier show a `LOCK` chip and
+  route taps to `/versions?highlight=<tier>`. Rows preload in
+  chunks of 6 so each row renders in its own typeface. Current
+  family is highlighted with a check mark.
+- **Carpet custom-font upload** is now a real feature:
+  - `/app/frontend/src/lib/custom-fonts.ts` — CRUD + `useCustomFonts`
+    hook, backed by expo-document-picker + expo-file-system + expo-font.
+  - `+ Upload a .ttf / .otf` row at the top of the Font modal, gated
+    by `custom_font_upload` entitlement.
+  - Uploaded fonts persist in AsyncStorage, are re-registered on app
+    boot via `ensureCustomFontsLoaded`, and are injected into the
+    editor WebView via a `@font-face` rule pointing at the local URI.
+  - Long-press a custom font row to delete it (destructive confirm).
+- **Cover/Body Import** grid now shows `LOCK` chips on above-tier
+  templates and routes taps to the paywall.
+- **Monogram** grid now shows `LOCK` chips on above-tier motifs
+  (code path parity with Import; current seed data is Blueprint-only
+  so this is latent but ready).
+- `fontFamilyScript` extended with an optional `customFontUri`
+  parameter so the WebView can render writer-uploaded families
+  via a `@font-face` injection instead of a Google Fonts link.
+- `applyFontToSurface` on the editor screen also routes custom
+  fonts through the `@font-face` path.
+
+### Verified by testing agent (iteration 29)
+- 74 font rows at every tier, with lock-chip counts matching
+  tier gating (BP:45, Author:30, Studio:15, Carpet:0).
+- Upload row gated/unlocked correctly per tier.
+- Tap-to-paywall routing works for locked rows / tiles.

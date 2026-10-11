@@ -18,9 +18,11 @@
 
 import Feather from "@react-native-vector-icons/feather";
 import { useQuery } from "@tanstack/react-query";
-import { useCallback, useMemo, useState } from "react";
+import { router } from "expo-router";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Modal,
   Pressable,
   StyleSheet,
@@ -37,6 +39,10 @@ import { Slider } from "@/src/components/slider";
 import { api } from "@/src/lib/api";
 import { customiseCoverHtml } from "@/src/lib/cover-customize";
 import { listCoverPresets, type CoverPreset } from "@/src/lib/cover-presets";
+import { useCustomFonts } from "@/src/lib/custom-fonts";
+import { useEntitlements, tierRank } from "@/src/lib/entitlements";
+import { loadGoogleFont, isFontLoaded } from "@/src/lib/font-loader";
+import type { Tier } from "@/src/lib/iap";
 import { FONT_SIZE_STEPS, PAPER_TINT_SWATCHES } from "@/src/lib/selection-formatting";
 import { useTheme, spacing } from "@/src/theme";
 
@@ -49,8 +55,9 @@ type Props = {
   onImportTemplate: (templateId: string, position: ImportPosition) => void;
   onImportHtml?: (html: string, position: ImportPosition) => void;
   onApplyPaperTint?: (color: string | null, strength?: number) => void;
-  extraFonts?: string[]; // user-uploaded fonts (Carpet)
-  topInset?: number;     // pushes the rail below any header
+  currentFamily?: string;  // highlights the currently applied family
+  extraFonts?: string[];   // writer-uploaded fonts (Carpet)
+  topInset?: number;       // pushes the rail below any header
 };
 
 type OpenMenu = "family" | "size" | "import" | "monogram" | "tint" | null;
@@ -60,6 +67,12 @@ function isValidHex(v: string): boolean {
   return HEX_RE.test(v.trim());
 }
 
+// Route an upsell tap to the full-page /versions screen, pre-highlighting
+// the tier that unlocks the tapped item.
+function openUpsell(tier: Tier) {
+  router.push(`/versions?firstRun=0&highlight=${tier}` as any);
+}
+
 export function SelectionFormatter({
   onApplyFamily,
   onApplySize,
@@ -67,11 +80,15 @@ export function SelectionFormatter({
   onImportTemplate,
   onImportHtml,
   onApplyPaperTint,
+  currentFamily,
   extraFonts = [],
   topInset = 0,
 }: Props) {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
+  const ent = useEntitlements();
+  const effectiveTier = ent.effectiveTier;
+  const customFontsHook = useCustomFonts();
   const [expanded, setExpanded] = useState(false);
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
   // Live preview state for the Paper Tint picker. `tintColor` is the
@@ -92,10 +109,156 @@ export function SelectionFormatter({
   // state. "Under" is the sensible default — the Monogram tab's
   // primary use is as paper.
   const [monogramPos, setMonogramPos] = useState<ImportPosition>("same");
+  // Font preview loading tick — bumped each time `loadGoogleFont`
+  // resolves another family so the font-row rerenders in-face.
+  const [fontTick, setFontTick] = useState<number>(0);
+  const [uploadingFont, setUploadingFont] = useState(false);
 
   const closeMenu = useCallback(() => setOpenMenu(null), []);
 
-  const families = [...extraFonts, ...FONT_CATALOG.map((f) => f.family)];
+  // Backend font list — the authoritative source of each family's
+  // `min_tier`. Fetched once per app session and shared with the
+  // Fonts tab via React Query cache (same key).
+  const backendFontsQuery = useQuery({
+    queryKey: ["fonts", undefined],
+    queryFn: () => api.listFonts(),
+    staleTime: 1000 * 60 * 60,
+    enabled: expanded,
+  });
+
+  // Map family → min_tier for FAST lookup — kept for parity with
+  // any downstream feature that may want to render a row's tier
+  // without re-walking `families`.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const fontTierMap = useMemo(() => {
+    const map = new Map<string, Tier>();
+    (backendFontsQuery.data ?? []).forEach((f) => {
+      map.set(f.family, (f.min_tier as Tier) ?? "blueprint");
+    });
+    return map;
+  }, [backendFontsQuery.data]);
+
+  // Hydrate the picker: writer-uploaded fonts (always available) +
+  // the full backend font catalog (74 fonts across 4 tiers), each
+  // carrying its `min_tier` so the row-level tier gate below has
+  // concrete data to work with. Falls back to the static FONT_CATALOG
+  // (Blueprint-only, 29 fonts) while the backend query is in flight
+  // or if it errors, so the picker is never empty.
+  const families = useMemo(() => {
+    const out: { family: string; minTier: Tier; isCustom: boolean }[] = [];
+    const seen = new Set<string>();
+    extraFonts.forEach((family) => {
+      if (seen.has(family)) return;
+      seen.add(family);
+      out.push({ family, minTier: "blueprint", isCustom: true });
+    });
+    const backend = backendFontsQuery.data ?? [];
+    if (backend.length > 0) {
+      backend.forEach((f) => {
+        if (seen.has(f.family)) return;
+        seen.add(f.family);
+        out.push({
+          family: f.family,
+          minTier: (f.min_tier as Tier) ?? "blueprint",
+          isCustom: false,
+        });
+      });
+    } else {
+      // Pre-fetch fallback — surface the baked-in catalog so the writer
+      // still has something to pick before `/api/fonts` resolves.
+      FONT_CATALOG.forEach(({ family }) => {
+        if (seen.has(family)) return;
+        seen.add(family);
+        out.push({ family, minTier: "blueprint", isCustom: false });
+      });
+    }
+    return out;
+  }, [extraFonts, backendFontsQuery.data]);
+
+  // Preload every family on first panel-expand so each row renders
+  // in its own typeface. Chunked to avoid slamming the font engine
+  // with 70+ downloads at once. Pulls each family's authoritative
+  // `.ttf` URL from the backend-fetched font catalog; FONT_CATALOG
+  // fallbacks go through CSS link injection on web.
+  useEffect(() => {
+    if (!expanded) return;
+    let cancelled = false;
+    (async () => {
+      const backend = backendFontsQuery.data ?? [];
+      // Only preload bundled fonts here — custom (writer-uploaded)
+      // fonts are already registered by `useCustomFonts`.
+      const items = backend.length
+        ? backend.map((f) => ({ family: f.family, ttf: f.ttf }))
+        : FONT_CATALOG.map((f) => ({
+            family: f.family,
+            ttf: `https://fonts.gstatic.com/s/${f.family
+              .toLowerCase()
+              .replace(/\s+/g, "")}/v1/font.ttf`,
+          }));
+      const chunkSize = 6;
+      for (let i = 0; i < items.length; i += chunkSize) {
+        if (cancelled) return;
+        const chunk = items.slice(i, i + chunkSize);
+        await Promise.all(chunk.map((e) => loadGoogleFont(e.family, e.ttf)));
+        if (!cancelled) setFontTick((t) => t + 1);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [expanded, backendFontsQuery.data]);
+
+  // Handles the "+ Upload a .ttf / .otf" row in the Font modal. Gated
+  // behind the Carpet tier via `custom_font_upload`. Writers at lower
+  // tiers see the row with a lock badge; tapping it routes to the
+  // paywall highlighting Carpet.
+  const handleUploadCustomFont = useCallback(async () => {
+    if (!ent.has("custom_font_upload")) {
+      closeMenu();
+      openUpsell("carpet");
+      return;
+    }
+    try {
+      setUploadingFont(true);
+      const added = await customFontsHook.pick();
+      if (added) {
+        // Immediately apply the freshly uploaded font to the surface.
+        onApplyFamily(added.family);
+      }
+    } catch (e: any) {
+      Alert.alert(
+        "Couldn't add that font",
+        e?.message ?? "The file may not be a valid .ttf or .otf.",
+      );
+    } finally {
+      setUploadingFont(false);
+    }
+  }, [ent, customFontsHook, onApplyFamily, closeMenu]);
+
+  // Confirmation delete for a writer-uploaded font. Removes from
+  // storage and the font registry; if the writer had this family
+  // applied, nothing stops them from re-picking a bundled font.
+  const handleRemoveCustomFont = useCallback(
+    (family: string) => {
+      Alert.alert(
+        `Remove "${family}"?`,
+        "This deletes the uploaded font from this device. Documents using it will fall back to the default font.",
+        [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: "Remove",
+            style: "destructive",
+            onPress: async () => {
+              try {
+                await customFontsHook.remove(family);
+              } catch { /* swallowed — remove is best-effort */ }
+            },
+          },
+        ],
+      );
+    },
+    [customFontsHook],
+  );
 
   // Full-HTML template list — used by the Import grid for live thumbnails.
   // Cached for an hour; fetched lazily the first time the user opens
@@ -174,14 +337,21 @@ export function SelectionFormatter({
       // The direct call was 404-ing in some environments and is an
       // unnecessary round-trip either way.
       const tpl = templates.find((t) => t.id === id);
-      if (tpl?.html && onImportHtml) {
+      if (!tpl) return;
+      const tplTier = (tpl.min_tier as Tier) ?? "blueprint";
+      if (tierRank(effectiveTier) < tierRank(tplTier)) {
+        closeMenu();
+        openUpsell(tplTier);
+        return;
+      }
+      if (tpl.html && onImportHtml) {
         onImportHtml(tpl.html, importPos);
       } else {
         onImportTemplate(id, importPos);
       }
       closeMenu();
     },
-    [templates, onImportHtml, onImportTemplate, importPos, closeMenu],
+    [templates, onImportHtml, onImportTemplate, importPos, closeMenu, effectiveTier],
   );
 
   const handlePickPreset = useCallback(
@@ -222,7 +392,15 @@ export function SelectionFormatter({
             >
               <View style={styles.dropdownLabelWrap}>
                 <Text style={styles.dropdownLabel}>Font</Text>
-                <Text style={styles.dropdownValue} numberOfLines={1}>Choose…</Text>
+                <Text
+                  style={[
+                    styles.dropdownValue,
+                    currentFamily ? { fontFamily: currentFamily } : undefined,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {currentFamily || "Choose…"}
+                </Text>
               </View>
               <Feather name="chevron-down" size={16} color={colors.muted} />
             </TouchableOpacity>
@@ -325,28 +503,119 @@ export function SelectionFormatter({
                 <Feather name="x" size={18} color={colors.onSurface} />
               </TouchableOpacity>
             </View>
+
+            {/* Carpet-tier custom-font upload action. Writers below
+                Carpet see the same row with a lock badge; tapping it
+                routes to the paywall highlighting Carpet. */}
+            <TouchableOpacity
+              style={styles.uploadRow}
+              onPress={handleUploadCustomFont}
+              disabled={uploadingFont}
+              testID="selection-formatter-upload-font"
+            >
+              <View style={styles.uploadIcon}>
+                {uploadingFont ? (
+                  <ActivityIndicator size="small" color={colors.brandPrimary} />
+                ) : (
+                  <Feather
+                    name={ent.has("custom_font_upload") ? "upload" : "lock"}
+                    size={14}
+                    color={colors.brandPrimary}
+                  />
+                )}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.uploadTitle}>
+                  Upload a .ttf / .otf
+                </Text>
+                <Text style={styles.uploadHint} numberOfLines={1}>
+                  {ent.has("custom_font_upload")
+                    ? "Bring your own licensed font (stays on device)"
+                    : "Carpet unlocks custom-font upload"}
+                </Text>
+              </View>
+              {!ent.has("custom_font_upload") ? (
+                <View style={styles.lockChip}>
+                  <Text style={styles.lockChipText}>CARPET</Text>
+                </View>
+              ) : null}
+            </TouchableOpacity>
+
             <AppFlatList
               data={families}
-              keyExtractor={(item) => item}
+              keyExtractor={(item) => item.family}
+              extraData={`${currentFamily}-${fontTick}-${extraFonts.length}`}
               style={{ maxHeight: 460 }}
               thickScrollbar
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  style={styles.menuRow}
-                  onPress={() => {
-                    onApplyFamily(item);
-                    closeMenu();
-                  }}
-                  testID={`selection-formatter-family-${item}`}
-                >
-                  <Text
-                    style={[styles.menuRowText, { fontFamily: item }]}
-                    numberOfLines={1}
+              renderItem={({ item }) => {
+                const locked =
+                  tierRank(effectiveTier) < tierRank(item.minTier);
+                const isCurrent = currentFamily === item.family;
+                const previewLoaded =
+                  item.isCustom || isFontLoaded(item.family);
+                return (
+                  <TouchableOpacity
+                    style={[
+                      styles.menuRow,
+                      isCurrent && styles.menuRowActive,
+                    ]}
+                    onPress={() => {
+                      if (locked) {
+                        closeMenu();
+                        openUpsell(item.minTier);
+                        return;
+                      }
+                      onApplyFamily(item.family);
+                      closeMenu();
+                    }}
+                    onLongPress={() => {
+                      if (item.isCustom) {
+                        handleRemoveCustomFont(item.family);
+                      }
+                    }}
+                    testID={`selection-formatter-family-${item.family}`}
                   >
-                    {item}
-                  </Text>
-                </TouchableOpacity>
-              )}
+                    <Text
+                      style={[
+                        styles.menuRowText,
+                        previewLoaded && !locked
+                          ? { fontFamily: item.family }
+                          : undefined,
+                        locked && { opacity: 0.5 },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {item.family}
+                    </Text>
+                    <View style={styles.menuRowSide}>
+                      {item.isCustom ? (
+                        <View style={styles.customChip}>
+                          <Feather
+                            name="user"
+                            size={9}
+                            color={colors.onBrandTertiary}
+                          />
+                          <Text style={styles.customChipText}>YOURS</Text>
+                        </View>
+                      ) : null}
+                      {locked ? (
+                        <View style={styles.lockChip}>
+                          <Feather name="lock" size={9} color={colors.onBrandTertiary} />
+                          <Text style={styles.lockChipText}>
+                            {item.minTier.toUpperCase()}
+                          </Text>
+                        </View>
+                      ) : isCurrent ? (
+                        <Feather
+                          name="check"
+                          size={14}
+                          color={colors.brandPrimary}
+                        />
+                      ) : null}
+                    </View>
+                  </TouchableOpacity>
+                );
+              }}
             />
           </Pressable>
         </Pressable>
@@ -539,7 +808,25 @@ export function SelectionFormatter({
                       <Text style={styles.gridTitle} numberOfLines={2}>
                         {item.name}
                       </Text>
-                      <Text style={styles.gridTier}>{item.min_tier}</Text>
+                      {(() => {
+                        const tpl = (item.min_tier as Tier) ?? "blueprint";
+                        const locked =
+                          tierRank(effectiveTier) < tierRank(tpl);
+                        return locked ? (
+                          <View style={styles.gridLockBadge}>
+                            <Feather
+                              name="lock"
+                              size={9}
+                              color={colors.onBrandTertiary}
+                            />
+                            <Text style={styles.gridLockBadgeText}>
+                              {tpl.toUpperCase()}
+                            </Text>
+                          </View>
+                        ) : (
+                          <Text style={styles.gridTier}>{item.min_tier}</Text>
+                        );
+                      })()}
                     </TouchableOpacity>
                   );
                 }}
@@ -620,27 +907,48 @@ export function SelectionFormatter({
               numColumns={2}
               columnWrapperStyle={{ gap: 10 }}
               contentContainerStyle={{ padding: 12, gap: 10 }}
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  style={styles.importTile}
-                  onPress={() => {
-                    if (item.html && onImportHtml) {
-                      onImportHtml(item.html, monogramPos);
-                    } else {
-                      onImportTemplate(item.id, monogramPos);
-                    }
-                    closeMenu();
-                  }}
-                  testID={`selection-formatter-monogram-${item.id}`}
-                >
-                  <View style={styles.importThumb}>
-                    <CoverThumb html={item.html ?? ""} />
-                  </View>
-                  <Text style={styles.importTileName} numberOfLines={1}>
-                    {item.name}
-                  </Text>
-                </TouchableOpacity>
-              )}
+              renderItem={({ item }) => {
+                const tpl = (item.min_tier as Tier) ?? "blueprint";
+                const locked = tierRank(effectiveTier) < tierRank(tpl);
+                return (
+                  <TouchableOpacity
+                    style={[styles.importTile, locked && { opacity: 0.6 }]}
+                    onPress={() => {
+                      if (locked) {
+                        closeMenu();
+                        openUpsell(tpl);
+                        return;
+                      }
+                      if (item.html && onImportHtml) {
+                        onImportHtml(item.html, monogramPos);
+                      } else {
+                        onImportTemplate(item.id, monogramPos);
+                      }
+                      closeMenu();
+                    }}
+                    testID={`selection-formatter-monogram-${item.id}`}
+                  >
+                    <View style={styles.importThumb}>
+                      <CoverThumb html={item.html ?? ""} />
+                    </View>
+                    <Text style={styles.importTileName} numberOfLines={1}>
+                      {item.name}
+                    </Text>
+                    {locked ? (
+                      <View style={styles.gridLockBadge}>
+                        <Feather
+                          name="lock"
+                          size={9}
+                          color={colors.onBrandTertiary}
+                        />
+                        <Text style={styles.gridLockBadgeText}>
+                          {tpl.toUpperCase()}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </TouchableOpacity>
+                );
+              }}
             />
           </Pressable>
         </Pressable>
@@ -948,12 +1256,99 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     },
     menuTitle: { color: colors.onSurface, fontSize: 15, fontWeight: "700" },
     menuRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 8,
       paddingHorizontal: 16,
       paddingVertical: 12,
       borderBottomWidth: 1,
       borderBottomColor: colors.border,
     },
-    menuRowText: { color: colors.onSurface, fontSize: 14 },
+    menuRowActive: {
+      backgroundColor: colors.brandTertiary,
+    },
+    menuRowSide: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    menuRowText: { flex: 1, color: colors.onSurface, fontSize: 14 },
+    uploadRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+      backgroundColor: colors.surfaceSecondary,
+    },
+    uploadIcon: {
+      width: 28,
+      height: 28,
+      borderRadius: 6,
+      backgroundColor: colors.brandTertiary,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    uploadTitle: {
+      color: colors.onSurface,
+      fontSize: 13,
+      fontWeight: "700",
+    },
+    uploadHint: {
+      color: colors.muted,
+      fontSize: 11,
+      marginTop: 2,
+    },
+    lockChip: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 3,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 999,
+      backgroundColor: colors.brandTertiary,
+    },
+    lockChipText: {
+      color: colors.onBrandTertiary,
+      fontSize: 9,
+      fontWeight: "800",
+      letterSpacing: 0.5,
+    },
+    customChip: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 3,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 999,
+      backgroundColor: colors.brandTertiary,
+    },
+    customChipText: {
+      color: colors.onBrandTertiary,
+      fontSize: 9,
+      fontWeight: "800",
+      letterSpacing: 0.5,
+    },
+    gridLockBadge: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 3,
+      alignSelf: "flex-start",
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 999,
+      backgroundColor: colors.brandTertiary,
+      marginTop: 4,
+    },
+    gridLockBadgeText: {
+      color: colors.onBrandTertiary,
+      fontSize: 9,
+      fontWeight: "800",
+      letterSpacing: 0.5,
+    },
     sizeRow: {
       flexDirection: "row",
       alignItems: "center",

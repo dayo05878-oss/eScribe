@@ -1,0 +1,40 @@
+{
+  "summary": "Iteration 29 — focused retest of ONE feature: Font-picker tier gating & lock chips in /app/frontend/src/components/editor/selection-formatter.tsx. The iteration-28 fix (`families` memo now sourced from `backendFontsQuery.data` (74 fonts) with FONT_CATALOG fallback; preloader iterates full backend list chunked at 6) is VERIFIED CORRECT. Measured row counts & lock-chip counts across all 4 tiers match the review table exactly: Blueprint {rows:74, AUTHOR:15, STUDIO:15, CARPET:15 = 45 chips}; Author {rows:74, AUTHOR:0, STUDIO:15, CARPET:15 = 30 chips}; Studio {rows:74, AUTHOR:0, STUDIO:0, CARPET:15 = 15 chips}; Carpet {rows:74, no chips}. The '+ Upload a .ttf / .otf' row renders at every tier with the correct variant text ('Carpet unlocks custom-font upload' + CARPET lock chip on Blueprint/Author/Studio; 'Bring your own licensed font (stays on device)' with no chip on Carpet). Tapping an above-tier font row (verified on Blueprint: Cardo → highlight=carpet; Source Sans 3 → highlight=author) closes the modal and routes to /versions?firstRun=0&highlight=<tier>. Tapping an unlocked font (Fraunces on Blueprint) closes the modal, updates the Font row label to 'Fraunces', and does NOT navigate away from the editor. ALL 4 verification criteria from the review scope PASS. No other features were re-tested (per scope). Deprecated packages (expo-av) and RN-Web warnings (pointerEvents prop, textShadow/shadow* style props) carried forward from prior iterations — unchanged, non-blocking.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "expo-av", "issue": "Deprecated package still in /app/frontend/package.json. Migrate to expo-audio for audio and expo-video for video. Carried forward."},
+      {"component": "pointerEvents prop", "issue": "RN-Web deprecation (prop → style). Non-blocking. Carried forward."},
+      {"component": "textShadow*/shadow* style props", "issue": "RN-Web deprecation across theme + editor styles. Non-blocking. Carried forward."}
+    ]
+  },
+  "verified_working": [
+    "Font picker now renders 74 rows at every tier (Blueprint/Author/Studio/Carpet) — fed from backendFontsQuery.data instead of the stale 29-item FONT_CATALOG.",
+    "Lock-chip counts match the review table exactly: Blueprint 45 (15 AUTHOR + 15 STUDIO + 15 CARPET); Author 30 (15 STUDIO + 15 CARPET); Studio 15 (15 CARPET); Carpet 0.",
+    "Upload row ('+ Upload a .ttf / .otf') is present at every tier with the correct gated/unlocked variant.",
+    "Locked-font tap routes to /versions?firstRun=0&highlight=<tier> and closes the modal (verified: Cardo→carpet, Source Sans 3→author on Blueprint tier).",
+    "Unlocked-font tap applies the family (Fraunces label on the Font row), closes the modal, and stays on the editor route.",
+    "Font preloader iterates the full backend list in chunks of 6 so each row renders in its own typeface shortly after modal open."
+  ],
+  "test_report_links": ["Playwright inline (browser_automation) — no persisted script file this iteration"],
+  "action_items": [
+    "No action items for Feature 3 — fix is complete and verified.",
+    "(Carried forward) MIGRATION: Replace expo-av with expo-audio + expo-video.",
+    "(Carried forward) LOW: move pointerEvents from prop to style.pointerEvents.",
+    "(Carried forward) LOW: migrate textShadow*/shadow* props to textShadow / boxShadow."
+  ],
+  "critical_code_review_comments": [
+    "/app/frontend/src/components/editor/selection-formatter.tsx:147-176 — `families` memo correctly prefers `backendFontsQuery.data` and falls back to FONT_CATALOG only when the query hasn't resolved. extraFonts are prepended with blueprint tier so writer-uploads never appear locked.",
+    "/app/frontend/src/components/editor/selection-formatter.tsx:183-209 — preloader iterates the backend list in chunks of 6 via `Promise.all` with a `cancelled` guard; this is a clean implementation."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (not in scope)", "frontend": "1 of 1 scoped feature (100%)"},
+  "seed_data_creation": "No seed data. Tier switching via localStorage.setItem('iap.paid_tier', JSON.stringify(<tier>)) + full page reload.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Public URL: https://mee-preview.preview.emergentagent.com. Onboarding: start-pill-start → versions-cta → eula-scroll (to bottom) → eula-accept → home-go-fab → /editor/<id>. Tier switch helper: localStorage.setItem('iap.paid_tier', JSON.stringify('blueprint'|'author'|'studio'|'carpet')) + reload. Font-picker gating is now DATA-COMPLETE: 74 rows at every tier, with 45/30/15/0 lock chips at Blueprint/Author/Studio/Carpet. Backend /api/fonts returns 29 blueprint + 15 author + 15 studio + 15 carpet = 74 fonts. The upload row testid is 'selection-formatter-upload-font'; font rows are 'selection-formatter-family-<family>' with lock-chip text matching the regex /\\b(AUTHOR|STUDIO|CARPET)\\b/ in the row's innerText.",
+  "rca_of_issue": "Not applicable — this iteration verified the main-agent's fix. The iteration-28 RCA (families memo sourced from static FONT_CATALOG rather than backendFontsQuery.data) is resolved in iteration 29 by the memo at selection-formatter.tsx:147-176 which now prefers the backend list and keeps FONT_CATALOG only as a first-paint fallback."
+}
