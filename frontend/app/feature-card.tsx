@@ -17,14 +17,18 @@
 import Feather from "@react-native-vector-icons/feather";
 import { Stack, useLocalSearchParams } from "expo-router";
 import * as ScreenOrientation from "expo-screen-orientation";
-import { useEffect } from "react";
+import * as Sharing from "expo-sharing";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  Alert,
   ScrollView,
   StyleSheet,
   Text,
+  TouchableOpacity,
   View,
   useWindowDimensions,
 } from "react-native";
+import ViewShot from "react-native-view-shot";
 
 import { AppHeader } from "@/src/components/app-header";
 import { useTheme, spacing } from "@/src/theme";
@@ -95,6 +99,8 @@ export default function FeatureCardScreen() {
   const cols = mode === "4" ? COLS_4 : COLS_6;
   const { width, height } = useWindowDimensions();
   const isLandscape = width > height;
+  const viewShotRef = useRef<ViewShot>(null);
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     // Prefer landscape — this screen is designed to be read sideways.
@@ -105,6 +111,39 @@ export default function FeatureCardScreen() {
       ScreenOrientation.unlockAsync().catch(() => {});
     };
   }, []);
+
+  // Share the current card as a PNG via the system share sheet.
+  // The sheet lets the writer save to Files / Photos / AirDrop /
+  // open in another app — exactly what the Play / App Store listing
+  // workflow needs.
+  const handleShare = useCallback(async () => {
+    if (exporting) return;
+    try {
+      setExporting(true);
+      const canShare = await Sharing.isAvailableAsync();
+      if (!canShare) {
+        Alert.alert("Sharing unavailable", "This device doesn't expose a system share sheet.");
+        return;
+      }
+      const node: any = viewShotRef.current;
+      // ViewShot's capture() returns a file:// URI we can hand to the
+      // share sheet directly.
+      const uri = await node?.capture?.();
+      if (!uri) throw new Error("ViewShot returned no URI");
+      await Sharing.shareAsync(uri, {
+        mimeType: "image/png",
+        dialogTitle: `My eScribe Engine · Feature card V1-V${mode === "4" ? "4" : "6"}`,
+        UTI: "public.png",
+      });
+    } catch (e: any) {
+      Alert.alert(
+        "Couldn't export the card",
+        e?.message ?? "The capture failed. Please try again in landscape mode.",
+      );
+    } finally {
+      setExporting(false);
+    }
+  }, [exporting, mode]);
 
   // Group rows for a visual spacer between sections.
   const groups: { group: string; rows: Row[] }[] = [];
@@ -123,6 +162,13 @@ export default function FeatureCardScreen() {
   const extraPerCol = grow / colCount;
   const colWidth = minColWidth + extraPerCol;
 
+  // The captured width must be the natural grid width so the exported
+  // PNG shows every column; the on-screen horizontal ScrollView may
+  // only reveal part of it. We compute the "ideal" layout width that
+  // fits a cleaner column size (160 px) for export.
+  const exportColWidth = Math.max(colWidth, 160);
+  const exportWidth = exportColWidth * colCount + spacing.md * 2;
+
   return (
     <View style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
@@ -135,102 +181,139 @@ export default function FeatureCardScreen() {
         }
       />
 
-      {!isLandscape ? (
-        <View style={styles.rotateHint}>
-          <Feather name="rotate-cw" size={14} color={colors.brandPrimary} />
-          <Text style={styles.rotateHintText}>
-            Tilt your device sideways to read the full card.
-          </Text>
-        </View>
-      ) : null}
-
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator
-        contentContainerStyle={styles.scrollH}
-      >
-        <ScrollView contentContainerStyle={styles.scrollV}>
-          {/* Header row */}
-          <View style={styles.row}>
-            <View style={[styles.cellHeader, { width: colWidth }]}>
-              <Text style={styles.cellHeaderLabel}>FEATURE</Text>
-            </View>
-            {cols.map((c) => (
-              <View
-                key={c.key}
-                style={[
-                  styles.cellHeader,
-                  { width: colWidth },
-                  c.highlight === "planned" && styles.cellHeaderPlanned,
-                ]}
-              >
-                <Text style={styles.colVersion}>{c.version}</Text>
-                <Text style={styles.colName}>{c.name}</Text>
-                <Text style={styles.colPrice}>{c.price}</Text>
-                <Text style={styles.colTagline} numberOfLines={2}>
-                  {c.tagline}
-                </Text>
-                {c.highlight === "planned" ? (
-                  <View style={styles.plannedBadge}>
-                    <Text style={styles.plannedBadgeText}>PLANNED</Text>
-                  </View>
-                ) : null}
-              </View>
-            ))}
+      {/* Action bar */}
+      <View style={styles.actionBar}>
+        {!isLandscape ? (
+          <View style={styles.rotateHint}>
+            <Feather name="rotate-cw" size={13} color={colors.brandPrimary} />
+            <Text style={styles.rotateHintText}>
+              Tilt sideways for best readability
+            </Text>
           </View>
+        ) : (
+          <View style={{ flex: 1 }} />
+        )}
+        <TouchableOpacity
+          style={[styles.shareBtn, exporting && { opacity: 0.5 }]}
+          onPress={handleShare}
+          disabled={exporting}
+          testID="feature-card-share"
+        >
+          <Feather
+            name={exporting ? "loader" : "download"}
+            size={14}
+            color={colors.onBrand}
+          />
+          <Text style={styles.shareBtnText}>
+            {exporting ? "Exporting…" : "Download PNG"}
+          </Text>
+        </TouchableOpacity>
+      </View>
 
-          {/* Grouped rows */}
-          {groups.map((g, gi) => (
-            <View key={g.group}>
-              <View style={styles.groupHeaderRow}>
-                <Text style={styles.groupHeader}>{g.group}</Text>
+      {/*
+        Two-axis scroll. Outer vertical ScrollView lets the writer
+        scroll through all the feature rows; inner horizontal
+        ScrollView lets them scroll across the 6 (or 4) tier columns
+        on narrow phones. The ViewShot wraps the FULL grid at its
+        natural width so the export PNG contains every row + column
+        regardless of the viewport.
+      */}
+      <ScrollView
+        contentContainerStyle={styles.scrollV}
+        showsVerticalScrollIndicator
+      >
+        <ScrollView
+          horizontal
+          contentContainerStyle={styles.scrollH}
+          showsHorizontalScrollIndicator
+        >
+          <ViewShot
+            ref={viewShotRef}
+            options={{ format: "png", quality: 0.95, result: "tmpfile" }}
+            style={{ backgroundColor: colors.background, width: exportWidth, padding: spacing.md }}
+          >
+            {/* Header row */}
+            <View style={styles.row}>
+              <View style={[styles.cellHeader, { width: exportColWidth }]}>
+                <Text style={styles.cellHeaderLabel}>FEATURE</Text>
               </View>
-              {g.rows.map((r, ri) => (
+              {cols.map((c) => (
                 <View
-                  key={`${gi}-${ri}`}
+                  key={c.key}
                   style={[
-                    styles.row,
-                    ri % 2 === 0 && { backgroundColor: colors.surfaceSecondary },
+                    styles.cellHeader,
+                    { width: exportColWidth },
+                    c.highlight === "planned" && styles.cellHeaderPlanned,
                   ]}
                 >
-                  <View style={[styles.cellLabel, { width: colWidth }]}>
-                    <Text style={styles.cellLabelText}>{r.label}</Text>
-                  </View>
-                  {cols.map((c) => {
-                    const v = r.cells[c.key] ?? "";
-                    return (
-                      <View
-                        key={c.key}
-                        style={[
-                          styles.cellValue,
-                          { width: colWidth },
-                          c.highlight === "planned" && styles.cellValuePlanned,
-                        ]}
-                      >
-                        <Text
-                          style={[
-                            styles.cellValueText,
-                            v === "✓" && styles.cellCheck,
-                            v.includes("planned") && styles.cellPlannedText,
-                          ]}
-                        >
-                          {v || "—"}
-                        </Text>
-                      </View>
-                    );
-                  })}
+                  <Text style={styles.colVersion}>{c.version}</Text>
+                  <Text style={styles.colName}>{c.name}</Text>
+                  <Text style={styles.colPrice}>{c.price}</Text>
+                  <Text style={styles.colTagline} numberOfLines={2}>
+                    {c.tagline}
+                  </Text>
+                  {c.highlight === "planned" ? (
+                    <View style={styles.plannedBadge}>
+                      <Text style={styles.plannedBadgeText}>PLANNED</Text>
+                    </View>
+                  ) : null}
                 </View>
               ))}
             </View>
-          ))}
 
-          {/* Previews-available note */}
-          <View style={styles.footerRow}>
-            <Feather name="info" size={12} color={colors.muted} />
-            <Text style={styles.footerText}>
-              Full cover & monogram previews are available in Settings → Preview Gallery.
-            </Text>
-          </View>
+            {/* Grouped rows */}
+            {groups.map((g, gi) => (
+              <View key={g.group}>
+                <View style={styles.groupHeaderRow}>
+                  <Text style={styles.groupHeader}>{g.group}</Text>
+                </View>
+                {g.rows.map((r, ri) => (
+                  <View
+                    key={`${gi}-${ri}`}
+                    style={[
+                      styles.row,
+                      ri % 2 === 0 && { backgroundColor: colors.surfaceSecondary },
+                    ]}
+                  >
+                    <View style={[styles.cellLabel, { width: exportColWidth }]}>
+                      <Text style={styles.cellLabelText}>{r.label}</Text>
+                    </View>
+                    {cols.map((c) => {
+                      const v = r.cells[c.key] ?? "";
+                      return (
+                        <View
+                          key={c.key}
+                          style={[
+                            styles.cellValue,
+                            { width: exportColWidth },
+                            c.highlight === "planned" && styles.cellValuePlanned,
+                          ]}
+                        >
+                          <Text
+                            style={[
+                              styles.cellValueText,
+                              v === "✓" && styles.cellCheck,
+                              v.includes("planned") && styles.cellPlannedText,
+                            ]}
+                          >
+                            {v || "—"}
+                          </Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                ))}
+              </View>
+            ))}
+
+            {/* Previews-available note */}
+            <View style={styles.footerRow}>
+              <Feather name="info" size={12} color={colors.muted} />
+              <Text style={styles.footerText}>
+                Full cover & monogram previews are available in Settings → Preview Gallery.
+              </Text>
+            </View>
+          </ViewShot>
         </ScrollView>
       </ScrollView>
     </View>
@@ -240,13 +323,41 @@ export default function FeatureCardScreen() {
 function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
+    actionBar: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      paddingHorizontal: spacing.md,
+      paddingVertical: 10,
+      backgroundColor: colors.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    shareBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 999,
+      backgroundColor: colors.brandPrimary,
+    },
+    shareBtnText: {
+      color: colors.onBrand,
+      fontSize: 12,
+      fontWeight: "800",
+      letterSpacing: 1,
+      textTransform: "uppercase",
+    },
     rotateHint: {
+      flex: 1,
       flexDirection: "row",
       alignItems: "center",
       gap: 8,
       backgroundColor: colors.brandTertiary,
       paddingVertical: 8,
-      paddingHorizontal: spacing.md,
+      paddingHorizontal: 10,
+      borderRadius: 8,
     },
     rotateHintText: { color: colors.onBrandTertiary, fontSize: 12, fontWeight: "700" },
     scrollH: { padding: spacing.md },
