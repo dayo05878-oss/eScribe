@@ -378,9 +378,12 @@ export default function FeatureCardScreen() {
     }
   }, [exporting, capturePng, buildPdfHtml, saveToDownloadsAndroid, fileStem]);
 
-  // Open the native print dialog. On iOS this is AirPrint + "Save as
-  // PDF to Files"; on Android it's the system print service +
-  // "Save as PDF to Downloads" — no app chooser detour.
+  // Open the native print dialog. We generate a PDF first (same as
+  // Save PDF) and hand it to Print.printAsync as a URI — this way the
+  // printer receives a document with proper letter-landscape page
+  // dimensions. If we instead passed raw HTML the Android print
+  // preview would re-render it at the device's default paper size
+  // and shrink the card down awkwardly.
   const handlePrint = useCallback(async () => {
     if (exporting) return;
     try {
@@ -390,11 +393,29 @@ export default function FeatureCardScreen() {
         try { await Linking.openURL(pngUri); } catch {}
         return;
       }
-      // Reference the scoped PNG via file:// URL (not a huge base64
-      // string) so the Print WebView renders reliably.
+
+      // 1. Capture the card to a scoped PNG file.
       const pngFileUri = await capturePng();
+      // 2. Build an HTML doc that references the PNG via file://.
       const html = buildPdfHtml(pngFileUri);
-      await Print.printAsync({ html });
+      // 3. Render HTML to a landscape US Letter PDF (base64).
+      const printed = await Print.printToFileAsync({
+        html,
+        base64: true,
+        width: 792,
+        height: 612,
+      });
+      if (!printed?.base64) throw new Error("PDF generation returned no base64");
+      // 4. Write the PDF into our scoped cache.
+      const dir = FileSystem.cacheDirectory ?? FileSystem.documentDirectory ?? "";
+      const pdfPath = `${dir}${fileStem}.pdf`;
+      try { await FileSystem.deleteAsync(pdfPath, { idempotent: true }); } catch {}
+      await FileSystem.writeAsStringAsync(pdfPath, printed.base64, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+      // 5. Hand the PDF to the system print dialog as a URI — this
+      //    bypasses the "re-render HTML at wrong paper size" bug.
+      await Print.printAsync({ uri: pdfPath });
     } catch (e: any) {
       // Cancelling the print dialog throws on some platforms — swallow.
       const msg = (e?.message ?? "").toLowerCase();
@@ -406,7 +427,7 @@ export default function FeatureCardScreen() {
     } finally {
       setExporting(null);
     }
-  }, [exporting, capturePng, buildPdfHtml]);
+  }, [exporting, capturePng, buildPdfHtml, fileStem]);
 
   // Group rows for a visual spacer between sections.
   const groups: { group: string; rows: Row[] }[] = [];
