@@ -89,6 +89,7 @@ const TIER_BASELINE_BULLETS: Partial<Record<Tier, string[]>> = {
     "Paper theme + custom page sizing",
     "8 free Cover Options (portrait & landscape)",
     "7 starter templates included",
+    "5 Monogram Paper Motifs included",
   ],
 };
 
