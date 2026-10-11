@@ -4,7 +4,7 @@
 // still renders (design preview) but capture requires a native runtime.
 
 import Feather from "@react-native-vector-icons/feather";
-import * as FileSystem from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View } from "react-native";
@@ -141,17 +141,42 @@ export function SnippetComposer({
     }
     setSharing(true);
     try {
-      const uri = await captureRef(cardRef, { format: "png", quality: 1, result: "tmpfile" });
+      // Proven app-wide export pattern (same as eula.tsx / documents.tsx /
+      // cover-presets-backup.ts / feature-card.tsx):
+      //   1. Produce payload                   — ViewShot captureRef base64
+      //   2. writeAsStringAsync to cacheDirectory — scoped PNG
+      //   3. Sharing.shareAsync(scopedUri, {…})   — single OS share sheet
+      //
+      // We never copy from the ViewShot sandbox URI directly — Expo Go
+      // Android rejects reads/copies/shares of paths outside the
+      // current experience's scoped cache, which previously caused the
+      // "Not allowed to read the file" error.
+      const b64raw = await captureRef(cardRef, {
+        format: "png",
+        quality: 1,
+        result: "base64",
+      });
+      // Belt-and-braces: strip any `data:…;base64,` prefix and
+      // whitespace, pad to a multiple of 4.
+      let b64 = b64raw.replace(/^data:[^;]+;base64,/i, "").replace(/\s+/g, "");
+      const mod = b64.length % 4;
+      if (mod === 2) b64 += "==";
+      else if (mod === 3) b64 += "=";
+      else if (mod === 1) b64 = b64.slice(0, -1);
+
+      const dir = FileSystem.cacheDirectory ?? FileSystem.documentDirectory ?? "";
+      const nice = `${dir}freetype-snippet-${Date.now()}.png`;
+      try { await FileSystem.deleteAsync(nice, { idempotent: true }); } catch {}
+      await FileSystem.writeAsStringAsync(nice, b64, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
       const canShare = await Sharing.isAvailableAsync();
       if (canShare) {
-        // Give the file a nice name.
-        const nice = `${(FileSystem as any).cacheDirectory ?? ""}freetype-snippet-${Date.now()}.png`;
-        try {
-          await FileSystem.copyAsync({ from: uri, to: nice });
-          await Sharing.shareAsync(nice, { mimeType: "image/png", dialogTitle: "Share snippet" });
-        } catch {
-          await Sharing.shareAsync(uri, { mimeType: "image/png", dialogTitle: "Share snippet" });
-        }
+        await Sharing.shareAsync(nice, {
+          mimeType: "image/png",
+          dialogTitle: "Share snippet",
+          UTI: "public.png",
+        });
       }
     } catch (e) {
       Alert.alert("Could not create image", e instanceof Error ? e.message : "Please try again.");
