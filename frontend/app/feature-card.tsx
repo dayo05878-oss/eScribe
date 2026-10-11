@@ -161,11 +161,12 @@ export default function FeatureCardScreen() {
   // Friendly filename stem based on current mode.
   const fileStem = `MyEScribe-Feature-Card-V1-V${mode === "4" ? "4" : "6"}`;
 
-  // Capture the grid as a PNG, copy it from a tmpfile path into the
-  // app's cacheDirectory under a *friendly* filename. Expo Go on
-  // Android/iOS exposes the final filename in the system share sheet
-  // and the Files/Downloads picker, so this is what unlocks a clean
-  // "Save as MyEScribe-Feature-Card.png" instead of a random tmp name.
+  // Capture the grid as a PNG. We try to copy it from the ViewShot
+  // tmpfile path into our cacheDirectory under a *friendly* filename
+  // so the system share sheet reads "MyEScribe-Feature-Card-V1-V6.png"
+  // instead of a random hash. On Expo Go the sandbox occasionally
+  // rejects cross-scope copies (same reason PDF rename can fail), so
+  // we fall back to the ViewShot URI silently if the rename is denied.
   const capturePng = useCallback(async (): Promise<string> => {
     const node: any = viewShotRef.current;
     const rawUri: string | undefined = await node?.capture?.();
@@ -180,8 +181,13 @@ export default function FeatureCardScreen() {
     try {
       await FileSystem.deleteAsync(dest, { idempotent: true });
     } catch {}
-    await FileSystem.copyAsync({ from: rawUri, to: dest });
-    return dest;
+    try {
+      await FileSystem.copyAsync({ from: rawUri, to: dest });
+      return dest;
+    } catch {
+      // Sandbox rejected the copy — share the raw ViewShot URI. Fine.
+      return rawUri;
+    }
   }, [fileStem]);
 
   // Convert the captured PNG to a single-page PDF via expo-print.
@@ -274,12 +280,29 @@ export default function FeatureCardScreen() {
       });
       if (!printed?.uri) throw new Error("PDF generation returned no URI");
 
-      // Rename to friendly name so the share sheet shows
-      // "MyEScribe-Feature-Card-V1-V6.pdf" instead of a hash.
+      // We'd love to rename the file to `MyEScribe-Feature-Card-V1-V6.pdf`
+      // but on Expo Go Android, `Print.printToFileAsync` writes to the
+      // shared `host.exp.exponent/cache/Print/*.pdf` sandbox which the
+      // legacy FileSystem.copyAsync rejects as "not readable" (it only
+      // trusts paths inside the current experience's own cache dir).
+      // We therefore try the rename best-effort and fall back to the
+      // Print-sandbox URI if the copy is rejected. Either way, the
+      // share sheet lets the writer "Save to Files" / "Save to
+      // Downloads" and they can rename there if they want.
       const dir = FileSystem.cacheDirectory ?? FileSystem.documentDirectory ?? "";
       const dest = `${dir}${fileStem}.pdf`;
-      try { await FileSystem.deleteAsync(dest, { idempotent: true }); } catch {}
-      await FileSystem.copyAsync({ from: printed.uri, to: dest });
+      let shareUri = printed.uri;
+      try {
+        await FileSystem.deleteAsync(dest, { idempotent: true });
+      } catch {}
+      try {
+        await FileSystem.copyAsync({ from: printed.uri, to: dest });
+        shareUri = dest;
+      } catch {
+        // Expo Go sandbox rejected the copy — share the Print URI
+        // directly. Filename shows as `<hash>.pdf` but the sheet still
+        // offers "Save to Files" / "Save to Downloads" cleanly.
+      }
 
       const canShare = await Sharing.isAvailableAsync();
       if (!canShare) {
@@ -289,7 +312,7 @@ export default function FeatureCardScreen() {
         );
         return;
       }
-      await Sharing.shareAsync(dest, {
+      await Sharing.shareAsync(shareUri, {
         mimeType: "application/pdf",
         dialogTitle: `Save ${fileStem}.pdf`,
         UTI: "com.adobe.pdf",
