@@ -17,6 +17,11 @@ from fonts_data import CURATED_FONTS, LICENSE_INFO
 from extra_fonts import EXTRA_FONTS
 from resume_cover_samples import RESUME_SAMPLES
 from templates_data import TEMPLATES
+from thumbnail_render import (
+    THUMB_DIR,
+    ensure_thumbnail,
+    generate_all_in_background,
+)
 
 
 ROOT_DIR = Path(__file__).parent
@@ -42,6 +47,14 @@ async def startup_indexes():
         await db.user_sessions.create_index("expires_at", expireAfterSeconds=0)
     except Exception as e:
         logging.warning("Index creation failed (may already exist): %s", e)
+    # Kick off cover/monogram thumbnail generation in the background so
+    # the Settings Preview Gallery's first visit has real art ready.
+    # Won't block startup — the worker thread runs independently and
+    # each thumbnail is cached on disk by content hash.
+    try:
+        generate_all_in_background(TEMPLATES)
+    except Exception as e:
+        logging.warning("Thumbnail pre-render failed to start: %s", e)
 
 
 # ---------- Models ----------
@@ -610,6 +623,29 @@ async def list_templates_gallery():
         for t in TEMPLATES
         if t.get("type") in ("cover", "monogram_paper")
     ]
+
+
+@api_router.get("/templates/{template_id}/thumbnail.png")
+async def get_template_thumbnail(template_id: str):
+    """Chromium-rendered PNG preview of a cover or monogram slot.
+    Served to the Preview Gallery so writers see the actual art,
+    not an abstract palette swatch. Rendering is lazy + cached by
+    content hash — regenerates only when the slot's HTML changes."""
+    from fastapi.responses import FileResponse
+
+    tpl = None
+    for t in TEMPLATES:
+        if t["id"] == template_id or template_id in (t.get("legacy_ids") or []):
+            tpl = t
+            break
+    if not tpl:
+        raise HTTPException(status_code=404, detail="Template not found")
+    if tpl.get("type") not in ("cover", "monogram_paper"):
+        raise HTTPException(status_code=400, detail="Only covers and monograms have thumbnails")
+    out = ensure_thumbnail(tpl)
+    if not out or not out.exists():
+        raise HTTPException(status_code=503, detail="Thumbnail renderer unavailable")
+    return FileResponse(out, media_type="image/png")
 
 
 @api_router.get("/templates/{template_id}", response_model=TemplateFull)
