@@ -11,27 +11,25 @@ CATEGORIES:
 """
 
 from cover_templates_data import COVER_TEMPLATES
-from cover_templates_generated import GENERATED_COVER_SLOTS, GENERATED_MONOGRAM_SLOTS
+from cover_templates_generated import (
+    GENERATED_COVER_SLOTS,
+    GENERATED_MONOGRAM_SLOTS,
+    ORIGINAL_METADATA,
+)
 
 
 def _assign_shipped_slots(entries):
-    """The 8 shipped covers occupy slots 1-8 and the 5 shipped monograms
-    occupy slots 1-5. We assign these numbers at load time (keeping
-    `cover_templates_data.py` free of ordering concerns) so the Preview
-    Gallery can lay them out deterministically in the 7×7 grid."""
-    next_cover = 1
-    next_mono = 1
+    """Apply theme/variant/slot metadata to the hand-crafted originals
+    (per `ORIGINAL_METADATA`) so the Preview Gallery can group each
+    original with its 6-or-7 procedural variants. Originals not in
+    the map (currently just Résumé) stay off-grid as standalones."""
     for e in entries:
-        if "slot" in e:
-            continue
-        if e.get("type") == "cover":
-            e["slot"] = next_cover
-            e["pending_design"] = False
-            next_cover += 1
-        elif e.get("type") == "monogram_paper":
-            e["slot"] = next_mono
-            e["pending_design"] = False
-            next_mono += 1
+        meta = ORIGINAL_METADATA.get(e["id"])
+        e["pending_design"] = False
+        if meta:
+            e["theme"] = meta["theme"]
+            e["variant"] = meta["variant"]
+            e["slot"] = meta["slot"]
 
 
 _assign_shipped_slots(COVER_TEMPLATES)

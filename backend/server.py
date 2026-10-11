@@ -128,6 +128,12 @@ class TemplateSummary(BaseModel):
     pending_design: bool = False
     archetype: Optional[str] = None
     palette: Optional[str] = None
+    # Theme-grouping key — same string across the original and all its
+    # variants (e.g., "book" for cover_book, cover_book_v2, …).
+    theme: Optional[str] = None
+    # 1-based variant index within a theme. Variant 1 is the hand-
+    # authored original; 2-7 (covers) or 2-8 (monograms) are procedural.
+    variant: Optional[int] = None
 
 
 class TemplateFull(TemplateSummary):
@@ -602,6 +608,8 @@ def _template_to_summary(t: dict) -> TemplateSummary:
         pending_design=bool(t.get("pending_design", False)),
         archetype=t.get("archetype"),
         palette=t.get("palette"),
+        theme=t.get("theme"),
+        variant=t.get("variant"),
     )
 
 
