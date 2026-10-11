@@ -234,6 +234,51 @@ export default function SettingsScreen() {
         <View style={styles.card}>
           <TouchableOpacity
             style={styles.row}
+            onPress={() => router.push("/preview-gallery" as any)}
+            testID="setting-preview-gallery"
+          >
+            <Feather name="grid" size={16} color={colors.brandPrimary} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Preview Gallery</Text>
+              <Text style={styles.rowValue}>
+                Covers · Monograms — full roadmap grid (shipped + planned)
+              </Text>
+            </View>
+            <Feather name="chevron-right" size={18} color={colors.muted} />
+          </TouchableOpacity>
+          <View style={styles.rowDivider} />
+          <TouchableOpacity
+            style={styles.row}
+            onPress={() => router.push("/feature-card?mode=6" as any)}
+            testID="setting-feature-card-6"
+          >
+            <Feather name="columns" size={16} color={colors.brandPrimary} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Feature card · V1-V6</Text>
+              <Text style={styles.rowValue}>
+                In-app roadmap · tilt sideways to read full grid
+              </Text>
+            </View>
+            <Feather name="chevron-right" size={18} color={colors.muted} />
+          </TouchableOpacity>
+          <View style={styles.rowDivider} />
+          <TouchableOpacity
+            style={styles.row}
+            onPress={() => router.push("/feature-card?mode=4" as any)}
+            testID="setting-feature-card-4"
+          >
+            <Feather name="columns" size={16} color={colors.brandPrimary} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Feature card · V1-V4</Text>
+              <Text style={styles.rowValue}>
+                App Store / Play Store / website hero
+              </Text>
+            </View>
+            <Feather name="chevron-right" size={18} color={colors.muted} />
+          </TouchableOpacity>
+          <View style={styles.rowDivider} />
+          <TouchableOpacity
+            style={styles.row}
             onPress={() => router.push("/licenses")}
             testID="setting-licenses"
           >

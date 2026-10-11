@@ -90,6 +90,7 @@ const TIER_BASELINE_BULLETS: Partial<Record<Tier, string[]>> = {
     "8 free Cover Options (portrait & landscape)",
     "7 starter templates included",
     "5 Monogram Paper Motifs included",
+    "Full catalog previews available in Settings → Preview Gallery",
   ],
 };
 

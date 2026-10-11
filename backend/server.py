@@ -95,27 +95,26 @@ class TemplateSummary(BaseModel):
     id: str
     name: str
     category: str
-    min_tier: str
+    # Pending-design placeholder slots carry `min_tier=None` until the
+    # product owner designates each slot's tier (see memory/plans.md
+    # M5). The frontend ignores entries where `pending_design=True`
+    # outside the Preview Gallery.
+    min_tier: Optional[str] = None
     icon: str
     description: str
     type: Optional[str] = None
-    # Optional credit line shown in the template's info dialog (ⓘ icon
-    # in the picker). Deliberately NOT part of the html payload so the
-    # writer's document stays clean when they open it from this template.
     attribution: Optional[str] = None
-    # When true, the editor exposes a "Recreate forwards…" action for any
-    # document created from this template. The template's HTML must include
-    # <span data-mee-field="year"> and <span data-mee-field="month">
-    # marker spans so the editor can advance them into forward copies.
     recreate_forward: Optional[bool] = None
-    # Preferred page orientation for this template. Defaults to "portrait";
-    # wide bordered data-grids (planners, project grids, etc.) declare
-    # "landscape" so the editor can auto-prompt the writer to rotate.
     orientation: str = "portrait"
-    # Historical IDs this template used to be known by. Used by
-    # `GET /api/templates/{id}` to resolve saved documents that still
-    # reference a pre-rename ID (e.g., `cover_resume_quill` → `monogram_quill`).
     legacy_ids: Optional[List[str]] = None
+    # ----- Preview-Gallery metadata -----
+    # 1-based slot number within its type's 7×7 grid (covers 1-49,
+    # monograms 1-49, plus a V6 overflow row below). Always present on
+    # covers and monograms; absent on body templates.
+    slot: Optional[int] = None
+    pending_design: bool = False
+    archetype: Optional[str] = None
+    palette: Optional[str] = None
 
 
 class TemplateFull(TemplateSummary):
@@ -571,23 +570,45 @@ async def search_fonts(q: str = ""):
 
 
 # ---------- Templates ----------
+def _template_to_summary(t: dict) -> TemplateSummary:
+    """Compact mapper used by every list endpoint — the three list routes
+    propagate the exact same field set."""
+    return TemplateSummary(
+        id=t["id"],
+        name=t["name"],
+        category=t["category"],
+        min_tier=t.get("min_tier"),
+        icon=t["icon"],
+        description=t["description"],
+        type=t.get("type"),
+        attribution=t.get("attribution"),
+        recreate_forward=t.get("recreate_forward"),
+        orientation=t.get("orientation", "portrait"),
+        legacy_ids=t.get("legacy_ids"),
+        slot=t.get("slot"),
+        pending_design=bool(t.get("pending_design", False)),
+        archetype=t.get("archetype"),
+        palette=t.get("palette"),
+    )
+
+
 @api_router.get("/templates", response_model=List[TemplateSummary])
 async def list_templates():
+    """Writer-facing list — HIDES pending_design placeholder slots so
+    the generic Import rail stays clean. The Settings Preview Gallery
+    uses /templates/gallery to see every slot."""
+    return [_template_to_summary(t) for t in TEMPLATES if not t.get("pending_design")]
+
+
+@api_router.get("/templates/gallery", response_model=List[TemplateSummary])
+async def list_templates_gallery():
+    """Settings Preview Gallery — returns every cover + monogram
+    including pending_design placeholders. Body templates are omitted
+    since the Gallery only displays covers/monograms."""
     return [
-        TemplateSummary(
-            id=t["id"],
-            name=t["name"],
-            category=t["category"],
-            min_tier=t["min_tier"],
-            icon=t["icon"],
-            description=t["description"],
-            type=t.get("type"),
-            attribution=t.get("attribution"),
-            recreate_forward=t.get("recreate_forward"),
-            orientation=t.get("orientation", "portrait"),
-            legacy_ids=t.get("legacy_ids"),
-        )
+        _template_to_summary(t)
         for t in TEMPLATES
+        if t.get("type") in ("cover", "monogram_paper")
     ]
 
 
@@ -609,8 +630,11 @@ async def get_template(template_id: str):
 async def list_templates_full():
     """Return every template INCLUDING its full HTML. Used by the editor's
     Import dropdown so each cover tile can render a live thumbnail
-    without issuing one /templates/{id} round-trip per card."""
-    return [TemplateFull(**t) for t in TEMPLATES]
+    without issuing one /templates/{id} round-trip per card.
+
+    `pending_design` placeholder slots are hidden here too — the editor
+    Import rail should not expose undesignated covers to the writer."""
+    return [TemplateFull(**t) for t in TEMPLATES if not t.get("pending_design")]
 
 
 # ---------- Server-side trials ----------

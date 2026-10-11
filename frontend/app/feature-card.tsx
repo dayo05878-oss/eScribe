@@ -1,0 +1,372 @@
+// Landscape feature cards
+// -----------------------------------------------------------------------
+// A single screen that renders the comparison grid in two modes:
+//   `?mode=6` — all six versions (V1-V4 shipped, V5 Publisher planned,
+//               V6 TBD planned). Used in-app from Settings; the writer
+//               tilts their device to landscape to compare.
+//   `?mode=4` — V1-V4 only, no planned columns. Used as the
+//               App Store / Play Store / website hero card. Can be
+//               exported as a PNG via `expo-screen-capture` later or
+//               screenshot-captured by the designer directly.
+//
+// We lock the screen to landscape in both modes with
+// `expo-screen-orientation` on mount and release on unmount. The
+// writer sees a one-sentence prompt the first time they open the
+// screen if their device is still in portrait.
+
+import Feather from "@react-native-vector-icons/feather";
+import { Stack, useLocalSearchParams } from "expo-router";
+import * as ScreenOrientation from "expo-screen-orientation";
+import { useEffect } from "react";
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
+
+import { AppHeader } from "@/src/components/app-header";
+import { useTheme, spacing } from "@/src/theme";
+
+type ColDef = {
+  key: string;
+  version: string;   // "V1", "V5", …
+  name: string;      // "Blueprint", "Publisher", …
+  price: string;     // "$9.99", "Planned", …
+  tagline: string;
+  highlight?: "shipped" | "planned";
+};
+
+const COLS_6: ColDef[] = [
+  { key: "blueprint", version: "V1", name: "Blueprint", price: "$9.99",   tagline: "English kit · offline · 29 fonts", highlight: "shipped" },
+  { key: "author",    version: "V2", name: "Author",    price: "$19.99",  tagline: "+Fr/Es/Pt · app lock · tables",     highlight: "shipped" },
+  { key: "studio",    version: "V3", name: "Studio",    price: "$29.99",  tagline: "+Ru/Hi · .docx import · themes",    highlight: "shipped" },
+  { key: "carpet",    version: "V4", name: "Carpet",    price: "$39.99",  tagline: "+De/Zh · handwriting · custom fonts",highlight: "shipped" },
+  { key: "publisher", version: "V5", name: "Publisher", price: "$59.99",  tagline: "Pagination · footnotes · DOCX · pencil surface", highlight: "planned" },
+  { key: "v6",        version: "V6", name: "TBD",       price: "TBD",     tagline: "Premium-plus · reserved",            highlight: "planned" },
+];
+
+const COLS_4: ColDef[] = COLS_6.slice(0, 4);
+
+// Each row = one capability. "✓" means the column includes this
+// capability; blank cell means it doesn't. "+" denotes a tier-specific
+// enhancement (e.g., "+Fr/Es/Pt" languages).
+type Row = { label: string; group: string; cells: Record<string, string> };
+
+const ROWS: Row[] = [
+  // Writing engine
+  { group: "Writing", label: "Rich editor + autosave",       cells: { blueprint: "✓", author: "✓", studio: "✓", carpet: "✓", publisher: "✓", v6: "✓" } },
+  { group: "Writing", label: "Open-source fonts",            cells: { blueprint: "29", author: "44", studio: "59", carpet: "74", publisher: "74+", v6: "74+" } },
+  { group: "Writing", label: "Custom-font upload",           cells: { blueprint: "", author: "", studio: "", carpet: "✓", publisher: "✓", v6: "✓" } },
+  { group: "Writing", label: "Spellcheck languages",         cells: { blueprint: "En", author: "+Fr/Es/Pt", studio: "+Ru/Hi", carpet: "+De/Zh", publisher: "+", v6: "+" } },
+
+  // Covers / monograms
+  { group: "Design",  label: "Cover templates",              cells: { blueprint: "8", author: "16", studio: "24", carpet: "32", publisher: "40", v6: "50" } },
+  { group: "Design",  label: "Monogram paper motifs",        cells: { blueprint: "5", author: "10", studio: "15", carpet: "20", publisher: "35", v6: "40" } },
+  { group: "Design",  label: "Themes",                       cells: { blueprint: "1", author: "+Dark/Blue", studio: "+Sepia/Grey", carpet: "+3", publisher: "+", v6: "+" } },
+
+  // Templates
+  { group: "Templates", label: "Starter body templates",     cells: { blueprint: "7", author: "+4", studio: "+4", carpet: "+4", publisher: "+", v6: "+" } },
+  { group: "Templates", label: "User-saved templates",       cells: { blueprint: "", author: "✓", studio: "✓", carpet: "✓", publisher: "✓", v6: "✓" } },
+
+  // Security
+  { group: "Security", label: "App lock + biometrics",       cells: { blueprint: "", author: "✓", studio: "✓", carpet: "✓", publisher: "✓", v6: "✓" } },
+  { group: "Security", label: "Auto-lock",                   cells: { blueprint: "", author: "", studio: "", carpet: "✓", publisher: "✓", v6: "✓" } },
+
+  // Import / export
+  { group: "I/O",      label: "PDF · HTML · TXT · Markdown export", cells: { blueprint: "✓", author: "✓", studio: "✓", carpet: "✓", publisher: "✓", v6: "✓" } },
+  { group: "I/O",      label: ".docx import",                 cells: { blueprint: "", author: "", studio: "✓", carpet: "✓", publisher: "✓", v6: "✓" } },
+  { group: "I/O",      label: "RTF import + export",          cells: { blueprint: "", author: "✓", studio: "✓", carpet: "✓", publisher: "✓", v6: "✓" } },
+  { group: "I/O",      label: ".docx export",                 cells: { blueprint: "", author: "", studio: "", carpet: "", publisher: "✓ (planned)", v6: "✓" } },
+
+  // Pencil / pagination (V5+)
+  { group: "V5+",      label: "True pagination · print preview", cells: { blueprint: "", author: "", studio: "", carpet: "", publisher: "✓ (planned)", v6: "✓" } },
+  { group: "V5+",      label: "Headers · footers · sections",  cells: { blueprint: "", author: "", studio: "", carpet: "", publisher: "✓ (planned)", v6: "✓" } },
+  { group: "V5+",      label: "Footnotes · endnotes",          cells: { blueprint: "", author: "", studio: "", carpet: "", publisher: "✓ (planned)", v6: "✓" } },
+  { group: "V5+",      label: "Native pencil surface",         cells: { blueprint: "", author: "", studio: "", carpet: "(cleanup only)", publisher: "✓ (planned)", v6: "✓" } },
+];
+
+export default function FeatureCardScreen() {
+  const { colors } = useTheme();
+  const styles = makeStyles(colors);
+  const params = useLocalSearchParams<{ mode?: string }>();
+  const mode = params?.mode === "4" ? "4" : "6";
+  const cols = mode === "4" ? COLS_4 : COLS_6;
+  const { width, height } = useWindowDimensions();
+  const isLandscape = width > height;
+
+  useEffect(() => {
+    // Prefer landscape — this screen is designed to be read sideways.
+    // If the device refuses to rotate (locked settings), the layout
+    // still works vertically but the writer sees a hint.
+    ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE).catch(() => {});
+    return () => {
+      ScreenOrientation.unlockAsync().catch(() => {});
+    };
+  }, []);
+
+  // Group rows for a visual spacer between sections.
+  const groups: { group: string; rows: Row[] }[] = [];
+  ROWS.forEach((r) => {
+    const last = groups[groups.length - 1];
+    if (last && last.group === r.group) last.rows.push(r);
+    else groups.push({ group: r.group, rows: [r] });
+  });
+
+  // Each cell is a fixed-width square-ish rectangle so the grid stays
+  // tabular on any screen width.
+  const colCount = cols.length + 1; // +1 for the row label column
+  const minColWidth = 110;
+  const totalMin = minColWidth * colCount;
+  const grow = Math.max(0, width - totalMin - spacing.md * 2);
+  const extraPerCol = grow / colCount;
+  const colWidth = minColWidth + extraPerCol;
+
+  return (
+    <View style={styles.screen}>
+      <Stack.Screen options={{ headerShown: false }} />
+      <AppHeader
+        title={`Feature card · ${mode === "6" ? "V1-V6" : "V1-V4"}`}
+        subtitle={
+          mode === "6"
+            ? "6 versions · in-app roadmap · V5/V6 planned"
+            : "4 versions · App & Play Store / website"
+        }
+      />
+
+      {!isLandscape ? (
+        <View style={styles.rotateHint}>
+          <Feather name="rotate-cw" size={14} color={colors.brandPrimary} />
+          <Text style={styles.rotateHintText}>
+            Tilt your device sideways to read the full card.
+          </Text>
+        </View>
+      ) : null}
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator
+        contentContainerStyle={styles.scrollH}
+      >
+        <ScrollView contentContainerStyle={styles.scrollV}>
+          {/* Header row */}
+          <View style={styles.row}>
+            <View style={[styles.cellHeader, { width: colWidth }]}>
+              <Text style={styles.cellHeaderLabel}>FEATURE</Text>
+            </View>
+            {cols.map((c) => (
+              <View
+                key={c.key}
+                style={[
+                  styles.cellHeader,
+                  { width: colWidth },
+                  c.highlight === "planned" && styles.cellHeaderPlanned,
+                ]}
+              >
+                <Text style={styles.colVersion}>{c.version}</Text>
+                <Text style={styles.colName}>{c.name}</Text>
+                <Text style={styles.colPrice}>{c.price}</Text>
+                <Text style={styles.colTagline} numberOfLines={2}>
+                  {c.tagline}
+                </Text>
+                {c.highlight === "planned" ? (
+                  <View style={styles.plannedBadge}>
+                    <Text style={styles.plannedBadgeText}>PLANNED</Text>
+                  </View>
+                ) : null}
+              </View>
+            ))}
+          </View>
+
+          {/* Grouped rows */}
+          {groups.map((g, gi) => (
+            <View key={g.group}>
+              <View style={styles.groupHeaderRow}>
+                <Text style={styles.groupHeader}>{g.group}</Text>
+              </View>
+              {g.rows.map((r, ri) => (
+                <View
+                  key={`${gi}-${ri}`}
+                  style={[
+                    styles.row,
+                    ri % 2 === 0 && { backgroundColor: colors.surfaceSecondary },
+                  ]}
+                >
+                  <View style={[styles.cellLabel, { width: colWidth }]}>
+                    <Text style={styles.cellLabelText}>{r.label}</Text>
+                  </View>
+                  {cols.map((c) => {
+                    const v = r.cells[c.key] ?? "";
+                    return (
+                      <View
+                        key={c.key}
+                        style={[
+                          styles.cellValue,
+                          { width: colWidth },
+                          c.highlight === "planned" && styles.cellValuePlanned,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.cellValueText,
+                            v === "✓" && styles.cellCheck,
+                            v.includes("planned") && styles.cellPlannedText,
+                          ]}
+                        >
+                          {v || "—"}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              ))}
+            </View>
+          ))}
+
+          {/* Previews-available note */}
+          <View style={styles.footerRow}>
+            <Feather name="info" size={12} color={colors.muted} />
+            <Text style={styles.footerText}>
+              Full cover & monogram previews are available in Settings → Preview Gallery.
+            </Text>
+          </View>
+        </ScrollView>
+      </ScrollView>
+    </View>
+  );
+}
+
+function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
+  return StyleSheet.create({
+    screen: { flex: 1, backgroundColor: colors.background },
+    rotateHint: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      backgroundColor: colors.brandTertiary,
+      paddingVertical: 8,
+      paddingHorizontal: spacing.md,
+    },
+    rotateHintText: { color: colors.onBrandTertiary, fontSize: 12, fontWeight: "700" },
+    scrollH: { padding: spacing.md },
+    scrollV: {},
+    row: {
+      flexDirection: "row",
+    },
+    cellHeader: {
+      padding: 8,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      minHeight: 92,
+    },
+    cellHeaderPlanned: {
+      backgroundColor: colors.brandTertiary,
+    },
+    cellHeaderLabel: {
+      color: colors.muted,
+      fontSize: 10,
+      fontWeight: "800",
+      letterSpacing: 2,
+    },
+    colVersion: {
+      color: colors.brandPrimary,
+      fontSize: 11,
+      fontWeight: "800",
+      letterSpacing: 2,
+    },
+    colName: {
+      color: colors.onSurface,
+      fontSize: 15,
+      fontWeight: "900",
+      marginTop: 2,
+    },
+    colPrice: {
+      color: colors.onSurface,
+      fontSize: 12,
+      fontWeight: "700",
+      marginTop: 1,
+    },
+    colTagline: {
+      color: colors.muted,
+      fontSize: 10,
+      marginTop: 4,
+      lineHeight: 13,
+    },
+    plannedBadge: {
+      alignSelf: "flex-start",
+      marginTop: 4,
+      paddingHorizontal: 5,
+      paddingVertical: 1,
+      borderRadius: 999,
+      backgroundColor: colors.brandPrimary,
+    },
+    plannedBadgeText: {
+      color: colors.onBrand,
+      fontSize: 8,
+      fontWeight: "900",
+      letterSpacing: 1,
+    },
+    groupHeaderRow: {
+      backgroundColor: colors.brandTertiary,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    groupHeader: {
+      color: colors.onBrandTertiary,
+      fontSize: 10,
+      fontWeight: "900",
+      letterSpacing: 2,
+    },
+    cellLabel: {
+      padding: 8,
+      borderWidth: 1,
+      borderColor: colors.border,
+      justifyContent: "center",
+    },
+    cellLabelText: {
+      color: colors.onSurface,
+      fontSize: 11,
+      fontWeight: "700",
+    },
+    cellValue: {
+      padding: 8,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    cellValuePlanned: {
+      backgroundColor: `${colors.brandTertiary}55`,
+    },
+    cellValueText: {
+      color: colors.onSurface,
+      fontSize: 11,
+      textAlign: "center",
+    },
+    cellCheck: {
+      color: colors.brandPrimary,
+      fontWeight: "900",
+      fontSize: 14,
+    },
+    cellPlannedText: {
+      fontStyle: "italic",
+      color: colors.muted,
+    },
+    footerRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      marginTop: 12,
+      paddingVertical: 8,
+    },
+    footerText: {
+      color: colors.muted,
+      fontSize: 11,
+      fontStyle: "italic",
+    },
+  });
+}

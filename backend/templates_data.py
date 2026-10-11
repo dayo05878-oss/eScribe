@@ -11,8 +11,41 @@ CATEGORIES:
 """
 
 from cover_templates_data import COVER_TEMPLATES
+from cover_templates_generated import GENERATED_COVER_SLOTS, GENERATED_MONOGRAM_SLOTS
 
-TEMPLATES = COVER_TEMPLATES + [
+
+def _assign_shipped_slots(entries):
+    """The 8 shipped covers occupy slots 1-8 and the 5 shipped monograms
+    occupy slots 1-5. We assign these numbers at load time (keeping
+    `cover_templates_data.py` free of ordering concerns) so the Preview
+    Gallery can lay them out deterministically in the 7×7 grid."""
+    next_cover = 1
+    next_mono = 1
+    for e in entries:
+        if "slot" in e:
+            continue
+        if e.get("type") == "cover":
+            e["slot"] = next_cover
+            e["pending_design"] = False
+            next_cover += 1
+        elif e.get("type") == "monogram_paper":
+            e["slot"] = next_mono
+            e["pending_design"] = False
+            next_mono += 1
+
+
+_assign_shipped_slots(COVER_TEMPLATES)
+
+
+# Merge order: shipped covers first (slot 1-8), then shipped monograms
+# (slot 1-5), then all 42+35 generated placeholder slots, then every
+# other body template. The server endpoints filter `pending_design`
+# before serving the picker lists.
+TEMPLATES = (
+    COVER_TEMPLATES
+    + GENERATED_COVER_SLOTS
+    + GENERATED_MONOGRAM_SLOTS
+    + [
     # ===== Free (v1.00) — 5 templates =====
     {
         "id": "freestyle",
@@ -2272,4 +2305,4 @@ TEMPLATES = COVER_TEMPLATES + [
 </table>
 """,
     },
-]
+])
