@@ -162,10 +162,10 @@ export default function FeatureCardScreen() {
   const fileStem = `MyEScribe-Feature-Card-V1-V${mode === "4" ? "4" : "6"}`;
 
   // Capture the grid as a PNG file for the Share sheet. In Expo Go,
-  // *both* FileSystem.copyAsync AND Sharing.shareAsync reject URIs
-  // that live outside the current experience's scoped cache. ViewShot
-  // writes to a shared sandbox, so we grab the capture as base64 and
-  // write it into our OWN scoped cache under a friendly filename.
+  // Capture the grid as a PNG file in the experience's scoped cache
+  // under a friendly filename. In Expo Go, scoped cache paths are the
+  // *only* paths that legacy FileSystem, Sharing, and SAF will all
+  // accept — anything else gets "not readable" rejections.
   const capturePng = useCallback(async (): Promise<string> => {
     const node: any = viewShotRef.current;
 
@@ -188,22 +188,12 @@ export default function FeatureCardScreen() {
     return dest;
   }, [fileStem]);
 
-  // Capture the grid as a base64 PNG for direct HTML embedding (PDF +
-  // Print paths). We use ViewShot's native `result: "base64"` so we
-  // never touch legacy FileSystem.readAsStringAsync — which Expo Go's
-  // scoped FS rejects when the source path is outside the experience
-  // sandbox (ViewShot writes to a shared cache).
-  const captureBase64 = useCallback(async (): Promise<string> => {
-    const node: any = viewShotRef.current;
-    const b64: string | undefined = await node?.capture?.({ result: "base64" });
-    if (!b64) throw new Error("Capture returned no base64 data");
-    // Some versions prefix with "data:image/png;base64," — strip it.
-    return b64.replace(/^data:image\/[a-z]+;base64,/i, "");
-  }, []);
-
-  // Build a minimal single-page HTML wrapper around a base64 PNG so
-  // expo-print can render it to PDF.
-  const buildPdfHtml = useCallback((b64: string): string => {
+  // Build a minimal single-page HTML wrapper around a scoped-cache
+  // PNG file. We reference the image via its file:// URL (NOT a huge
+  // base64 data URL) so expo-print's internal WebView doesn't choke
+  // on the payload size — large data: URLs silently break on some
+  // Android WebView builds.
+  const buildPdfHtml = useCallback((pngFileUri: string): string => {
     return `<!DOCTYPE html>
 <html>
   <head>
@@ -216,12 +206,55 @@ export default function FeatureCardScreen() {
     </style>
   </head>
   <body>
-    <img src="data:image/png;base64,${b64}" alt="MyEScribe Feature Card" />
+    <img src="${pngFileUri}" alt="MyEScribe Feature Card" />
   </body>
 </html>`;
   }, []);
 
-  // Export the captured card as a PNG via the system share sheet.
+  // On Android, the system Share Sheet is a SEND intent chooser — it
+  // only lists apps that can RECEIVE content (Drive, WhatsApp, etc.),
+  // not a "Save to Downloads" action. For a real file-save experience
+  // we use the Storage Access Framework (SAF): the writer picks a
+  // folder (Downloads, Documents, SD card, …) and we write the file
+  // into it with the friendly name. This is Expo-Go-safe because SAF
+  // runs through the OS Document provider, not our scoped FS.
+  //
+  // Returns true if the file was written to the user-chosen folder,
+  // false if they cancelled or SAF isn't available.
+  const saveToDownloadsAndroid = useCallback(
+    async (
+      scopedFilePath: string,
+      filename: string,
+      mimeType: string,
+    ): Promise<boolean> => {
+      if (Platform.OS !== "android") return false;
+      const SAF = (FileSystem as any).StorageAccessFramework;
+      if (!SAF?.requestDirectoryPermissionsAsync) return false;
+
+      const permissions = await SAF.requestDirectoryPermissionsAsync();
+      if (!permissions.granted) return false;
+
+      // Read the scoped file as base64 and hand it to SAF to write
+      // under the user's chosen directory with our friendly name.
+      const b64 = await FileSystem.readAsStringAsync(scopedFilePath, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+      const safUri = await SAF.createFileAsync(
+        permissions.directoryUri,
+        filename,
+        mimeType,
+      );
+      await FileSystem.writeAsStringAsync(safUri, b64, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
+      return true;
+    },
+    [],
+  );
+
+  // Export the captured card as a PNG. Android gets a SAF folder
+  // picker (direct file save); iOS gets the native share sheet
+  // (includes "Save Image" / "Save to Files" / "Save to Photos").
   const handleSharePng = useCallback(async () => {
     if (exporting) return;
     try {
@@ -231,6 +264,20 @@ export default function FeatureCardScreen() {
       if (Platform.OS === "web") {
         try { await Linking.openURL(uri); } catch {}
         return;
+      }
+
+      if (Platform.OS === "android") {
+        const saved = await saveToDownloadsAndroid(
+          uri,
+          `${fileStem}.png`,
+          "image/png",
+        );
+        if (saved) {
+          Alert.alert("Saved", `${fileStem}.png was saved to the folder you picked.`);
+          return;
+        }
+        // User cancelled the folder picker — fall through to Share Sheet
+        // so they can still send it somewhere if they want.
       }
 
       const canShare = await Sharing.isAvailableAsync();
@@ -248,35 +295,34 @@ export default function FeatureCardScreen() {
       });
     } catch (e: any) {
       Alert.alert(
-        "Couldn't share the card",
+        "Couldn't save the card",
         e?.message ?? "The capture failed. Please try again in landscape mode.",
       );
     } finally {
       setExporting(null);
     }
-  }, [exporting, capturePng, fileStem]);
+  }, [exporting, capturePng, saveToDownloadsAndroid, fileStem]);
 
-  // Export the captured card as a PDF via the system share sheet.
-  // PDF is the most portable format — iOS "Save to Files",
-  // Android "Save to Downloads", and every PDF viewer on earth
-  // accepts it directly from the share sheet without extra apps.
+  // Export the captured card as a PDF. Android: SAF folder picker.
+  // iOS: share sheet (Save to Files, Mail, etc.). Web: PNG download.
   const handleSavePdf = useCallback(async () => {
     if (exporting) return;
     try {
       setExporting("pdf");
 
       if (Platform.OS === "web") {
-        // Easiest web path: just open the PNG; browsers download it.
         const pngUri = await capturePng();
         try { await Linking.openURL(pngUri); } catch {}
         return;
       }
 
-      const b64 = await captureBase64();
-      const html = buildPdfHtml(b64);
-      // Ask expo-print for the PDF as base64 so we never have to read
-      // the Print sandbox file ourselves (Expo Go rejects reads/copies
-      // of paths outside the current experience scope).
+      // 1. Capture to a scoped PNG file (friendly name).
+      const pngFileUri = await capturePng();
+      // 2. Build an HTML doc that references that file via file://.
+      //    No giant base64 data URLs = WebView stays stable.
+      const html = buildPdfHtml(pngFileUri);
+      // 3. Ask expo-print for the PDF as base64 — bypasses the Print
+      //    sandbox file entirely.
       const printed = await Print.printToFileAsync({
         html,
         base64: true,
@@ -286,10 +332,7 @@ export default function FeatureCardScreen() {
       });
       if (!printed?.base64) throw new Error("PDF generation returned no base64");
 
-      // Write the base64 PDF into OUR scoped cache under a friendly
-      // name. This is a scoped write so legacy FileSystem is happy,
-      // and Sharing.shareAsync is also happy because the URI lives
-      // inside the experience's own cacheDirectory.
+      // 4. Write the PDF into our scoped cache under the friendly name.
       const dir = FileSystem.cacheDirectory ?? FileSystem.documentDirectory ?? "";
       const dest = `${dir}${fileStem}.pdf`;
       try { await FileSystem.deleteAsync(dest, { idempotent: true }); } catch {}
@@ -297,6 +340,21 @@ export default function FeatureCardScreen() {
         encoding: FileSystem.EncodingType.Base64,
       });
 
+      // 5a. Android: SAF folder picker (direct Save to Downloads).
+      if (Platform.OS === "android") {
+        const saved = await saveToDownloadsAndroid(
+          dest,
+          `${fileStem}.pdf`,
+          "application/pdf",
+        );
+        if (saved) {
+          Alert.alert("Saved", `${fileStem}.pdf was saved to the folder you picked.`);
+          return;
+        }
+        // Fall through to Share Sheet so cancel isn't a dead-end.
+      }
+
+      // 5b. iOS / Android-cancel-fallback: native share sheet.
       const canShare = await Sharing.isAvailableAsync();
       if (!canShare) {
         Alert.alert(
@@ -318,11 +376,11 @@ export default function FeatureCardScreen() {
     } finally {
       setExporting(null);
     }
-  }, [exporting, capturePng, captureBase64, buildPdfHtml, fileStem]);
+  }, [exporting, capturePng, buildPdfHtml, saveToDownloadsAndroid, fileStem]);
 
   // Open the native print dialog. On iOS this is AirPrint + "Save as
   // PDF to Files"; on Android it's the system print service +
-  // "Save as PDF to Downloads". No app chooser detour.
+  // "Save as PDF to Downloads" — no app chooser detour.
   const handlePrint = useCallback(async () => {
     if (exporting) return;
     try {
@@ -332,12 +390,13 @@ export default function FeatureCardScreen() {
         try { await Linking.openURL(pngUri); } catch {}
         return;
       }
-      const b64 = await captureBase64();
-      const html = buildPdfHtml(b64);
+      // Reference the scoped PNG via file:// URL (not a huge base64
+      // string) so the Print WebView renders reliably.
+      const pngFileUri = await capturePng();
+      const html = buildPdfHtml(pngFileUri);
       await Print.printAsync({ html });
     } catch (e: any) {
-      // Users cancelling the print dialog surface as a thrown error on
-      // some platforms — swallow those silently.
+      // Cancelling the print dialog throws on some platforms — swallow.
       const msg = (e?.message ?? "").toLowerCase();
       if (msg.includes("cancel") || msg.includes("dismiss")) return;
       Alert.alert(
@@ -347,7 +406,7 @@ export default function FeatureCardScreen() {
     } finally {
       setExporting(null);
     }
-  }, [exporting, capturePng, captureBase64, buildPdfHtml]);
+  }, [exporting, capturePng, buildPdfHtml]);
 
   // Group rows for a visual spacer between sections.
   const groups: { group: string; rows: Row[] }[] = [];
