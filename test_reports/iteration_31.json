@@ -1,0 +1,36 @@
+{
+  "summary": "Verified complete removal of expo-media-library from Feature Card Download flow. feature-card.tsx has zero references to MediaLibrary/ExpoMediaLibraryNext/saveToLibraryAsync etc; only expo-sharing + react-native Linking are used. app.json plugins array is clean (no expo-media-library), ios.infoPlist only has NSPhotoLibraryUsageDescription, android section has no permissions array. /feature-card?mode=6 and ?mode=4 render fully in web preview with zero MediaLibrary-related errors in DOM or console. Download button label reads exactly 'Download PNG'. V5/V6 columns show 'Extant'/'Terra'. /versions Blueprint card shows tappable 'Preview Gallery' link with 10 covers / 5 monograms / 7 templates. /preview-gallery?from=feature-card&focus=author shows 'Return to Feature Card' pill and 'Preview V.2 Gallery' title. Backend /api/templates returns 34 live covers (10/8/8/8 blueprint/author/studio/carpet) + 20 live monograms (5/5/5/5) — all pytest assertions pass. ESLint on feature-card.tsx is clean. Only remaining console warnings are the previously-flagged React Native deprecated style props (textShadow*, shadow*, pointerEvents) and useNativeDriver on web — explicitly deferred by main agent to a later sweep.",
+  "backend_issues": {
+    "critical": [],
+    "minor": []
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "feature-card.tsx (and shared styles)", "issue": "Pre-existing deprecated RN style-prop warnings observed in console: 'textShadow*' → use 'textShadow', 'shadow*' → use 'boxShadow', 'props.pointerEvents' → use 'style.pointerEvents'. Main agent noted these are deferred to a separate sweep."}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_templates_sanity.py",
+    "/app/test_reports/pytest/templates_sanity.xml"
+  ],
+  "action_items": [
+    "No action required for the Download-button fix — it is verified clean and share-sheet-only.",
+    "Separately scheduled: migrate deprecated RN style props (textShadow*, shadow*, props.pointerEvents) to the new API across the app."
+  ],
+  "critical_code_review_comments": [
+    "handleShare in feature-card.tsx cleanly branches: web → Linking.openURL(dataURL); native → Sharing.isAvailableAsync + Sharing.shareAsync. No native module imports at module scope.",
+    "app.json plugin list and android permissions correctly stripped — no residual expo-media-library footprint."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_templates_sanity.py (new)"
+  ],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "expo-media-library has been fully purged from the Feature Card flow. Download now uses the system share sheet on native and the browser download via Linking on web. The pre-existing RN deprecated-style-prop console warnings are known and deferred.",
+  "rca_of_issue": "N/A — verification pass; no new bugs found."
+}

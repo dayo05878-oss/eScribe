@@ -5,22 +5,31 @@
 //               V6 TBD planned). Used in-app from Settings; the writer
 //               tilts their device to landscape to compare.
 //   `?mode=4` — V1-V4 only, no planned columns. Used as the
-//               App Store / Play Store / website hero card. Can be
-//               exported as a PNG via `expo-screen-capture` later or
-//               screenshot-captured by the designer directly.
+//               App Store / Play Store / website hero card.
+//
+// Export surface — three one-tap paths, all Expo-Go-safe:
+//   1. "PNG"      → system share sheet with a friendly-named PNG so
+//                   writers can "Save to Files" / "Save to Downloads".
+//   2. "Save PDF" → expo-print renders the captured card to a single-
+//                   page landscape-US-Letter PDF, then share-sheet it.
+//                   PDFs save cleanly to Files / Downloads on every OS.
+//   3. "Print"    → expo-print opens the native print dialog (AirPrint
+//                   on iOS, PrintService on Android) which also offers
+//                   "Save as PDF" without any app-chooser detour.
 //
 // We lock the screen to landscape in both modes with
-// `expo-screen-orientation` on mount and release on unmount. The
-// writer sees a one-sentence prompt the first time they open the
-// screen if their device is still in portrait.
+// `expo-screen-orientation` on mount and release on unmount.
 
 import Feather from "@react-native-vector-icons/feather";
 import Constants from "expo-constants";
+import * as FileSystem from "expo-file-system/legacy";
+import * as Print from "expo-print";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import * as ScreenOrientation from "expo-screen-orientation";
 import * as Sharing from "expo-sharing";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Image,
   Linking,
@@ -77,8 +86,8 @@ const COLS_6: ColDef[] = [
   { key: "author",    version: "V2", name: "Author",    price: "$19.99",  tagline: "+Fr/Es/Pt · app lock · tables",     highlight: "shipped" },
   { key: "studio",    version: "V3", name: "Studio",    price: "$29.99",  tagline: "+Ru/Hi · .docx import · themes",    highlight: "shipped" },
   { key: "carpet",    version: "V4", name: "Carpet",    price: "$39.99",  tagline: "+De/Zh · handwriting · custom fonts",highlight: "shipped" },
-  { key: "publisher", version: "V5", name: "Publisher", price: "$59.99",  tagline: "Pagination · footnotes · DOCX · pencil surface", highlight: "planned" },
-  { key: "v6",        version: "V6", name: "TBD",       price: "TBD",     tagline: "Premium-plus · reserved",            highlight: "planned" },
+  { key: "publisher", version: "V5", name: "Extant",   price: "$59.99",  tagline: "Pagination · footnotes · DOCX · pencil surface", highlight: "planned" },
+  { key: "v6",        version: "V6", name: "Terra",    price: "TBD",     tagline: "Premium-plus · reserved",            highlight: "planned" },
 ];
 
 const COLS_4: ColDef[] = COLS_6.slice(0, 4);
@@ -137,7 +146,7 @@ export default function FeatureCardScreen() {
   const { width, height } = useWindowDimensions();
   const isLandscape = width > height;
   const viewShotRef = useRef<ViewShot>(null);
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState<null | "png" | "pdf" | "print">(null);
 
   useEffect(() => {
     // Prefer landscape — this screen is designed to be read sideways.
@@ -149,105 +158,181 @@ export default function FeatureCardScreen() {
     };
   }, []);
 
-  // Save the captured card as a PNG directly into the device's
-  // Downloads folder when possible — the one-tap writer download that
-  // doesn't bounce through an app picker:
-  //   • Android: write the PNG to the system Download album via
-  //     expo-media-library (shows up in Files → Downloads and Google
-  //     Photos "Download" bucket).
-  //   • iOS: iOS has no world-visible Downloads folder; we open the
-  //     native share sheet pre-filtered so the writer can tap
-  //     "Save to Files" → Downloads with one more step. This is the
-  //     closest native equivalent.
-  //   • Web: open the capture URI in a new tab so the browser's
-  //     download affordance kicks in.
-  const handleShare = useCallback(async () => {
+  // Friendly filename stem based on current mode.
+  const fileStem = `MyEScribe-Feature-Card-V1-V${mode === "4" ? "4" : "6"}`;
+
+  // Capture the grid as a PNG, copy it from a tmpfile path into the
+  // app's cacheDirectory under a *friendly* filename. Expo Go on
+  // Android/iOS exposes the final filename in the system share sheet
+  // and the Files/Downloads picker, so this is what unlocks a clean
+  // "Save as MyEScribe-Feature-Card.png" instead of a random tmp name.
+  const capturePng = useCallback(async (): Promise<string> => {
+    const node: any = viewShotRef.current;
+    const rawUri: string | undefined = await node?.capture?.();
+    if (!rawUri) throw new Error("Capture returned no URI");
+
+    // On web, ViewShot returns a data URI the browser can download
+    // directly — no copy needed.
+    if (Platform.OS === "web") return rawUri;
+
+    const dir = FileSystem.cacheDirectory ?? FileSystem.documentDirectory ?? "";
+    const dest = `${dir}${fileStem}.png`;
+    try {
+      await FileSystem.deleteAsync(dest, { idempotent: true });
+    } catch {}
+    await FileSystem.copyAsync({ from: rawUri, to: dest });
+    return dest;
+  }, [fileStem]);
+
+  // Convert the captured PNG to a single-page PDF via expo-print.
+  // We embed the PNG as a base64 data URL inside a minimal HTML
+  // document, then let the OS render it to a PDF. This path works
+  // identically in Expo Go, dev builds, and release builds — no
+  // native modules required beyond expo-print.
+  const buildPdfHtml = useCallback(async (pngUri: string): Promise<string> => {
+    const b64 = await FileSystem.readAsStringAsync(pngUri, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+    // Landscape US Letter is a safe default; the image is contained
+    // within the page so no cropping regardless of the writer's
+    // regional paper preference.
+    return `<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      @page { size: letter landscape; margin: 0; }
+      html, body { margin: 0; padding: 0; height: 100%; }
+      body { display: flex; align-items: center; justify-content: center; background: #fff; }
+      img { width: 100%; height: 100%; object-fit: contain; }
+    </style>
+  </head>
+  <body>
+    <img src="data:image/png;base64,${b64}" alt="MyEScribe Feature Card" />
+  </body>
+</html>`;
+  }, []);
+
+  // Export the captured card as a PNG via the system share sheet.
+  const handleSharePng = useCallback(async () => {
     if (exporting) return;
     try {
-      setExporting(true);
-      const node: any = viewShotRef.current;
-      const uri = await node?.capture?.();
-      if (!uri) throw new Error("ViewShot returned no URI");
+      setExporting("png");
+      const uri = await capturePng();
 
-      // Web: hand the URI to the browser.
       if (Platform.OS === "web") {
-        try {
-          await Linking.openURL(uri);
-        } catch {
-          // Some browsers block programmatic opens; silent fail is OK.
-        }
+        try { await Linking.openURL(uri); } catch {}
         return;
       }
 
-      // Android: save straight into the Download album.
-      if (Platform.OS === "android") {
-        try {
-          // Lazy-load expo-media-library so web + Expo Go without the
-          // native module don't crash at import time.
-          const MediaLibrary = await import("expo-media-library");
-          const perm = await MediaLibrary.requestPermissionsAsync(true);
-          if (!perm.granted) {
-            Alert.alert(
-              "Storage access needed",
-              "Allow storage access to save the Feature Card to Downloads.",
-              [
-                { text: "Not now", style: "cancel" },
-                {
-                  text: "Open Settings",
-                  onPress: () => Linking.openSettings().catch(() => {}),
-                },
-              ],
-            );
-            return;
-          }
-          const asset = await MediaLibrary.createAssetAsync(uri);
-          try {
-            // Prefer the real "Download" album so the file lands next
-            // to anything else the device has downloaded.
-            const album = await MediaLibrary.getAlbumAsync("Download");
-            if (album) {
-              await MediaLibrary.addAssetsToAlbumAsync([asset], album, false);
-            } else {
-              await MediaLibrary.createAlbumAsync("Download", asset, false);
-            }
-          } catch {
-            // Album move is best-effort; the asset is already saved.
-          }
-          Alert.alert(
-            "Saved to Downloads",
-            "The Feature Card is in your Downloads folder.",
-          );
-          return;
-        } catch (libErr) {
-          // Media library failed — fall through to share sheet.
-          console.warn("Downloads save failed, falling back to share:", libErr);
-        }
-      }
-
-      // iOS (and Android fallback): open the system share sheet so the
-      // writer can tap "Save to Files" and route the PNG into Downloads.
       const canShare = await Sharing.isAvailableAsync();
       if (!canShare) {
         Alert.alert(
-          "Can't export the card",
+          "Can't share the card",
           "This device doesn't expose a system share sheet.",
         );
         return;
       }
       await Sharing.shareAsync(uri, {
         mimeType: "image/png",
-        dialogTitle: `Save Feature Card V1-V${mode === "4" ? "4" : "6"} to Files`,
+        dialogTitle: `Save ${fileStem}.png`,
         UTI: "public.png",
       });
     } catch (e: any) {
       Alert.alert(
-        "Couldn't export the card",
+        "Couldn't share the card",
         e?.message ?? "The capture failed. Please try again in landscape mode.",
       );
     } finally {
-      setExporting(false);
+      setExporting(null);
     }
-  }, [exporting, mode]);
+  }, [exporting, capturePng, fileStem]);
+
+  // Export the captured card as a PDF via the system share sheet.
+  // PDF is the most portable format — iOS "Save to Files",
+  // Android "Save to Downloads", and every PDF viewer on earth
+  // accepts it directly from the share sheet without extra apps.
+  const handleSavePdf = useCallback(async () => {
+    if (exporting) return;
+    try {
+      setExporting("pdf");
+      const pngUri = await capturePng();
+
+      if (Platform.OS === "web") {
+        // Easiest web path: just open the PNG; browsers download it.
+        try { await Linking.openURL(pngUri); } catch {}
+        return;
+      }
+
+      const html = await buildPdfHtml(pngUri);
+      const printed = await Print.printToFileAsync({
+        html,
+        base64: false,
+        // Landscape US Letter (points): 792 x 612
+        width: 792,
+        height: 612,
+      });
+      if (!printed?.uri) throw new Error("PDF generation returned no URI");
+
+      // Rename to friendly name so the share sheet shows
+      // "MyEScribe-Feature-Card-V1-V6.pdf" instead of a hash.
+      const dir = FileSystem.cacheDirectory ?? FileSystem.documentDirectory ?? "";
+      const dest = `${dir}${fileStem}.pdf`;
+      try { await FileSystem.deleteAsync(dest, { idempotent: true }); } catch {}
+      await FileSystem.copyAsync({ from: printed.uri, to: dest });
+
+      const canShare = await Sharing.isAvailableAsync();
+      if (!canShare) {
+        Alert.alert(
+          "Can't share the PDF",
+          "This device doesn't expose a system share sheet.",
+        );
+        return;
+      }
+      await Sharing.shareAsync(dest, {
+        mimeType: "application/pdf",
+        dialogTitle: `Save ${fileStem}.pdf`,
+        UTI: "com.adobe.pdf",
+      });
+    } catch (e: any) {
+      Alert.alert(
+        "Couldn't build the PDF",
+        e?.message ?? "The PDF generation failed. Please try again in landscape mode.",
+      );
+    } finally {
+      setExporting(null);
+    }
+  }, [exporting, capturePng, buildPdfHtml, fileStem]);
+
+  // Open the native print dialog. On iOS this is AirPrint + "Save as
+  // PDF to Files"; on Android it's the system print service +
+  // "Save as PDF to Downloads". No app chooser detour.
+  const handlePrint = useCallback(async () => {
+    if (exporting) return;
+    try {
+      setExporting("print");
+      const pngUri = await capturePng();
+      if (Platform.OS === "web") {
+        // Browser print path renders the DOM; keep behavior aligned
+        // by opening the PNG and letting the writer trigger ⌘P.
+        try { await Linking.openURL(pngUri); } catch {}
+        return;
+      }
+      const html = await buildPdfHtml(pngUri);
+      await Print.printAsync({ html });
+    } catch (e: any) {
+      // Users cancelling the print dialog surface as a thrown error on
+      // some platforms — swallow those silently.
+      const msg = (e?.message ?? "").toLowerCase();
+      if (msg.includes("cancel") || msg.includes("dismiss")) return;
+      Alert.alert(
+        "Couldn't open print",
+        e?.message ?? "The print dialog failed to open.",
+      );
+    } finally {
+      setExporting(null);
+    }
+  }, [exporting, capturePng, buildPdfHtml]);
 
   // Group rows for a visual spacer between sections.
   const groups: { group: string; rows: Row[] }[] = [];
@@ -297,20 +382,50 @@ export default function FeatureCardScreen() {
         ) : (
           <View style={{ flex: 1 }} />
         )}
+
+        {/* PNG — image share */}
         <TouchableOpacity
-          style={[styles.shareBtn, exporting && { opacity: 0.5 }]}
-          onPress={handleShare}
-          disabled={exporting}
-          testID="feature-card-share"
+          style={[styles.exportBtn, styles.exportBtnGhost, !!exporting && { opacity: 0.5 }]}
+          onPress={handleSharePng}
+          disabled={!!exporting}
+          testID="feature-card-share-png"
         >
-          <Feather
-            name={exporting ? "loader" : "download"}
-            size={14}
-            color={colors.onBrand}
-          />
-          <Text style={styles.shareBtnText}>
-            {exporting ? "Saving…" : "Download PNG"}
-          </Text>
+          {exporting === "png" ? (
+            <ActivityIndicator size="small" color={colors.brandPrimary} />
+          ) : (
+            <Feather name="image" size={14} color={colors.brandPrimary} />
+          )}
+          <Text style={styles.exportBtnGhostText}>PNG</Text>
+        </TouchableOpacity>
+
+        {/* PDF — recommended path (direct Save to Files / Downloads) */}
+        <TouchableOpacity
+          style={[styles.exportBtn, styles.exportBtnPrimary, !!exporting && { opacity: 0.5 }]}
+          onPress={handleSavePdf}
+          disabled={!!exporting}
+          testID="feature-card-save-pdf"
+        >
+          {exporting === "pdf" ? (
+            <ActivityIndicator size="small" color={colors.onBrand} />
+          ) : (
+            <Feather name="file-text" size={14} color={colors.onBrand} />
+          )}
+          <Text style={styles.exportBtnPrimaryText}>Save PDF</Text>
+        </TouchableOpacity>
+
+        {/* Print — opens native print dialog with "Save as PDF" */}
+        <TouchableOpacity
+          style={[styles.exportBtn, styles.exportBtnGhost, !!exporting && { opacity: 0.5 }]}
+          onPress={handlePrint}
+          disabled={!!exporting}
+          testID="feature-card-print"
+        >
+          {exporting === "print" ? (
+            <ActivityIndicator size="small" color={colors.brandPrimary} />
+          ) : (
+            <Feather name="printer" size={14} color={colors.brandPrimary} />
+          )}
+          <Text style={styles.exportBtnGhostText}>Print</Text>
         </TouchableOpacity>
       </View>
 
@@ -520,6 +635,37 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     },
     shareBtnText: {
       color: colors.onBrand,
+      fontSize: 12,
+      fontWeight: "800",
+      letterSpacing: 1,
+      textTransform: "uppercase",
+    },
+    exportBtn: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 999,
+      minHeight: 36,
+    },
+    exportBtnPrimary: {
+      backgroundColor: colors.brandPrimary,
+    },
+    exportBtnPrimaryText: {
+      color: colors.onBrand,
+      fontSize: 12,
+      fontWeight: "800",
+      letterSpacing: 1,
+      textTransform: "uppercase",
+    },
+    exportBtnGhost: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.brandPrimary,
+    },
+    exportBtnGhostText: {
+      color: colors.brandPrimary,
       fontSize: 12,
       fontWeight: "800",
       letterSpacing: 1,

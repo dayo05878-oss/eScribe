@@ -46,7 +46,7 @@ const STEPS: Step[] = [
     eyebrow: "STEP 2 · WHAT'S INCLUDED",
     title: "7 templates + 10 covers to spark you",
     body:
-      "Blueprint ships with Freestyle, Meeting Agenda, Memo, Resume and Grant / Funding Application — plus 8 fully customisable cover pages you can paint your own colours onto.",
+      "Blueprint ships with Freestyle, Meeting Agenda, Memo, Resume and Grant / Funding Application — plus 10 fully customisable cover pages you can paint your own colours onto.",
     cta: "And what if I want more?",
     bullets: [
       "29 open-source fonts + license badges",

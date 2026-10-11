@@ -12,8 +12,7 @@
       "deploymentTarget": "15.5",
       "bundleIdentifier": "com.emergent.fontlicensetool.k3igu9",
       "infoPlist": {
-        "NSPhotoLibraryUsageDescription": "Pick a logo to add to your covers",
-        "NSPhotoLibraryAddUsageDescription": "Save the Feature Card download"
+        "NSPhotoLibraryUsageDescription": "Pick a logo to add to your covers"
       }
     },
     "android": {
@@ -21,11 +20,7 @@
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#000000"
       },
-      "package": "com.emergent.fontlicensetool.k3igu9",
-      "permissions": [
-        "android.permission.READ_MEDIA_IMAGES",
-        "android.permission.WRITE_EXTERNAL_STORAGE"
-      ]
+      "package": "com.emergent.fontlicensetool.k3igu9"
     },
     "web": {
       "bundler": "metro",
@@ -56,14 +51,6 @@
         "expo-image-picker",
         {
           "photosPermission": "Pick a logo to add to your covers"
-        }
-      ],
-      [
-        "expo-media-library",
-        {
-          "photosPermission": "Save the Feature Card download",
-          "savePhotosPermission": "Save the Feature Card download",
-          "isAccessMediaLocationEnabled": false
         }
       ]
     ],

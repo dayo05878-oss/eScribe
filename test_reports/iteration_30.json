@@ -1,0 +1,41 @@
+{
+  "summary": "Comprehensive catalog-rewrite regression. Backend 30/30 pytest green: /api/templates returns 34 live covers (10+8+8+8) + 20 live monograms; /api/templates/gallery returns full 50 covers + 40 monograms including 16 pending Extant/Terra; v7 tier matrix matches spec (book/thesis=blueprint, journal=author, pitch=studio, newsletter=carpet, proposal=extant/pending, report=terra/pending); monogram slot ordering is Botanical 1-8, Deco 9-16, Quill 17-24, Ribbon 25-32, Swoosh 33-40; all sampled cover/monogram thumbnail PNGs serve valid images; /api/templates and /api/templates/gallery < 300ms via public URL. Frontend: Preview Gallery renders V1-V6 sections with correct counts and RESERVED pill on V5/V6, 'Preview V.2 Gallery'/'Preview V.6 Gallery' titles reflect ?focus=, 'SHOW ALL 50 COVERS' chip and RETURN TO FEATURE CARD / RETURN TO VERSIONS pills all present. Feature Card mode=6 renders 6 tier columns with HERO PREVIEW thumbnails + OPEN GALLERY affordance, cumulative counts 10/18/26/34/42/50 and 5/10/15/20/35/40, template +4 lists exact per spec, SAVE TO PHOTOS button present (no module-load crash). Versions screen Blueprint has 10 free Covers / 5 Monogram Paper Motifs / 7 starter templates / Preview Gallery link, and Author/Studio/Carpet show +8 Covers (18/26/34 total) and +5 Monogram Paper Motifs (10/15/20 total). Onboarding Step 2 title says '7 templates + 10 covers to spark you'. Deprecated RN style-prop warnings detected: textShadow*/shadow*/pointerEvents.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "onboarding step 2 body", "issue": "Title says '7 templates + 10 covers to spark you' (correct) but the body paragraph still reads 'plus 8 fully customisable cover pages you can paint your own colours onto.' — stale '8 covers' copy in onboarding.tsx body text.", "testID": "", "priority": "MEDIUM"},
+      {"component": "feature-card V5/V6 column labels", "issue": "Column headers on /feature-card show V5 'Publisher' and V6 'TBD', while the Preview Gallery sections and detail modal refer to the same tiers as 'V.5 Extant' and 'V.6 Terra'. Choose one naming across surfaces (or make it clear 'Publisher' is the market name and 'Extant' is the engine codename).", "testID": "", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "preview-gallery section headers", "issues": ["Sections render as 'V1 · Blueprint' / 'V2 · Author' etc. (middle dot separator) while the review-request spec and preview-title use 'V.1 Blueprint' / 'V.2 Author' (period). Minor copy inconsistency — titles use 'V.N' but section headers use 'VN ·'."]}
+    ],
+    "react_native_issues": [
+      {"component": "RN web deprecations", "issue": "Console warns: '\"textShadow*\" style props are deprecated. Use \"textShadow\".' and '\"shadow*\" style props are deprecated. Use \"boxShadow\".' and 'props.pointerEvents is deprecated. Use style.pointerEvents'. Appears on every screen (reproduced on /preview-gallery, /feature-card, /versions, /onboarding). Audit frontend/app and frontend/src/components for shadowColor/shadowOffset/shadowOpacity/shadowRadius and textShadowColor/textShadowOffset/textShadowRadius and props.pointerEvents and migrate to the new consolidated style keys."}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_templates_catalog.py",
+    "/app/test_reports/pytest/templates_catalog.xml"
+  ],
+  "action_items": [
+    "Fix stale onboarding Step 2 body copy: change 'plus 8 fully customisable cover pages' to 'plus 10 fully customisable cover pages' in app/onboarding.tsx to match the step title.",
+    "Decide naming convention for V5/V6: either rename Feature Card columns to 'Extant'/'Terra' (matching the Preview Gallery) or rename Preview Gallery sections to 'Publisher'/'TBD'. Document the mapping in /app/memory/plans.md.",
+    "Migrate deprecated RN style props: shadowColor/shadowOffset/shadowOpacity/shadowRadius → boxShadow, textShadowColor/textShadowOffset/textShadowRadius → textShadow, and `pointerEvents` prop → `style.pointerEvents` across frontend/app/* and frontend/src/components/*.",
+    "Clarify review-request wording: '/api/templates returns 49 covers' is inconsistent with the per-tier matrix (10+8+8+8=34 live). Implementation returns 34 live covers which matches Feature Card cumulatives (10/18/26/34). Update plans.md to say '34 live covers (49-15 pending = 34)'."
+  ],
+  "critical_code_review_comments": [
+    "server.py mounts a one-off /api/art static gallery (lines 802-876). Fine for an internal drop but ensure it ships behind the preview env only and is not exposed in production.",
+    "Thumbnail endpoint eagerly spawns a Chromium background worker on startup (generate_all_in_background). It is cached-by-hash, but confirm the worker is idempotent across pod resumes (looks OK via content hash).",
+    "cover_templates_generated.py is >700 lines and the file ellipses mid-way; consider splitting into cover_variants.py / monogram_variants.py / signatures.py for maintainability."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_templates_catalog.py (NEW — 30 tests, all pass)"
+  ],
+  "success_rate": {"backend": "100% (30/30 pytest)", "frontend": "~90% — all tested flows functional; 2 copy/naming inconsistencies + RN deprecation warnings"},
+  "seed_data_creation": "None — tests are read-only against the public /api/templates endpoints.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Backend catalog contracts are stable. If future runs still see the stale '8 covers' body copy in onboarding Step 2 or the 'Publisher'/'TBD' Feature Card labels, those are the two carry-over copy items. Thumbnail endpoint is lazy + cached under /app/backend/thumbnails; first-time generation can take a few seconds per slot — our test suite tolerates 30s per PNG. Public base: EXPO_PUBLIC_BACKEND_URL (https://mee-preview.preview.emergentagent.com).",
+  "rca_of_issue": "N/A — no bug being hunted; this was a feature-verification pass. Spec/implementation drift (49 vs 34 covers wording in the request) is a documentation issue, not an implementation defect: the matrix 10+8+8+8=34 live covers is correct and already matches the Feature Card cumulative row."
+}
