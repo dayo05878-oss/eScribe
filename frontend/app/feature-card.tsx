@@ -161,47 +161,49 @@ export default function FeatureCardScreen() {
   // Friendly filename stem based on current mode.
   const fileStem = `MyEScribe-Feature-Card-V1-V${mode === "4" ? "4" : "6"}`;
 
-  // Capture the grid as a PNG. We try to copy it from the ViewShot
-  // tmpfile path into our cacheDirectory under a *friendly* filename
-  // so the system share sheet reads "MyEScribe-Feature-Card-V1-V6.png"
-  // instead of a random hash. On Expo Go the sandbox occasionally
-  // rejects cross-scope copies (same reason PDF rename can fail), so
-  // we fall back to the ViewShot URI silently if the rename is denied.
+  // Capture the grid as a PNG file for the Share sheet. In Expo Go,
+  // *both* FileSystem.copyAsync AND Sharing.shareAsync reject URIs
+  // that live outside the current experience's scoped cache. ViewShot
+  // writes to a shared sandbox, so we grab the capture as base64 and
+  // write it into our OWN scoped cache under a friendly filename.
   const capturePng = useCallback(async (): Promise<string> => {
     const node: any = viewShotRef.current;
-    const rawUri: string | undefined = await node?.capture?.();
-    if (!rawUri) throw new Error("Capture returned no URI");
 
-    // On web, ViewShot returns a data URI the browser can download
-    // directly — no copy needed.
-    if (Platform.OS === "web") return rawUri;
+    if (Platform.OS === "web") {
+      const rawUri: string | undefined = await node?.capture?.();
+      if (!rawUri) throw new Error("Capture returned no URI");
+      return rawUri;
+    }
+
+    const b64raw: string | undefined = await node?.capture?.({ result: "base64" });
+    if (!b64raw) throw new Error("Capture returned no base64 data");
+    const b64 = b64raw.replace(/^data:image\/[a-z]+;base64,/i, "");
 
     const dir = FileSystem.cacheDirectory ?? FileSystem.documentDirectory ?? "";
     const dest = `${dir}${fileStem}.png`;
-    try {
-      await FileSystem.deleteAsync(dest, { idempotent: true });
-    } catch {}
-    try {
-      await FileSystem.copyAsync({ from: rawUri, to: dest });
-      return dest;
-    } catch {
-      // Sandbox rejected the copy — share the raw ViewShot URI. Fine.
-      return rawUri;
-    }
-  }, [fileStem]);
-
-  // Convert the captured PNG to a single-page PDF via expo-print.
-  // We embed the PNG as a base64 data URL inside a minimal HTML
-  // document, then let the OS render it to a PDF. This path works
-  // identically in Expo Go, dev builds, and release builds — no
-  // native modules required beyond expo-print.
-  const buildPdfHtml = useCallback(async (pngUri: string): Promise<string> => {
-    const b64 = await FileSystem.readAsStringAsync(pngUri, {
+    try { await FileSystem.deleteAsync(dest, { idempotent: true }); } catch {}
+    await FileSystem.writeAsStringAsync(dest, b64, {
       encoding: FileSystem.EncodingType.Base64,
     });
-    // Landscape US Letter is a safe default; the image is contained
-    // within the page so no cropping regardless of the writer's
-    // regional paper preference.
+    return dest;
+  }, [fileStem]);
+
+  // Capture the grid as a base64 PNG for direct HTML embedding (PDF +
+  // Print paths). We use ViewShot's native `result: "base64"` so we
+  // never touch legacy FileSystem.readAsStringAsync — which Expo Go's
+  // scoped FS rejects when the source path is outside the experience
+  // sandbox (ViewShot writes to a shared cache).
+  const captureBase64 = useCallback(async (): Promise<string> => {
+    const node: any = viewShotRef.current;
+    const b64: string | undefined = await node?.capture?.({ result: "base64" });
+    if (!b64) throw new Error("Capture returned no base64 data");
+    // Some versions prefix with "data:image/png;base64," — strip it.
+    return b64.replace(/^data:image\/[a-z]+;base64,/i, "");
+  }, []);
+
+  // Build a minimal single-page HTML wrapper around a base64 PNG so
+  // expo-print can render it to PDF.
+  const buildPdfHtml = useCallback((b64: string): string => {
     return `<!DOCTYPE html>
 <html>
   <head>
@@ -262,47 +264,38 @@ export default function FeatureCardScreen() {
     if (exporting) return;
     try {
       setExporting("pdf");
-      const pngUri = await capturePng();
 
       if (Platform.OS === "web") {
         // Easiest web path: just open the PNG; browsers download it.
+        const pngUri = await capturePng();
         try { await Linking.openURL(pngUri); } catch {}
         return;
       }
 
-      const html = await buildPdfHtml(pngUri);
+      const b64 = await captureBase64();
+      const html = buildPdfHtml(b64);
+      // Ask expo-print for the PDF as base64 so we never have to read
+      // the Print sandbox file ourselves (Expo Go rejects reads/copies
+      // of paths outside the current experience scope).
       const printed = await Print.printToFileAsync({
         html,
-        base64: false,
+        base64: true,
         // Landscape US Letter (points): 792 x 612
         width: 792,
         height: 612,
       });
-      if (!printed?.uri) throw new Error("PDF generation returned no URI");
+      if (!printed?.base64) throw new Error("PDF generation returned no base64");
 
-      // We'd love to rename the file to `MyEScribe-Feature-Card-V1-V6.pdf`
-      // but on Expo Go Android, `Print.printToFileAsync` writes to the
-      // shared `host.exp.exponent/cache/Print/*.pdf` sandbox which the
-      // legacy FileSystem.copyAsync rejects as "not readable" (it only
-      // trusts paths inside the current experience's own cache dir).
-      // We therefore try the rename best-effort and fall back to the
-      // Print-sandbox URI if the copy is rejected. Either way, the
-      // share sheet lets the writer "Save to Files" / "Save to
-      // Downloads" and they can rename there if they want.
+      // Write the base64 PDF into OUR scoped cache under a friendly
+      // name. This is a scoped write so legacy FileSystem is happy,
+      // and Sharing.shareAsync is also happy because the URI lives
+      // inside the experience's own cacheDirectory.
       const dir = FileSystem.cacheDirectory ?? FileSystem.documentDirectory ?? "";
       const dest = `${dir}${fileStem}.pdf`;
-      let shareUri = printed.uri;
-      try {
-        await FileSystem.deleteAsync(dest, { idempotent: true });
-      } catch {}
-      try {
-        await FileSystem.copyAsync({ from: printed.uri, to: dest });
-        shareUri = dest;
-      } catch {
-        // Expo Go sandbox rejected the copy — share the Print URI
-        // directly. Filename shows as `<hash>.pdf` but the sheet still
-        // offers "Save to Files" / "Save to Downloads" cleanly.
-      }
+      try { await FileSystem.deleteAsync(dest, { idempotent: true }); } catch {}
+      await FileSystem.writeAsStringAsync(dest, printed.base64, {
+        encoding: FileSystem.EncodingType.Base64,
+      });
 
       const canShare = await Sharing.isAvailableAsync();
       if (!canShare) {
@@ -312,7 +305,7 @@ export default function FeatureCardScreen() {
         );
         return;
       }
-      await Sharing.shareAsync(shareUri, {
+      await Sharing.shareAsync(dest, {
         mimeType: "application/pdf",
         dialogTitle: `Save ${fileStem}.pdf`,
         UTI: "com.adobe.pdf",
@@ -325,7 +318,7 @@ export default function FeatureCardScreen() {
     } finally {
       setExporting(null);
     }
-  }, [exporting, capturePng, buildPdfHtml, fileStem]);
+  }, [exporting, capturePng, captureBase64, buildPdfHtml, fileStem]);
 
   // Open the native print dialog. On iOS this is AirPrint + "Save as
   // PDF to Files"; on Android it's the system print service +
@@ -334,14 +327,13 @@ export default function FeatureCardScreen() {
     if (exporting) return;
     try {
       setExporting("print");
-      const pngUri = await capturePng();
       if (Platform.OS === "web") {
-        // Browser print path renders the DOM; keep behavior aligned
-        // by opening the PNG and letting the writer trigger ⌘P.
+        const pngUri = await capturePng();
         try { await Linking.openURL(pngUri); } catch {}
         return;
       }
-      const html = await buildPdfHtml(pngUri);
+      const b64 = await captureBase64();
+      const html = buildPdfHtml(b64);
       await Print.printAsync({ html });
     } catch (e: any) {
       // Users cancelling the print dialog surface as a thrown error on
@@ -355,7 +347,7 @@ export default function FeatureCardScreen() {
     } finally {
       setExporting(null);
     }
-  }, [exporting, capturePng, buildPdfHtml]);
+  }, [exporting, capturePng, captureBase64, buildPdfHtml]);
 
   // Group rows for a visual spacer between sections.
   const groups: { group: string; rows: Row[] }[] = [];
