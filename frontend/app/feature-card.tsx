@@ -22,7 +22,7 @@
 
 import Feather from "@react-native-vector-icons/feather";
 import Constants from "expo-constants";
-import { Directory, File, Paths } from "expo-file-system";
+import { Directory, EncodingType, File, Paths } from "expo-file-system";
 import * as Print from "expo-print";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import * as ScreenOrientation from "expo-screen-orientation";
@@ -162,26 +162,26 @@ export default function FeatureCardScreen() {
   const fileStem = `MyEScribe-Feature-Card-V1-V${mode === "4" ? "4" : "6"}`;
 
   // Capture the grid as a PNG file for the Share sheet. In Expo Go,
-  // Decode a base64 string into a Uint8Array. We use this for reliable
-  // binary writes via the new File API (`file.write(bytes)`), which is
-  // the ONLY path that produces full-size files inside SAF folders —
-  // the legacy `writeAsStringAsync(uri, b64, {encoding: Base64})` call
-  // on a SAF `content://` URI silently fails to decode and writes a
-  // ~120-byte stub instead of the real binary.
-  const b64ToBytes = useCallback((b64: string): Uint8Array => {
-    // RN polyfills `atob` globally — no extra lib needed.
-    const binary = (global as any).atob(b64);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) {
-      bytes[i] = binary.charCodeAt(i);
-    }
-    return bytes;
+  // Normalise ViewShot / Print base64 output: strip any `data:…;base64,`
+  // prefix, remove any whitespace that would make the native decoder
+  // reject the string (RN sometimes inserts newlines in very long
+  // base64 strings), and ensure proper `=` padding.
+  const normaliseB64 = useCallback((raw: string): string => {
+    let b = raw.replace(/^data:[^;]+;base64,/i, "");
+    b = b.replace(/\s+/g, "");
+    // Pad to a multiple of 4 so native decoders don't throw
+    // "not a valid base64 encoded string length".
+    const mod = b.length % 4;
+    if (mod === 2) b += "==";
+    else if (mod === 3) b += "=";
+    else if (mod === 1) b = b.slice(0, -1); // malformed trailing char
+    return b;
   }, []);
 
-  // Capture the grid as a PNG into the experience's scoped cache
-  // under a friendly filename, using the NEW File API (binary writes).
-  // Returns the local file:// URI for downstream use (Print HTML img
-  // src + SAF read).
+  // Capture the grid as a PNG into the experience's scoped cache under
+  // a friendly filename using the NEW File API with native base64
+  // decoding (`file.write(b64, {encoding: Base64})`). This produces a
+  // real binary PNG — no `atob` in JS, no 120-byte text stubs.
   const capturePng = useCallback(async (): Promise<string> => {
     const node: any = viewShotRef.current;
 
@@ -193,15 +193,14 @@ export default function FeatureCardScreen() {
 
     const b64raw: string | undefined = await node?.capture?.({ result: "base64" });
     if (!b64raw) throw new Error("Capture returned no base64 data");
-    const b64 = b64raw.replace(/^data:image\/[a-z]+;base64,/i, "");
-    const bytes = b64ToBytes(b64);
+    const b64 = normaliseB64(b64raw);
 
     const file = new File(Paths.cache, `${fileStem}.png`);
     if (file.exists) file.delete();
     file.create();
-    file.write(bytes);
+    file.write(b64, { encoding: EncodingType.Base64 });
     return file.uri;
-  }, [fileStem, b64ToBytes]);
+  }, [fileStem, normaliseB64]);
 
   // Build a minimal single-page HTML wrapper around a scoped-cache
   // PNG file. We reference the image via its file:// URL (NOT a huge
@@ -228,25 +227,22 @@ export default function FeatureCardScreen() {
 
   // On Android, use the Storage Access Framework via the NEW File API
   // to let the writer pick a folder (Downloads / Documents / SD card)
-  // and write the raw bytes directly. Returns true if the file was
-  // saved, false on cancel. This avoids the legacy FileSystem bug
-  // where writing base64 to a SAF URI produces a tiny text stub.
+  // and write the base64 content natively (the native layer handles
+  // the decode via `{encoding: Base64}` — no JS atob involved).
   const saveToDownloadsAndroid = useCallback(
     async (
-      bytes: Uint8Array,
+      b64: string,
       filename: string,
       mimeType: string,
     ): Promise<boolean> => {
       if (Platform.OS !== "android") return false;
       try {
-        // Modern folder picker (SAF under the hood).
         const dir = await (Directory as any).pickDirectoryAsync();
         if (!dir) return false;
         const outFile = (dir as any).createFile(filename, mimeType);
-        (outFile as any).write(bytes);
+        (outFile as any).write(b64, { encoding: EncodingType.Base64 });
         return true;
       } catch (e: any) {
-        // User cancelled → surface as "no save" without alerting.
         const msg = (e?.message ?? "").toLowerCase();
         if (msg.includes("cancel") || msg.includes("permission")) return false;
         throw e;
@@ -269,22 +265,22 @@ export default function FeatureCardScreen() {
         return;
       }
 
-      // Capture to in-memory bytes (needed for the SAF binary write).
+      // Capture to base64 string once; both the scoped cache write and
+      // the SAF write consume it via native base64 decoding.
       const node: any = viewShotRef.current;
       const b64raw: string | undefined = await node?.capture?.({ result: "base64" });
       if (!b64raw) throw new Error("Capture returned no base64 data");
-      const b64 = b64raw.replace(/^data:image\/[a-z]+;base64,/i, "");
-      const bytes = b64ToBytes(b64);
+      const b64 = normaliseB64(b64raw);
 
-      // Also write to scoped cache so Print/Save PDF can reuse it.
+      // Scoped cache (used as fallback share source).
       const scopedFile = new File(Paths.cache, `${fileStem}.png`);
       if (scopedFile.exists) scopedFile.delete();
       scopedFile.create();
-      scopedFile.write(bytes);
+      scopedFile.write(b64, { encoding: EncodingType.Base64 });
 
       if (Platform.OS === "android") {
         const saved = await saveToDownloadsAndroid(
-          bytes,
+          b64,
           `${fileStem}.png`,
           "image/png",
         );
@@ -292,8 +288,6 @@ export default function FeatureCardScreen() {
           Alert.alert("Saved", `${fileStem}.png was saved to the folder you picked.`);
           return;
         }
-        // Cancelled → fall through to Share Sheet so the writer still
-        // has a path forward (send to a chat, email, etc.).
       }
 
       const canShare = await Sharing.isAvailableAsync();
@@ -314,10 +308,10 @@ export default function FeatureCardScreen() {
     } finally {
       setExporting(null);
     }
-  }, [exporting, capturePng, saveToDownloadsAndroid, b64ToBytes, fileStem]);
+  }, [exporting, capturePng, saveToDownloadsAndroid, normaliseB64, fileStem]);
 
   // Export the captured card as a PDF. Android: SAF folder picker.
-  // iOS: share sheet (Save to Files, Mail, etc.). Web: PNG download.
+  // iOS: share sheet. Web: PNG download.
   const handleSavePdf = useCallback(async () => {
     if (exporting) return;
     try {
@@ -329,9 +323,9 @@ export default function FeatureCardScreen() {
         return;
       }
 
-      // 1. Capture to scoped PNG file (file:// URL for the Print HTML).
+      // 1. Capture to scoped PNG (file:// URL for the Print HTML).
       const pngFileUri = await capturePng();
-      // 2. Render to PDF (base64 bytes).
+      // 2. Render HTML -> PDF (base64).
       const html = buildPdfHtml(pngFileUri);
       const printed = await Print.printToFileAsync({
         html,
@@ -340,21 +334,18 @@ export default function FeatureCardScreen() {
         height: 612,
       });
       if (!printed?.base64) throw new Error("PDF generation returned no base64");
+      const pdfB64 = normaliseB64(printed.base64);
 
-      // 3. Decode PDF bytes once.
-      const pdfBytes = b64ToBytes(printed.base64);
-
-      // 4. Also write it into scoped cache (used for iOS share-sheet
-      //    fallback + for Print's PDF-URI path).
+      // 3. Write it into scoped cache (iOS share-sheet source).
       const scopedPdf = new File(Paths.cache, `${fileStem}.pdf`);
       if (scopedPdf.exists) scopedPdf.delete();
       scopedPdf.create();
-      scopedPdf.write(pdfBytes);
+      scopedPdf.write(pdfB64, { encoding: EncodingType.Base64 });
 
-      // 5a. Android: SAF folder picker.
+      // 4a. Android: SAF folder picker.
       if (Platform.OS === "android") {
         const saved = await saveToDownloadsAndroid(
-          pdfBytes,
+          pdfB64,
           `${fileStem}.pdf`,
           "application/pdf",
         );
@@ -364,7 +355,7 @@ export default function FeatureCardScreen() {
         }
       }
 
-      // 5b. iOS / Android-cancel fallback.
+      // 4b. iOS / Android-cancel fallback.
       const canShare = await Sharing.isAvailableAsync();
       if (!canShare) {
         Alert.alert("Can't share the PDF", "This device doesn't expose a system share sheet.");
@@ -383,10 +374,9 @@ export default function FeatureCardScreen() {
     } finally {
       setExporting(null);
     }
-  }, [exporting, capturePng, buildPdfHtml, saveToDownloadsAndroid, b64ToBytes, fileStem]);
+  }, [exporting, capturePng, buildPdfHtml, saveToDownloadsAndroid, normaliseB64, fileStem]);
 
-  // Open the native print dialog with a correctly sized PDF so the
-  // print preview doesn't shrink the card down to A4-portrait.
+  // Open the native print dialog with a correctly sized PDF.
   const handlePrint = useCallback(async () => {
     if (exporting) return;
     try {
@@ -406,14 +396,12 @@ export default function FeatureCardScreen() {
         height: 612,
       });
       if (!printed?.base64) throw new Error("PDF generation returned no base64");
+      const pdfB64 = normaliseB64(printed.base64);
 
-      // Materialise the PDF in scoped cache so Print.printAsync has a
-      // real local file to consume.
-      const pdfBytes = b64ToBytes(printed.base64);
       const scopedPdf = new File(Paths.cache, `${fileStem}.pdf`);
       if (scopedPdf.exists) scopedPdf.delete();
       scopedPdf.create();
-      scopedPdf.write(pdfBytes);
+      scopedPdf.write(pdfB64, { encoding: EncodingType.Base64 });
 
       await Print.printAsync({ uri: scopedPdf.uri });
     } catch (e: any) {
@@ -426,7 +414,7 @@ export default function FeatureCardScreen() {
     } finally {
       setExporting(null);
     }
-  }, [exporting, capturePng, buildPdfHtml, b64ToBytes, fileStem]);
+  }, [exporting, capturePng, buildPdfHtml, normaliseB64, fileStem]);
 
   // Group rows for a visual spacer between sections.
   const groups: { group: string; rows: Row[] }[] = [];
