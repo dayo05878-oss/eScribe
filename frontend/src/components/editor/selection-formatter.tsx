@@ -764,6 +764,21 @@ export function SelectionFormatter({
                     if (next.length > 7) next = next.slice(0, 7);
                     setCustomHex(next);
                   }}
+                  // Apply inline on return / blur — the writer never
+                  // has to find and tap a separate Apply button, and
+                  // "nothing happens on swatch tap" confusion goes
+                  // away because every valid input applies instantly.
+                  onSubmitEditing={() => {
+                    if (!isValidHex(customHex)) return;
+                    setTintColor(customHex);
+                    onApplyPaperTint?.(customHex, tintStrength);
+                  }}
+                  onBlur={() => {
+                    if (!isValidHex(customHex)) return;
+                    setTintColor(customHex);
+                    onApplyPaperTint?.(customHex, tintStrength);
+                  }}
+                  returnKeyType="done"
                   placeholder="#RRGGBB"
                   placeholderTextColor={colors.muted}
                   autoCapitalize="characters"
@@ -772,26 +787,25 @@ export function SelectionFormatter({
                   maxLength={7}
                   testID="selection-formatter-tint-hex-input"
                 />
-                <TouchableOpacity
-                  disabled={!isValidHex(customHex)}
-                  onPress={() => {
-                    if (!isValidHex(customHex)) return;
-                    setTintColor(customHex);
-                    onApplyPaperTint?.(customHex, tintStrength);
-                  }}
-                  style={[
-                    styles.tintHexApply,
-                    !isValidHex(customHex) && styles.tintHexApplyDisabled,
-                  ]}
-                  testID="selection-formatter-tint-hex-apply"
-                >
-                  <Text style={styles.tintHexApplyText}>Apply</Text>
-                </TouchableOpacity>
               </View>
               <Text style={styles.tintScaleHint}>
-                Enter a 6-digit hex (e.g. #4F46E5) to match a client
-                logo exactly.
+                Type a 6-digit hex (e.g. #4F46E5) and tap return —
+                the paper tints instantly. No apply button needed.
               </Text>
+              {!tintColor ? (
+                <View style={styles.tintNoPaperHint}>
+                  <Feather
+                    name="info"
+                    size={12}
+                    color={colors.brandPrimary}
+                  />
+                  <Text style={styles.tintNoPaperHintText}>
+                    Nothing changing when you pick a swatch? Import a
+                    Monogram Paper first (left-rail → Monogram Paper
+                    → Under) so there&apos;s paper to tint.
+                  </Text>
+                </View>
+              ) : null}
             </View>
           </Pressable>
         </Pressable>
@@ -1171,6 +1185,24 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       color: colors.onBrandPrimary,
       fontSize: 12,
       fontWeight: "800",
+    },
+    tintNoPaperHint: {
+      marginTop: 8,
+      padding: 10,
+      borderRadius: 8,
+      backgroundColor: colors.brandTertiary,
+      borderWidth: 1,
+      borderColor: colors.brandPrimary,
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 8,
+    },
+    tintNoPaperHintText: {
+      flex: 1,
+      color: colors.onSurface,
+      fontSize: 11,
+      lineHeight: 15,
+      fontWeight: "600",
     },
   });
 }

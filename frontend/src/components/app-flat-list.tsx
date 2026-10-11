@@ -74,10 +74,19 @@ function AppFlatListInner<ItemT>(
   }
 
   // Hoist any explicit size constraints onto the wrapper so the inner
-  // FlatList's `flex: 1` has something bounded to fill. Without this,
-  // using the AppFlatList inside a parent that doesn't itself flex-size
-  // its children (e.g. inside a centred <Pressable> in a Modal) made
-  // the wrapper collapse to 0 and the list rendered empty.
+  // FlatList has something bounded to fill. Without this, using the
+  // AppFlatList inside a parent that doesn't itself flex-size its
+  // children (e.g. inside a centred <Pressable> in a Modal) made the
+  // wrapper collapse to 0 and the list rendered empty.
+  //
+  // IMPORTANT: when the caller passed an explicit `maxHeight` /
+  // `height` / `flex` we must NOT additionally force `flex: 1` on
+  // the wrapper. In a flex-column intrinsic-sized parent (Modal
+  // Pressable) `flex: 1` collapses to 0 and `maxHeight` is just a
+  // cap, not a floor — so the whole list rendered empty on Expo Go
+  // native yoga even though it worked on RN-Web. In that case we
+  // let maxHeight bound the wrapper and the inner FlatList sizes
+  // itself to its content.
   const sizingHoist: Record<string, number | string | undefined> = {};
   if (flat?.height !== undefined) sizingHoist.height = flat.height;
   if (flat?.maxHeight !== undefined) sizingHoist.maxHeight = flat.maxHeight;
@@ -86,8 +95,13 @@ function AppFlatListInner<ItemT>(
   if (flat?.maxWidth !== undefined) sizingHoist.maxWidth = flat.maxWidth;
   if (flat?.flex !== undefined) sizingHoist.flex = flat.flex;
 
+  const callerBoundedSize =
+    flat?.height !== undefined ||
+    flat?.maxHeight !== undefined ||
+    flat?.flex !== undefined;
+
   return (
-    <View style={[styles.wrap, sizingHoist]}>
+    <View style={[callerBoundedSize ? null : styles.wrap, sizingHoist]}>
       <FlatList
         {...rest}
         ref={innerRef}
@@ -105,7 +119,7 @@ function AppFlatListInner<ItemT>(
           bar.onContentSizeChange(w, h);
           onContentSizeChange?.(w, h);
         }}
-        style={[style, styles.innerFill]}
+        style={callerBoundedSize ? style : [style, styles.innerFill]}
       />
       {bar.needsThumb ? (
         <ScrollbarTrack
