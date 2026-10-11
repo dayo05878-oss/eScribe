@@ -4,6 +4,23 @@ _Last updated: Oct 2026 (M1)_
 
 ---
 
+## 🧭 Architectural context (from PRD.md line 1509)
+
+The prior agent recommended **V5 Shape "B2"** — suite-kickoff — which
+launches a second module alongside the editor (MEE Notes: freeform
+canvas + PDF annotation + backlinks + search over handwritten + typed
+content).
+
+User has **not yet chosen** between A / B1 / B2; decision deferred
+until V5 budget available. All current template work (M2-M5) is
+designed to be **trivially movable** to a shared `@mee/templates-core`
+package when / if B2 is picked, by keeping template entries fully
+self-contained (no module-specific imports in the data file).
+
+See PRD.md "v5 shape options" block for the three alternatives.
+
+---
+
 ## 📅 Version ladder
 
 | Version | Codename | Status | Covers added | Monograms added | Covers cumulative | Monograms cumulative |
