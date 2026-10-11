@@ -16,7 +16,7 @@
 
 import Feather from "@react-native-vector-icons/feather";
 import Constants from "expo-constants";
-import { Stack, useLocalSearchParams } from "expo-router";
+import { Stack, router, useLocalSearchParams } from "expo-router";
 import * as ScreenOrientation from "expo-screen-orientation";
 import * as Sharing from "expo-sharing";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -302,13 +302,18 @@ export default function FeatureCardScreen() {
                 const hero = HERO_PICKS[c.key];
                 const dim = c.highlight === "planned";
                 return (
-                  <View
+                  <TouchableOpacity
                     key={c.key}
                     style={[
                       styles.heroCell,
                       { width: exportColWidth },
                       dim && styles.cellHeaderPlanned,
                     ]}
+                    activeOpacity={0.75}
+                    onPress={() =>
+                      router.push(`/preview-gallery?focus=${c.key}` as any)
+                    }
+                    testID={`feature-hero-${c.key}`}
                   >
                     {hero ? (
                       <View style={styles.heroPair}>
@@ -333,7 +338,12 @@ export default function FeatureCardScreen() {
                         <Text style={styles.heroReservedText}>RESERVED</Text>
                       </View>
                     ) : null}
-                  </View>
+                    {/* Tap-to-open affordance */}
+                    <View style={styles.heroTapHint} pointerEvents="none">
+                      <Feather name="external-link" size={10} color={colors.onSurface} />
+                      <Text style={styles.heroTapHintText}>Open gallery</Text>
+                    </View>
+                  </TouchableOpacity>
                 );
               })}
             </View>
@@ -383,13 +393,22 @@ export default function FeatureCardScreen() {
               </View>
             ))}
 
-            {/* Previews-available note */}
-            <View style={styles.footerRow}>
-              <Feather name="info" size={12} color={colors.muted} />
-              <Text style={styles.footerText}>
-                Full cover & monogram previews are available in Settings → Preview Gallery.
+            {/* Previews-available note — tappable, routes to the full
+                Preview Gallery (grouped by version with per-cell theme
+                labels). */}
+            <TouchableOpacity
+              style={styles.footerRow}
+              onPress={() => router.push("/preview-gallery" as any)}
+              testID="feature-card-open-gallery"
+            >
+              <Feather name="external-link" size={12} color={colors.brandPrimary} />
+              <Text style={styles.footerLink}>
+                Open the full Preview Gallery
               </Text>
-            </View>
+              <Text style={styles.footerText}>
+                — grouped by version, every cover and monogram paper.
+              </Text>
+            </TouchableOpacity>
           </ViewShot>
         </ScrollView>
       </ScrollView>
@@ -519,6 +538,28 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       fontWeight: "900",
       letterSpacing: 2,
     },
+    heroTapHint: {
+      position: "absolute",
+      bottom: 4,
+      right: 6,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 3,
+      backgroundColor: colors.surface,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 999,
+      borderWidth: 1,
+      borderColor: colors.border,
+      opacity: 0.95,
+    },
+    heroTapHintText: {
+      fontSize: 8,
+      fontWeight: "900",
+      letterSpacing: 1,
+      color: colors.onSurface,
+      textTransform: "uppercase",
+    },
     colVersion: {
       color: colors.brandPrimary,
       fontSize: 11,
@@ -610,7 +651,21 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       alignItems: "center",
       gap: 6,
       marginTop: 12,
-      paddingVertical: 8,
+      paddingVertical: 10,
+      paddingHorizontal: 12,
+      borderRadius: 8,
+      backgroundColor: colors.surfaceSecondary,
+      borderWidth: 1,
+      borderColor: colors.border,
+      flexWrap: "wrap",
+    },
+    footerLink: {
+      color: colors.brandPrimary,
+      fontSize: 11,
+      fontWeight: "900",
+      letterSpacing: 1,
+      textTransform: "uppercase",
+      textDecorationLine: "underline",
     },
     footerText: {
       color: colors.muted,

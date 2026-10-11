@@ -71,10 +71,20 @@ const MONO_THEME_ORDER = [
   { key: "swoosh",     label: "Swoosh" },
 ];
 
-const TIER_LABEL: Record<string, string> = {
+const TIER_ORDER = [
+  { key: "blueprint", label: "V1 · Blueprint" },
+  { key: "author",    label: "V2 · Author" },
+  { key: "studio",    label: "V3 · Studio" },
+  { key: "carpet",    label: "V4 · Carpet" },
+  { key: "extant",    label: "V5 · Extant" },
+  { key: "terra",     label: "V6 · Terra" },
+] as const;
+
+const TIER_LABEL: Record<string, string> = {  // kept for future external use
   blueprint: "BP", author: "AU", studio: "ST", carpet: "CA",
   publisher: "V5", v6: "V6", extant: "V5", terra: "V6",
 };
+void TIER_LABEL;
 
 function tierColor(colors: ReturnType<typeof useTheme>["colors"], tier: string | null | undefined): string {
   switch (tier) {
@@ -82,8 +92,10 @@ function tierColor(colors: ReturnType<typeof useTheme>["colors"], tier: string |
     case "author":    return "#C9A227";
     case "studio":    return "#8CA86E";
     case "carpet":    return "#5A1F2B";
-    case "publisher": return "#4C1D95";
-    case "v6":        return "#111827";
+    case "publisher":
+    case "extant":    return "#4C1D95";
+    case "v6":
+    case "terra":     return "#111827";
     default:          return colors.muted;
   }
 }
@@ -95,12 +107,18 @@ export default function PreviewGalleryScreen() {
   const params = useLocalSearchParams<{ focus?: string }>();
   const focus = (params?.focus ?? "").toString().trim().toLowerCase() || null;
   const [selected, setSelected] = useState<GalleryItem | null>(null);
-  // If a `?focus=<theme>` was passed, default the switcher to the
-  // matching type so the single-theme screenshot has no empty content.
-  const defaultType: "cover" | "monogram_paper" =
-    focus && MONO_THEME_ORDER.some((m) => m.key === focus)
-      ? "monogram_paper"
-      : "cover";
+  // Focus matching: a tier key (blueprint/author/.../terra) filters
+  // which tier blocks render; a theme key filters cells within every
+  // tier so marketing screenshots can still pick one theme.
+  const focusIsTier = focus
+    ? TIER_ORDER.some((t) => t.key === focus)
+    : false;
+  const focusIsMonoTheme = focus
+    ? MONO_THEME_ORDER.some((m) => m.key === focus)
+    : false;
+  const defaultType: "cover" | "monogram_paper" = focusIsMonoTheme
+    ? "monogram_paper"
+    : "cover";
   const [activeType, setActiveType] = useState<"cover" | "monogram_paper">(defaultType);
 
   const galleryQuery = useQuery({
@@ -111,29 +129,38 @@ export default function PreviewGalleryScreen() {
 
   const data = useMemo(() => galleryQuery.data ?? [], [galleryQuery.data]);
 
-  // Group by theme in order. When `?focus=<theme>` is set, only
-  // render that one group so the gallery renders a single clean
-  // theme block (useful for marketing screenshots).
+  // Group by TIER (version) so writers see "V1 Blueprint 10 covers"
+  // rather than "Book 7 variants". Within each tier the cells are
+  // sorted by catalog theme order then variant, matching how the
+  // body-template catalog is organised across versions in Settings.
   const grouped = useMemo(() => {
-    const order = activeType === "cover" ? COVER_THEME_ORDER : MONO_THEME_ORDER;
-    const filtered = focus ? order.filter((o) => o.key === focus) : order;
-    return filtered.map(({ key, label }) => ({
+    const themeOrder = activeType === "cover" ? COVER_THEME_ORDER : MONO_THEME_ORDER;
+    const tiers = focusIsTier ? TIER_ORDER.filter((t) => t.key === focus) : TIER_ORDER;
+    return tiers.map(({ key, label }) => ({
       key,
       label,
       items: data
-        .filter((t) => t.type === activeType && t.theme === key)
-        .sort((a, b) => (a.variant ?? 0) - (b.variant ?? 0)),
+        .filter((t) => t.type === activeType)
+        .filter((t) => (t.min_tier ?? "blueprint") === key)
+        // When a theme focus is active, keep only cells of that theme.
+        .filter((t) => (focus && !focusIsTier ? t.theme === focus : true))
+        .sort((a, b) => {
+          const aIdx = a.theme ? themeOrder.findIndex((o) => o.key === a.theme) : 999;
+          const bIdx = b.theme ? themeOrder.findIndex((o) => o.key === b.theme) : 999;
+          if (aIdx !== bIdx) return aIdx - bIdx;
+          return (a.variant ?? 0) - (b.variant ?? 0);
+        }),
     }));
-  }, [data, activeType, focus]);
+  }, [data, activeType, focus, focusIsTier]);
 
-  // Standalone (Résumé) — only when NOT focused on a single theme.
-  const standalones = useMemo(
-    () =>
-      !focus && activeType === "cover"
-        ? data.filter((t) => t.type === "cover" && !t.theme)
-        : [],
-    [data, activeType, focus],
-  );
+  // Theme-label lookup — the within-cell identifier under the new
+  // group-by-tier layout.
+  const themeLabelFor = (themeKey: string | null | undefined): string => {
+    if (!themeKey) return "Standalone";
+    const all = [...COVER_THEME_ORDER, ...MONO_THEME_ORDER];
+    const match = all.find((o) => o.key === themeKey);
+    return match?.label ?? themeKey;
+  };
 
   const totalShipped = data
     .filter((t) => t.type === activeType && !t.pending_design).length;
@@ -148,6 +175,7 @@ export default function PreviewGalleryScreen() {
 
   const renderCell = (item: GalleryItem) => {
     const shipped = !item.pending_design;
+    const themeLabel = themeLabelFor(item.theme);
     return (
       <TouchableOpacity
         key={item.id}
@@ -164,24 +192,16 @@ export default function PreviewGalleryScreen() {
         </View>
         <View style={styles.cellMeta}>
           <View style={styles.cellRow}>
-            <Text style={styles.cellVariant}>
-              {item.variant === 1 ? "ORIGINAL" : `v${item.variant ?? "?"}`}
+            <Text style={styles.cellTheme} numberOfLines={1}>
+              {themeLabel}
             </Text>
             <Text style={styles.cellSlot}>#{item.slot ?? "—"}</Text>
           </View>
           <View style={styles.cellRow}>
             <Text style={styles.cellPalette} numberOfLines={1}>
-              {item.palette ?? ""}
+              {item.variant === 1 ? "ORIGINAL" : `v${item.variant ?? "?"}`}
+              {item.palette ? ` · ${item.palette}` : ""}
             </Text>
-            {shipped && item.min_tier ? (
-              <View style={[styles.chip, { backgroundColor: tierColor(colors, item.min_tier) }]}>
-                <Text style={styles.chipText}>{TIER_LABEL[item.min_tier] ?? "?"}</Text>
-              </View>
-            ) : (
-              <View style={styles.chipPending}>
-                <Text style={styles.chipPendingText}>·</Text>
-              </View>
-            )}
           </View>
         </View>
       </TouchableOpacity>
@@ -226,28 +246,39 @@ export default function PreviewGalleryScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator>
-        {grouped.map((g) => (
-          <View key={g.key} style={styles.themeBlock}>
-            <View style={styles.themeHeader}>
-              <Text style={styles.themeTitle}>{g.label}</Text>
-              <Text style={styles.themeCount}>{g.items.length} variants</Text>
+        {grouped.map((g) => {
+          const isReserved = g.key === "extant" || g.key === "terra";
+          const tintColor = tierColor(colors, g.key);
+          return (
+            <View key={g.key} style={styles.themeBlock}>
+              <View
+                style={[
+                  styles.tierHeader,
+                  { borderLeftColor: tintColor },
+                  isReserved && styles.tierHeaderReserved,
+                ]}
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={[styles.themeTitle, isReserved && styles.tierTitleReserved]}>
+                    {g.label}
+                  </Text>
+                  <Text style={styles.themeCount}>
+                    {g.items.length} {activeType === "cover" ? "covers" : "monograms"}
+                    {isReserved ? " · reserved — awaiting release" : ""}
+                  </Text>
+                </View>
+                {isReserved ? (
+                  <View style={styles.reservedPill}>
+                    <Text style={styles.reservedPillText}>RESERVED</Text>
+                  </View>
+                ) : null}
+              </View>
+              <View style={styles.gridRow}>
+                {g.items.map(renderCell)}
+              </View>
             </View>
-            <View style={styles.gridRow}>
-              {g.items.map(renderCell)}
-            </View>
-          </View>
-        ))}
-        {standalones.length > 0 ? (
-          <View style={styles.themeBlock}>
-            <View style={styles.themeHeader}>
-              <Text style={[styles.themeTitle, { color: colors.brandPrimary }]}>Standalone</Text>
-              <Text style={styles.themeCount}>off-grid · always Blueprint</Text>
-            </View>
-            <View style={styles.gridRow}>
-              {standalones.map(renderCell)}
-            </View>
-          </View>
-        ) : null}
+          );
+        })}
         <View style={{ height: 48 }} />
       </ScrollView>
 
@@ -336,6 +367,36 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       flexDirection: "row", justifyContent: "space-between", alignItems: "baseline",
       marginBottom: 8, paddingHorizontal: 2,
     },
+    tierHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      paddingVertical: 8,
+      paddingHorizontal: 10,
+      marginBottom: 10,
+      borderLeftWidth: 4,
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 6,
+    },
+    tierHeaderReserved: {
+      backgroundColor: colors.surface,
+      opacity: 0.75,
+    },
+    tierTitleReserved: {
+      color: colors.muted,
+    },
+    reservedPill: {
+      backgroundColor: colors.onSurface,
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 4,
+    },
+    reservedPillText: {
+      color: colors.surface,
+      fontSize: 9,
+      fontWeight: "900",
+      letterSpacing: 2,
+    },
     themeTitle: { fontSize: 16, fontWeight: "900", color: colors.onSurface, letterSpacing: 1 },
     themeCount: { fontSize: 11, fontWeight: "600", color: colors.muted, letterSpacing: 2, textTransform: "uppercase" },
     gridRow: { flexDirection: "row", flexWrap: "wrap", gap: CELL_GAP },
@@ -353,6 +414,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     },
     cellRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
     cellVariant: { color: colors.onSurface, fontSize: 10, fontWeight: "900", letterSpacing: 1 },
+    cellTheme: { flex: 1, color: colors.onSurface, fontSize: 11, fontWeight: "900", letterSpacing: 0.5, marginRight: 4 },
     cellSlot: { color: colors.muted, fontSize: 10, fontWeight: "700", fontVariant: ["tabular-nums"] },
     cellPalette: { flex: 1, color: colors.muted, fontSize: 9, marginRight: 4 },
     chip: { paddingHorizontal: 5, paddingVertical: 1, borderRadius: 999 },
