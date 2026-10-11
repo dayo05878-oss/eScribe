@@ -33,6 +33,7 @@ import {
 } from "react-native";
 
 import { CoverThumb } from "@/src/components/editor/cover-thumb";
+import { LogoPickerModal } from "@/src/components/editor/logo-picker-modal";
 import { FONT_CATALOG } from "@/src/components/editor/editor-constants";
 import { AppFlatList } from "@/src/components/app-flat-list";
 import { Slider } from "@/src/components/slider";
@@ -60,7 +61,7 @@ type Props = {
   topInset?: number;       // pushes the rail below any header
 };
 
-type OpenMenu = "family" | "size" | "import" | "monogram" | "tint" | null;
+type OpenMenu = "family" | "size" | "import" | "monogram" | "tint" | "logo" | null;
 
 const HEX_RE = /^#([0-9A-F]{6}|[0-9A-F]{3})$/i;
 function isValidHex(v: string): boolean {
@@ -445,6 +446,22 @@ export function SelectionFormatter({
                   </Text>
                 </View>
                 <Feather name="droplet" size={14} color={colors.muted} />
+              </TouchableOpacity>
+            ) : null}
+
+            {onImportHtml ? (
+              <TouchableOpacity
+                style={styles.dropdownRow}
+                onPress={() => setOpenMenu("logo")}
+                testID="selection-formatter-logo-open"
+              >
+                <View style={styles.dropdownLabelWrap}>
+                  <Text style={styles.dropdownLabel}>Logo</Text>
+                  <Text style={styles.dropdownValue} numberOfLines={1}>
+                    Pick an image · top-left · center · right
+                  </Text>
+                </View>
+                <Feather name="image" size={14} color={colors.muted} />
               </TouchableOpacity>
             ) : null}
 
@@ -1124,6 +1141,19 @@ export function SelectionFormatter({
           </Pressable>
         </Pressable>
       </Modal>
+
+      {/* Logo picker — pick an image, position, size, optional save as
+          brand kit default. Inserts the generated HTML snippet via the
+          existing onImportHtml plumbing so the logo lands on the
+          current page / cover. */}
+      <LogoPickerModal
+        visible={openMenu === "logo"}
+        onClose={closeMenu}
+        onInsert={(html) => {
+          if (onImportHtml) onImportHtml(html, "same");
+          closeMenu();
+        }}
+      />
     </>
   );
 }

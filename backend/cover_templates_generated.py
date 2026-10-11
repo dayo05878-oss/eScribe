@@ -68,77 +68,161 @@ def _vars(p: dict) -> str:
     )
 
 
-# Palette "signatures" — decorative overlays keyed by palette name so
-# that the four palettes that would otherwise read as solid colored
-# rectangles (Cobalt/Mustard, Oxblood/Rose, Emerald/Brass, Peacock/Coral)
-# each pick up a distinctive secondary element. These are injected by
-# `_wrap()` BEFORE the body so the main composition stacks above them.
-# Ink & Fire and Chalk & Magma already read well on their own, so they
-# get no signature. Report-theme covers opt out via `apply_sig=False`
-# because their hand-tuned layouts already carry the diversity.
-PALETTE_SIGNATURE = {
-    # Mustard vertical bar on the right edge, with an inner gold hairline.
-    "Cobalt & Mustard": (
+# ----------------------------------------------------------------------
+# Signature pool — 7 parameterised decoration styles. Each style is a
+# function that takes a palette dict and returns an HTML overlay (absolute
+# positioned, pointer-events:none) that lives inside the cover <section>.
+# Styles use `accent` as the primary decoration colour and `muted`/`ink`
+# as secondary tints. Styles are DIRECTION-aware (vertical, horizontal,
+# diagonal) and placement-varied (edges, corners, perimeters) so when the
+# distribution matrix pairs them with palettes across themes, no two
+# covers in the catalogue carry the same (palette, signature) pair.
+# ----------------------------------------------------------------------
+
+def _sig_right_bar(p: dict) -> str:
+    """Thick vertical accent bar on the right edge, with inner hairline."""
+    return (
         '<div aria-hidden="true" style="position:absolute;top:0;right:0;'
-        'bottom:0;width:34px;background:#FBBF24;pointer-events:none;"></div>'
-        '<div aria-hidden="true" style="position:absolute;top:0;right:38px;'
-        'bottom:0;width:1px;background:#FBBF24;opacity:0.55;pointer-events:none;"></div>'
-    ),
-    # Hot-pink diagonal corner wedge in the top-right.
-    "Oxblood & Rose": (
-        '<svg aria-hidden="true" style="position:absolute;top:0;right:0;'
-        'pointer-events:none;" width="160" height="160" viewBox="0 0 160 160">'
-        '<polygon points="160,0 160,160 0,0" fill="#F472B6" opacity="0.85"/>'
-        '<polygon points="160,0 160,90 70,0" fill="#FBCFE8" opacity="0.9"/>'
-        '</svg>'
-    ),
-    # Brass double-line perimeter frame with ornamental corner fleurons —
-    # classic cover edging that makes Emerald & Brass instantly readable
-    # as "the luxe edition", even when the body is minimal.
-    "Emerald & Brass": (
-        '<div aria-hidden="true" style="position:absolute;top:14px;left:14px;'
-        'right:14px;bottom:14px;border:1.5px solid #D4AF37;pointer-events:none;"></div>'
-        '<div aria-hidden="true" style="position:absolute;top:20px;left:20px;'
-        'right:20px;bottom:20px;border:0.75px solid #D4AF37;opacity:0.6;'
-        'pointer-events:none;"></div>'
-        # Four brass fleurons at the corners.
-        '<svg aria-hidden="true" style="position:absolute;top:8px;left:8px;'
-        'pointer-events:none;" width="36" height="36" viewBox="0 0 36 36">'
-        '<path d="M18 4 L22 14 L32 18 L22 22 L18 32 L14 22 L4 18 L14 14 Z" '
-        'fill="#D4AF37"/></svg>'
-        '<svg aria-hidden="true" style="position:absolute;top:8px;right:8px;'
-        'pointer-events:none;" width="36" height="36" viewBox="0 0 36 36">'
-        '<path d="M18 4 L22 14 L32 18 L22 22 L18 32 L14 22 L4 18 L14 14 Z" '
-        'fill="#D4AF37"/></svg>'
-        '<svg aria-hidden="true" style="position:absolute;bottom:8px;left:8px;'
-        'pointer-events:none;" width="36" height="36" viewBox="0 0 36 36">'
-        '<path d="M18 4 L22 14 L32 18 L22 22 L18 32 L14 22 L4 18 L14 14 Z" '
-        'fill="#D4AF37"/></svg>'
-        '<svg aria-hidden="true" style="position:absolute;bottom:8px;right:8px;'
-        'pointer-events:none;" width="36" height="36" viewBox="0 0 36 36">'
-        '<path d="M18 4 L22 14 L32 18 L22 22 L18 32 L14 22 L4 18 L14 14 Z" '
-        'fill="#D4AF37"/></svg>'
-    ),
-    # Coral curved swash across the bottom third.
-    "Peacock & Coral": (
+        f'bottom:0;width:36px;background:{p["accent"]};pointer-events:none;"></div>'
+        '<div aria-hidden="true" style="position:absolute;top:0;right:42px;'
+        f'bottom:0;width:1.5px;background:{p["accent"]};opacity:0.5;pointer-events:none;"></div>'
+    )
+
+
+def _sig_left_bar(p: dict) -> str:
+    """Thick vertical accent bar on the left edge, with inner hairline."""
+    return (
+        '<div aria-hidden="true" style="position:absolute;top:0;left:0;'
+        f'bottom:0;width:36px;background:{p["accent"]};pointer-events:none;"></div>'
+        '<div aria-hidden="true" style="position:absolute;top:0;left:42px;'
+        f'bottom:0;width:1.5px;background:{p["accent"]};opacity:0.5;pointer-events:none;"></div>'
+    )
+
+
+def _sig_top_band(p: dict) -> str:
+    """Horizontal accent band pinned to the top edge."""
+    return (
+        '<div aria-hidden="true" style="position:absolute;top:0;left:0;'
+        f'right:0;height:22px;background:{p["accent"]};pointer-events:none;"></div>'
+        '<div aria-hidden="true" style="position:absolute;top:28px;left:0;'
+        f'right:0;height:1.5px;background:{p["accent"]};opacity:0.5;pointer-events:none;"></div>'
+    )
+
+
+def _sig_bottom_swoosh(p: dict) -> str:
+    """Horizontal curved swash at the bottom (coral-wave style)."""
+    return (
         '<svg aria-hidden="true" style="position:absolute;bottom:0;left:0;'
-        'right:0;pointer-events:none;" width="100%" height="110" '
-        'viewBox="0 0 400 110" preserveAspectRatio="none">'
-        '<path d="M0 70 Q 120 10, 240 50 T 400 40 L 400 110 L 0 110 Z" '
-        'fill="#FB7185" opacity="0.9"/>'
-        '<path d="M0 85 Q 120 40, 240 70 T 400 60" '
-        'stroke="#FFF7ED" stroke-width="1.5" fill="none" opacity="0.6"/>'
+        'right:0;pointer-events:none;" width="100%" height="120" '
+        'viewBox="0 0 400 120" preserveAspectRatio="none">'
+        f'<path d="M0 80 Q 120 20, 240 60 T 400 50 L 400 120 L 0 120 Z" fill="{p["accent"]}" opacity="0.92"/>'
+        f'<path d="M0 95 Q 120 50, 240 80 T 400 70" stroke="{p["bg"]}" stroke-width="1.6" fill="none" opacity="0.55"/>'
         '</svg>'
-    ),
-}
+    )
+
+
+def _sig_tr_wedge(p: dict) -> str:
+    """Diagonal corner wedge in top-right (two-tone triangle)."""
+    return (
+        '<svg aria-hidden="true" style="position:absolute;top:0;right:0;'
+        'pointer-events:none;" width="170" height="170" viewBox="0 0 170 170">'
+        f'<polygon points="170,0 170,170 0,0" fill="{p["accent"]}" opacity="0.88"/>'
+        f'<polygon points="170,0 170,95 75,0" fill="{p["muted"]}" opacity="0.9"/>'
+        '</svg>'
+    )
+
+
+def _sig_bl_wedge(p: dict) -> str:
+    """Diagonal corner wedge in bottom-left (two-tone triangle)."""
+    return (
+        '<svg aria-hidden="true" style="position:absolute;bottom:0;left:0;'
+        'pointer-events:none;" width="170" height="170" viewBox="0 0 170 170">'
+        f'<polygon points="0,170 0,0 170,170" fill="{p["accent"]}" opacity="0.88"/>'
+        f'<polygon points="0,170 0,75 95,170" fill="{p["muted"]}" opacity="0.9"/>'
+        '</svg>'
+    )
+
+
+def _sig_perimeter_frame(p: dict) -> str:
+    """Double-line perimeter frame + 4 corner fleurons."""
+    acc = p["accent"]
+    fleuron = (
+        '<svg aria-hidden="true" style="position:absolute;{pos}pointer-events:none;" '
+        'width="38" height="38" viewBox="0 0 38 38">'
+        f'<path d="M19 4 L23 14 L34 19 L23 23 L19 34 L15 23 L4 19 L15 14 Z" fill="{acc}"/>'
+        '</svg>'
+    )
+    return (
+        '<div aria-hidden="true" style="position:absolute;top:14px;left:14px;'
+        f'right:14px;bottom:14px;border:1.6px solid {acc};pointer-events:none;"></div>'
+        '<div aria-hidden="true" style="position:absolute;top:20px;left:20px;'
+        f'right:20px;bottom:20px;border:0.75px solid {acc};opacity:0.55;pointer-events:none;"></div>'
+        + fleuron.format(pos="top:8px;left:8px;")
+        + fleuron.format(pos="top:8px;right:8px;")
+        + fleuron.format(pos="bottom:8px;left:8px;")
+        + fleuron.format(pos="bottom:8px;right:8px;")
+    )
+
+
+def _sig_vertical_swoosh(p: dict) -> str:
+    """Sinusoidal vertical swoosh running down the right third of the page."""
+    return (
+        '<svg aria-hidden="true" style="position:absolute;top:0;bottom:0;right:0;'
+        'pointer-events:none;" width="35%" height="100%" viewBox="0 0 140 1056" '
+        'preserveAspectRatio="none">'
+        f'<path d="M70 0 Q 20 200, 70 400 Q 120 600, 70 800 Q 20 950, 70 1056" '
+        f'stroke="{p["accent"]}" stroke-width="26" fill="none" opacity="0.65"/>'
+        f'<path d="M70 0 Q 30 200, 70 400 Q 110 600, 70 800 Q 30 950, 70 1056" '
+        f'stroke="{p["muted"]}" stroke-width="4" fill="none" opacity="0.75"/>'
+        '</svg>'
+    )
+
+
+def _sig_diagonal_slash(p: dict) -> str:
+    """Diagonal accent slash running corner to corner."""
+    return (
+        '<svg aria-hidden="true" style="position:absolute;inset:0;'
+        'pointer-events:none;" viewBox="0 0 400 540" preserveAspectRatio="none">'
+        f'<polygon points="0,0 150,0 400,540 250,540" fill="{p["accent"]}" opacity="0.14"/>'
+        f'<polygon points="0,0 50,0 300,540 250,540" fill="{p["muted"]}" opacity="0.22"/>'
+        '</svg>'
+    )
+
+
+# Ordered list of signature functions. Index into this list via the
+# (palette_idx, theme_idx) distribution matrix in `_wrap()`.
+SIGNATURE_POOL = [
+    _sig_right_bar,
+    _sig_top_band,
+    _sig_tr_wedge,
+    _sig_perimeter_frame,
+    _sig_bottom_swoosh,
+    _sig_left_bar,
+    _sig_bl_wedge,
+    _sig_vertical_swoosh,
+    _sig_diagonal_slash,
+]
+NUM_SIGS = len(SIGNATURE_POOL)
+
+
+# Module-level generation state. Set by `_build_cover_slots` right before
+# invoking a `make_*` function so that `_wrap()` can pick a unique
+# signature for the (theme, palette) combination being emitted. This is
+# safe because catalog generation runs synchronously at import time.
+_SIG_THEME_IDX: int = 0
+_SIG_PALETTE_IDX: int = 0
 
 
 def _wrap(p: dict, body: str, apply_sig: bool = True) -> str:
-    sig = PALETTE_SIGNATURE.get(p["name"], "") if apply_sig else ""
-    # Signature goes AFTER body so it stacks above any full-bleed layers
-    # inside the composition (gradients, inset-0 washes). All signatures
-    # live at the page edges where body text doesn't reach, so there's
-    # no risk of covering typography.
+    """Wrap body HTML in a <section> cover, injecting a signature overlay
+    whose style depends on the (palette, theme) combo currently being
+    generated. The signature appears AFTER the body so it stacks above
+    full-bleed washes/gradients that body compositions may use."""
+    if apply_sig:
+        sig_idx = (_SIG_PALETTE_IDX + _SIG_THEME_IDX * 2) % NUM_SIGS
+        sig = SIGNATURE_POOL[sig_idx](p)
+    else:
+        sig = ""
     return (
         '<section class="mee-cover" style="'
         + _vars(p)
@@ -148,12 +232,6 @@ def _wrap(p: dict, body: str, apply_sig: bool = True) -> str:
         + sig
         + "</section>"
     )
-
-
-def _wrap_r(p: dict, body: str) -> str:
-    """Report-theme wrapper — skips the palette signature overlay
-    because Report's hand-tuned layouts already carry diversity."""
-    return _wrap(p, body, apply_sig=False)
 
 
 def _mono_wrap(p: dict, pattern_svg: str, footer_text: str = "Monogram paper") -> str:
@@ -968,12 +1046,39 @@ MONOGRAM_THEMES = {
 # ======================================================================
 
 def _build_cover_slots() -> list[dict[str, Any]]:
-    """Build 42 cover variants (6 per theme, variant 2-7)."""
+    """Build 42 cover variants (6 per theme, variant 2-7).
+
+    Each theme gets a UNIQUE palette ordering (a cyclic shift of the
+    master palette list) so that the same slot across themes doesn't
+    repeat palettes. Example: Book v4 → Oxblood, Report v4 → Cobalt,
+    Thesis v4 → Ink & Fire — three different looks in the same slot.
+    Pitch Deck gets a bespoke order so it doesn't clone Book's."""
+    # Palette index references (into PALETTES):
+    #   0 Ink & Fire · 1 Cobalt & Mustard · 2 Oxblood & Rose
+    #   3 Emerald & Brass · 4 Chalk & Magma · 5 Peacock & Coral
+    #
+    # Row = theme, column = variant index (0 ↔ v2, 5 ↔ v7).
+    THEME_PALETTE_ORDER: dict[str, list[int]] = {
+        "book":       [0, 1, 2, 3, 4, 5],
+        "report":     [5, 0, 1, 2, 3, 4],
+        "thesis":     [4, 5, 0, 1, 2, 3],
+        "proposal":   [3, 4, 5, 0, 1, 2],
+        "newsletter": [2, 3, 4, 5, 0, 1],
+        "journal":    [1, 2, 3, 4, 5, 0],
+        "pitch":      [0, 3, 1, 5, 2, 4],
+    }
     out: list[dict[str, Any]] = []
-    for theme_key, cfg in COVER_THEMES.items():
+    global _SIG_THEME_IDX, _SIG_PALETTE_IDX
+    for theme_idx, (theme_key, cfg) in enumerate(COVER_THEMES.items()):
+        order = THEME_PALETTE_ORDER.get(theme_key, [0, 1, 2, 3, 4, 5])
         for variant in range(2, 8):  # 2..7
             slot = cfg["slot_start"] + (variant - 1)  # original is slot_start
-            palette = PALETTES[(variant - 2) % len(PALETTES)]
+            palette_idx = order[variant - 2]
+            palette = PALETTES[palette_idx]
+            # Thread per-slot generation state into `_wrap()` so each
+            # cover's signature is chosen uniquely for its (theme, palette).
+            _SIG_THEME_IDX = theme_idx
+            _SIG_PALETTE_IDX = palette_idx
             html = cfg["fn"](variant, palette)
             out.append({
                 "id": f"cover_{theme_key}_v{variant}",
@@ -995,12 +1100,25 @@ def _build_cover_slots() -> list[dict[str, Any]]:
 
 
 def _build_monogram_slots() -> list[dict[str, Any]]:
-    """Build 35 monogram variants (7 per theme, variant 2-8)."""
+    """Build 35 monogram variants (7 per theme, variant 2-8).
+
+    Each theme gets a unique palette ordering (stride-2 cyclic shift)
+    so no monogram slot repeats a palette across themes. With 5 themes
+    and 7 palettes every column lands on 5 distinct palettes."""
+    # Row = theme, column = variant index (0 ↔ v2, 6 ↔ v8).
+    MONO_PALETTE_ORDER: dict[str, list[int]] = {
+        "quill":     [0, 1, 2, 3, 4, 5, 6],
+        "swoosh":    [2, 3, 4, 5, 6, 0, 1],
+        "ribbon":    [4, 5, 6, 0, 1, 2, 3],
+        "deco":      [6, 0, 1, 2, 3, 4, 5],
+        "botanical": [1, 2, 3, 4, 5, 6, 0],
+    }
     out: list[dict[str, Any]] = []
     for theme_key, cfg in MONOGRAM_THEMES.items():
+        order = MONO_PALETTE_ORDER.get(theme_key, [0, 1, 2, 3, 4, 5, 6])
         for variant in range(2, 9):  # 2..8
             slot = cfg["slot_start"] + (variant - 1)
-            palette = MONO_PALETTES[(variant - 2) % len(MONO_PALETTES)]
+            palette = MONO_PALETTES[order[variant - 2]]
             html = cfg["fn"](variant, palette)
             out.append({
                 "id": f"monogram_{theme_key}_v{variant}",

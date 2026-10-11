@@ -1932,3 +1932,47 @@ previews, no current-family highlight.
   tier gating (BP:45, Author:30, Studio:15, Carpet:0).
 - Upload row gated/unlocked correctly per tier.
 - Tap-to-paywall routing works for locked rows / tiles.
+
+## Session update — 2026-10 covers overhaul + Logo brand kit
+
+### Covers — bolder design & maximum variety
+- **Palette overhaul** (`cover_templates_generated.py`): the six muted
+  palettes are replaced by six bold high-contrast palettes
+  (Ink & Fire, Cobalt & Mustard, Oxblood & Rose, Emerald & Brass,
+  Chalk & Magma, Peacock & Coral) + a Monochrome mono-only palette
+  (Noir & Chalk).
+- **Palette shuffle matrix**: each theme uses a unique cyclic ordering
+  of the six palettes so the same slot across themes never repeats a
+  palette. Pitch Deck gets a bespoke order.
+- **9 signature-style pool** (`SIGNATURE_POOL`): right-bar, top-band,
+  TR-wedge, perimeter frame + fleurons, bottom swoosh, left-bar,
+  BL-wedge, vertical swoosh, diagonal slash. Signatures are chosen
+  per cover via `(palette_idx + theme_idx × 2) mod 9`, giving every
+  cover a unique (palette, signature) pair.
+- **Monograms**: palette shuffle also applied (stride-2 cyclic) so no
+  monogram slot repeats a palette either. Opacity dropped back to
+  0.22-0.46 and strokes to ~1.3-1.6× so motifs read as subtle
+  watermarks rather than foreground.
+- **Preview Gallery backgrounds** switched to pure white; monogram
+  paper is also white so each pattern pops.
+
+### Brand Kit — Logo upload
+- `/app/frontend/src/lib/brand-kit.ts` — pick, persist, and generate
+  HTML for a logo image. Uses `expo-image-picker` (PNG/JPG/WEBP/HEIC)
+  + `expo-file-system` for persistence. Permissions handled
+  contextually with graceful fallback to Open Settings.
+- `/app/frontend/src/components/editor/logo-picker-modal.tsx` —
+  modal with:
+  - Preview tile + "Choose file" / "Replace" button
+  - Position chips: Top-left · Top-center · Top-right
+  - Size chips: Small (80px) · Medium (120px) · Large (180px)
+  - "Save as brand kit default" toggle (persists via AsyncStorage)
+  - "Insert on page" action
+- A new **Logo** row in the editor's left SelectionFormatter rail
+  opens the modal. On insert, the logo is inlined as a base64 data
+  URI inside a positioned `<div><img/></div>` snippet and dropped
+  into the document via the existing `onImportHtml` plumbing.
+- iOS `NSPhotoLibraryUsageDescription` + `expo-image-picker` plugin
+  config added to `app.json`.
+- 100% offline — logo bytes live in the app documents directory and
+  the inserted HTML is self-contained.

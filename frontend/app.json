@@ -10,7 +10,10 @@
     "ios": {
       "supportsTablet": true,
       "deploymentTarget": "15.5",
-      "bundleIdentifier": "com.emergent.fontlicensetool.k3igu9"
+      "bundleIdentifier": "com.emergent.fontlicensetool.k3igu9",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Pick a logo to add to your covers"
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -43,7 +46,13 @@
       "expo-sharing",
       "expo-dev-client",
       "@react-native-vector-icons/feather",
-      "expo-localization"
+      "expo-localization",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Pick a logo to add to your covers"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true
