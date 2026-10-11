@@ -77,9 +77,16 @@ export default function DocumentsScreen() {
   const [query, setQuery] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
-  const selectionMode = selectedIds.size > 0;
+  // Explicit "Select" affordance — writers who never discover
+  // long-press still need a way into bulk mode. When this flag is on
+  // the row chrome shows checkboxes even with zero selections.
+  const [explicitSelectMode, setExplicitSelectMode] = useState(false);
+  const selectionMode = explicitSelectMode || selectedIds.size > 0;
 
-  const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
+  const clearSelection = useCallback(() => {
+    setSelectedIds(new Set());
+    setExplicitSelectMode(false);
+  }, []);
   const toggleSelect = useCallback((id: string) => {
     setSelectedIds((prev) => {
       const next = new Set(prev);
@@ -427,6 +434,19 @@ export default function DocumentsScreen() {
               </TouchableOpacity>
             ) : null}
           </View>
+          <TouchableOpacity
+            onPress={() => setExplicitSelectMode(true)}
+            style={styles.selectPill}
+            testID="documents-select-pill"
+            accessibilityLabel="Enter select mode to delete multiple documents"
+          >
+            <Feather
+              name="check-square"
+              size={12}
+              color={colors.brandPrimary}
+            />
+            <Text style={styles.selectPillText}>Select</Text>
+          </TouchableOpacity>
         </View>
       ) : null}
 
@@ -747,8 +767,12 @@ const useStyles = makeStyles((colors) => ({
   searchWrap: {
     paddingHorizontal: spacing.xl,
     paddingBottom: spacing.sm,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
   searchBox: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
@@ -764,6 +788,23 @@ const useStyles = makeStyles((colors) => ({
     fontSize: 14,
     color: colors.onSurface,
     padding: 0,
+  },
+  selectPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 10,
+    paddingVertical: Platform.OS === "ios" ? 10 : 8,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.surface,
+  },
+  selectPillText: {
+    color: colors.brandPrimary,
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.3,
   },
 
   selectionBar: {
