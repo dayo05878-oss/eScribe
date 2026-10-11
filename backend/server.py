@@ -112,6 +112,10 @@ class TemplateSummary(BaseModel):
     # wide bordered data-grids (planners, project grids, etc.) declare
     # "landscape" so the editor can auto-prompt the writer to rotate.
     orientation: str = "portrait"
+    # Historical IDs this template used to be known by. Used by
+    # `GET /api/templates/{id}` to resolve saved documents that still
+    # reference a pre-rename ID (e.g., `cover_resume_quill` → `monogram_quill`).
+    legacy_ids: Optional[List[str]] = None
 
 
 class TemplateFull(TemplateSummary):
@@ -581,6 +585,7 @@ async def list_templates():
             attribution=t.get("attribution"),
             recreate_forward=t.get("recreate_forward"),
             orientation=t.get("orientation", "portrait"),
+            legacy_ids=t.get("legacy_ids"),
         )
         for t in TEMPLATES
     ]
@@ -590,6 +595,12 @@ async def list_templates():
 async def get_template(template_id: str):
     for t in TEMPLATES:
         if t["id"] == template_id:
+            return TemplateFull(**t)
+        # Legacy-id fallback — any document saved before the Oct 2026
+        # monogram-rename still references `cover_resume_quill`, etc.
+        # We resolve the current entry so saved docs keep rendering.
+        legacy = t.get("legacy_ids") or []
+        if template_id in legacy:
             return TemplateFull(**t)
     raise HTTPException(status_code=404, detail="Template not found")
 

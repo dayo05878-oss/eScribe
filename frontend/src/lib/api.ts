@@ -125,15 +125,15 @@ export const api = {
   listLicenses: () => request<LicenseDetail[]>("/fonts/licenses"),
   searchFonts: (q: string) => request<FontItem[]>(`/fonts/search?q=${encodeURIComponent(q)}`),
   listTemplates: () =>
-    request<Array<{ id: string; name: string; category: string; min_tier: string; icon: string; description: string; type?: string; attribution?: string; recreate_forward?: boolean; orientation?: "portrait" | "landscape" }>>(
+    request<Array<{ id: string; name: string; category: string; min_tier: string; icon: string; description: string; type?: string; attribution?: string; recreate_forward?: boolean; orientation?: "portrait" | "landscape"; legacy_ids?: string[] | null }>>(
       "/templates",
     ),
   getTemplate: (id: string) =>
-    request<{ id: string; name: string; category: string; min_tier: string; icon: string; description: string; html: string; type?: string; attribution?: string; recreate_forward?: boolean; orientation?: "portrait" | "landscape" }>(
+    request<{ id: string; name: string; category: string; min_tier: string; icon: string; description: string; html: string; type?: string; attribution?: string; recreate_forward?: boolean; orientation?: "portrait" | "landscape"; legacy_ids?: string[] | null }>(
       `/templates/${id}`,
     ),
   listTemplatesFull: () =>
-    request<Array<{ id: string; name: string; category: string; min_tier: string; icon: string; description: string; html: string; type?: string; attribution?: string; recreate_forward?: boolean; orientation?: "portrait" | "landscape" }>>(
+    request<Array<{ id: string; name: string; category: string; min_tier: string; icon: string; description: string; html: string; type?: string; attribution?: string; recreate_forward?: boolean; orientation?: "portrait" | "landscape"; legacy_ids?: string[] | null }>>(
       "/templates-full",
     ),
   startTrial: (device_id: string, tier: string) =>

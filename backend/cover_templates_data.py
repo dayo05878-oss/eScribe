@@ -310,7 +310,8 @@ _RESUME_VARS = (
 
 COVER_TEMPLATES.extend([
     {
-        "id": "cover_resume_quill",
+        "id": "monogram_quill",
+        "legacy_ids": ["cover_resume_quill"],
         "name": "Monogram · Quill",
         "type": "monogram_paper",
         "category": "Monogram Papers",
@@ -330,7 +331,8 @@ COVER_TEMPLATES.extend([
         ),
     },
     {
-        "id": "cover_resume_swoosh",
+        "id": "monogram_swoosh",
+        "legacy_ids": ["cover_resume_swoosh"],
         "name": "Monogram · Swoosh",
         "type": "monogram_paper",
         "category": "Monogram Papers",
@@ -353,7 +355,8 @@ COVER_TEMPLATES.extend([
         ),
     },
     {
-        "id": "cover_resume_ribbon",
+        "id": "monogram_ribbon",
+        "legacy_ids": ["cover_resume_ribbon"],
         "name": "Monogram · Ribbon",
         "type": "monogram_paper",
         "category": "Monogram Papers",
@@ -374,7 +377,8 @@ COVER_TEMPLATES.extend([
         ),
     },
     {
-        "id": "cover_resume_deco",
+        "id": "monogram_deco",
+        "legacy_ids": ["cover_resume_deco"],
         "name": "Monogram · Deco",
         "type": "monogram_paper",
         "category": "Monogram Papers",
@@ -401,7 +405,8 @@ COVER_TEMPLATES.extend([
         ),
     },
     {
-        "id": "cover_resume_botanical",
+        "id": "monogram_botanical",
+        "legacy_ids": ["cover_resume_botanical"],
         "name": "Monogram · Botanical",
         "type": "monogram_paper",
         "category": "Monogram Papers",
