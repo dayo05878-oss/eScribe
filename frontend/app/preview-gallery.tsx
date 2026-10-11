@@ -353,7 +353,7 @@ export default function PreviewGalleryScreen() {
                 router.push("/versions" as any);
               }}
             >
-              <Text style={styles.modalCloseText}>Compare editions</Text>
+              <Text style={styles.modalCloseText}>Compare App Versions</Text>
               <Feather name="arrow-right" size={14} color={colors.onBrand} />
             </TouchableOpacity>
           </Pressable>
