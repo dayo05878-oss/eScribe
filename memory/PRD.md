@@ -1765,3 +1765,49 @@ Three follow-ups on the SelectionFormatter Import rail:
   `<svg>`, `<path>`, `<rect>`, `<img>`, …) survive, so the cover's
   design renders behind the user's own body text with no stray
   placeholder "Full Name" / "email@…" ghosting through.
+
+## Feb 2026 — Tint picker, forward-nav arrow, bulk-delete, two paper bug fixes
+
+### New
+- **Paper tint picker** — a new "Paper tint" row in the left-rail
+  SelectionFormatter opens a 3×4 grid of 12 brand swatches (sepia,
+  indigo, navy, forest, teal, crimson, rose, amber, violet, slate,
+  charcoal, mint) plus a "No tint" chip. The chosen colour is
+  rendered as a `.mee-paper-tint` sibling of `.mee-paper-content`
+  inside `.mee-paper-bg`, at `background-color:<col>; opacity:0.45;
+  z-index:2`. Mix-blend-mode was tried first and dropped — Android
+  System WebView ships it inconsistently and the writer saw nothing.
+  A plain alpha wash renders identically on iOS, Android, and web.
+  Tint survives cover swaps and reloads.
+- **Forward-nav arrow** in `AppHeader` (every tab page). Powered by
+  a module-level `nav-history.ts` store with `backStack` / `current`
+  / `forwardStack`, driven by `usePathname` via a new
+  `NavHistoryTracker` mounted at the root layout. `/editor/*` routes
+  are deliberately ignored so hopping into docs doesn't pollute
+  history. The arrow is disabled (opacity 0.35) until the writer
+  taps back, then becomes tappable; a non-back navigation clears
+  the forward stack.
+- **Bulk delete on the project launcher** — the Home "My Templates"
+  strip now has a Select pill. Tapping it swaps every row's
+  file-text icon for a checkbox, replaces the Import/Select buttons
+  with Delete N / Done, and lets the writer wipe multiple user
+  templates in one Alert.alert confirm. Long-press single-delete
+  still works outside selection mode.
+
+### Fixes layered on top of the above
+- **Import grid rendered empty inside the modal** — `AppFlatList`'s
+  outer wrapper was always `flex:1` regardless of the caller's
+  size hints, so a modal passing `style={{maxHeight:460}}` collapsed
+  the wrapper to 0 (inner `flex:1` had no bound). The wrapper now
+  hoists `height / maxHeight / minHeight / width / maxWidth / flex`
+  from the caller's style via `StyleSheet.flatten`.
+- **Paper tint invisible** — the paper layer was restructured so
+  `.mee-paper-bg` is a full-opacity host and the dim lives on a new
+  `.mee-paper-content` child. The tint is a plain 0.45-alpha wash,
+  no mix-blend-mode. (See "Paper tint picker" above.)
+- **Unescaped backticks in a comment inside `insertHtmlScript`'s
+  template literal** — the two words "`.mee-paper-content`" and
+  "`editable`" in doc comments terminated the outer template string,
+  which the WebEditor wraps in `new Function(...)` with a silent
+  try/catch. The surface symptom was "no paper appears, tint
+  invisible". Comments switched to single quotes.

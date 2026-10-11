@@ -228,6 +228,18 @@ export function insertHtmlScript(
     // -----------------------------------------------------------------
     // "Under" = cover becomes the paper/background of the editable area
     //
+    // DOM layout
+    //   <div class="mee-paper-bg">            // positioning host, full opacity
+    //     <div class="mee-paper-content">     // cover art, dimmed so it
+    //       [stripped cover HTML]             //   never fights the real text
+    //     </div>
+    //     <div class="mee-paper-tint"/>       // optional brand-colour wash
+    //   </div>
+    //
+    // Splitting the dim-opacity onto '.mee-paper-content' (instead of
+    // the parent) means a tint overlay can render at a higher, visible
+    // alpha without turning the writer's typed body text into mush.
+    //
     // Only the DECORATION layer is kept (SVG shapes, <img>, background
     // divs). All text — HTML text nodes AND <text>/<p>/<h*>/<li>/etc —
     // is stripped so a resume cover's placeholder "Name" / "Email"
@@ -241,9 +253,14 @@ export function insertHtmlScript(
       }
       // Replace any previous paper layer so the user can swap covers.
       var prev = editable.querySelector(":scope > .mee-paper-bg");
-      if (prev && prev.parentNode) prev.parentNode.removeChild(prev);
+      // Preserve the current tint (if any) across cover swaps — the
+      // writer picked that colour for a reason.
+      var preservedTint = null;
+      if (prev) {
+        preservedTint = prev.querySelector(":scope > .mee-paper-tint");
+        if (prev.parentNode) prev.parentNode.removeChild(prev);
+      }
 
-      // Insert the cover as a fixed-size, non-editable watermark.
       var bg = document.createElement("div");
       bg.className = "mee-paper-bg";
       bg.setAttribute("contenteditable", "false");
@@ -251,11 +268,19 @@ export function insertHtmlScript(
         "position:absolute",
         "left:0","top:0","right:0","bottom:0",
         "z-index:0",
-        "opacity:0.28",
         "pointer-events:none",
         "overflow:hidden",
       ].join(";");
-      bg.innerHTML = html;
+
+      // Cover-art child — this is where opacity lives now.
+      var content = document.createElement("div");
+      content.className = "mee-paper-content";
+      content.style.cssText = [
+        "position:absolute",
+        "left:0","top:0","right:0","bottom:0",
+        "opacity:0.28",
+      ].join(";");
+      content.innerHTML = html;
 
       // Strip textual content so we keep only decoration. Walks the
       // tree depth-first; removes all TEXT_NODEs, all SVG <text> /
@@ -284,7 +309,11 @@ export function insertHtmlScript(
           }
         }
       }
-      stripText(bg);
+      stripText(content);
+      bg.appendChild(content);
+
+      // Re-attach the writer's chosen tint on top of the new cover.
+      if (preservedTint) bg.appendChild(preservedTint);
 
       // Must be the FIRST child so the sibling-rule below lifts the
       // real content above it.
@@ -371,9 +400,13 @@ export const FONT_SIZE_STEPS: number[] = [
 /**
  * Tints or clears the `.mee-paper-bg` watermark the writer imported
  * as "paper". A tint is rendered as a solid-colour overlay inside
- * `.mee-paper-bg` with `mix-blend-mode: multiply` so darker cover
- * elements take on the chosen hue while the lighter / transparent
- * areas stay out of the way.
+ * `.mee-paper-bg` at ~45% opacity so it's immediately visible on
+ * every WebView (iOS, Android, web).
+ *
+ * We deliberately avoid `mix-blend-mode: multiply` here even though it
+ * produces prettier results on Chromium — Android System WebView
+ * silently drops the property on some devices and the writer sees
+ * nothing happen. A plain semi-transparent wash is predictable.
  *
  * Passing `null` for `color` strips any existing tint and returns the
  * paper to its original palette. If no `.mee-paper-bg` exists yet
@@ -400,10 +433,10 @@ export function setPaperTintScript(color: string | null): string {
       tint.style.cssText = [
         'position:absolute',
         'left:0','top:0','right:0','bottom:0',
-        'background:' + color,
-        'mix-blend-mode:multiply',
+        'background-color:' + color,
+        'opacity:0.45',
         'pointer-events:none',
-        'z-index:1',
+        'z-index:2',
       ].join(';');
       // Append LAST so it layers over the cover artwork inside .mee-paper-bg.
       bg.appendChild(tint);

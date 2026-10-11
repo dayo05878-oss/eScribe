@@ -45,7 +45,17 @@ function AppFlatListInner<ItemT>(
   useImperativeHandle(ref, () => innerRef.current as FlatList<ItemT>);
   const bar = useScrollbarThumb();
 
-  const flat = StyleSheet.flatten(style) as { flexGrow?: number } | null;
+  const flat = StyleSheet.flatten(style) as
+    | {
+        flexGrow?: number;
+        flex?: number;
+        height?: number | string;
+        maxHeight?: number | string;
+        minHeight?: number | string;
+        width?: number | string;
+        maxWidth?: number | string;
+      }
+    | null;
   const isTightSize = flat?.flexGrow === 0;
   if (horizontal || isTightSize) {
     return (
@@ -63,8 +73,21 @@ function AppFlatListInner<ItemT>(
     );
   }
 
+  // Hoist any explicit size constraints onto the wrapper so the inner
+  // FlatList's `flex: 1` has something bounded to fill. Without this,
+  // using the AppFlatList inside a parent that doesn't itself flex-size
+  // its children (e.g. inside a centred <Pressable> in a Modal) made
+  // the wrapper collapse to 0 and the list rendered empty.
+  const sizingHoist: Record<string, number | string | undefined> = {};
+  if (flat?.height !== undefined) sizingHoist.height = flat.height;
+  if (flat?.maxHeight !== undefined) sizingHoist.maxHeight = flat.maxHeight;
+  if (flat?.minHeight !== undefined) sizingHoist.minHeight = flat.minHeight;
+  if (flat?.width !== undefined) sizingHoist.width = flat.width;
+  if (flat?.maxWidth !== undefined) sizingHoist.maxWidth = flat.maxWidth;
+  if (flat?.flex !== undefined) sizingHoist.flex = flat.flex;
+
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, sizingHoist]}>
       <FlatList
         {...rest}
         ref={innerRef}
