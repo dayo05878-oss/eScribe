@@ -1,0 +1,33 @@
+{
+  "summary": "Verified all three fixes requested in this iteration against the Studio-tier Import rail of the editor route. Drove the preview URL via Playwright at a 1280×900 viewport with iap.paid_tier=studio seeded in localStorage and a fresh TEST document (id=4f8cac64-1b16-433c-959b-63403480a1cf). All 7 explicit checks PASS and there are NO new console errors.\n\n  (1) THICK SCROLLBAR — Opened Font modal: a single abs-positioned <div> appears with computed width=18px and inline style 'width: 18px; border-radius: 9px;'. Same thick track observed in Size modal (computed width 18px, h=452) and Import modal (same style). The 18px track and ~12px thumb visibly contrast against the thin default. Confirmed via screenshots /tmp/font_modal.png, /tmp/size_modal.png, /tmp/import_modal2.png.\n\n  (2) 404 FIX — With position='Above' and cover_book tapped, NO page-level dialog or network alert fired (no /api/templates/{id} call issued; the templates-full cache was used directly). The resulting .mee-page-insert carries 'border: 1px dashed rgba(0,0,0,0.18)', 'break-after: page', and is placed as a direct child of the editable. The event listener captured zero console errors.\n\n  (3) STRIP TEXT ON UNDER — With position='Under · As paper' and cover_resume (which contains an [Full Name] <h1>, [email] <p>, etc.), the resulting [contenteditable=true] > .mee-paper-bg has: paperCount=1, isFirstChild=true, innerText.trim()=='' (length 0), bannedTagsPresent=[] (no <text>, <p>, <h1-6>, <li>, <a>, <strong>, etc.), AND decorativeFound=true (SVG/background div is present). Snippet confirms a <section class=\"mee-cover\" style=\"--mee-bg:... background:var(--mee-bg)…\"> survived — the decoration is intact.\n\n  REGRESSION CHECKS also PASSED:\n  (a) Under-swap: after picking cover_journal with Under, paperCount remained exactly 1.\n  (b) Below cover_report: insertCount went 1→2, the newest .mee-page-insert has pageBreakBefore='always'.\n  (c) No console errors fired across the full session.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "Animated useNativeDriver", "issue": "Carried pre-existing RN-Web deprecation warning. Not introduced by this iteration."},
+      {"component": "textShadow* style props", "issue": "Carried pre-existing RN-Web deprecation."},
+      {"component": "props.pointerEvents", "issue": "Carried pre-existing RN-Web deprecation; also present on the ScrollbarTrack <View pointerEvents=\"none\"> in /app/frontend/src/components/scrollbar-overlay.tsx:79 — consider migrating to style.pointerEvents."}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "No action required for the three fixes under review — all behave as specified.",
+    "(Optional carry-over) Migrate the remaining `pointerEvents` prop usages to `style.pointerEvents`, including scrollbar-overlay.tsx:79; address useNativeDriver + textShadow deprecations at component layer."
+  ],
+  "critical_code_review_comments": [
+    "scrollbar-overlay.tsx — The thick vs thin switch via a single `thick` prop on <ScrollbarTrack> plus the TRACK_WIDTH/THUMB_WIDTH constants is cleanly contained; the thumb is correctly re-centred via left:(trackW-thumbW)/2 and border-radius scales. Good factoring.",
+    "app-flat-list.tsx — The `thickScrollbar` pass-through is only wired up on the vertical (wrapped) branch; the horizontal / tight-size branch silently drops the prop. That's correct behaviour for this app (no horizontal thick-track use case) but worth a short comment to document the intent.",
+    "selection-formatter.tsx:handlePickTemplate — Correctly looks up the template from the already-fetched templates list; falls back to onImportTemplate only when html is missing. This eliminates the second /api/templates/{id} round-trip cleanly.",
+    "selection-formatting.ts:insertHtmlScript (where==='same') — stripText walks children in reverse (safe for live DOM mutation), removes TEXT_NODEs via nodeType===3, and removes text-bearing elements by tagName lookup table. Decorative containers (div/section/figure/svg/path/g/rect/circle/polygon/img) are deliberately not in TEXT_TAGS so they survive — verified in DOM.",
+    "The caller inserts bg as the FIRST child AFTER removing any pre-existing `:scope > .mee-paper-bg`, so the swap behaviour is correct and the stacking-rule <style id=\"mee-paper-stacking\"> is installed idempotently."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (frontend-only review)", "frontend": "7/7 PASS"},
+  "seed_data_creation": "One TEST_ doc created via POST /api/documents (title=TEST_scrollbar_import, id=4f8cac64-1b16-433c-959b-63403480a1cf, safe to delete). localStorage seeded: iap.paid_tier='studio', mee.eula.accepted_version='1.0.0'.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "To measure the scrollbar track, do NOT regex the raw style attribute — React Native Web serialises it as both an rn-* class AND an inline 'width: 18px' value, but using getComputedStyle(el).width is the simplest cross-platform check. Query: pick abs-positioned elements with computed width between 14-22px and offsetHeight > 20 — exactly ONE match per open modal (Font/Size/Import). The strip-text assertion for Under-As-paper is `document.querySelector('[contenteditable=true] > .mee-paper-bg').innerText.trim() === ''`; also confirm `.mee-paper-bg` still contains a <svg>, <img>, or inline background style for the decoration-preserved check. Position chip testIDs: -pos-above / -pos-below / -pos-same. Cover tile testIDs: selection-formatter-import-cover_<id> (e.g. cover_book, cover_resume, cover_journal, cover_report).",
+  "rca_of_issue": "N/A — all three fixes verified end-to-end. The template 404 regression root cause (an extra /api/templates/{id} fetch that was 404-ing in Studio tier) was correctly addressed by consuming the already-cached templates-full result; the strip-text root cause (SVG <text> + <h1>/<p>/<a> inside cover HTML bleeding through the watermark layer) was correctly addressed by the depth-first stripText tree-walker inside the 'same' branch of insertHtmlScript."
+}

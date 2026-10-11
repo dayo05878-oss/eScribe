@@ -3,6 +3,11 @@
 // visual style here means the two wrappers stay in lockstep and any
 // future design changes (thumb colour, width, round caps…) happen in
 // one place.
+//
+// `thick` prop on <ScrollbarTrack> bumps the track + thumb width so
+// space-constrained panels (e.g. the left-rail Import modal) can
+// render a chunkier, easier-to-grab bar without affecting every
+// other list in the app.
 
 import { useCallback, useRef, useState } from "react";
 import {
@@ -16,6 +21,8 @@ import {
 
 const THUMB_WIDTH = 6;
 const TRACK_WIDTH = 10;
+const THUMB_WIDTH_THICK = 12;
+const TRACK_WIDTH_THICK = 18;
 const MIN_THUMB_HEIGHT = 32;
 
 export function useScrollbarThumb() {
@@ -61,15 +68,30 @@ export function useScrollbarThumb() {
 type TrackProps = {
   thumbHeight: number;
   thumbTop: Animated.Value;
+  thick?: boolean;
 };
 
-export function ScrollbarTrack({ thumbHeight, thumbTop }: TrackProps) {
+export function ScrollbarTrack({ thumbHeight, thumbTop, thick }: TrackProps) {
+  const trackW = thick ? TRACK_WIDTH_THICK : TRACK_WIDTH;
+  const thumbW = thick ? THUMB_WIDTH_THICK : THUMB_WIDTH;
   return (
-    <View pointerEvents="none" style={styles.track}>
+    <View
+      pointerEvents="none"
+      style={[
+        styles.track,
+        { width: trackW, borderRadius: trackW / 2 },
+      ]}
+    >
       <Animated.View
         style={[
           styles.thumb,
-          { height: thumbHeight, transform: [{ translateY: thumbTop }] },
+          {
+            width: thumbW,
+            left: (trackW - thumbW) / 2,
+            borderRadius: thumbW / 2,
+            height: thumbHeight,
+            transform: [{ translateY: thumbTop }],
+          },
         ]}
       />
     </View>
@@ -82,15 +104,10 @@ const styles = StyleSheet.create({
     top: 4,
     bottom: 4,
     right: 2,
-    width: TRACK_WIDTH,
     backgroundColor: "rgba(0,0,0,0.08)",
-    borderRadius: TRACK_WIDTH / 2,
   },
   thumb: {
     position: "absolute",
-    left: (TRACK_WIDTH - THUMB_WIDTH) / 2,
-    width: THUMB_WIDTH,
     backgroundColor: "rgba(0,0,0,0.55)",
-    borderRadius: THUMB_WIDTH / 2,
   },
 });

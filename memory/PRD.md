@@ -1742,3 +1742,26 @@ The chip hint for `same` was renamed from "Same page" to **"As
 paper"** so the paper/background intent is obvious. Autosave fires via
 a synthetic `input` event — the inserted DOM is persisted and
 restored on reload.
+
+## Feb 2026 — Import rail: thicker bar, 404 fix, paper strips text
+
+Three follow-ups on the SelectionFormatter Import rail:
+
+- **Thick scrollbar** — `scrollbar-overlay.tsx` now has a `thick`
+  variant (track 18 px / thumb 12 px vs the global 10 / 6).
+  `AppFlatList` exposes `thickScrollbar`. The Font, Size, and Import
+  modals in the left rail all opt in — their lists are tight and the
+  default thumb was easy to miss.
+- **No more 404 on cover import** — `handlePickTemplate` no longer
+  calls `/api/templates/{id}`. It looks up the HTML in the already
+  cached `templates-full` response and routes through `onImportHtml`.
+  One fewer round-trip, zero 404s.
+- **Paper strips the cover's text** — the `where === "same"` branch
+  of `insertHtmlScript` now walks the cover's DOM and removes every
+  TEXT_NODE plus the common text-container tags (`<p>`, `<h1-6>`,
+  `<li>`, `<ul>`, `<ol>`, `<a>`, `<blockquote>`, `<code>`, `<pre>`,
+  `<strong>`, `<em>`, `<b>`, `<i>`, `<u>`, `<label>`, SVG `<text>`,
+  SVG `<tspan>`). Decorative containers (`<div>`, `<section>`,
+  `<svg>`, `<path>`, `<rect>`, `<img>`, …) survive, so the cover's
+  design renders behind the user's own body text with no stray
+  placeholder "Full Name" / "email@…" ghosting through.

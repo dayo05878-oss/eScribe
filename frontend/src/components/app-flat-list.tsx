@@ -18,7 +18,12 @@ import {
 
 import { ScrollbarTrack, useScrollbarThumb } from "./scrollbar-overlay";
 
-type Props<ItemT> = FlatListProps<ItemT>;
+type Props<ItemT> = FlatListProps<ItemT> & {
+  /** Render a chunkier right-side thumb overlay. Used by space-tight
+   *  panels like the left-rail Import modal where the default 6-wide
+   *  thumb was hard to see at a glance. */
+  thickScrollbar?: boolean;
+};
 
 function AppFlatListInner<ItemT>(
   props: Props<ItemT>,
@@ -32,6 +37,7 @@ function AppFlatListInner<ItemT>(
     style,
     horizontal,
     showsVerticalScrollIndicator = true,
+    thickScrollbar,
     ...rest
   } = props;
 
@@ -79,7 +85,11 @@ function AppFlatListInner<ItemT>(
         style={[style, styles.innerFill]}
       />
       {bar.needsThumb ? (
-        <ScrollbarTrack thumbHeight={bar.thumbHeight} thumbTop={bar.thumbTop} />
+        <ScrollbarTrack
+          thumbHeight={bar.thumbHeight}
+          thumbTop={bar.thumbTop}
+          thick={thickScrollbar}
+        />
       ) : null}
     </View>
   );

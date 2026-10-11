@@ -21,7 +21,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useCallback, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  FlatList,
   Modal,
   Pressable,
   StyleSheet,
@@ -32,6 +31,7 @@ import {
 
 import { CoverThumb } from "@/src/components/editor/cover-thumb";
 import { FONT_CATALOG } from "@/src/components/editor/editor-constants";
+import { AppFlatList } from "@/src/components/app-flat-list";
 import { api } from "@/src/lib/api";
 import { customiseCoverHtml } from "@/src/lib/cover-customize";
 import { listCoverPresets, type CoverPreset } from "@/src/lib/cover-presets";
@@ -80,9 +80,9 @@ export function SelectionFormatter({
     staleTime: 1000 * 60 * 60,
     enabled: openMenu === "import",
   });
-  const templates = templatesQuery.data ?? [];
-  const covers = templates.filter((t) => t.type === "cover");
-  const bodies = templates.filter((t) => t.type !== "cover");
+  const templates = useMemo(() => templatesQuery.data ?? [], [templatesQuery.data]);
+  const covers = useMemo(() => templates.filter((t) => t.type === "cover"), [templates]);
+  const bodies = useMemo(() => templates.filter((t) => t.type !== "cover"), [templates]);
 
   // User's saved Cover Studio presets. Re-reads AsyncStorage every time
   // the menu opens so brand-new presets show up immediately.
@@ -124,10 +124,20 @@ export function SelectionFormatter({
 
   const handlePickTemplate = useCallback(
     (id: string) => {
-      onImportTemplate(id, importPos);
+      // We already have each template's full HTML cached in
+      // `templatesQuery` (via /api/templates-full), so we can insert
+      // directly instead of making a second /api/templates/{id} call.
+      // The direct call was 404-ing in some environments and is an
+      // unnecessary round-trip either way.
+      const tpl = templates.find((t) => t.id === id);
+      if (tpl?.html && onImportHtml) {
+        onImportHtml(tpl.html, importPos);
+      } else {
+        onImportTemplate(id, importPos);
+      }
       closeMenu();
     },
-    [onImportTemplate, importPos, closeMenu],
+    [templates, onImportHtml, onImportTemplate, importPos, closeMenu],
   );
 
   const handlePickPreset = useCallback(
@@ -238,10 +248,11 @@ export function SelectionFormatter({
                 <Feather name="x" size={18} color={colors.onSurface} />
               </TouchableOpacity>
             </View>
-            <FlatList
+            <AppFlatList
               data={families}
               keyExtractor={(item) => item}
               style={{ maxHeight: 460 }}
+              thickScrollbar
               renderItem={({ item }) => (
                 <TouchableOpacity
                   style={styles.menuRow}
@@ -279,10 +290,11 @@ export function SelectionFormatter({
                 <Feather name="x" size={18} color={colors.onSurface} />
               </TouchableOpacity>
             </View>
-            <FlatList
+            <AppFlatList
               data={FONT_SIZE_STEPS}
               keyExtractor={(item) => String(item)}
               style={{ maxHeight: 460 }}
+              thickScrollbar
               renderItem={({ item }) => (
                 <TouchableOpacity
                   style={styles.sizeRow}
@@ -364,7 +376,7 @@ export function SelectionFormatter({
                 <ActivityIndicator size="small" color={colors.brandPrimary} />
               </View>
             ) : (
-              <FlatList
+              <AppFlatList
                 data={[
                   ...(presetsWithHtml.length
                     ? [{ _group: "PRESETS" } as const]
@@ -380,6 +392,7 @@ export function SelectionFormatter({
                 ]}
                 keyExtractor={(item: any) => item._group ?? item.id}
                 style={{ maxHeight: 460 }}
+                thickScrollbar
                 numColumns={2}
                 columnWrapperStyle={{ gap: 10 }}
                 contentContainerStyle={{ padding: 12, gap: 10 }}

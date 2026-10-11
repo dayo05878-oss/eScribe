@@ -227,6 +227,11 @@ export function insertHtmlScript(
 
     // -----------------------------------------------------------------
     // "Under" = cover becomes the paper/background of the editable area
+    //
+    // Only the DECORATION layer is kept (SVG shapes, <img>, background
+    // divs). All text — HTML text nodes AND <text>/<p>/<h*>/<li>/etc —
+    // is stripped so a resume cover's placeholder "Name" / "Email"
+    // text doesn't bleed over the user's own typed resume content.
     // -----------------------------------------------------------------
     if (where === "same") {
       // Make the editable area a positioning context.
@@ -251,6 +256,36 @@ export function insertHtmlScript(
         "overflow:hidden",
       ].join(";");
       bg.innerHTML = html;
+
+      // Strip textual content so we keep only decoration. Walks the
+      // tree depth-first; removes all TEXT_NODEs, all SVG <text> /
+      // <tspan>, and the common HTML text containers. Decorative
+      // containers (div/section/figure) are kept so their background
+      // styles survive.
+      var TEXT_TAGS = {
+        text: 1, tspan: 1,
+        p: 1, h1: 1, h2: 1, h3: 1, h4: 1, h5: 1, h6: 1,
+        li: 1, ul: 1, ol: 1, a: 1, blockquote: 1, code: 1, pre: 1,
+        strong: 1, em: 1, b: 1, i: 1, u: 1, label: 1,
+      };
+      function stripText(node) {
+        if (!node || !node.childNodes) return;
+        for (var i = node.childNodes.length - 1; i >= 0; i--) {
+          var c = node.childNodes[i];
+          if (c.nodeType === 3) {
+            c.parentNode.removeChild(c);
+          } else if (c.nodeType === 1) {
+            var tag = (c.tagName || "").toLowerCase();
+            if (TEXT_TAGS[tag]) {
+              c.parentNode.removeChild(c);
+            } else {
+              stripText(c);
+            }
+          }
+        }
+      }
+      stripText(bg);
+
       // Must be the FIRST child so the sibling-rule below lifts the
       // real content above it.
       if (editable.firstChild) editable.insertBefore(bg, editable.firstChild);
