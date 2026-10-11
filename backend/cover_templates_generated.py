@@ -92,13 +92,32 @@ PALETTE_SIGNATURE = {
         '<polygon points="160,0 160,90 70,0" fill="#FBCFE8" opacity="0.9"/>'
         '</svg>'
     ),
-    # Brass double-line perimeter frame — classic cover edging.
+    # Brass double-line perimeter frame with ornamental corner fleurons —
+    # classic cover edging that makes Emerald & Brass instantly readable
+    # as "the luxe edition", even when the body is minimal.
     "Emerald & Brass": (
         '<div aria-hidden="true" style="position:absolute;top:14px;left:14px;'
         'right:14px;bottom:14px;border:1.5px solid #D4AF37;pointer-events:none;"></div>'
         '<div aria-hidden="true" style="position:absolute;top:20px;left:20px;'
         'right:20px;bottom:20px;border:0.75px solid #D4AF37;opacity:0.6;'
         'pointer-events:none;"></div>'
+        # Four brass fleurons at the corners.
+        '<svg aria-hidden="true" style="position:absolute;top:8px;left:8px;'
+        'pointer-events:none;" width="36" height="36" viewBox="0 0 36 36">'
+        '<path d="M18 4 L22 14 L32 18 L22 22 L18 32 L14 22 L4 18 L14 14 Z" '
+        'fill="#D4AF37"/></svg>'
+        '<svg aria-hidden="true" style="position:absolute;top:8px;right:8px;'
+        'pointer-events:none;" width="36" height="36" viewBox="0 0 36 36">'
+        '<path d="M18 4 L22 14 L32 18 L22 22 L18 32 L14 22 L4 18 L14 14 Z" '
+        'fill="#D4AF37"/></svg>'
+        '<svg aria-hidden="true" style="position:absolute;bottom:8px;left:8px;'
+        'pointer-events:none;" width="36" height="36" viewBox="0 0 36 36">'
+        '<path d="M18 4 L22 14 L32 18 L22 22 L18 32 L14 22 L4 18 L14 14 Z" '
+        'fill="#D4AF37"/></svg>'
+        '<svg aria-hidden="true" style="position:absolute;bottom:8px;right:8px;'
+        'pointer-events:none;" width="36" height="36" viewBox="0 0 36 36">'
+        '<path d="M18 4 L22 14 L32 18 L22 22 L18 32 L14 22 L4 18 L14 14 Z" '
+        'fill="#D4AF37"/></svg>'
     ),
     # Coral curved swash across the bottom third.
     "Peacock & Coral": (
@@ -116,13 +135,17 @@ PALETTE_SIGNATURE = {
 
 def _wrap(p: dict, body: str, apply_sig: bool = True) -> str:
     sig = PALETTE_SIGNATURE.get(p["name"], "") if apply_sig else ""
+    # Signature goes AFTER body so it stacks above any full-bleed layers
+    # inside the composition (gradients, inset-0 washes). All signatures
+    # live at the page edges where body text doesn't reach, so there's
+    # no risk of covering typography.
     return (
         '<section class="mee-cover" style="'
         + _vars(p)
         + 'padding:56px;page-break-after:always;min-height:100vh;'
         + 'position:relative;overflow:hidden;">'
-        + sig
         + body
+        + sig
         + "</section>"
     )
 
@@ -189,7 +212,7 @@ def _mono_wrap(p: dict, pattern_svg: str, footer_text: str = "Monogram paper") -
         + "background-color:#FFFFFF;"
         + "background-image:url('data:image/svg+xml;utf8,"
         + enc
-        + "');background-repeat:repeat;background-size:240px 240px;\">"
+        + "');background-repeat:repeat;background-size:160px 160px;\">"
         + "<div style=\"color:var(--mee-muted);font-size:11px;letter-spacing:3px;"
         + "text-transform:uppercase;text-align:center;position:absolute;"
         + f"bottom:24px;left:0;right:0;\">— {footer_text} —</div>"
@@ -287,7 +310,7 @@ def make_book(variant: int, p: dict) -> str:
 def make_report(variant: int, p: dict) -> str:
     """Report — mark, kicker, big title, prepared-for/by rows."""
     if variant == 2:
-        return _wrap_r(p, f"""
+        return _wrap(p, f"""
 <div style="position:absolute;top:0;left:0;right:0;height:14%;background:var(--mee-ink);display:flex;align-items:center;padding:0 56px;">
   <div style="width:28px;height:28px;background:var(--mee-accent);"></div>
   <span style="margin-left:16px;color:var(--mee-bg);font-size:11px;letter-spacing:5px;text-transform:uppercase;">Annual Report</span>
@@ -302,7 +325,7 @@ def make_report(variant: int, p: dict) -> str:
   </div>
 </div>""")
     if variant == 3:
-        return _wrap_r(p, f"""
+        return _wrap(p, f"""
 <div style="position:absolute;top:0;left:0;bottom:0;width:28%;background:var(--mee-accent);"></div>
 <div style="position:absolute;top:48px;left:48px;width:calc(28% - 96px);color:var(--mee-bg);">
   <div style="width:36px;height:36px;background:var(--mee-ink);"></div>
@@ -317,7 +340,7 @@ def make_report(variant: int, p: dict) -> str:
   <div style="margin-top:16px;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:var(--mee-muted);">[Client] · [Date] · [Analyst]</div>
 </div>""")
     if variant == 4:
-        return _wrap_r(p, f"""
+        return _wrap(p, f"""
 <div style="text-align:center;padding-top:80px;">
   <div style="width:60px;height:60px;background:var(--mee-ink);margin:0 auto;display:flex;align-items:center;justify-content:center;color:var(--mee-bg);font-weight:800;">R</div>
   <div style="margin-top:24px;font-size:10px;letter-spacing:6px;text-transform:uppercase;color:var(--mee-accent);">Annual Report · 2026</div>
@@ -329,7 +352,7 @@ def make_report(variant: int, p: dict) -> str:
   </div>
 </div>""")
     if variant == 5:
-        return _wrap_r(p, f"""
+        return _wrap(p, f"""
 <svg aria-hidden="true" style="position:absolute;top:0;left:0;" width="100%" height="100%" viewBox="0 0 400 500" preserveAspectRatio="none">
   <polygon points="0,0 400,0 400,80 0,120" fill="var(--mee-accent)" opacity="0.3"/>
   <polygon points="0,500 400,500 400,420 0,380" fill="var(--mee-ink)" opacity="0.15"/>
@@ -341,7 +364,7 @@ def make_report(variant: int, p: dict) -> str:
   <p style="font-size:14px;color:var(--mee-muted);">[Client] · [Analyst] · [Date]</p>
 </div>""")
     if variant == 6:
-        return _wrap_r(p, f"""
+        return _wrap(p, f"""
 <div style="position:absolute;top:0;left:0;right:0;height:60%;background:linear-gradient(180deg,var(--mee-ink) 0%,var(--mee-muted) 100%);"></div>
 <div style="position:relative;padding-top:100px;padding-left:56px;color:var(--mee-bg);">
   <div style="font-size:10px;letter-spacing:5px;color:var(--mee-accent);text-transform:uppercase;">Report · 2026</div>
@@ -353,7 +376,7 @@ def make_report(variant: int, p: dict) -> str:
   <div><div style="font-size:9px;letter-spacing:3px;color:var(--mee-muted);text-transform:uppercase;">Prepared for</div><div style="font-weight:700;">[Client]</div></div>
   <div><div style="font-size:9px;letter-spacing:3px;color:var(--mee-muted);text-transform:uppercase;">By</div><div style="font-weight:700;">[Firm]</div></div>
 </div>""")
-    return _wrap_r(p, f"""
+    return _wrap(p, f"""
 <div style="padding-top:60px;display:flex;align-items:center;gap:16px;">
   <div style="width:40px;height:40px;background:var(--mee-ink);"></div>
   <div style="font-size:10px;letter-spacing:5px;color:var(--mee-muted);text-transform:uppercase;">Technical Report · 2026</div>
