@@ -79,18 +79,30 @@ const TIER_TAGLINE: Record<Tier, string> = {
   carpet: "Adds German/Chinese, auto-lock, handwriting, custom fonts.",
 };
 
-// Plain-text bullets for Blueprint — no FEATURE_LABEL entry lives on
-// Blueprint because every gated key sits at Author or above, so we
-// spell the baseline out by hand.
+// Plain-text bullets for every tier — the Blueprint card spells out
+// the baseline, and the paid tiers describe what each version *adds*
+// on top (same "+N" style used by the templates library bullets).
 const TIER_BASELINE_BULLETS: Partial<Record<Tier, string[]>> = {
   blueprint: [
     "English spellcheck (offline)",
     "30 open-source fonts",
     "Paper theme + custom page sizing",
-    "8 free Cover Options (portrait & landscape)",
-    "7 starter templates included",
+    "10 free Cover Options (portrait & landscape)",
     "5 Monogram Paper Motifs included",
+    "7 starter templates included",
     "Full catalog previews available in Settings → Preview Gallery",
+  ],
+  author: [
+    "+8 Covers (18 total) — a signature cover for every theme",
+    "+5 Monogram Paper Motifs (10 total)",
+  ],
+  studio: [
+    "+8 Covers (26 total) — the Studio palette drop",
+    "+5 Monogram Paper Motifs (15 total)",
+  ],
+  carpet: [
+    "+8 Covers (34 total) — unlocks every shipping cover",
+    "+5 Monogram Paper Motifs (20 total) — complete motif set",
   ],
 };
 
@@ -340,16 +352,53 @@ export default function VersionsScreen() {
 
               {baseline.length > 0 ? (
                 <View style={styles.bulletBox}>
-                  {baseline.map((b) => (
-                    <View key={b} style={styles.bulletRow}>
-                      <Feather
-                        name="check"
-                        size={13}
-                        color={palette.brandPrimary}
-                      />
-                      <Text style={styles.bulletText}>{b}</Text>
-                    </View>
-                  ))}
+                  {baseline.map((b) => {
+                    // Special-case the Preview Gallery bullet: tap the
+                    // "Preview Gallery" words to jump straight into the
+                    // version-grouped gallery (opens with Blueprint
+                    // highlighted because this bullet lives on the
+                    // Blueprint card).
+                    const previewLink = b.includes("Preview Gallery");
+                    if (previewLink) {
+                      const [prefix] = b.split("Preview Gallery");
+                      return (
+                        <View key={b} style={styles.bulletRow}>
+                          <Feather
+                            name="check"
+                            size={13}
+                            color={palette.brandPrimary}
+                          />
+                          <Text style={styles.bulletText}>
+                            {prefix}
+                            <Text
+                              style={[
+                                styles.bulletLink,
+                                { color: palette.brandPrimary },
+                              ]}
+                              onPress={() =>
+                                router.push(
+                                  `/preview-gallery?from=versions&focus=${tier}` as any,
+                                )
+                              }
+                              testID={`versions-${tier}-open-gallery`}
+                            >
+                              Preview Gallery
+                            </Text>
+                          </Text>
+                        </View>
+                      );
+                    }
+                    return (
+                      <View key={b} style={styles.bulletRow}>
+                        <Feather
+                          name="check"
+                          size={13}
+                          color={palette.brandPrimary}
+                        />
+                        <Text style={styles.bulletText}>{b}</Text>
+                      </View>
+                    );
+                  })}
                 </View>
               ) : null}
 
@@ -678,6 +727,11 @@ const styles = StyleSheet.create({
     fontSize: 13,
     flex: 1,
     flexWrap: "wrap",
+  },
+  bulletLink: {
+    fontSize: 13,
+    fontWeight: "900",
+    textDecorationLine: "underline",
   },
   templatesBox: {
     marginTop: 12,

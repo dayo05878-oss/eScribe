@@ -104,8 +104,9 @@ export default function PreviewGalleryScreen() {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
   const { width } = useWindowDimensions();
-  const params = useLocalSearchParams<{ focus?: string }>();
+  const params = useLocalSearchParams<{ focus?: string; from?: string }>();
   const focus = (params?.focus ?? "").toString().trim().toLowerCase() || null;
+  const from = (params?.from ?? "").toString().trim().toLowerCase() || null;
   const [selected, setSelected] = useState<GalleryItem | null>(null);
   // Focus matching: a tier key (blueprint/author/.../terra) filters
   // which tier blocks render; a theme key filters cells within every
@@ -245,6 +246,24 @@ export default function PreviewGalleryScreen() {
         </View>
       </View>
 
+      {/* Return-trip pill — shown when the writer landed here from the
+          Versions screen (via the tappable Blueprint bullet). Lets
+          them get back to the pricing cards in one tap without the
+          full back-stack confusion. */}
+      {from === "versions" ? (
+        <TouchableOpacity
+          style={styles.returnPill}
+          onPress={() => {
+            if (router.canGoBack()) router.back();
+            else router.push("/versions" as any);
+          }}
+          testID="preview-gallery-return-versions"
+        >
+          <Feather name="arrow-left" size={13} color={colors.onBrand} />
+          <Text style={styles.returnPillText}>Return to Versions</Text>
+        </TouchableOpacity>
+      ) : null}
+
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator>
         {grouped.map((g) => {
           const isReserved = g.key === "extant" || g.key === "terra";
@@ -362,6 +381,25 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     switcherTabLabelActive: { color: colors.onBrand },
     legend: { marginLeft: "auto" },
     legendText: { color: colors.muted, fontSize: 11, letterSpacing: 1, textTransform: "uppercase" },
+    returnPill: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      alignSelf: "flex-start",
+      marginHorizontal: spacing.md,
+      marginBottom: 10,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+      borderRadius: 999,
+      backgroundColor: colors.brandPrimary,
+    },
+    returnPillText: {
+      color: colors.onBrand,
+      fontSize: 11,
+      fontWeight: "900",
+      letterSpacing: 1,
+      textTransform: "uppercase",
+    },
     themeBlock: { marginBottom: 20 },
     themeHeader: {
       flexDirection: "row", justifyContent: "space-between", alignItems: "baseline",
