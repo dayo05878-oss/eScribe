@@ -45,6 +45,61 @@ export default function HomeScreen() {
   const prefs = useWriterPrefs();
   const [busy, setBusy] = useState(false);
   const [userTemplates, setUserTemplates] = useState<UserTemplate[]>([]);
+  // Bulk-delete state. `selectionMode` toggles checkbox UI; `selectedIds`
+  // tracks which user templates are flagged for deletion. Any time the
+  // mode is turned off we clear the set so re-entering starts fresh.
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+
+  const toggleSelected = useCallback((id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
+  const exitSelectionMode = useCallback(() => {
+    setSelectionMode(false);
+    setSelectedIds(new Set());
+  }, []);
+
+  const bulkDeleteUserTemplates = useCallback(() => {
+    const ids = Array.from(selectedIds);
+    if (!ids.length) return;
+    const noun = ids.length === 1 ? "template" : "templates";
+    Alert.alert(
+      `Delete ${ids.length} ${noun}?`,
+      "This removes them from your local saved templates. Existing documents created from them are not affected.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete all",
+          style: "destructive",
+          onPress: async () => {
+            // Delete sequentially — AsyncStorage write-after-write is
+            // cheap and keeps the subscriber emitter firing cleanly.
+            for (const id of ids) {
+              try {
+                await deleteUserTemplate(id);
+              } catch {
+                // Swallow — the subscriber refresh below will reconcile
+                // any partially-failed state.
+              }
+              // If the currently-selected template was deleted, drop
+              // it back to freestyle so the Go button doesn't spin
+              // forever on a dead reference.
+              if (prefs.templateId === `user:${id}`) {
+                prefs.setTemplateId("freestyle");
+              }
+            }
+            exitSelectionMode();
+          },
+        },
+      ],
+    );
+  }, [selectedIds, prefs, exitSelectionMode]);
 
   // Open the full-page /versions picker any time the writer wants to
   // compare tiers or upgrade — from the header pill, the parked-tier
@@ -501,23 +556,73 @@ export default function HomeScreen() {
                         MY TEMPLATES · {userTemplates.length}
                       </Text>
                       <View style={{ flex: 1 }} />
-                      <TouchableOpacity
-                        onPress={handleImportFile}
-                        style={styles.userTplImportPill}
-                        testID="home-import-pill"
-                        accessibilityLabel="Import a file as template or new document"
-                      >
-                        <Feather
-                          name="upload"
-                          size={11}
-                          color={colors.onBrandPrimary}
-                        />
-                        <Text style={styles.userTplImportPillText}>
-                          {ent.has("docx_import")
-                            ? "Import .docx / .md / .txt"
-                            : "Import .md / .txt / .rtf"}
-                        </Text>
-                      </TouchableOpacity>
+                      {selectionMode ? (
+                        <>
+                          {selectedIds.size > 0 ? (
+                            <TouchableOpacity
+                              onPress={bulkDeleteUserTemplates}
+                              style={styles.userTplBulkDelete}
+                              testID="home-user-templates-bulk-delete"
+                              accessibilityLabel={`Delete ${selectedIds.size} selected`}
+                            >
+                              <Feather
+                                name="trash-2"
+                                size={11}
+                                color={colors.onBrandPrimary}
+                              />
+                              <Text style={styles.userTplBulkDeleteText}>
+                                Delete {selectedIds.size}
+                              </Text>
+                            </TouchableOpacity>
+                          ) : null}
+                          <TouchableOpacity
+                            onPress={exitSelectionMode}
+                            style={styles.userTplSelectBtn}
+                            testID="home-user-templates-cancel-select"
+                          >
+                            <Text style={styles.userTplSelectBtnText}>
+                              Done
+                            </Text>
+                          </TouchableOpacity>
+                        </>
+                      ) : (
+                        <>
+                          {userTemplates.length > 0 ? (
+                            <TouchableOpacity
+                              onPress={() => setSelectionMode(true)}
+                              style={styles.userTplSelectBtn}
+                              testID="home-user-templates-select"
+                              accessibilityLabel="Enter select mode to delete multiple templates"
+                            >
+                              <Feather
+                                name="check-square"
+                                size={11}
+                                color={colors.brandPrimary}
+                              />
+                              <Text style={styles.userTplSelectBtnText}>
+                                Select
+                              </Text>
+                            </TouchableOpacity>
+                          ) : null}
+                          <TouchableOpacity
+                            onPress={handleImportFile}
+                            style={styles.userTplImportPill}
+                            testID="home-import-pill"
+                            accessibilityLabel="Import a file as template or new document"
+                          >
+                            <Feather
+                              name="upload"
+                              size={11}
+                              color={colors.onBrandPrimary}
+                            />
+                            <Text style={styles.userTplImportPillText}>
+                              {ent.has("docx_import")
+                                ? "Import .docx / .md / .txt"
+                                : "Import .md / .txt / .rtf"}
+                            </Text>
+                          </TouchableOpacity>
+                        </>
+                      )}
                     </View>
                     {userTemplates.length === 0 ? (
                       <View style={styles.userTplEmpty}>
@@ -540,15 +645,24 @@ export default function HomeScreen() {
                       userTemplates.slice(0, 6).map((tpl) => {
                         const pid = `user:${tpl.id}`;
                         const selected = prefs.templateId === pid;
+                        const checked = selectedIds.has(tpl.id);
                         return (
                           <TouchableOpacity
                             key={tpl.id}
                             style={[
                               styles.userTplRow,
-                              selected && styles.userTplRowSelected,
+                              selected && !selectionMode && styles.userTplRowSelected,
+                              selectionMode && checked && styles.userTplRowChecked,
                             ]}
-                            onPress={() => prefs.setTemplateId(pid)}
+                            onPress={() => {
+                              if (selectionMode) {
+                                toggleSelected(tpl.id);
+                              } else {
+                                prefs.setTemplateId(pid);
+                              }
+                            }}
                             onLongPress={() => {
+                              if (selectionMode) return;
                               Alert.alert(
                                 "Delete template?",
                                 `Remove “${tpl.name}” from your local templates. This won't touch documents you've already created from it.`,
@@ -569,13 +683,31 @@ export default function HomeScreen() {
                             }}
                             testID={`home-user-template-${tpl.id}`}
                           >
-                            <View style={styles.userTplIcon}>
-                              <Feather
-                                name="file-text"
-                                size={13}
-                                color={colors.brandPrimary}
-                              />
-                            </View>
+                            {selectionMode ? (
+                              <View
+                                style={[
+                                  styles.userTplCheckbox,
+                                  checked && styles.userTplCheckboxChecked,
+                                ]}
+                                testID={`home-user-template-check-${tpl.id}`}
+                              >
+                                {checked ? (
+                                  <Feather
+                                    name="check"
+                                    size={11}
+                                    color={colors.onBrandPrimary}
+                                  />
+                                ) : null}
+                              </View>
+                            ) : (
+                              <View style={styles.userTplIcon}>
+                                <Feather
+                                  name="file-text"
+                                  size={13}
+                                  color={colors.brandPrimary}
+                                />
+                              </View>
+                            )}
                             <View style={{ flex: 1 }}>
                               <Text
                                 style={styles.userTplName}
@@ -591,7 +723,7 @@ export default function HomeScreen() {
                                 {tpl.wordCount === 1 ? "" : "s"} · {tpl.category}
                               </Text>
                             </View>
-                            {selected ? (
+                            {selectionMode ? null : selected ? (
                               <View style={styles.tplCheck}>
                                 <Feather
                                   name="check"
@@ -612,7 +744,9 @@ export default function HomeScreen() {
                     )}
                     {userTemplates.length > 0 ? (
                       <Text style={styles.userTplFoot}>
-                        Long-press a template to delete it. Save more from the editor&apos;s more menu.
+                        {selectionMode
+                          ? "Tap rows to add them to the delete list. Hit Done to leave select mode."
+                          : "Long-press a template to delete it, or tap Select above to delete several at once. Save more from the editor's more menu."}
                       </Text>
                     ) : null}
                   </View>
@@ -906,6 +1040,57 @@ const useStyles = makeStyles((colors) => ({
     fontSize: 10,
     fontWeight: "700",
     letterSpacing: 0.3,
+  },
+  userTplSelectBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    marginRight: 6,
+  },
+  userTplSelectBtnText: {
+    color: colors.brandPrimary,
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.3,
+  },
+  userTplBulkDelete: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: "#dc2626",
+    marginRight: 6,
+  },
+  userTplBulkDeleteText: {
+    color: colors.onBrandPrimary,
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.3,
+  },
+  userTplCheckbox: {
+    width: 20,
+    height: 20,
+    borderRadius: 4,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surface,
+  },
+  userTplCheckboxChecked: {
+    backgroundColor: colors.brandPrimary,
+    borderColor: colors.brandPrimary,
+  },
+  userTplRowChecked: {
+    backgroundColor: colors.brandTertiary,
   },
   userTplEmpty: {
     flexDirection: "row",

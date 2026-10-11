@@ -17,6 +17,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { BootSplash } from "@/src/components/boot-splash";
 import { ErrorBoundary } from "@/src/components/error-boundary";
+import { NavHistoryTracker } from "@/src/components/nav-history-tracker";
 import { useAutoLock } from "@/src/lib/auto-lock";
 import { BackgroundProvider } from "@/src/lib/background";
 import { initIAP } from "@/src/lib/iap";
@@ -142,6 +143,7 @@ export default function RootLayout() {
                   <StatusBar barStyle="dark-content" />
                   <View style={{ flex: 1 }}>
                     <Stack screenOptions={{ headerShown: false }} />
+                    <NavHistoryTracker />
                     {!splashDone ? (
                       <BootSplash onDone={() => setSplashDone(true)} />
                     ) : null}

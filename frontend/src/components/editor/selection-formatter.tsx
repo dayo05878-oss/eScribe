@@ -35,7 +35,7 @@ import { AppFlatList } from "@/src/components/app-flat-list";
 import { api } from "@/src/lib/api";
 import { customiseCoverHtml } from "@/src/lib/cover-customize";
 import { listCoverPresets, type CoverPreset } from "@/src/lib/cover-presets";
-import { FONT_SIZE_STEPS } from "@/src/lib/selection-formatting";
+import { FONT_SIZE_STEPS, PAPER_TINT_SWATCHES } from "@/src/lib/selection-formatting";
 import { useTheme, spacing } from "@/src/theme";
 
 type ImportPosition = "above" | "below" | "same";
@@ -46,11 +46,12 @@ type Props = {
   onClearSize?: () => void;
   onImportTemplate: (templateId: string, position: ImportPosition) => void;
   onImportHtml?: (html: string, position: ImportPosition) => void;
+  onApplyPaperTint?: (color: string | null) => void;
   extraFonts?: string[]; // user-uploaded fonts (Carpet)
   topInset?: number;     // pushes the rail below any header
 };
 
-type OpenMenu = "family" | "size" | "import" | null;
+type OpenMenu = "family" | "size" | "import" | "tint" | null;
 
 export function SelectionFormatter({
   onApplyFamily,
@@ -58,6 +59,7 @@ export function SelectionFormatter({
   onClearSize,
   onImportTemplate,
   onImportHtml,
+  onApplyPaperTint,
   extraFonts = [],
   topInset = 0,
 }: Props) {
@@ -208,6 +210,22 @@ export function SelectionFormatter({
               </View>
               <Feather name="chevron-down" size={16} color={colors.muted} />
             </TouchableOpacity>
+
+            {onApplyPaperTint ? (
+              <TouchableOpacity
+                style={styles.dropdownRow}
+                onPress={() => setOpenMenu("tint")}
+                testID="selection-formatter-tint-open"
+              >
+                <View style={styles.dropdownLabelWrap}>
+                  <Text style={styles.dropdownLabel}>Paper tint</Text>
+                  <Text style={styles.dropdownValue} numberOfLines={1}>
+                    Choose colour
+                  </Text>
+                </View>
+                <Feather name="droplet" size={14} color={colors.muted} />
+              </TouchableOpacity>
+            ) : null}
 
             {onClearSize ? (
               <TouchableOpacity
@@ -457,6 +475,67 @@ export function SelectionFormatter({
           </Pressable>
         </Pressable>
       </Modal>
+      {/* Paper tint picker — tints the `.mee-paper-bg` watermark to a
+          brand colour so writers can brand their resume paper. */}
+      <Modal
+        visible={openMenu === "tint"}
+        transparent
+        animationType="fade"
+        onRequestClose={closeMenu}
+      >
+        <Pressable style={styles.menuBackdrop} onPress={closeMenu}>
+          <Pressable style={styles.menuCard} onPress={() => {}}>
+            <View style={styles.menuHeader}>
+              <Text style={styles.menuTitle}>Paper tint</Text>
+              <TouchableOpacity onPress={closeMenu} hitSlop={10}>
+                <Feather name="x" size={18} color={colors.onSurface} />
+              </TouchableOpacity>
+            </View>
+            <View style={styles.tintHint}>
+              <Text style={styles.tintHintText}>
+                Pick a brand colour and the paper watermark blends to
+                match. &ldquo;No tint&rdquo; removes any colour wash.
+              </Text>
+            </View>
+            <View style={styles.tintGrid}>
+              <TouchableOpacity
+                style={styles.tintClear}
+                onPress={() => {
+                  onApplyPaperTint?.(null);
+                  closeMenu();
+                }}
+                testID="selection-formatter-tint-clear"
+              >
+                <View style={styles.tintClearSwatch}>
+                  <Feather name="x" size={14} color={colors.onSurface} />
+                </View>
+                <Text style={styles.tintClearLabel}>No tint</Text>
+              </TouchableOpacity>
+              {PAPER_TINT_SWATCHES.map((sw) => (
+                <TouchableOpacity
+                  key={sw.key}
+                  style={styles.tintItem}
+                  onPress={() => {
+                    onApplyPaperTint?.(sw.color);
+                    closeMenu();
+                  }}
+                  testID={`selection-formatter-tint-${sw.key}`}
+                >
+                  <View
+                    style={[
+                      styles.tintSwatch,
+                      { backgroundColor: sw.color },
+                    ]}
+                  />
+                  <Text style={styles.tintLabel} numberOfLines={1}>
+                    {sw.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </>
   );
 }
@@ -697,5 +776,70 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       marginTop: 4,
     },
     loading: { paddingVertical: 32, alignItems: "center" },
+
+    // --- Paper tint picker ---
+    tintHint: {
+      paddingHorizontal: 16,
+      paddingTop: 10,
+      paddingBottom: 4,
+    },
+    tintHintText: {
+      color: colors.muted,
+      fontSize: 12,
+      lineHeight: 16,
+    },
+    tintGrid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      padding: 12,
+      gap: 10,
+    },
+    tintClear: {
+      width: "30%",
+      alignItems: "center",
+      gap: 6,
+      paddingVertical: 8,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceSecondary,
+    },
+    tintClearSwatch: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    tintClearLabel: {
+      color: colors.onSurface,
+      fontSize: 11,
+      fontWeight: "700",
+    },
+    tintItem: {
+      width: "30%",
+      alignItems: "center",
+      gap: 6,
+      paddingVertical: 8,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceSecondary,
+    },
+    tintSwatch: {
+      width: 38,
+      height: 38,
+      borderRadius: 19,
+      borderWidth: 2,
+      borderColor: "rgba(255,255,255,0.6)",
+    },
+    tintLabel: {
+      color: colors.onSurface,
+      fontSize: 11,
+      fontWeight: "600",
+    },
   });
 }

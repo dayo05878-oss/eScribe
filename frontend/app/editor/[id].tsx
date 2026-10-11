@@ -63,6 +63,7 @@ import {
   fontFamilyScript,
   fontSizeScript,
   insertHtmlScript,
+  setPaperTintScript,
 } from "@/src/lib/selection-formatting";
 import { tableCellDeleteScript } from "@/src/lib/table-cell-delete-script";
 import {
@@ -353,6 +354,17 @@ export default function EditorScreen() {
   const importRawHtmlAt = useCallback(
     (html: string, position: "above" | "below" | "same") => {
       runEditorScript(insertHtmlScript(html, position));
+    },
+    [runEditorScript],
+  );
+
+  // Tints the paper-watermark layer (`.mee-paper-bg`) to a chosen
+  // brand colour, or clears any existing tint if `color` is null.
+  // Backed by `setPaperTintScript` which overlays a mix-blend-mode
+  // layer inside the watermark element.
+  const applyPaperTint = useCallback(
+    (color: string | null) => {
+      runEditorScript(setPaperTintScript(color));
     },
     [runEditorScript],
   );
@@ -1315,6 +1327,7 @@ export default function EditorScreen() {
             onClearSize={clearSelectionSize}
             onImportTemplate={importTemplateAt}
             onImportHtml={importRawHtmlAt}
+            onApplyPaperTint={applyPaperTint}
           />
 
           {/* Zoom indicator — only visible once the paper has been scaled */}

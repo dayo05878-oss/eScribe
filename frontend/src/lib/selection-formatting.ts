@@ -367,3 +367,67 @@ export function insertHtmlScript(
 export const FONT_SIZE_STEPS: number[] = [
   10, 11, 12, 13, 14, 15, 16, 18, 20, 22, 24, 28, 32, 36, 42, 48, 56, 64, 72, 96,
 ];
+
+/**
+ * Tints or clears the `.mee-paper-bg` watermark the writer imported
+ * as "paper". A tint is rendered as a solid-colour overlay inside
+ * `.mee-paper-bg` with `mix-blend-mode: multiply` so darker cover
+ * elements take on the chosen hue while the lighter / transparent
+ * areas stay out of the way.
+ *
+ * Passing `null` for `color` strips any existing tint and returns the
+ * paper to its original palette. If no `.mee-paper-bg` exists yet
+ * (no paper has been imported) the script is a no-op.
+ */
+export function setPaperTintScript(color: string | null): string {
+  const safeColor = color ? JSON.stringify(color) : "null";
+  return wrapIIFE(`
+    var editable = document.querySelector('[contenteditable=true]') || document.body;
+    var bg = editable.querySelector(':scope > .mee-paper-bg');
+    if (!bg) return;
+
+    // Always remove the existing tint overlay first so repeat calls
+    // never stack layers on top of each other.
+    var prev = bg.querySelector(':scope > .mee-paper-tint');
+    if (prev && prev.parentNode) prev.parentNode.removeChild(prev);
+
+    var color = ${safeColor};
+    if (color) {
+      var tint = document.createElement('div');
+      tint.className = 'mee-paper-tint';
+      tint.setAttribute('contenteditable', 'false');
+      tint.setAttribute('data-color', color);
+      tint.style.cssText = [
+        'position:absolute',
+        'left:0','top:0','right:0','bottom:0',
+        'background:' + color,
+        'mix-blend-mode:multiply',
+        'pointer-events:none',
+        'z-index:1',
+      ].join(';');
+      // Append LAST so it layers over the cover artwork inside .mee-paper-bg.
+      bg.appendChild(tint);
+    }
+    editable.dispatchEvent(new Event('input', { bubbles: true }));
+  `);
+}
+
+/** Preset brand-palette swatches shown in the paper-tint picker. */
+export const PAPER_TINT_SWATCHES: {
+  key: string;
+  color: string;
+  label: string;
+}[] = [
+  { key: "sepia",     color: "#d4a574", label: "Sepia" },
+  { key: "indigo",    color: "#6366f1", label: "Indigo" },
+  { key: "navy",      color: "#1e3a8a", label: "Navy" },
+  { key: "forest",    color: "#15803d", label: "Forest" },
+  { key: "teal",      color: "#0d9488", label: "Teal" },
+  { key: "crimson",   color: "#b91c1c", label: "Crimson" },
+  { key: "rose",      color: "#e11d48", label: "Rose" },
+  { key: "amber",     color: "#d97706", label: "Amber" },
+  { key: "violet",    color: "#7c3aed", label: "Violet" },
+  { key: "slate",     color: "#475569", label: "Slate" },
+  { key: "charcoal",  color: "#1f2937", label: "Charcoal" },
+  { key: "mint",      color: "#10b981", label: "Mint" },
+];

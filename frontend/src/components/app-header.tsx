@@ -10,6 +10,7 @@ import { Animated, StyleSheet, Text, TouchableOpacity, View } from "react-native
 
 import { LogoWithTm } from "@/src/components/logo-with-tm";
 import { useEntitlements } from "@/src/lib/entitlements";
+import { goForward, markBack, useCanGoForward } from "@/src/lib/nav-history";
 import { readSecurity } from "@/src/lib/security";
 import { tierRank, tierVersion } from "@/src/lib/tier";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
@@ -21,6 +22,7 @@ export function AppHeader() {
   const router = useRouter();
   const nav = useNavigation();
   const canGoBack = typeof (nav as any)?.canGoBack === "function" ? (nav as any).canGoBack() : false;
+  const canGoForward = useCanGoForward();
   // Strip the leading "v" — the header renders "Ver. 1.00" not "Ver. v1.00".
   const version = tierVersion(ent.effectiveTier).replace(/^v/, "");
 
@@ -92,8 +94,12 @@ export function AppHeader() {
     <View style={styles.wrap} testID="app-header">
       <TouchableOpacity
         onPress={() => {
-          if (canGoBack) router.back();
-          else router.push("/start" as any);
+          if (canGoBack) {
+            markBack();
+            router.back();
+          } else {
+            router.push("/start" as any);
+          }
         }}
         hitSlop={10}
         style={styles.backBtn}
@@ -159,6 +165,26 @@ export function AppHeader() {
             <Text style={styles.confettiText}>🎉</Text>
           </View>
         ) : null}
+        {/* Forward arrow — only takes a tap when the writer has just
+            pressed Back (so there is somewhere to send them). Rendered
+            disabled otherwise so the slot is predictable visually. */}
+        <TouchableOpacity
+          onPress={() => {
+            if (canGoForward) goForward();
+          }}
+          disabled={!canGoForward}
+          hitSlop={10}
+          style={[styles.fwdBtn, !canGoForward && styles.fwdBtnDisabled]}
+          accessibilityLabel="Go forward"
+          accessibilityState={{ disabled: !canGoForward }}
+          testID="app-header-forward"
+        >
+          <Feather
+            name="arrow-right"
+            size={18}
+            color={canGoForward ? colors.onSurface : colors.muted}
+          />
+        </TouchableOpacity>
       </View>
     </View>
   );
@@ -191,6 +217,18 @@ const useStyles = makeStyles((colors) => ({
     justifyContent: "center",
     backgroundColor: colors.surfaceSecondary,
     marginRight: 4,
+  },
+  fwdBtn: {
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surfaceSecondary,
+    marginLeft: 6,
+  },
+  fwdBtnDisabled: {
+    opacity: 0.35,
   },
   logo: {
     width: 110,
