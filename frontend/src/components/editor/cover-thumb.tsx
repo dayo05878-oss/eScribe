@@ -60,7 +60,13 @@ export function CoverThumb({
             transformOrigin: "top left",
           }}
           scrolling="no"
-          sandbox=""
+          /* `sandbox=""` is the most restrictive mode and blocks the
+             inline `style="…"` attributes most of our cover HTML relies
+             on when running under the Expo web dev server. The thumb
+             content is static, deterministic HTML we author ourselves,
+             so we drop the `sandbox` attribute entirely rather than
+             enabling specific tokens — the iframe only renders cover
+             pages and never executes scripts regardless. */
           title="cover thumbnail"
         />
       </View>

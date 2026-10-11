@@ -1,29 +1,21 @@
-// Settings → Preview Gallery
+// Settings → Preview Gallery (landscape, 2-row view)
 // -----------------------------------------------------------------------
-// A 7×7 slot grid for each of Covers and Monograms. Shipped slots are
-// highlighted; placeholder (`pending_design`) slots render a dimmed
-// archetype thumbnail with a "Pending" chip so the product owner can
-// see what the roadmap looks like before designating tiers.
+// Locked-landscape viewer that lays out one full row of 7 cells
+// across the screen and shows **two rows at a time**. The writer
+// scrolls vertically to walk through all 7 rows + the V6 overflow.
+// Switcher toggles between Covers (50) and Monograms (40).
 //
-// Covers V1-V5 fill slots 1-40, with 9 empty-reserved slots filling the
-// 49-cell 7×7 grid. V6 overflow (slots 41-50) renders in a separate
-// row directly below the main grid.
-// Monograms V1-V5 fill slots 1-35, with 14 empty-reserved slots. V6
-// overflow (slots 36-40) renders below.
-//
-// Interactive behaviour: tap any slot → "View in full" preview modal.
-// The owner's slot-by-slot tier designation (M5) ships in the next
-// iteration; this screen is read-only today.
-//
-// The grid is intentionally fixed at 7 columns on all screen widths so
-// the writer sees the same layout they will see in the marketing
-// cards. On narrow phones each slot shrinks; on tablets the grid
-// grows to fill width.
+// Why landscape + 2 rows?  7 cells across need ~100-130 px each to be
+// readable, which forces a landscape viewport. Two rows per view is
+// the sweet spot: enough art to compare at a glance, big enough to
+// read the archetype, and tapping any cell opens the full-size
+// preview modal.
 
 import Feather from "@react-native-vector-icons/feather";
 import { useQuery } from "@tanstack/react-query";
 import { Stack, router } from "expo-router";
-import { useMemo, useState } from "react";
+import * as ScreenOrientation from "expo-screen-orientation";
+import { useEffect, useMemo, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -34,6 +26,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppHeader } from "@/src/components/app-header";
 import { CoverThumb } from "@/src/components/editor/cover-thumb";
@@ -42,11 +35,12 @@ import { useTheme, spacing } from "@/src/theme";
 
 type GalleryItem = Awaited<ReturnType<typeof api.listTemplatesGallery>>[number];
 
-const GRID_COLS = 7;
-const GRID_ROWS = 7;
-const GRID_SLOTS = GRID_COLS * GRID_ROWS; // 49
+const COLS_PER_ROW = 7;
+const TOTAL_ROWS = 7; // 7×7 = 49 slots
+const ROWS_PER_PAGE = 2;
+const CELL_GAP = 8;
+const ROW_LABEL_W = 48;
 
-// Tier → palette hint so each shipped slot shows a tiny tier chip.
 const TIER_LABEL: Record<string, string> = {
   blueprint: "BP",
   author: "AU",
@@ -68,13 +62,119 @@ function tierColor(colors: ReturnType<typeof useTheme>["colors"], tier: string |
   }
 }
 
+function pad2(n: number): string {
+  return n.toString().padStart(2, "0");
+}
+
+// A lightweight CSS preview used for every grid cell. It renders the
+// slot's palette as a vertical stripe stack (bg · ink · accent ·
+// muted) with the archetype name overlaid. 50 iframes rendering at
+// once in a web preview reliably hangs or paints blank, and even
+// native WebView mount cost is non-trivial for a 90-cell grid.
+// The full iframe preview still appears in the detail modal.
+function SlotPreview({
+  palette,
+  archetype,
+  colors,
+}: {
+  palette: string | null | undefined;
+  archetype: string | null | undefined;
+  colors: ReturnType<typeof useTheme>["colors"];
+}) {
+  const p = palette ? PALETTE_SWATCHES[palette] : null;
+  const bg = p?.bg ?? colors.surfaceSecondary;
+  const ink = p?.ink ?? colors.onSurface;
+  const accent = p?.accent ?? colors.brandPrimary;
+  const muted = p?.muted ?? colors.muted;
+  return (
+    <View style={[previewStyles.wrap, { backgroundColor: bg }]}>
+      <View style={[previewStyles.topBand, { backgroundColor: ink }]} />
+      <View style={previewStyles.center}>
+        <View style={[previewStyles.swatchRow]}>
+          <View style={[previewStyles.swatch, { backgroundColor: accent }]} />
+          <View style={[previewStyles.swatch, { backgroundColor: muted }]} />
+          <View style={[previewStyles.swatch, { backgroundColor: ink }]} />
+        </View>
+        <View style={[previewStyles.rule, { backgroundColor: accent }]} />
+        <Text
+          style={[previewStyles.archetypeText, { color: ink }]}
+          numberOfLines={1}
+        >
+          {archetype ? archetype.toUpperCase() : "—"}
+        </Text>
+        <Text
+          style={[previewStyles.paletteText, { color: muted }]}
+          numberOfLines={1}
+        >
+          {palette ?? ""}
+        </Text>
+      </View>
+      <View style={[previewStyles.bottomBand, { backgroundColor: muted }]} />
+    </View>
+  );
+}
+
+// Palette data mirrors `cover_templates_generated.py`. Keep this in
+// sync when adding or renaming palettes.
+const PALETTE_SWATCHES: Record<
+  string,
+  { bg: string; ink: string; accent: string; muted: string }
+> = {
+  "Navy & Gold":      { bg: "#F9F5EC", ink: "#1B2A41", accent: "#C9A227", muted: "#B8A77C" },
+  "Burgundy & Cream": { bg: "#F5EFE8", ink: "#5A1F2B", accent: "#C47F6A", muted: "#C8B6A3" },
+  "Forest & Beige":   { bg: "#F3EFE4", ink: "#1F3B2E", accent: "#8CA86E", muted: "#B6A98A" },
+  "Slate & Copper":   { bg: "#EEEBE6", ink: "#2E3440", accent: "#B36B3A", muted: "#A8A29C" },
+  "Rose & Charcoal":  { bg: "#F7EFEE", ink: "#2B2B2B", accent: "#C98A96", muted: "#B9ADAC" },
+  "Teal & Ivory":     { bg: "#F1F0EC", ink: "#1F4D4A", accent: "#D6B65B", muted: "#9FB7B4" },
+};
+
+const previewStyles = StyleSheet.create({
+  wrap: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingVertical: 6,
+  },
+  topBand: { height: 10, width: "90%", alignSelf: "center", marginTop: 2 },
+  bottomBand: { height: 6, width: "60%", alignSelf: "center", marginBottom: 2 },
+  center: { alignItems: "center", gap: 4, paddingHorizontal: 8 },
+  swatchRow: { flexDirection: "row", gap: 4 },
+  swatch: {
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: "rgba(0,0,0,0.08)",
+  },
+  rule: { height: 2, width: 42, marginVertical: 4 },
+  archetypeText: {
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 2,
+  },
+  paletteText: {
+    fontSize: 8,
+    fontWeight: "700",
+    letterSpacing: 1,
+  },
+});
+
 export default function PreviewGalleryScreen() {
   const { colors } = useTheme();
   const styles = makeStyles(colors);
-  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const isLandscape = width > height;
   const [selected, setSelected] = useState<GalleryItem | null>(null);
-  // Which card is in view — Covers (default) or Monograms.
   const [activeType, setActiveType] = useState<"cover" | "monogram_paper">("cover");
+
+  // Lock to landscape on mount; release on unmount.
+  useEffect(() => {
+    ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE).catch(() => {});
+    return () => {
+      ScreenOrientation.unlockAsync().catch(() => {});
+    };
+  }, []);
 
   const galleryQuery = useQuery({
     queryKey: ["templates-gallery"],
@@ -87,37 +187,134 @@ export default function PreviewGalleryScreen() {
   const monograms = useMemo(() => data.filter((t) => t.type === "monogram_paper"), [data]);
 
   const activeList = activeType === "cover" ? covers : monograms;
-  // The 7×7 grid holds slots 1-49. Overflow row holds slot 50+ (covers)
-  // or 36+ (monograms).
-  const mainGrid = activeList.filter((t) => (t.slot ?? 0) >= 1 && (t.slot ?? 0) <= GRID_SLOTS);
-  const overflow = activeList.filter((t) => (t.slot ?? 0) > GRID_SLOTS);
+  const mainGrid = activeList.filter(
+    (t) => (t.slot ?? 0) >= 1 && (t.slot ?? 0) <= TOTAL_ROWS * COLS_PER_ROW,
+  );
+  const overflow = activeList.filter((t) => (t.slot ?? 0) > TOTAL_ROWS * COLS_PER_ROW);
 
-  // Build a 49-length array so we can render empty-reserved slots too.
-  const paddedGrid = useMemo(() => {
-    const out: (GalleryItem | null)[] = Array(GRID_SLOTS).fill(null);
+  const rows = useMemo(() => {
+    const out: (GalleryItem | null)[][] = Array.from({ length: TOTAL_ROWS }, () =>
+      Array(COLS_PER_ROW).fill(null),
+    );
     mainGrid.forEach((item) => {
-      const idx = (item.slot ?? 1) - 1;
-      if (idx >= 0 && idx < GRID_SLOTS) out[idx] = item;
+      const slot = item.slot ?? 1;
+      const rowIdx = Math.floor((slot - 1) / COLS_PER_ROW);
+      const colIdx = (slot - 1) % COLS_PER_ROW;
+      if (rowIdx >= 0 && rowIdx < TOTAL_ROWS && colIdx >= 0 && colIdx < COLS_PER_ROW) {
+        out[rowIdx][colIdx] = item;
+      }
     });
     return out;
   }, [mainGrid]);
 
-  // Fixed 7-column grid; cell width scales with available container
-  // width. Horizontal padding = 2× spacing.md, gap between cells = 6.
-  const containerPad = spacing.md * 2;
-  const cellGap = 6;
-  const availableWidth = Math.max(280, width - containerPad);
-  const cellSize = Math.floor((availableWidth - cellGap * (GRID_COLS - 1)) / GRID_COLS);
+  // Compute cell dimensions so TWO rows + their labels fit the
+  // landscape viewport without clipping. We subtract: safe-area,
+  // AppHeader (~56), switcher+legend (~70), top padding (~8), two
+  // row-label strips (~26 each), gap between rows (~CELL_GAP), and
+  // bottom padding (~8).
+  const sidePad = spacing.md * 2;
+  const availableW = Math.max(500, width - sidePad - ROW_LABEL_W);
+  const cellW = Math.floor((availableW - CELL_GAP * (COLS_PER_ROW - 1)) / COLS_PER_ROW);
+
+  const headerSpace = 56 + 70 + 8 + 8 + insets.top + insets.bottom;
+  const perRowChrome = 26; // row label strip
+  const availableH = Math.max(220, height - headerSpace);
+  // Compute what WOULD fit for 2 rows, but cap at letter-paper
+  // aspect so cells never stretch into tall rectangles when the
+  // viewport is unusually tall (dev preview is 1200+ sometimes).
+  const twoRowCellH = Math.floor(
+    (availableH - perRowChrome * ROWS_PER_PAGE - CELL_GAP) / ROWS_PER_PAGE,
+  );
+  const maxLetterAspectH = Math.floor(cellW * 1.32);
+  const cellH = Math.max(120, Math.min(twoRowCellH, maxLetterAspectH));
 
   const totalShipped = activeList.filter((t) => !t.pending_design).length;
   const totalPending = activeList.filter((t) => t.pending_design).length;
+
+  const renderRow = (rowCells: (GalleryItem | null)[], rowIdx: number, isOverflow = false) => {
+    const start = isOverflow ? (TOTAL_ROWS * COLS_PER_ROW) + 1 : rowIdx * COLS_PER_ROW + 1;
+    const end = isOverflow ? start + rowCells.length - 1 : start + COLS_PER_ROW - 1;
+    return (
+      <View key={`row-${isOverflow ? "ov" : rowIdx}`} style={styles.rowBlock}>
+        <View style={styles.rowLabelBlock}>
+          {isOverflow ? (
+            <>
+              <Text style={[styles.rowLabel, { color: colors.brandPrimary }]}>V6</Text>
+              <Text style={styles.rowLabelHint}>OVERFLOW · {pad2(start)}–{pad2(end)}</Text>
+            </>
+          ) : (
+            <Text style={styles.rowLabel}>{pad2(start)}–{pad2(end)}</Text>
+          )}
+        </View>
+        <View style={styles.strip}>
+          {rowCells.map((item, colIdx) => {
+            const slotNum = start + colIdx;
+            if (!item) {
+              return (
+                <View
+                  key={`empty-${slotNum}`}
+                  style={[styles.cellEmpty, { width: cellW, height: cellH }]}
+                >
+                  <Text style={styles.cellEmptyNum}>{slotNum}</Text>
+                  <Text style={styles.cellEmptyLabel}>reserved</Text>
+                </View>
+              );
+            }
+            const shipped = !item.pending_design;
+            return (
+              <TouchableOpacity
+                key={item.id}
+                style={[
+                  styles.cell,
+                  { width: cellW, height: cellH },
+                  shipped && styles.cellShipped,
+                ]}
+                onPress={() => setSelected(item)}
+                testID={`preview-gallery-cell-${item.id}`}
+              >
+                <View style={styles.cellThumbWrap}>
+                  <SlotPreview
+                    palette={item.palette}
+                    archetype={item.archetype}
+                    colors={colors}
+                  />
+                </View>
+                <View style={styles.cellBadgeRow}>
+                  <Text style={styles.cellSlot}>{slotNum}</Text>
+                  <Text style={styles.cellArchetype} numberOfLines={1}>
+                    {item.archetype ?? ""}
+                  </Text>
+                  {shipped && item.min_tier ? (
+                    <View
+                      style={[
+                        styles.cellTierChip,
+                        { backgroundColor: tierColor(colors, item.min_tier) },
+                      ]}
+                    >
+                      <Text style={styles.cellTierChipText}>
+                        {TIER_LABEL[item.min_tier] ?? "?"}
+                      </Text>
+                    </View>
+                  ) : (
+                    <View style={styles.cellPendingChip}>
+                      <Text style={styles.cellPendingChipText}>·</Text>
+                    </View>
+                  )}
+                </View>
+              </TouchableOpacity>
+            );
+          })}
+        </View>
+      </View>
+    );
+  };
 
   return (
     <View style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
       <AppHeader
         title="Preview Gallery"
-        subtitle="Full-catalog roadmap — tap any slot to preview"
+        subtitle={`Landscape · ${ROWS_PER_PAGE} rows at a time · tap a slot to preview`}
       />
 
       {/* Type switcher */}
@@ -152,106 +349,30 @@ export default function PreviewGalleryScreen() {
             Monograms · {monograms.length}
           </Text>
         </TouchableOpacity>
+        <View style={styles.legendInline}>
+          <Text style={styles.legendInlineText}>
+            <Text style={{ fontWeight: "900" }}>{totalShipped}</Text> shipped · {" "}
+            <Text style={{ fontWeight: "900" }}>{totalPending}</Text> pending
+          </Text>
+        </View>
       </View>
 
-      <ScrollView contentContainerStyle={styles.scroll}>
-        {/* Legend */}
-        <View style={styles.legend}>
-          <Text style={styles.legendText}>
-            <Text style={{ fontWeight: "800" }}>{totalShipped}</Text> shipped · {" "}
-            <Text style={{ fontWeight: "800" }}>{totalPending}</Text> pending design
-          </Text>
-          <Text style={styles.legendHint}>
-            Slot numbers run left-to-right, top-to-bottom. Highlighted = shipped.
+      {!isLandscape ? (
+        <View style={styles.rotateHint}>
+          <Feather name="rotate-cw" size={13} color={colors.brandPrimary} />
+          <Text style={styles.rotateHintText}>
+            Tilt sideways to see 2 rows at a time
           </Text>
         </View>
+      ) : null}
 
-        {/* The 7×7 grid */}
-        <View style={[styles.grid, { gap: cellGap }]}>
-          {paddedGrid.map((item, idx) => {
-            const slotNum = idx + 1;
-            if (!item) {
-              return (
-                <View
-                  key={`empty-${slotNum}`}
-                  style={[styles.cellEmpty, { width: cellSize, height: cellSize * 1.3 }]}
-                >
-                  <Text style={styles.cellEmptyNum}>{slotNum}</Text>
-                </View>
-              );
-            }
-            const shipped = !item.pending_design;
-            return (
-              <TouchableOpacity
-                key={item.id}
-                style={[
-                  styles.cell,
-                  { width: cellSize, height: cellSize * 1.3 },
-                  shipped && styles.cellShipped,
-                ]}
-                onPress={() => setSelected(item)}
-                testID={`preview-gallery-cell-${item.id}`}
-              >
-                <View style={styles.cellThumbWrap}>
-                  <CoverThumb html={item.html ?? ""} />
-                </View>
-                <View style={styles.cellBadgeRow}>
-                  <Text style={styles.cellSlot}>{slotNum}</Text>
-                  {shipped && item.min_tier ? (
-                    <View
-                      style={[
-                        styles.cellTierChip,
-                        { backgroundColor: tierColor(colors, item.min_tier) },
-                      ]}
-                    >
-                      <Text style={styles.cellTierChipText}>
-                        {TIER_LABEL[item.min_tier] ?? "?"}
-                      </Text>
-                    </View>
-                  ) : (
-                    <View style={styles.cellPendingChip}>
-                      <Text style={styles.cellPendingChipText}>·</Text>
-                    </View>
-                  )}
-                </View>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-
-        {/* V6 overflow row */}
-        {overflow.length > 0 ? (
-          <>
-            <Text style={styles.overflowHeader}>
-              V6 overflow · {overflow.length}
-            </Text>
-            <View style={[styles.grid, { gap: cellGap }]}>
-              {overflow.map((item) => (
-                <TouchableOpacity
-                  key={item.id}
-                  style={[
-                    styles.cell,
-                    { width: cellSize, height: cellSize * 1.3 },
-                  ]}
-                  onPress={() => setSelected(item)}
-                  testID={`preview-gallery-cell-${item.id}`}
-                >
-                  <View style={styles.cellThumbWrap}>
-                    <CoverThumb html={item.html ?? ""} />
-                  </View>
-                  <View style={styles.cellBadgeRow}>
-                    <Text style={styles.cellSlot}>{item.slot}</Text>
-                    <View style={styles.cellPendingChip}>
-                      <Text style={styles.cellPendingChipText}>·</Text>
-                    </View>
-                  </View>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </>
-        ) : null}
-
-        <View style={{ height: 48 }} />
+      <ScrollView
+        contentContainerStyle={styles.scroll}
+        showsVerticalScrollIndicator
+      >
+        {rows.map((rowCells, rowIdx) => renderRow(rowCells, rowIdx))}
+        {overflow.length > 0 ? renderRow(overflow, TOTAL_ROWS, true) : null}
+        <View style={{ height: 24 }} />
       </ScrollView>
 
       {/* Preview modal */}
@@ -275,7 +396,7 @@ export default function PreviewGalleryScreen() {
               </TouchableOpacity>
             </View>
             <View style={styles.modalThumb}>
-              <CoverThumb html={selected?.html ?? ""} />
+              <CoverThumb html={selected?.html ?? ""} width={360} height={468} />
             </View>
             <View style={styles.modalMeta}>
               {selected?.pending_design ? (
@@ -310,21 +431,25 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     screen: { flex: 1, backgroundColor: colors.background },
     scroll: {
       paddingHorizontal: spacing.md,
-      paddingBottom: spacing.xl,
+      paddingTop: 8,
+      paddingBottom: spacing.lg,
     },
     switcher: {
       flexDirection: "row",
+      alignItems: "center",
       gap: 6,
       paddingHorizontal: spacing.md,
-      paddingVertical: 10,
+      paddingVertical: 8,
       backgroundColor: colors.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
     },
     switcherTab: {
-      flex: 1,
       flexDirection: "row",
       justifyContent: "center",
       alignItems: "center",
       gap: 6,
+      paddingHorizontal: 14,
       paddingVertical: 8,
       borderRadius: 10,
       backgroundColor: colors.surfaceSecondary,
@@ -343,32 +468,58 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     switcherTabLabelActive: {
       color: colors.onBrand,
     },
-    legend: {
-      alignItems: "center",
-      marginTop: 10,
-      marginBottom: 12,
+    legendInline: {
+      marginLeft: "auto",
     },
-    legendText: {
-      color: colors.onSurface,
-      fontSize: 13,
-    },
-    legendHint: {
+    legendInlineText: {
       color: colors.muted,
       fontSize: 11,
-      marginTop: 2,
+      letterSpacing: 1,
+      textTransform: "uppercase",
     },
-    grid: {
+    rotateHint: {
       flexDirection: "row",
-      flexWrap: "wrap",
-      justifyContent: "flex-start",
+      alignItems: "center",
+      gap: 8,
+      backgroundColor: colors.brandTertiary,
+      paddingVertical: 8,
+      paddingHorizontal: spacing.md,
+    },
+    rotateHintText: { color: colors.onBrandTertiary, fontSize: 12, fontWeight: "700" },
+    rowBlock: {
+      marginBottom: CELL_GAP,
+    },
+    rowLabelBlock: {
+      flexDirection: "row",
+      alignItems: "baseline",
+      gap: 6,
+      marginBottom: 4,
+      width: ROW_LABEL_W + spacing.md,
+    },
+    rowLabel: {
+      color: colors.onSurface,
+      fontWeight: "900",
+      fontSize: 13,
+      letterSpacing: 2,
+      fontVariant: ["tabular-nums"],
+    },
+    rowLabelHint: {
+      color: colors.muted,
+      fontSize: 10,
+      letterSpacing: 2,
+      textTransform: "uppercase",
+    },
+    strip: {
+      flexDirection: "row",
+      gap: CELL_GAP,
     },
     cell: {
       backgroundColor: colors.surface,
-      borderRadius: 6,
+      borderRadius: 8,
       borderWidth: 1,
       borderColor: colors.border,
       overflow: "hidden",
-      opacity: 0.55,
+      opacity: 0.75,
     },
     cellShipped: {
       opacity: 1,
@@ -377,49 +528,68 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     },
     cellEmpty: {
       backgroundColor: colors.surfaceSecondary,
-      borderRadius: 6,
+      borderRadius: 8,
       borderWidth: 1,
       borderStyle: "dashed",
       borderColor: colors.border,
       alignItems: "center",
       justifyContent: "center",
+      gap: 2,
     },
     cellEmptyNum: {
       color: colors.muted,
-      fontSize: 10,
-      fontWeight: "600",
+      fontSize: 20,
+      fontWeight: "900",
+    },
+    cellEmptyLabel: {
+      color: colors.muted,
+      fontSize: 9,
+      letterSpacing: 2,
+      textTransform: "uppercase",
     },
     cellThumbWrap: {
       flex: 1,
       backgroundColor: colors.surfaceSecondary,
+      alignItems: "center",
+      justifyContent: "flex-start",
     },
     cellBadgeRow: {
       flexDirection: "row",
       justifyContent: "space-between",
       alignItems: "center",
-      paddingHorizontal: 4,
-      paddingVertical: 2,
+      paddingHorizontal: 6,
+      paddingVertical: 3,
+      gap: 4,
       backgroundColor: colors.surface,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
     },
     cellSlot: {
       color: colors.onSurface,
+      fontSize: 11,
+      fontWeight: "900",
+      fontVariant: ["tabular-nums"],
+    },
+    cellArchetype: {
+      flex: 1,
+      color: colors.muted,
       fontSize: 9,
-      fontWeight: "800",
+      textTransform: "capitalize",
     },
     cellTierChip: {
-      paddingHorizontal: 4,
-      paddingVertical: 1,
+      paddingHorizontal: 5,
+      paddingVertical: 2,
       borderRadius: 999,
     },
     cellTierChipText: {
       color: "#FFFFFF",
-      fontSize: 7,
-      fontWeight: "800",
+      fontSize: 8,
+      fontWeight: "900",
       letterSpacing: 0.5,
     },
     cellPendingChip: {
-      paddingHorizontal: 4,
-      paddingVertical: 1,
+      paddingHorizontal: 5,
+      paddingVertical: 2,
       borderRadius: 999,
       backgroundColor: colors.surfaceSecondary,
       borderWidth: 1,
@@ -427,17 +597,8 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     },
     cellPendingChipText: {
       color: colors.muted,
-      fontSize: 9,
-      fontWeight: "800",
-    },
-    overflowHeader: {
-      marginTop: 20,
-      marginBottom: 8,
-      color: colors.onSurface,
-      fontSize: 12,
-      fontWeight: "800",
-      letterSpacing: 2,
-      textTransform: "uppercase",
+      fontSize: 10,
+      fontWeight: "900",
     },
     modalBackdrop: {
       flex: 1,
@@ -448,7 +609,7 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
     },
     modalCard: {
       width: "100%",
-      maxWidth: 480,
+      maxWidth: 540,
       backgroundColor: colors.surface,
       borderRadius: 12,
       overflow: "hidden",
@@ -472,8 +633,9 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       marginTop: 2,
     },
     modalThumb: {
-      height: 300,
+      alignItems: "center",
       backgroundColor: colors.surfaceSecondary,
+      paddingVertical: spacing.md,
     },
     modalMeta: {
       padding: spacing.md,
