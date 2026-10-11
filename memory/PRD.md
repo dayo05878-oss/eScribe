@@ -1835,3 +1835,55 @@ with three primary rows and a thin footer:
   History, Save as Template, Delete etc. are still one tap away. We
   bridge the two modals with a 50 ms setTimeout so the backdrops
   don't ghost on Android.
+
+## Feb 2026 — Four refinements: Recent, Reveal, Strength, Hex
+
+### Recent Exports Pill
+`/src/lib/recent-exports.ts` is an AsyncStorage-backed MRU cache
+(`mee.recent-exports.v1`) that keeps the last 5 `{format, mode}`
+tuples. The FileOpsDropdown now renders a "RECENT" header + chip
+strip above the FILE header when the writer has at least one prior
+export. Each chip shows a save/share icon + the format badge and
+re-runs the destination directly, skipping the sub-view. Capped at
+3 visible, newest-first, deduped by format+mode.
+
+### Save-as Reveal
+`/src/components/toast.tsx` — a dependency-free animated pill that
+auto-dismisses after ~3.2 s, mounts at `top: safe-area + 56` so it
+doesn't collide with the editor toolbar. After every successful
+Save/Export the editor fires `setToastMsg(\`Saved \${filename}\`)`
+or `\`Exported \${filename}\`` so the writer sees exactly which file
+landed on-device. Errors are also funnelled here on web because
+`Alert.alert` is a no-op there.
+
+### Tint Strength Slider
+`/src/components/slider.tsx` — a tiny, dependency-free horizontal
+slider (0–100, step 1). The Paper Tint picker now has a "Strength"
+section with this slider labelled `Subtle · gentle brand hint →
+Bold · heavy wash for pitch pages`. Dragging live-previews via
+`onApplyPaperTint(color, strength)`. On release the final strength
+is clamped to [0.05, 1] and re-applied so the DOM `opacity` reflects
+the knob position. The picker no longer auto-closes on swatch tap so
+writers can swatch → drag → swatch → drag without reopening.
+
+### Custom Tint Picker
+A new "Custom colour" section below the strength slider. A small
+TextInput normalises typed values to `#RRGGBB` uppercase, strips
+non-hex characters, and auto-prefixes `#`. An Apply button stays
+disabled until the input matches `/^#([0-9A-F]{6}|[0-9A-F]{3})$/i`.
+On apply the hex becomes `tintColor` and `onApplyPaperTint` fires at
+the current strength.
+
+### Supporting fixes
+- `/src/lib/exporters.ts` is now web-safe: on `Platform.OS === 'web'`
+  it mints a `Blob` + `URL.createObjectURL` and dispatches a
+  synthetic anchor click to trigger a browser download. PDF on web
+  opens a new window with the printable HTML and triggers
+  `window.print()` so the writer can "Save as PDF". `Sharing.shareAsync`
+  is wrapped in try/catch and skipped on web.
+- `editor/[id].tsx` SaveAs duplicate + Delete mutations now use the
+  correct identifiers (`id as string`, `qc`) — fixes a pre-existing
+  ReferenceError that was present before this iteration.
+- `slider.tsx` guards against non-finite `locationX` from RN-Web
+  mouse-driven responder events so the slider never writes `NaN`
+  into state.

@@ -25,6 +25,7 @@ import {
   Pressable,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -32,6 +33,7 @@ import {
 import { CoverThumb } from "@/src/components/editor/cover-thumb";
 import { FONT_CATALOG } from "@/src/components/editor/editor-constants";
 import { AppFlatList } from "@/src/components/app-flat-list";
+import { Slider } from "@/src/components/slider";
 import { api } from "@/src/lib/api";
 import { customiseCoverHtml } from "@/src/lib/cover-customize";
 import { listCoverPresets, type CoverPreset } from "@/src/lib/cover-presets";
@@ -46,12 +48,17 @@ type Props = {
   onClearSize?: () => void;
   onImportTemplate: (templateId: string, position: ImportPosition) => void;
   onImportHtml?: (html: string, position: ImportPosition) => void;
-  onApplyPaperTint?: (color: string | null) => void;
+  onApplyPaperTint?: (color: string | null, strength?: number) => void;
   extraFonts?: string[]; // user-uploaded fonts (Carpet)
   topInset?: number;     // pushes the rail below any header
 };
 
 type OpenMenu = "family" | "size" | "import" | "tint" | null;
+
+const HEX_RE = /^#([0-9A-F]{6}|[0-9A-F]{3})$/i;
+function isValidHex(v: string): boolean {
+  return HEX_RE.test(v.trim());
+}
 
 export function SelectionFormatter({
   onApplyFamily,
@@ -67,6 +74,13 @@ export function SelectionFormatter({
   const styles = makeStyles(colors);
   const [expanded, setExpanded] = useState(false);
   const [openMenu, setOpenMenu] = useState<OpenMenu>(null);
+  // Live preview state for the Paper Tint picker. `tintColor` is the
+  // last swatch / hex the writer picked; it survives the picker being
+  // reopened. `tintStrength` is 0.05–1 (clamped by the slider). The
+  // text input holds the custom-hex buffer the writer is typing.
+  const [tintColor, setTintColor] = useState<string | null>(null);
+  const [tintStrength, setTintStrength] = useState<number>(0.45);
+  const [customHex, setCustomHex] = useState<string>("");
   const [importPos, setImportPos] = useState<ImportPosition>("same");
 
   const closeMenu = useCallback(() => setOpenMenu(null), []);
@@ -501,8 +515,8 @@ export function SelectionFormatter({
               <TouchableOpacity
                 style={styles.tintClear}
                 onPress={() => {
+                  setTintColor(null);
                   onApplyPaperTint?.(null);
-                  closeMenu();
                 }}
                 testID="selection-formatter-tint-clear"
               >
@@ -511,27 +525,122 @@ export function SelectionFormatter({
                 </View>
                 <Text style={styles.tintClearLabel}>No tint</Text>
               </TouchableOpacity>
-              {PAPER_TINT_SWATCHES.map((sw) => (
-                <TouchableOpacity
-                  key={sw.key}
-                  style={styles.tintItem}
-                  onPress={() => {
-                    onApplyPaperTint?.(sw.color);
-                    closeMenu();
-                  }}
-                  testID={`selection-formatter-tint-${sw.key}`}
-                >
-                  <View
+              {PAPER_TINT_SWATCHES.map((sw) => {
+                const active = tintColor === sw.color;
+                return (
+                  <TouchableOpacity
+                    key={sw.key}
                     style={[
-                      styles.tintSwatch,
-                      { backgroundColor: sw.color },
+                      styles.tintItem,
+                      active && styles.tintItemActive,
                     ]}
-                  />
-                  <Text style={styles.tintLabel} numberOfLines={1}>
-                    {sw.label}
-                  </Text>
+                    onPress={() => {
+                      setTintColor(sw.color);
+                      onApplyPaperTint?.(sw.color, tintStrength);
+                    }}
+                    testID={`selection-formatter-tint-${sw.key}`}
+                  >
+                    <View
+                      style={[
+                        styles.tintSwatch,
+                        { backgroundColor: sw.color },
+                      ]}
+                    />
+                    <Text style={styles.tintLabel} numberOfLines={1}>
+                      {sw.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {/* --- Strength slider: subtle → bold. */}
+            <View style={styles.tintSection}>
+              <View style={styles.tintSectionHeader}>
+                <Text style={styles.tintSectionLabel}>Strength</Text>
+                <Text style={styles.tintSectionValue}>
+                  {Math.round(tintStrength * 100)}%
+                </Text>
+              </View>
+              <Slider
+                value={Math.round(tintStrength * 100)}
+                min={5}
+                max={100}
+                step={1}
+                fillColor={tintColor || colors.brandPrimary}
+                thumbColor={tintColor || colors.brandPrimary}
+                trackColor={colors.border}
+                onChange={(v) => {
+                  if (!Number.isFinite(v)) return;
+                  setTintStrength(v / 100);
+                }}
+                onComplete={(v) => {
+                  if (!Number.isFinite(v)) return;
+                  const next = Math.max(0.05, Math.min(1, v / 100));
+                  setTintStrength(next);
+                  if (tintColor) onApplyPaperTint?.(tintColor, next);
+                }}
+                testID="selection-formatter-tint-strength"
+              />
+              <Text style={styles.tintScaleHint}>
+                <Text style={{ fontWeight: "700" }}>Subtle</Text>
+                <Text> · gentle brand hint</Text>
+                <Text style={{ fontWeight: "700" }}>  →  Bold</Text>
+                <Text> · heavy wash for pitch pages</Text>
+              </Text>
+            </View>
+
+            {/* --- Custom hex: match a client logo exactly. */}
+            <View style={styles.tintSection}>
+              <Text style={styles.tintSectionLabel}>Custom colour</Text>
+              <View style={styles.tintHexRow}>
+                <View
+                  style={[
+                    styles.tintHexSwatch,
+                    {
+                      backgroundColor: isValidHex(customHex)
+                        ? customHex
+                        : colors.surfaceSecondary,
+                    },
+                  ]}
+                />
+                <TextInput
+                  value={customHex}
+                  onChangeText={(t) => {
+                    // Normalise: always start with '#', uppercase.
+                    let next = t.toUpperCase().replace(/[^#0-9A-F]/g, "");
+                    if (next && !next.startsWith("#")) next = `#${next}`;
+                    if (next.length > 7) next = next.slice(0, 7);
+                    setCustomHex(next);
+                  }}
+                  placeholder="#RRGGBB"
+                  placeholderTextColor={colors.muted}
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  style={styles.tintHexInput}
+                  maxLength={7}
+                  testID="selection-formatter-tint-hex-input"
+                />
+                <TouchableOpacity
+                  disabled={!isValidHex(customHex)}
+                  onPress={() => {
+                    if (!isValidHex(customHex)) return;
+                    setTintColor(customHex);
+                    onApplyPaperTint?.(customHex, tintStrength);
+                  }}
+                  style={[
+                    styles.tintHexApply,
+                    !isValidHex(customHex) && styles.tintHexApplyDisabled,
+                  ]}
+                  testID="selection-formatter-tint-hex-apply"
+                >
+                  <Text style={styles.tintHexApplyText}>Apply</Text>
                 </TouchableOpacity>
-              ))}
+              </View>
+              <Text style={styles.tintScaleHint}>
+                Enter a 6-digit hex (e.g. #4F46E5) to match a client
+                logo exactly.
+              </Text>
             </View>
           </Pressable>
         </Pressable>
@@ -840,6 +949,77 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       color: colors.onSurface,
       fontSize: 11,
       fontWeight: "600",
+    },
+    tintItemActive: {
+      borderColor: colors.brandPrimary,
+      borderWidth: 2,
+    },
+    tintSection: {
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border,
+      marginTop: 4,
+      gap: 6,
+    },
+    tintSectionHeader: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+    },
+    tintSectionLabel: {
+      color: colors.onSurface,
+      fontSize: 12,
+      fontWeight: "800",
+      letterSpacing: 0.4,
+    },
+    tintSectionValue: {
+      color: colors.brandPrimary,
+      fontSize: 12,
+      fontWeight: "700",
+    },
+    tintScaleHint: {
+      color: colors.muted,
+      fontSize: 10,
+      lineHeight: 14,
+    },
+    tintHexRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+    },
+    tintHexSwatch: {
+      width: 28,
+      height: 28,
+      borderRadius: 6,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    tintHexInput: {
+      flex: 1,
+      paddingHorizontal: 10,
+      paddingVertical: 8,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 8,
+      color: colors.onSurface,
+      fontFamily: "Menlo",
+      fontSize: 13,
+      backgroundColor: colors.surfaceSecondary,
+    },
+    tintHexApply: {
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 8,
+      backgroundColor: colors.brandPrimary,
+    },
+    tintHexApplyDisabled: {
+      opacity: 0.4,
+    },
+    tintHexApplyText: {
+      color: colors.onBrandPrimary,
+      fontSize: 12,
+      fontWeight: "800",
     },
   });
 }

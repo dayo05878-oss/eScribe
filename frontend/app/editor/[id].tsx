@@ -66,6 +66,8 @@ import {
   insertHtmlScript,
   setPaperTintScript,
 } from "@/src/lib/selection-formatting";
+import { recordRecentExport, type RecentFileFormat } from "@/src/lib/recent-exports";
+import { Toast } from "@/src/components/toast";
 import { tableCellDeleteScript } from "@/src/lib/table-cell-delete-script";
 import {
   pickAndParseImportableFile,
@@ -102,6 +104,9 @@ export default function EditorScreen() {
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   const [showMore, setShowMore] = useState(false);
   const [showFileOps, setShowFileOps] = useState(false);
+  // Transient toast surfaced after a successful save/export so writers
+  // see the resulting file path. The `null` value hides the toast.
+  const [toastMsg, setToastMsg] = useState<string | null>(null);
   const [showFontPicker, setShowFontPicker] = useState(false);
   const [readingTheme, setReadingTheme] = useState<ReadingTheme>("paper");
   const [showThemePicker, setShowThemePicker] = useState(false);
@@ -362,11 +367,11 @@ export default function EditorScreen() {
 
   // Tints the paper-watermark layer (`.mee-paper-bg`) to a chosen
   // brand colour, or clears any existing tint if `color` is null.
-  // Backed by `setPaperTintScript` which overlays a mix-blend-mode
-  // layer inside the watermark element.
+  // `strength` is a 0–1 opacity for the overlay (defaults to 0.45).
+  // Backed by `setPaperTintScript`.
   const applyPaperTint = useCallback(
-    (color: string | null) => {
-      runEditorScript(setPaperTintScript(color));
+    (color: string | null, strength?: number) => {
+      runEditorScript(setPaperTintScript(color, strength ?? 0.45));
     },
     [runEditorScript],
   );
@@ -557,7 +562,10 @@ export default function EditorScreen() {
     return false;
   };
 
-  const onExport = async (format: ExportFormat) => {
+  const runExport = async (
+    format: ExportFormat,
+    mode: "save" | "export",
+  ) => {
     setShowMore(false);
     setShowFileOps(false);
     // RTF is Studio-tier.
@@ -565,11 +573,12 @@ export default function EditorScreen() {
       setShowPaywall(true);
       return;
     }
-    if (!guardExportOrPrint(`export ${format.toUpperCase()}`)) return;
+    const guardLabel = mode === "save" ? `save ${format.toUpperCase()}` : `export ${format.toUpperCase()}`;
+    if (!guardExportOrPrint(guardLabel)) return;
     try {
       // Flush pending save before export.
       if (saveTimer.current) clearTimeout(saveTimer.current);
-      await exportDocument({
+      const uri = await exportDocument({
         title,
         html: latestHtml.current,
         fontFamily,
@@ -583,17 +592,49 @@ export default function EditorScreen() {
           margins: prefs.pageSize === "Legal" ? 60 : 40,
         },
       });
+      // Record the recent destination so the FileOpsDropdown Recent
+      // strip surfaces this one-tap shortcut next time.
+      try {
+        await recordRecentExport(format as RecentFileFormat, mode);
+      } catch {
+        // Non-fatal; the toast still fires below.
+      }
+      // Surface the file path so the writer knows where it landed on
+      // this device. We show the file name only — the full URI is
+      // long and OS-specific (file:///data/user/0/...).
+      const niceName = (uri.split("/").pop() ?? uri).split("?")[0];
+      setToastMsg(
+        mode === "save"
+          ? `Saved ${niceName}`
+          : `Exported ${niceName}`,
+      );
     } catch (e) {
-      Alert.alert("Export failed", e instanceof Error ? e.message : "Please try again.");
+      const msg = e instanceof Error ? e.message : "Please try again.";
+      Alert.alert(
+        mode === "save" ? "Save failed" : "Export failed",
+        msg,
+      );
+      // Alert.alert is a no-op on web — surface the same message via
+      // the toast so the writer isn't left wondering.
+      if (Platform.OS === "web") {
+        setToastMsg(
+          `${mode === "save" ? "Save" : "Export"} failed: ${msg.slice(0, 80)}`,
+        );
+      }
     }
   };
 
-  // "Save as" vs "Export" use the same exportDocument plumbing — the
-  // underlying share sheet is where the user chooses between "Save to
-  // Files" and sending to a messaging app. We route through the same
-  // function, keeping error handling in one place.
-  const onSaveAsFormat = (format: FileFormat) => onExport(format as ExportFormat);
-  const onExportFormat  = (format: FileFormat) => onExport(format as ExportFormat);
+  // The legacy MoreOptionsModal still calls `onExport(format)` from
+  // its own rows. Treat those as "export" mode (share-sheet flavoured).
+  const onExport = (format: ExportFormat) => runExport(format, "export");
+
+  // "Save as" vs "Export" from the new FileOpsDropdown route through
+  // the same `runExport` with distinct `mode` tags. The mode tag is
+  // what populates the Recent chip strip.
+  const onSaveAsFormat = (format: FileFormat) =>
+    runExport(format as ExportFormat, "save");
+  const onExportFormat = (format: FileFormat) =>
+    runExport(format as ExportFormat, "export");
 
   const openSnippetComposerGuarded = () => {
     // The composer itself is free; presets inside it are Studio-tier.
@@ -650,9 +691,9 @@ export default function EditorScreen() {
   };
 
   const duplicateMutation = useMutation({
-    mutationFn: (newTitle: string) => api.duplicateDocument(documentId, newTitle),
+    mutationFn: (newTitle: string) => api.duplicateDocument(id as string, newTitle),
     onSuccess: async (created) => {
-      await queryClient.invalidateQueries({ queryKey: ["documents"] });
+      await qc.invalidateQueries({ queryKey: ["documents"] });
       setShowSaveAs(false);
       router.replace(`/editor/${created.id}`);
     },
@@ -678,9 +719,9 @@ export default function EditorScreen() {
   };
 
   const deleteMutation = useMutation({
-    mutationFn: () => api.deleteDocument(documentId),
+    mutationFn: () => api.deleteDocument(id as string),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["documents"] });
+      await qc.invalidateQueries({ queryKey: ["documents"] });
       router.back();
     },
     onError: (e: Error) => {
@@ -1056,6 +1097,12 @@ export default function EditorScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: appBg, paddingTop: insets.top }]}>
+      {/* Transient toast — surfaces the file path after Save-as / Export. */}
+      <Toast
+        message={toastMsg}
+        onDismiss={() => setToastMsg(null)}
+        topInset={insets.top}
+      />
       {/* Sticky top mini toolbar */}
       <View style={styles.topBar}>
         <TouchableOpacity onPress={() => router.back()} hitSlop={12} testID="editor-back">

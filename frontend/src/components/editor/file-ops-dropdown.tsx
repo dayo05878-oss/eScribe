@@ -26,7 +26,7 @@
 // paywall gate.
 
 import Feather from "@react-native-vector-icons/feather";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -36,6 +36,11 @@ import {
   View,
 } from "react-native";
 
+import {
+  loadRecentExports,
+  subscribeRecentExports,
+  type RecentExport,
+} from "@/src/lib/recent-exports";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 
 export type FileFormat = "txt" | "html" | "rtf" | "pdf";
@@ -77,6 +82,22 @@ export function FileOpsDropdown({
   // Which format submenu is currently open. Null = showing the top
   // three actions.
   const [sub, setSub] = useState<Submenu>(null);
+  const [recents, setRecents] = useState<RecentExport[]>([]);
+
+  // Load the writer's recent-exports list on mount, then subscribe to
+  // further writes so a successful export elsewhere in the editor
+  // bubbles into the pill strip without re-mounting the dropdown.
+  useEffect(() => {
+    let alive = true;
+    loadRecentExports().then((list) => {
+      if (alive) setRecents(list);
+    });
+    const unsub = subscribeRecentExports((list) => setRecents(list));
+    return () => {
+      alive = false;
+      unsub();
+    };
+  }, []);
 
   const close = () => {
     setSub(null);
@@ -86,6 +107,13 @@ export function FileOpsDropdown({
   const pickFormat = (fmt: FileFormat) => {
     if (sub === "save") onSaveAs(fmt);
     else if (sub === "export") onExport(fmt);
+    close();
+  };
+
+  // Runs a recent {format, mode} entry directly, skipping the sub-view.
+  const runRecent = (r: RecentExport) => {
+    if (r.mode === "save") onSaveAs(r.format);
+    else onExport(r.format);
     close();
   };
 
@@ -104,6 +132,34 @@ export function FileOpsDropdown({
         >
           {sub === null ? (
             <>
+              {recents.length > 0 ? (
+                <>
+                  <Text style={styles.header}>RECENT</Text>
+                  <View
+                    style={styles.recentRow}
+                    testID="file-ops-recent-row"
+                  >
+                    {recents.slice(0, 3).map((r) => (
+                      <TouchableOpacity
+                        key={`${r.mode}:${r.format}`}
+                        style={styles.recentChip}
+                        onPress={() => runRecent(r)}
+                        testID={`file-ops-recent-${r.mode}-${r.format}`}
+                      >
+                        <Feather
+                          name={r.mode === "save" ? "save" : "share-2"}
+                          size={11}
+                          color={colors.brandPrimary}
+                        />
+                        <Text style={styles.recentChipText}>
+                          {r.format.toUpperCase()}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                  <View style={styles.divider} />
+                </>
+              ) : null}
               <Text style={styles.header}>FILE</Text>
               <TouchableOpacity
                 style={styles.row}
@@ -293,6 +349,30 @@ const useStyles = makeStyles((colors) => ({
     letterSpacing: 1.5,
     fontWeight: "800",
     color: colors.muted,
+  },
+  recentRow: {
+    flexDirection: "row",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingBottom: 6,
+    flexWrap: "wrap",
+  },
+  recentChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: colors.brandTertiary,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+  },
+  recentChipText: {
+    color: colors.brandPrimary,
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.3,
   },
   subHeader: {
     flexDirection: "row",

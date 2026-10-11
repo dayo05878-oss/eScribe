@@ -400,20 +400,31 @@ export const FONT_SIZE_STEPS: number[] = [
 /**
  * Tints or clears the `.mee-paper-bg` watermark the writer imported
  * as "paper". A tint is rendered as a solid-colour overlay inside
- * `.mee-paper-bg` at ~45% opacity so it's immediately visible on
- * every WebView (iOS, Android, web).
+ * `.mee-paper-bg` at an opacity controlled by `strength` (default
+ * 0.45) so it's immediately visible on every WebView (iOS, Android,
+ * web).
  *
- * We deliberately avoid `mix-blend-mode: multiply` here even though it
- * produces prettier results on Chromium — Android System WebView
+ * We deliberately avoid `mix-blend-mode: multiply` here even though
+ * it produces prettier results on Chromium — Android System WebView
  * silently drops the property on some devices and the writer sees
  * nothing happen. A plain semi-transparent wash is predictable.
  *
- * Passing `null` for `color` strips any existing tint and returns the
- * paper to its original palette. If no `.mee-paper-bg` exists yet
- * (no paper has been imported) the script is a no-op.
+ * Passing `null` for `color` strips any existing tint and returns
+ * the paper to its original palette. If no `.mee-paper-bg` exists
+ * yet (no paper has been imported) the script is a no-op.
+ *
+ * `strength` is a number in `[0, 1]`. Values are clamped. The script
+ * also writes the strength onto the DOM element as `data-strength`
+ * so a subsequent setPaperTintScript call (e.g. only to change the
+ * strength) can read the previous value via querySelector.
  */
-export function setPaperTintScript(color: string | null): string {
+export function setPaperTintScript(
+  color: string | null,
+  strength: number = 0.45,
+): string {
   const safeColor = color ? JSON.stringify(color) : "null";
+  const clamped = Math.max(0, Math.min(1, strength));
+  const safeStrength = JSON.stringify(clamped);
   return wrapIIFE(`
     var editable = document.querySelector('[contenteditable=true]') || document.body;
     var bg = editable.querySelector(':scope > .mee-paper-bg');
@@ -425,16 +436,18 @@ export function setPaperTintScript(color: string | null): string {
     if (prev && prev.parentNode) prev.parentNode.removeChild(prev);
 
     var color = ${safeColor};
+    var strength = ${safeStrength};
     if (color) {
       var tint = document.createElement('div');
       tint.className = 'mee-paper-tint';
       tint.setAttribute('contenteditable', 'false');
       tint.setAttribute('data-color', color);
+      tint.setAttribute('data-strength', String(strength));
       tint.style.cssText = [
         'position:absolute',
         'left:0','top:0','right:0','bottom:0',
         'background-color:' + color,
-        'opacity:0.45',
+        'opacity:' + strength,
         'pointer-events:none',
         'z-index:2',
       ].join(';');

@@ -1,0 +1,44 @@
+{
+  "summary": "Frontend-only testing on the mobile web preview covered the four refinements: Recent Exports pill, Save-as reveal toast, Tint Strength slider, and Custom Tint hex picker. Smoke passed (no new console errors beyond pre-existing RN-Web deprecations). The Tint picker UI (strength slider, hex input + Apply, swatch grid, No-tint clear) renders with every expected testID and the cover-import flow still creates .mee-paper-bg. However, the Toast + Recent-chip features are NOT working on web preview: after tapping Save-as / Export on any format (PDF, HTML, TXT) no [data-testid=\"app-toast\"] ever appears, and reopening the dropdown still shows an empty FILE menu with no RECENT header or chips. Root cause: `exportDocument` throws on web because `FileSystem.writeAsStringAsync` requires a native document directory, so execution jumps to the `catch` branch in `runExport` before `recordRecentExport` and `setToastMsg` can run. This contradicts the agent-to-agent note which assumed recordRecentExport runs regardless. The remaining tests (strength drag assertion, 80% persistence, dedupe-at-3 cap) could not be fully exercised in this env because the Recent list never gains an entry and the save-as flow produces no observable UI feedback.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Toast (editor save/export)", "issue": "After tapping Save as → PDF/HTML/TXT or Export → HTML on web preview, no app-toast element is mounted and no on-screen feedback appears. User sees nothing happen.", "testID": "app-toast", "priority": "HIGH"},
+      {"component": "FileOpsDropdown Recent chips", "issue": "The RECENT header + chip strip never populates after any Save/Export action on web preview. file-ops-recent-row absent and no file-ops-recent-{mode}-{format} testIDs exist even after multiple successful-looking taps.", "testID": "file-ops-recent-row", "priority": "HIGH"}
+    ],
+    "integration_issues": [
+      {"flow": "runExport → recordRecentExport → setToastMsg", "issue": "`exportDocument` in /app/frontend/src/lib/exporters.ts throws on web (FileSystem.documentDirectory is null and writeAsStringAsync fails for html/txt/rtf; Print.printToFileAsync also unavailable for pdf). The thrown error short-circuits to the catch block in /app/frontend/app/editor/[id].tsx::runExport before `recordRecentExport` and `setToastMsg` are called, so neither the Recent MRU cache nor the Toast ever update. Alert.alert on web is also a no-op in this environment, so the user gets zero feedback. Reorder runExport so that a persisted-destination record + user-facing toast fire whenever the file write actually succeeds (even if subsequent share/print steps fail), or add a web-safe fallback in exporters.ts (e.g. generate a Blob + object URL and resolve a synthetic URI).", "affected_testIDs": ["app-toast", "file-ops-recent-row", "file-ops-recent-save-html", "file-ops-recent-export-html", "file-ops-recent-save-pdf"]}
+    ],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "verified_working": [
+    "SMOKE: app loads cleanly; only pre-existing textShadow*/shadow*/pointerEvents/useNativeDriver deprecation warnings.",
+    "RECENT EMPTY STATE: Fresh editor dropdown shows FILE header only with no file-ops-recent-row (empty-state correct).",
+    "File Ops dropdown renders Save as / Print / Export / More tools rows with correct testIDs.",
+    "SelectionFormatter rail opens, Import grid lists ~36 cards (Covers + Bodies + Presets).",
+    "Cover import via Import → Under creates .mee-paper-bg in DOM.",
+    "Paper tint picker surfaces every new testID: selection-formatter-tint-strength (Slider), selection-formatter-tint-hex-input, selection-formatter-tint-hex-apply, selection-formatter-tint-{swatch}, selection-formatter-tint-clear.",
+    "Swatch tap applies a .mee-paper-tint overlay with inline background-color + opacity + data-strength and the modal stays open (new behaviour).",
+    "No-tint removes .mee-paper-tint from the DOM while keeping the modal open."
+  ],
+  "test_report_links": [],
+  "action_items": [
+    "FIX: In /app/frontend/app/editor/[id].tsx::runExport, make recordRecentExport + setToastMsg resilient to exportDocument failures OR add a web branch that writes a Blob (using URL.createObjectURL + download anchor) so FileSystem.writeAsStringAsync is bypassed on Platform.OS === 'web'. Current code places the recordRecentExport/toast lines *after* `await exportDocument(...)`, so a thrown write kills both — the main-agent intent (per the agent-to-agent note) was for both to fire regardless.",
+    "FIX: Add a web-safe branch in /app/frontend/src/lib/exporters.ts so html/txt/rtf exports resolve on web (e.g. return a synthetic `blob:` URI). Keeps the share-sheet silent on web but still returns a `uri` to the caller.",
+    "RECOMMEND: Replace the Alert.alert fallback in the catch block with a visible on-screen error (Toast with error style) because Alert.alert is a no-op on web preview — the writer currently sees zero feedback when a save fails.",
+    "PRE-EXISTING: /app/frontend/app/editor/[id].tsx references undefined identifiers `documentId` (should be `id`) and `queryClient` (should be `qc`) at lines 686, 688, 714, 716. These are reachable from Save-As and Delete flows; they will throw ReferenceError the moment the writer opens Save-As from MoreOptionsModal or taps Delete. Not introduced by this iteration but should be fixed."
+  ],
+  "critical_code_review_comments": [
+    "runExport does `uri = await exportDocument(...)` BEFORE calling recordRecentExport. Any failure (very common on web) silently drops the recent-chip + toast. Swap to try/catch that still records when the write succeeds, or hoist recordRecentExport above the share step.",
+    "Toast component uses pointerEvents=\"box-none\" which is good, but on web RN-Web warns pointerEvents is deprecated as a prop. Consider moving to style.pointerEvents.",
+    "SelectionFormatter rail uses useState for tintStrength + tintColor at the component root — persistence across modal open/close works, but these do NOT persist across editor navigations. Acceptable for v1 but note it in docs."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a", "frontend": "~55%"},
+  "seed_data_creation": "No seed data created; relied on default Freestyle Document template.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Public URL: https://mee-preview.preview.emergentagent.com — flow: Start → versions-cta (owned Blueprint) → scroll+accept EULA → home → home-go-fab launches Freestyle doc → /editor/{id}. Set a non-\"Untitled\" title + >=4 chars body before export is unlocked. The web branch of exportDocument throws, which currently masks both the Toast and Recent-chip features — they cannot be verified until that is fixed OR tested on Expo Go. The Tint picker UI (slider, hex, swatch) is fully testable on web and all its testIDs render correctly. Covers used for import have testIDs like selection-formatter-import-cover_book.",
+  "rca_of_issue": "Reproduce: open any document, type content, Save as → HTML. Observed: no [data-testid=app-toast] mounted; reopening ⋮ dropdown shows no [data-testid=file-ops-recent-row]. Root cause: `exportDocument` in exporters.ts calls FileSystem.writeAsStringAsync which rejects on web (documentDirectory is null). The exception propagates out of runExport before line 598 `await recordRecentExport(...)` executes. The subsequent setToastMsg call is also skipped. On web Alert.alert is a no-op so no error dialog shows either. Mitigation: either (a) add a web-safe exporter that returns a blob/object-URL based synthetic uri so the happy-path continues, or (b) move the recordRecentExport + Toast assignment into a `finally` or into a nested try so that successful writes always update the UI even if the share-sheet step later fails."
+}

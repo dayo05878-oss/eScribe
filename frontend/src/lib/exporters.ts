@@ -8,9 +8,9 @@
 import * as FileSystem from "expo-file-system";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
+import { Platform } from "react-native";
 
-import { renderPrintableHtml } from "./print-renderer";
-import { stripCommandPills } from "./print-renderer";
+import { renderPrintableHtml, stripCommandPills } from "./print-renderer";
 
 export type ExportFormat = "html" | "txt" | "rtf" | "pdf";
 
@@ -22,6 +22,41 @@ const documentsDir = (): string => {
 
 const sanitize = (name: string) =>
   name.replace(/[^a-z0-9\-_. ]/gi, "").replace(/\s+/g, "_").slice(0, 80) || "document";
+
+const mimeFor = (format: ExportFormat): string => {
+  switch (format) {
+    case "html":
+      return "text/html";
+    case "txt":
+      return "text/plain";
+    case "rtf":
+      return "application/rtf";
+    case "pdf":
+      return "application/pdf";
+  }
+};
+
+/**
+ * Triggers an in-browser download when running on web. Expo's
+ * FileSystem.writeAsStringAsync is a no-op there (no filesystem),
+ * so we build a `Blob`, mint an object URL, and dispatch a
+ * synthetic anchor click. Returns the display filename so the
+ * caller can surface it in a toast.
+ */
+function webDownload(filename: string, content: string, mime: string): string {
+  const blob = new Blob([content], { type: mime });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  // Release the URL on the next tick — the download has already started.
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  return filename;
+}
 
 // ---------- HTML → plain text ----------
 export function htmlToText(html: string): string {
@@ -120,7 +155,14 @@ function buildPrintableHtml(title: string, html: string, fontFamily: string, fon
   });
 }
 
-async function writeFile(filename: string, content: string): Promise<string> {
+async function writeFile(filename: string, content: string, mime: string): Promise<string> {
+  // On web there is no filesystem, so hand the writer a plain
+  // browser download instead. `webDownload` returns the display
+  // filename as the "uri" so the caller's toast still has a name
+  // to surface.
+  if (Platform.OS === "web") {
+    return webDownload(filename, content, mime);
+  }
   const uri = documentsDir() + filename;
   await FileSystem.writeAsStringAsync(uri, content, {
     encoding: (FileSystem as any).EncodingType?.UTF8 ?? "utf8",
@@ -148,23 +190,20 @@ export async function exportDocument(params: {
   const base = sanitize(title);
 
   let uri = "";
-  let mime = "";
+  let mime = mimeFor(format);
 
   switch (format) {
     case "html": {
-      uri = await writeFile(`${base}.html`, buildPrintableHtml(title, html, fontFamily, fontSize));
-      mime = "text/html";
+      uri = await writeFile(`${base}.html`, buildPrintableHtml(title, html, fontFamily, fontSize), mime);
       break;
     }
     case "txt": {
       // Strip command pills so exported text is clean.
-      uri = await writeFile(`${base}.txt`, htmlToText(stripCommandPills(html)));
-      mime = "text/plain";
+      uri = await writeFile(`${base}.txt`, htmlToText(stripCommandPills(html)), mime);
       break;
     }
     case "rtf": {
-      uri = await writeFile(`${base}.rtf`, htmlToRtf(stripCommandPills(html), fontFamily));
-      mime = "application/rtf";
+      uri = await writeFile(`${base}.rtf`, htmlToRtf(stripCommandPills(html), fontFamily), mime);
       break;
     }
     case "pdf": {
@@ -180,23 +219,51 @@ export async function exportDocument(params: {
         pageNumLocation: print?.pageNumLocation ?? "bottomCenter",
         margins: print?.margins ?? 40,
       });
-      const result = await Print.printToFileAsync({ html: printable, base64: false });
-      // Copy to a nicer filename
-      const nicer = documentsDir() + `${base}.pdf`;
-      try {
-        await FileSystem.copyAsync({ from: result.uri, to: nicer });
-        uri = nicer;
-      } catch {
-        uri = result.uri;
+      if (Platform.OS === "web") {
+        // expo-print has no PDF renderer on web; the pragmatic
+        // fallback is to open the printable HTML in a new window and
+        // trigger the browser's print dialog so the writer can
+        // "Save as PDF" from there.
+        try {
+          const w = window.open("", "_blank");
+          if (w) {
+            w.document.write(printable);
+            w.document.close();
+            // Give layout a frame before invoking print; some
+            // browsers no-op if print is called synchronously.
+            setTimeout(() => w.print(), 300);
+          }
+        } catch {
+          // ignore — the caller will fall back to the toast with just
+          // the filename.
+        }
+        uri = `${base}.pdf`;
+      } else {
+        const result = await Print.printToFileAsync({ html: printable, base64: false });
+        // Copy to a nicer filename
+        const nicer = documentsDir() + `${base}.pdf`;
+        try {
+          await FileSystem.copyAsync({ from: result.uri, to: nicer });
+          uri = nicer;
+        } catch {
+          uri = result.uri;
+        }
       }
-      mime = "application/pdf";
       break;
     }
   }
 
-  const canShare = await Sharing.isAvailableAsync();
-  if (canShare) {
-    await Sharing.shareAsync(uri, { mimeType: mime, dialogTitle: `Export ${title}` });
+  // Sharing is a native-only courtesy; the Blob download above
+  // already satisfies the "writer sees the file" contract on web.
+  if (Platform.OS !== "web") {
+    try {
+      const canShare = await Sharing.isAvailableAsync();
+      if (canShare) {
+        await Sharing.shareAsync(uri, { mimeType: mime, dialogTitle: `Export ${title}` });
+      }
+    } catch {
+      // best-effort — the file is already written.
+    }
   }
   return uri;
 }
