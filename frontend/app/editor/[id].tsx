@@ -1041,6 +1041,35 @@ export default function EditorScreen() {
         color: #1C1C1A;
         line-height: ${prefs.lineSpacing};
         padding: 12px 4px 60px;
+        /* Scroll-pad: half a viewport of cross-hatched runway below
+           the written content so the keyboard can rise without
+           hiding the last line. The ::after pseudo-element is the
+           visible marker; the real scroll height comes from the
+           padding-bottom reserved on the body. */
+        padding-bottom: 55vh;
+      }
+      body::after {
+        content: "— SCROLL RUNWAY · KEYBOARD ROOM —";
+        display: block;
+        margin: 32px -4px 0;
+        padding: 36px 20px;
+        min-height: 48vh;
+        text-align: center;
+        font-family: -apple-system, system-ui, sans-serif;
+        font-size: 10px;
+        letter-spacing: 2px;
+        font-weight: 800;
+        color: rgba(0,0,0,0.32);
+        background:
+          repeating-linear-gradient(
+            45deg,
+            transparent 0,
+            transparent 12px,
+            rgba(0,0,0,0.045) 12px,
+            rgba(0,0,0,0.045) 13px
+          );
+        border-top: 1px dashed rgba(0,0,0,0.18);
+        pointer-events: none;
       }
       h1, h2, h3 { color: #1C1C1A; margin: 0.6em 0 0.3em; }
       h1 { font-size: 1.9em; }

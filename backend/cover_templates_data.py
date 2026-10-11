@@ -311,12 +311,12 @@ _RESUME_VARS = (
 COVER_TEMPLATES.extend([
     {
         "id": "cover_resume_quill",
-        "name": "Résumé · Quill",
-        "type": "cover",
-        "category": "Covers",
+        "name": "Monogram · Quill",
+        "type": "monogram_paper",
+        "category": "Monogram Papers",
         "min_tier": "blueprint",
         "icon": "edit-3",
-        "description": "Résumé cover with a single swirling quill-line in the bottom-left — minimal and elegant.",
+        "description": "Paper motif: a single quill-line swirl in the bottom-left. Decoration only — no text.",
         "html": _wrap_swirl(
             _RESUME_VARS,
             """
@@ -326,16 +326,17 @@ COVER_TEMPLATES.extend([
   <circle cx="310" cy="90" r="7" fill="var(--mee-muted)" opacity="0.5"/>
 </svg>
 """,
+            "",  # text stripped — this motif is paper-only
         ),
     },
     {
         "id": "cover_resume_swoosh",
-        "name": "Résumé · Swoosh",
-        "type": "cover",
-        "category": "Covers",
+        "name": "Monogram · Swoosh",
+        "type": "monogram_paper",
+        "category": "Monogram Papers",
         "min_tier": "blueprint",
         "icon": "wind",
-        "description": "Résumé cover with ribbony curves hugging the top and bottom edges — frames the content.",
+        "description": "Paper motif: ribbony curves hugging the top and bottom edges. Decoration only — no text.",
         "html": _wrap_swirl(
             _RESUME_VARS,
             """
@@ -348,20 +349,17 @@ COVER_TEMPLATES.extend([
   <path d="M0 140 C 240 60, 480 180, 760 90 S 1000 90, 1000 90" stroke="var(--mee-muted)" stroke-width="18" fill="none" stroke-linecap="round" opacity="0.55"/>
 </svg>
 """,
-            # Add top margin so the title clears the top swoosh.
-            _RESUME_BODY.replace(
-                'z-index:1;', 'z-index:1;margin-top:40px;'
-            ),
+            "",
         ),
     },
     {
         "id": "cover_resume_ribbon",
-        "name": "Résumé · Ribbon",
-        "type": "cover",
-        "category": "Covers",
+        "name": "Monogram · Ribbon",
+        "type": "monogram_paper",
+        "category": "Monogram Papers",
         "min_tier": "blueprint",
         "icon": "bookmark",
-        "description": "Résumé cover with an undulating vertical ribbon on the left margin — bookish feel.",
+        "description": "Paper motif: an undulating vertical ribbon on the left margin. Decoration only — no text.",
         "html": (
             '<section class="mee-cover" style="'
             + _RESUME_VARS
@@ -372,18 +370,17 @@ COVER_TEMPLATES.extend([
   <path d="M50 20 C 32 200, 60 380, 28 560 S 48 820, 32 1000" stroke="var(--mee-muted)" stroke-width="3" fill="none" opacity="0.6"/>
 </svg>
 """
-            + _RESUME_BODY
             + "</section>"
         ),
     },
     {
         "id": "cover_resume_deco",
-        "name": "Résumé · Deco",
-        "type": "cover",
-        "category": "Covers",
+        "name": "Monogram · Deco",
+        "type": "monogram_paper",
+        "category": "Monogram Papers",
         "min_tier": "blueprint",
         "icon": "sun",
-        "description": "Résumé cover with Art-Deco arc fans at top and bottom — formal and professional.",
+        "description": "Paper motif: Art-Deco arc fans at top and bottom. Decoration only — no text.",
         "html": _wrap_swirl(
             _RESUME_VARS,
             """
@@ -400,17 +397,17 @@ COVER_TEMPLATES.extend([
   <circle cx="210" cy="100" r="4" fill="var(--mee-muted)"/>
 </svg>
 """,
-            _RESUME_BODY.replace('z-index:1;', 'z-index:1;margin-top:72px;'),
+            "",
         ),
     },
     {
         "id": "cover_resume_botanical",
-        "name": "Résumé · Botanical",
-        "type": "cover",
-        "category": "Covers",
+        "name": "Monogram · Botanical",
+        "type": "monogram_paper",
+        "category": "Monogram Papers",
         "min_tier": "blueprint",
         "icon": "feather",
-        "description": "Résumé cover with soft leafy curls in opposite corners — warm and organic.",
+        "description": "Paper motif: soft leafy curls in opposite corners. Decoration only — no text.",
         "html": _wrap_swirl(
             _RESUME_VARS,
             """
@@ -429,6 +426,7 @@ COVER_TEMPLATES.extend([
   <circle cx="178" cy="172" r="6" fill="var(--mee-muted)"/>
 </svg>
 """,
+            "",
         ),
     },
 ])

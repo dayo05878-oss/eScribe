@@ -91,6 +91,46 @@ export const WebEditor = forwardRef<WebEditorHandle, Props>(function WebEditor(
         new Function(tableCellDeleteScript)();
       } catch {}
     }
+    // Scroll-runway pseudo-element — cross-hatched padding below the
+    // editable so the on-screen keyboard can rise without hiding the
+    // last line. Installed once; later mounts no-op.
+    if (typeof document !== "undefined") {
+      const id = "mee-web-editor-scroll-runway";
+      if (!document.getElementById(id)) {
+        const s = document.createElement("style");
+        s.id = id;
+        s.textContent = `
+          [data-testid="web-editor-surface"] {
+            padding-bottom: 55vh !important;
+          }
+          [data-testid="web-editor-surface"]::after {
+            content: "— SCROLL RUNWAY · KEYBOARD ROOM —";
+            display: block;
+            margin: 32px -16px 0;
+            padding: 36px 20px;
+            min-height: 48vh;
+            text-align: center;
+            font-family: -apple-system, system-ui, sans-serif;
+            font-size: 10px;
+            letter-spacing: 2px;
+            font-weight: 800;
+            color: rgba(0,0,0,0.32);
+            background:
+              repeating-linear-gradient(
+                45deg,
+                transparent 0,
+                transparent 12px,
+                rgba(0,0,0,0.045) 12px,
+                rgba(0,0,0,0.045) 13px
+              );
+            border-top: 1px dashed rgba(0,0,0,0.18);
+            pointer-events: none;
+            caret-color: transparent;
+          }
+        `;
+        document.head.appendChild(s);
+      }
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

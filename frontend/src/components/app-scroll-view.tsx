@@ -21,6 +21,7 @@
 
 import React, { forwardRef, useImperativeHandle, useRef } from "react";
 import {
+  Platform,
   ScrollView,
   ScrollViewProps,
   StyleSheet,
@@ -46,6 +47,31 @@ export const AppScrollView = forwardRef<ScrollView, ScrollViewProps>(
     const innerRef = useRef<ScrollView>(null);
     useImperativeHandle(ref, () => innerRef.current as ScrollView);
     const bar = useScrollbarThumb();
+
+    // On WEB our overlay wrapper (<View flex:1><ScrollView flex:1>) can
+    // collapse to zero height inside a parent that doesn't own an
+    // explicit bounded size — which breaks scrolling entirely on the
+    // Metro browser preview even though it works fine on Expo Go /
+    // iOS / Android. Sidestep the whole overlay path on web; the
+    // browser's own scrollbar is already there and more reliable than
+    // our custom one in a cross-platform shell.
+    if (Platform.OS === "web") {
+      return (
+        <ScrollView
+          {...rest}
+          ref={innerRef}
+          horizontal={horizontal}
+          showsVerticalScrollIndicator={showsVerticalScrollIndicator}
+          scrollEventThrottle={scrollEventThrottle}
+          onScroll={onScroll}
+          onLayout={onLayout}
+          onContentSizeChange={onContentSizeChange}
+          style={style}
+        >
+          {children}
+        </ScrollView>
+      );
+    }
 
     // Horizontal case: no overlay thumb needed; return a plain ScrollView
     // so the wrapper doesn't disturb parent flex layout. This is the

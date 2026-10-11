@@ -53,7 +53,7 @@ type Props = {
   topInset?: number;     // pushes the rail below any header
 };
 
-type OpenMenu = "family" | "size" | "import" | "tint" | null;
+type OpenMenu = "family" | "size" | "import" | "monogram" | "tint" | null;
 
 const HEX_RE = /^#([0-9A-F]{6}|[0-9A-F]{3})$/i;
 function isValidHex(v: string): boolean {
@@ -81,7 +81,16 @@ export function SelectionFormatter({
   const [tintColor, setTintColor] = useState<string | null>(null);
   const [tintStrength, setTintStrength] = useState<number>(0.45);
   const [customHex, setCustomHex] = useState<string>("");
-  const [importPos, setImportPos] = useState<ImportPosition>("same");
+  // Generic Import rail defaults to "above" now that paper-use lives
+  // on the dedicated Monogram Paper rail (which has its own position
+  // chips with before/after/under). Keeping "same" ("Under") around
+  // for generic covers was proving fragile.
+  const [importPos, setImportPos] = useState<ImportPosition>("above");
+  // Monogram Paper picker has its own position state so the writer
+  // can switch between placing a motif as a new page (before/after)
+  // vs stacking it as paper (under) without affecting the generic
+  // Import rail's chip state.
+  const [monogramPos, setMonogramPos] = useState<ImportPosition>("same");
 
   const closeMenu = useCallback(() => setOpenMenu(null), []);
 
@@ -98,7 +107,20 @@ export function SelectionFormatter({
   });
   const templates = useMemo(() => templatesQuery.data ?? [], [templatesQuery.data]);
   const covers = useMemo(() => templates.filter((t) => t.type === "cover"), [templates]);
-  const bodies = useMemo(() => templates.filter((t) => t.type !== "cover"), [templates]);
+  const bodies = useMemo(
+    () =>
+      templates.filter(
+        (t) => t.type !== "cover" && t.type !== "monogram_paper",
+      ),
+    [templates],
+  );
+  // Monogram Paper motifs — decoration-only, no body text. Shown in a
+  // dedicated picker (not the generic Import rail) with position
+  // before / after / under.
+  const monogramPapers = useMemo(
+    () => templates.filter((t) => t.type === "monogram_paper"),
+    [templates],
+  );
 
   // User's saved Cover Studio presets. Re-reads AsyncStorage every time
   // the menu opens so brand-new presets show up immediately.
@@ -224,6 +246,23 @@ export function SelectionFormatter({
               </View>
               <Feather name="chevron-down" size={16} color={colors.muted} />
             </TouchableOpacity>
+
+            {monogramPapers.length > 0 ? (
+              <TouchableOpacity
+                style={styles.dropdownRow}
+                onPress={() => setOpenMenu("monogram")}
+                testID="selection-formatter-monogram-open"
+              >
+                <View style={styles.dropdownLabelWrap}>
+                  <Text style={styles.dropdownLabel}>Monogram Paper</Text>
+                  <Text style={styles.dropdownValue} numberOfLines={1}>
+                    {monogramPapers.length} motif
+                    {monogramPapers.length === 1 ? "" : "s"} · before · after · under
+                  </Text>
+                </View>
+                <Feather name="droplet" size={14} color={colors.muted} />
+              </TouchableOpacity>
+            ) : null}
 
             {onApplyPaperTint ? (
               <TouchableOpacity
@@ -374,27 +413,41 @@ export function SelectionFormatter({
               </TouchableOpacity>
             </View>
 
-            {/* Position chips */}
+            {/* Position chips — "Under" is deliberately absent on
+                the generic Import rail; it lives on the Monogram
+                Paper picker only, where it's reliable. */}
             <View style={styles.posRow}>
               {(
                 [
                   { k: "above", label: "Above", hint: "Prior page" },
                   { k: "below", label: "Below", hint: "Next page" },
-                  { k: "same", label: "Under", hint: "As paper" },
                 ] as const
               ).map((p) => {
                 const active = importPos === p.k;
                 return (
                   <TouchableOpacity
                     key={p.k}
-                    onPress={() => setImportPos(p.k)}
-                    style={[styles.posChip, active && styles.posChipActive]}
+                    onPress={() => setImportPos(p.k as ImportPosition)}
+                    style={[
+                      styles.posChip,
+                      active && styles.posChipActive,
+                    ]}
                     testID={`selection-formatter-import-pos-${p.k}`}
                   >
-                    <Text style={[styles.posChipLabel, active && styles.posChipLabelActive]}>
+                    <Text
+                      style={[
+                        styles.posChipLabel,
+                        active && styles.posChipLabelActive,
+                      ]}
+                    >
                       {p.label}
                     </Text>
-                    <Text style={[styles.posChipHint, active && styles.posChipHintActive]}>
+                    <Text
+                      style={[
+                        styles.posChipHint,
+                        active && styles.posChipHintActive,
+                      ]}
+                    >
                       {p.hint}
                     </Text>
                   </TouchableOpacity>
@@ -489,6 +542,104 @@ export function SelectionFormatter({
           </Pressable>
         </Pressable>
       </Modal>
+
+      {/* Monogram Paper picker — decoration-only motifs layered as
+          paper (under), prior page (above), or next page (below).
+          "Under" lives here because stacking a motif as paper is
+          reliable thanks to text-stripped source HTML; the generic
+          Import rail intentionally omits that chip. */}
+      <Modal
+        visible={openMenu === "monogram"}
+        transparent
+        animationType="fade"
+        onRequestClose={closeMenu}
+      >
+        <Pressable style={styles.menuBackdrop} onPress={closeMenu}>
+          <Pressable
+            style={[styles.menuCard, styles.importCard]}
+            onPress={() => {}}
+          >
+            <View style={styles.menuHeader}>
+              <Text style={styles.menuTitle}>Monogram Paper</Text>
+              <TouchableOpacity onPress={closeMenu} hitSlop={10}>
+                <Feather name="x" size={18} color={colors.onSurface} />
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.posRow}>
+              {(
+                [
+                  { k: "above", label: "Before", hint: "Prior page" },
+                  { k: "below", label: "After", hint: "Next page" },
+                  { k: "same", label: "Under", hint: "As paper" },
+                ] as const
+              ).map((p) => {
+                const active = monogramPos === p.k;
+                return (
+                  <TouchableOpacity
+                    key={p.k}
+                    onPress={() => setMonogramPos(p.k as ImportPosition)}
+                    style={[
+                      styles.posChip,
+                      active && styles.posChipActive,
+                    ]}
+                    testID={`selection-formatter-monogram-pos-${p.k}`}
+                  >
+                    <Text
+                      style={[
+                        styles.posChipLabel,
+                        active && styles.posChipLabelActive,
+                      ]}
+                    >
+                      {p.label}
+                    </Text>
+                    <Text
+                      style={[
+                        styles.posChipHint,
+                        active && styles.posChipHintActive,
+                      ]}
+                    >
+                      {p.hint}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <AppFlatList
+              data={monogramPapers}
+              keyExtractor={(item) => item.id}
+              style={{ maxHeight: 460 }}
+              thickScrollbar
+              numColumns={2}
+              columnWrapperStyle={{ gap: 10 }}
+              contentContainerStyle={{ padding: 12, gap: 10 }}
+              renderItem={({ item }) => (
+                <TouchableOpacity
+                  style={styles.importTile}
+                  onPress={() => {
+                    if (item.html && onImportHtml) {
+                      onImportHtml(item.html, monogramPos);
+                    } else {
+                      onImportTemplate(item.id, monogramPos);
+                    }
+                    closeMenu();
+                  }}
+                  testID={`selection-formatter-monogram-${item.id}`}
+                >
+                  <View style={styles.importThumb}>
+                    <CoverThumb html={item.html ?? ""} />
+                  </View>
+                  <Text style={styles.importTileName} numberOfLines={1}>
+                    {item.name}
+                  </Text>
+                </TouchableOpacity>
+              )}
+            />
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       {/* Paper tint picker — tints the `.mee-paper-bg` watermark to a
           brand colour so writers can brand their resume paper. */}
       <Modal

@@ -337,6 +337,11 @@ export function insertHtmlScript(
 
     // -----------------------------------------------------------------
     // "Above" / "Below" = insert as a visually-boxed new page
+    //
+    // The container has a sticky dash-chip at the top so writers
+    // immediately read the insertion as "this is a page", not
+    // "I lost my formatting". A print page-break-before|after CSS
+    // rule also lands the break at the PDF layer.
     // -----------------------------------------------------------------
     var pageBreak =
       where === "above"
@@ -347,15 +352,43 @@ export function insertHtmlScript(
     page.style.cssText = [
       "position:relative",
       "min-height:900px",
-      "margin:24px 0",
-      "padding:40px",
+      "margin:28px 0",
+      "padding:48px 40px 40px 40px",
       "background:#ffffff",
-      "border:1px dashed rgba(0,0,0,0.18)",
-      "border-radius:4px",
-      "box-shadow:0 2px 6px rgba(0,0,0,0.06)",
+      "border:2px dashed rgba(0,0,0,0.22)",
+      "border-radius:6px",
+      "box-shadow:0 4px 14px rgba(0,0,0,0.08)",
       pageBreak,
     ].join(";");
-    page.innerHTML = html;
+    // Page-break ribbon
+    var ribbon = document.createElement("div");
+    ribbon.setAttribute("contenteditable", "false");
+    ribbon.className = "mee-page-ribbon";
+    ribbon.textContent =
+      where === "above" ? "— PRIOR PAGE —" : "— NEXT PAGE —";
+    ribbon.style.cssText = [
+      "position:absolute",
+      "top:-12px",
+      "left:50%",
+      "transform:translateX(-50%)",
+      "padding:3px 14px",
+      "font-family:-apple-system, system-ui, sans-serif",
+      "font-size:10px",
+      "letter-spacing:2px",
+      "font-weight:800",
+      "color:#555",
+      "background:#ffffff",
+      "border:1px solid rgba(0,0,0,0.22)",
+      "border-radius:999px",
+      "pointer-events:none",
+      "z-index:3",
+    ].join(";");
+    page.appendChild(ribbon);
+    // Inner content host so the ribbon doesn't float over the writer's
+    // first line.
+    var inner = document.createElement("div");
+    inner.innerHTML = html;
+    page.appendChild(inner);
 
     // Find the direct child of \`editable\` that contains the caret so
     // the new page lands outside the current paragraph, not mid-text.

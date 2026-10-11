@@ -142,12 +142,33 @@ export default function HomeScreen() {
   // Show ONLY the templates available at the user's current tier.
   // Covers now live in the dedicated Cover Options tab (badge "C") so
   // they don't clutter this list — writers still stack a cover on top
-  // of the picked template through that tab.
+  // of the picked template through that tab. Monogram papers are
+  // their own thing (see `monogramPapers` below) and shown in a
+  // separate section at the bottom of the list.
   const availableTemplates = useMemo(
     () =>
       (templates ?? []).filter(
+        (t) => {
+          const tp = (t.type ?? "").toLowerCase();
+          return (
+            tp !== "cover" &&
+            tp !== "monogram_paper" &&
+            tierRank(t.min_tier as Tier) <= tierRank(ent.effectiveTier)
+          );
+        },
+      ),
+    [templates, ent.effectiveTier],
+  );
+
+  // Monogram paper motifs (new in Feb 2026). These are decoration-only
+  // layers writers can stack UNDER any template via the editor's
+  // "Monogram Paper" rail. Listed here so writers see what's included
+  // in their tier at a glance.
+  const monogramPapers = useMemo(
+    () =>
+      (templates ?? []).filter(
         (t) =>
-          (t.type ?? "").toLowerCase() !== "cover" &&
+          (t.type ?? "").toLowerCase() === "monogram_paper" &&
           tierRank(t.min_tier as Tier) <= tierRank(ent.effectiveTier),
       ),
     [templates, ent.effectiveTier],
@@ -156,9 +177,14 @@ export default function HomeScreen() {
   const parkedCount = useMemo(
     () =>
       (templates ?? []).filter(
-        (t) =>
-          (t.type ?? "").toLowerCase() !== "cover" &&
-          tierRank(t.min_tier as Tier) > tierRank(ent.effectiveTier),
+        (t) => {
+          const tp = (t.type ?? "").toLowerCase();
+          return (
+            tp !== "cover" &&
+            tp !== "monogram_paper" &&
+            tierRank(t.min_tier as Tier) > tierRank(ent.effectiveTier)
+          );
+        },
       ).length,
     [templates, ent.effectiveTier],
   );
@@ -499,7 +525,7 @@ export default function HomeScreen() {
                   <Text style={styles.heroTitle}>Pick a template to launch</Text>
                   <Text style={styles.heroSubtitle}>
                     {availableTemplates.length} template
-                    {availableTemplates.length === 1 ? "" : "s"} at your tier. Tap one, then follow the 2, 3, 4, 5 steps to Go.
+                    {availableTemplates.length === 1 ? "" : "s"} at your tier. Tap one, then follow the 2, 3, 4, 5, 6 steps to Go.
                   </Text>
                   <View style={styles.heroPillRow}>
                     <TouchableOpacity
@@ -754,27 +780,91 @@ export default function HomeScreen() {
               </View>
             }
             ListFooterComponent={
-              parkedCount > 0 ? (
-                <View style={styles.footerCard} testID="home-parked-hint">
-                  <Feather name="archive" size={16} color={colors.muted} />
-                  <View style={{ flex: 1 }}>
-                    <Text style={styles.footerTitle}>
-                      {parkedCount} template{parkedCount === 1 ? "" : "s"} parked
-                    </Text>
-                    <Text style={styles.footerHint}>
-                      Higher tiers unlock more templates. Peek at everything under Documents ›
-                      Parked, or upgrade to bring them home.
-                    </Text>
-                  </View>
-                  <TouchableOpacity
-                    style={styles.footerBtn}
-                    onPress={openVersions}
-                    testID="home-parked-upgrade"
+              <>
+                {monogramPapers.length > 0 ? (
+                  <View
+                    style={styles.monogramBlock}
+                    testID="home-monogram-papers"
                   >
-                    <Text style={styles.footerBtnText}>See versions</Text>
-                  </TouchableOpacity>
+                    <View style={styles.monogramHead}>
+                      <Feather
+                        name="droplet"
+                        size={12}
+                        color={colors.brandPrimary}
+                      />
+                      <Text style={styles.monogramHeadText}>
+                        {monogramPapers.length} MONOGRAM PAPER MOTIF
+                        {monogramPapers.length === 1 ? "" : "S"} INCLUDED
+                      </Text>
+                    </View>
+                    <Text style={styles.monogramHint}>
+                      Decorative paper to layer under any template.
+                      Open a document → left-rail Aa → Monogram Paper
+                      → pick a position.
+                    </Text>
+                    <View style={styles.monogramGrid}>
+                      {monogramPapers.map((mp) => (
+                        <View
+                          key={mp.id}
+                          style={styles.monogramChip}
+                          testID={`home-monogram-${mp.id}`}
+                        >
+                          <View style={styles.monogramChipIcon}>
+                            <Feather
+                              name={(mp.icon as any) ?? "droplet"}
+                              size={14}
+                              color={colors.brandPrimary}
+                            />
+                          </View>
+                          <Text
+                            style={styles.monogramChipName}
+                            numberOfLines={1}
+                          >
+                            {mp.name}
+                          </Text>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                ) : null}
+
+                {/* Step 5 hint — static textual signpost telling the
+                    writer that after picking a cover (step 4) they
+                    should look at Go (step 6) below. No tap target —
+                    purely a wayfinding breadcrumb. */}
+                <View style={styles.step5Hint} testID="home-step5-hint">
+                  <View style={styles.step5Badge}>
+                    <Text style={styles.step5BadgeText}>5</Text>
+                  </View>
+                  <Text style={styles.step5Text}>
+                    Resume your chosen template — tap{" "}
+                    <Text style={{ fontWeight: "800" }}>Go</Text> below
+                    (step 6).
+                  </Text>
                 </View>
-              ) : null
+
+                {parkedCount > 0 ? (
+                  <View style={styles.footerCard} testID="home-parked-hint">
+                    <Feather name="archive" size={16} color={colors.muted} />
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.footerTitle}>
+                        {parkedCount} template{parkedCount === 1 ? "" : "s"} parked
+                      </Text>
+                      <Text style={styles.footerHint}>
+                        Higher tiers unlock more templates. Peek at everything under Documents ›
+                        Parked, or upgrade to bring them home.
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      style={styles.footerBtn}
+                      onPress={openVersions}
+                      testID="home-parked-upgrade"
+                    >
+                      <Text style={styles.footerBtnText}>See versions</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : null}
+              </>
             }
             testID="home-templates-list"
           />
@@ -791,7 +881,7 @@ export default function HomeScreen() {
             ) : (
               <>
                 <View style={styles.goStepBadge}>
-                  <Text style={styles.goStepText}>5</Text>
+                  <Text style={styles.goStepText}>6</Text>
                 </View>
                 <Feather name="play" size={16} color={colors.onBrandPrimary} />
                 <Text style={styles.goFabText}>
@@ -1173,6 +1263,99 @@ const useStyles = makeStyles((colors) => ({
     fontSize: 12,
     fontWeight: "700",
     letterSpacing: 0.4,
+  },
+
+  // --- Monogram Paper Motifs section (below the 7 starter templates)
+  monogramBlock: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.lg,
+    marginBottom: spacing.sm,
+    padding: spacing.lg,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 10,
+  },
+  monogramHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  monogramHeadText: {
+    color: colors.brandPrimary,
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 1.2,
+  },
+  monogramHint: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  monogramGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 4,
+  },
+  monogramChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: colors.brandTertiary,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  monogramChipIcon: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.surface,
+  },
+  monogramChipName: {
+    color: colors.onSurface,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+
+  // --- Step 5 wayfinding pill (just text).
+  step5Hint: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.md,
+    marginBottom: spacing.sm,
+    padding: 14,
+    borderRadius: 12,
+    backgroundColor: colors.brandTertiary,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  step5Badge: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.brandPrimary,
+  },
+  step5BadgeText: {
+    color: colors.onBrandPrimary,
+    fontSize: 13,
+    fontWeight: "800",
+  },
+  step5Text: {
+    flex: 1,
+    color: colors.onSurface,
+    fontSize: 13,
+    lineHeight: 18,
   },
 
   goFab: {
