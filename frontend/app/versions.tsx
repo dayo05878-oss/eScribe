@@ -377,7 +377,7 @@ export default function VersionsScreen() {
                               ]}
                               onPress={() =>
                                 router.push(
-                                  `/preview-gallery?from=versions&focus=${tier}` as any,
+                                  `/preview-gallery?from=versions` as any,
                                 )
                               }
                               testID={`versions-${tier}-open-gallery`}

@@ -163,10 +163,15 @@ export default function PreviewGalleryScreen() {
     return match?.label ?? themeKey;
   };
 
+  const totalCovers = data.filter((t) => t.type === "cover").length;
+  const totalMonograms = data.filter((t) => t.type === "monogram_paper").length;
   const totalShipped = data
     .filter((t) => t.type === activeType && !t.pending_design).length;
   const totalPending = data
     .filter((t) => t.type === activeType && t.pending_design).length;
+  // Count visible in the current filter (if any).
+  const visibleInActiveType = grouped.reduce((n, g) => n + g.items.length, 0);
+  const filterActive = focus !== null;
 
   // Cell size: 4-across, letter-paper aspect, capped by viewport.
   const sidePad = spacing.md * 2;
@@ -209,33 +214,78 @@ export default function PreviewGalleryScreen() {
     );
   };
 
+  // Dynamic title. When the writer is viewing a single tier the
+  // header reads "Preview V.1 Gallery" (or V.2, V.3, …) so they
+  // always know which version they're inside.
+  const TIER_VERSION_NUM: Record<string, string> = {
+    blueprint: "1",
+    author: "2",
+    studio: "3",
+    carpet: "4",
+    extant: "5",
+    terra: "6",
+  };
+  const headerTitle =
+    focus && TIER_VERSION_NUM[focus]
+      ? `Preview V.${TIER_VERSION_NUM[focus]} Gallery`
+      : "Preview Gallery";
+  const headerSubtitle =
+    focus && TIER_VERSION_NUM[focus]
+      ? `Signature covers and monograms for V.${TIER_VERSION_NUM[focus]}`
+      : "Themes × variants · tap any slot for a full preview";
+
   return (
     <View style={styles.screen}>
       <Stack.Screen options={{ headerShown: false }} />
       <AppHeader
-        title="Preview Gallery"
-        subtitle="Themes × variants · tap any slot for a full preview"
+        title={headerTitle}
+        subtitle={headerSubtitle}
       />
+
+      {/* Dynamic page title — reads "Preview V.1 Gallery" through
+          "Preview V.6 Gallery" when the writer is filtered to a tier,
+          and just "Preview Gallery" when they're seeing the full
+          catalogue. Lives inside the scroll area so the tier switcher
+          still pins near the top. */}
+      <View style={styles.pageTitleRow}>
+        <Text style={styles.pageTitle}>{headerTitle}</Text>
+        {headerSubtitle ? (
+          <Text style={styles.pageSubtitle}>{headerSubtitle}</Text>
+        ) : null}
+      </View>
 
       <View style={styles.switcher}>
         <TouchableOpacity
           style={[styles.switcherTab, activeType === "cover" && styles.switcherTabActive]}
-          onPress={() => setActiveType("cover")}
+          onPress={() => {
+            setActiveType("cover");
+            // Any time the writer taps a tab, drop the current focus
+            // filter — the tab click doubles as a "show everything in
+            // this type" action.
+            if (filterActive) {
+              router.setParams({ focus: "" } as any);
+            }
+          }}
           testID="preview-gallery-switch-covers"
         >
           <Feather name="book-open" size={14} color={activeType === "cover" ? colors.onBrand : colors.onSurface} />
           <Text style={[styles.switcherTabLabel, activeType === "cover" && styles.switcherTabLabelActive]}>
-            Covers · 50
+            Covers · {totalCovers}
           </Text>
         </TouchableOpacity>
         <TouchableOpacity
           style={[styles.switcherTab, activeType === "monogram_paper" && styles.switcherTabActive]}
-          onPress={() => setActiveType("monogram_paper")}
+          onPress={() => {
+            setActiveType("monogram_paper");
+            if (filterActive) {
+              router.setParams({ focus: "" } as any);
+            }
+          }}
           testID="preview-gallery-switch-monograms"
         >
           <Feather name="layers" size={14} color={activeType === "monogram_paper" ? colors.onBrand : colors.onSurface} />
           <Text style={[styles.switcherTabLabel, activeType === "monogram_paper" && styles.switcherTabLabelActive]}>
-            Monograms · 40
+            Monograms · {totalMonograms}
           </Text>
         </TouchableOpacity>
         <View style={styles.legend}>
@@ -245,6 +295,33 @@ export default function PreviewGalleryScreen() {
           </Text>
         </View>
       </View>
+
+      {/* Clear-filter chip — appears whenever a `?focus=` is active so
+          the writer can escape the current tier/theme view and see the
+          full catalogue without using the back button. The chip reads
+          "Show all 50 covers" or "Show all 40 monograms" depending on
+          which tab is active. */}
+      {filterActive ? (
+        <View style={styles.filterChipRow}>
+          <View style={styles.filterInfo}>
+            <Feather name="filter" size={12} color={colors.muted} />
+            <Text style={styles.filterInfoText}>
+              Filtered — {visibleInActiveType} shown
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={styles.clearFilterChip}
+            onPress={() => router.setParams({ focus: "" } as any)}
+            testID="preview-gallery-clear-filter"
+          >
+            <Feather name="x" size={11} color={colors.onBrand} />
+            <Text style={styles.clearFilterChipText}>
+              Show all {activeType === "cover" ? totalCovers : totalMonograms}{" "}
+              {activeType === "cover" ? "covers" : "monograms"}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       {/* Return-trip pill — shown whenever the writer arrived here from
           a known entry point (Versions marketing bullet, Feature Card
@@ -366,6 +443,23 @@ export default function PreviewGalleryScreen() {
 function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: colors.background },
+    pageTitleRow: {
+      paddingHorizontal: spacing.md,
+      paddingTop: 10,
+      paddingBottom: 4,
+    },
+    pageTitle: {
+      color: colors.onSurface,
+      fontSize: 20,
+      fontWeight: "900",
+      letterSpacing: 1,
+    },
+    pageSubtitle: {
+      color: colors.muted,
+      fontSize: 11,
+      marginTop: 2,
+      letterSpacing: 1,
+    },
     scroll: { paddingHorizontal: spacing.md, paddingTop: 8, paddingBottom: spacing.lg },
     switcher: {
       flexDirection: "row", alignItems: "center", gap: 6,
@@ -401,6 +495,47 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       fontSize: 11,
       fontWeight: "900",
       letterSpacing: 1,
+      textTransform: "uppercase",
+    },
+    filterChipRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 10,
+      flexWrap: "wrap",
+      marginHorizontal: spacing.md,
+      marginBottom: 10,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 6,
+    },
+    filterInfo: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+    },
+    filterInfoText: {
+      color: colors.muted,
+      fontSize: 11,
+      fontWeight: "700",
+      letterSpacing: 1,
+      textTransform: "uppercase",
+    },
+    clearFilterChip: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 5,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: 999,
+      backgroundColor: colors.brandPrimary,
+    },
+    clearFilterChipText: {
+      color: colors.onBrand,
+      fontSize: 10,
+      fontWeight: "900",
+      letterSpacing: 0.8,
       textTransform: "uppercase",
     },
     themeBlock: { marginBottom: 20 },
