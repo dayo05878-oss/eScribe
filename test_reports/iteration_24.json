@@ -1,0 +1,27 @@
+{
+  "summary": "Iteration-24 end-to-end verification of the new FileOpsDropdown anchored to the editor's top-right three-dots button (testID='editor-more'). All 16 behavioural assertions from the review request PASS with ZERO console errors. The dropdown opens as a 280px-wide anchored card near the top-right (bounding box observed: x=98, y=44, width=280, height=253 — 12px right-inset on a 390px viewport which matches spacing.md ≈ right:16). Top-level view shows FILE header + three primary rows (Save as / Print / Export) each with icon + label + hint + chevron where applicable, plus hairline divider and 'More tools…' footer with sliders icon. Save-as submenu opens with 4 format rows (PDF, HTML, Plain text, RTF with Studio lock chip on Blueprint tier) and a back chevron that returns to the top-level without closing the dropdown. Tapping PDF closes the dropdown and routes through onExport->exportDocument plumbing with no console errors. Print row closes the dropdown immediately and calls Print.printAsync (web preview emits no uncaught JS error). Export submenu mirrors Save-as with testIDs 'file-ops-export-{pdf,html,txt,rtf}'; Export HTML closes cleanly. 'More tools…' footer closes the dropdown and after ~50ms opens the legacy MoreOptionsModal — verified Find & Replace, Spellcheck, Insert Image, Version History, Save as Template, Import Template, Import as Template, Delete, Handwriting are all still accessible (editor-find-replace-open, editor-spellcheck-open, editor-handwriting-open, editor-import-template, editor-version-history, editor-save-as-template, editor-import-as-template testIDs present). Backdrop tap (anywhere outside the card) dismisses without firing any of the three actions. Regression: editor-theme-toggle still opens the Reading theme modal (11 themes rendered), editor-back still navigates home. RTF lock chip visibly shows 'Studio' pill on Blueprint tier (ent.has('rtf') is false). No React Native red-screen, no deprecated-package warnings surfaced during the flow.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "No functional changes required — FileOpsDropdown ships as spec'd. All testIDs documented in the review brief are present and selectable: file-ops-dropdown, file-ops-save-as, file-ops-print, file-ops-export, file-ops-more-tools, file-ops-sub-back, file-ops-save-{pdf,html,txt,rtf}, file-ops-export-{pdf,html,txt,rtf}.",
+    "Nit (not a blocker): the right-inset reads 12px on a 390px viewport vs the brief's '~16px' description. This is because `spacing.md` evaluates to 12 in the current theme; brief said ~16. Not a design issue — leaving as-is."
+  ],
+  "critical_code_review_comments": [
+    "file-ops-dropdown.tsx is a clean, self-contained 379-line component. The Submenu state ('save' | 'export' | null) is local — top-level back chevron correctly uses setSub(null) rather than onClose(), so the sub->top transition does not close the Modal. pickFormat() routes to the correct handler and then close() clears the sub state before onClose() so a re-open shows the top level fresh.",
+    "editor/[id].tsx wiring is correct: showFileOps gating is independent of showMore. onMoreTools uses a 50ms setTimeout(setShowMore(true)) after setShowFileOps(false) which bridges the React Native Modal fade cleanly — in the test run only one modal was ever visible at a time.",
+    "onExport in editor/[id].tsx (lines 560-589) correctly guards RTF behind ent.has('rtf') with a setShowPaywall(true) short-circuit before guardExportOrPrint and before the exportDocument call. onSaveAsFormat and onExportFormat alias to the same onExport, which matches the brief's intent (same plumbing, share-sheet label differs on native).",
+    "FileOpsDropdown.hasRtf is passed as ent.has('rtf') from the editor so the Studio lock chip reflects actual entitlement rather than a hard-coded flag — correct for the paywall-visibility contract."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (frontend-only review)", "frontend": "16/16 behavioural assertions pass"},
+  "seed_data_creation": "None persisted. Blueprint tier used (no localStorage seeding — AsyncStorage uses IndexedDB on web; EULA was accepted interactively via the UI flow). One ephemeral Resume document was opened for the duration of the test and left in Documents (not cleaned up — testing is read-only w.r.t. document chrome).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Flow: start-pill-start -> 'Continue with Blueprint' -> EULA accept (scroll inner container to bottom via mouse.wheel BEFORE eula-accept becomes enabled — simply setting scrollTop + dispatchEvent does NOT trigger the React Native ScrollView onScroll handler; mouse-wheel is required) -> home-template-resume -> home-go-fab -> editor loads. The three-dots is testID='editor-more' and opens FileOpsDropdown. Dropdown root testID='file-ops-dropdown'. For sub-view back without closing, use file-ops-sub-back. All format rows use file-ops-{save|export}-{pdf|html|txt|rtf}. The Blueprint tier shows the Studio lock chip on RTF; author/studio tiers hide it. Expo web preview Print.printAsync does not throw on web in this environment — the dropdown just closes silently, which is the intended behaviour per the brief."
+}

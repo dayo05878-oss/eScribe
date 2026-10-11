@@ -49,6 +49,7 @@ import { MoreOptionsModal, type MoreOptionsToggle } from "@/src/components/edito
 import { PlannerControls } from "@/src/components/editor/planner-controls";
 import { PlannerComposerModal } from "@/src/components/editor/planner-composer-modal";
 import { SaveAsModal } from "@/src/components/editor/modals/save-as-modal";
+import { FileOpsDropdown, type FileFormat } from "@/src/components/editor/file-ops-dropdown";
 import { SelectionFormatter } from "@/src/components/editor/selection-formatter";
 import { TableModal } from "@/src/components/editor/modals/table-modal";
 import { ReadingThemesModal } from "@/src/components/editor/reading-themes-modal";
@@ -100,6 +101,7 @@ export default function EditorScreen() {
   const [saving, setSaving] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
   const [showMore, setShowMore] = useState(false);
+  const [showFileOps, setShowFileOps] = useState(false);
   const [showFontPicker, setShowFontPicker] = useState(false);
   const [readingTheme, setReadingTheme] = useState<ReadingTheme>("paper");
   const [showThemePicker, setShowThemePicker] = useState(false);
@@ -557,6 +559,7 @@ export default function EditorScreen() {
 
   const onExport = async (format: ExportFormat) => {
     setShowMore(false);
+    setShowFileOps(false);
     // RTF is Studio-tier.
     if (format === "rtf" && !ent.has("rtf")) {
       setShowPaywall(true);
@@ -584,6 +587,13 @@ export default function EditorScreen() {
       Alert.alert("Export failed", e instanceof Error ? e.message : "Please try again.");
     }
   };
+
+  // "Save as" vs "Export" use the same exportDocument plumbing — the
+  // underlying share sheet is where the user chooses between "Save to
+  // Files" and sending to a messaging app. We route through the same
+  // function, keeping error handling in one place.
+  const onSaveAsFormat = (format: FileFormat) => onExport(format as ExportFormat);
+  const onExportFormat  = (format: FileFormat) => onExport(format as ExportFormat);
 
   const openSnippetComposerGuarded = () => {
     // The composer itself is free; presets inside it are Studio-tier.
@@ -1069,10 +1079,11 @@ export default function EditorScreen() {
           <Feather name={READING_THEMES[readingTheme].icon as any} size={20} color={colors.onSurface} />
         </TouchableOpacity>
         <TouchableOpacity
-          onPress={() => setShowMore(true)}
+          onPress={() => setShowFileOps(true)}
           hitSlop={12}
           style={styles.iconBtn}
           testID="editor-more"
+          accessibilityLabel="File — save, print, export"
         >
           <Feather name="more-vertical" size={22} color={colors.onSurface} />
         </TouchableOpacity>
@@ -1468,6 +1479,23 @@ export default function EditorScreen() {
         onPickSize={insertTable}
         onExtend={extendCurrentTable}
         onDeleteCurrent={deleteCurrentTableRowOrCol}
+      />
+
+      <FileOpsDropdown
+        visible={showFileOps}
+        onClose={() => setShowFileOps(false)}
+        topInset={insets.top}
+        hasRtf={ent.has("rtf")}
+        onSaveAs={onSaveAsFormat}
+        onExport={onExportFormat}
+        onPrint={onPrint}
+        onMoreTools={() => {
+          setShowFileOps(false);
+          // Give the backdrop a frame to fade before opening the next
+          // modal — simultaneous modal transitions can briefly ghost
+          // the backdrop on Android.
+          setTimeout(() => setShowMore(true), 50);
+        }}
       />
 
       <MoreOptionsModal

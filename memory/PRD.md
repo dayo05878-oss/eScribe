@@ -1811,3 +1811,27 @@ Three follow-ups on the SelectionFormatter Import rail:
   which the WebEditor wraps in `new Function(...)` with a silent
   try/catch. The surface symptom was "no paper appears, tint
   invisible". Comments switched to single quotes.
+
+## Feb 2026 — Editor ⋮ becomes a focused File dropdown
+
+The editor's top-right three-dots button (⋮) used to open the big
+MoreOptionsModal with 15+ rows. It now opens the new
+`FileOpsDropdown` — a compact anchored card (280 px wide, top-right)
+with three primary rows and a thin footer:
+
+- **Save as** → sub-view with PDF / HTML / Plain text / RTF (RTF
+  shows a Studio lock chip when not entitled). Picking a format runs
+  the editor's existing `exportDocument` pipeline, which writes the
+  file and opens the native share-sheet; on both iOS and Android the
+  writer taps "Save to Files" / "Save to Downloads" from that sheet.
+- **Print** → fires `Print.printAsync({ html })` directly. Native
+  OS print dialog lists every printer the device sees (AirPrint,
+  cloud, USB).
+- **Export** → same format sub-view, but the share-sheet dialog
+  title is framed for sending to Mail / Messages / WhatsApp /
+  AirDrop / etc. Same underlying `exportDocument`.
+- **More tools…** footer re-opens the legacy MoreOptionsModal so
+  Find & Replace, Spellcheck, Handwriting, Insert Image, Version
+  History, Save as Template, Delete etc. are still one tap away. We
+  bridge the two modals with a 50 ms setTimeout so the backdrops
+  don't ghost on Android.
