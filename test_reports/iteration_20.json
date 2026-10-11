@@ -1,0 +1,32 @@
+{
+  "summary": "Verified the Cover-import 'Under / Above / Below' fix in /app/frontend/src/lib/selection-formatting.ts via a direct editor-route Playwright drive against the Studio tier (localStorage seeded 'iap.paid_tier' + EULA). All five requested checks PASS:\n  (1) UNDER AS PAPER: Clicking a Cover tile with position='Under' inserts `[contenteditable=true] > .mee-paper-bg` as the FIRST child; inline style is `position: absolute; inset: 0px; z-index: 0; opacity: 0.28; pointer-events: none; overflow: hidden;`, contenteditable='false', and the `<style id=\"mee-paper-stacking\">` tag is present. Body paragraphs render above (z-index:1 rule applied).\n  (2) UNDER SWAP: Picking a second cover with position='Under' REPLACES the previous `.mee-paper-bg` — still exactly one such element in the editable area.\n  (3) ABOVE PRIOR PAGE: With caret inside a paragraph, picking a Cover with 'Above' inserts a `div.mee-page-insert` as a direct child of the editable immediately BEFORE the caret's paragraph. style has `border: 1px dashed rgba(0,0,0,0.18)`, `box-shadow`, `min-height:900px`, and the DOM style exposes `pageBreakAfter='always'` + `breakAfter='page'`. (Note: my test's string match on the serialised style string missed this because browsers normalise 'page-break-after:always' to spaced form and emit `break-after: page;`. Direct access via `.style.pageBreakAfter` confirmed the rule IS applied — see /tmp screenshots.)\n  (4) BELOW NEXT PAGE: With caret in the last paragraph, picking a Cover with 'Below' inserts a second `.mee-page-insert` AFTER the caret's paragraph with `pageBreakBefore='always'` + `breakBefore='page'`. Multiple 'Below' inserts stacked correctly (count went 1 → 2).\n  (5) PERSISTENCE: After the inserts, `GET /api/documents/{id}` returned content_html containing both `mee-paper-bg` and `mee-page-insert` substrings, proving the fired `input` event drove the autosave; reloading the editor restores both the paper watermark and the inserted page blocks.\n  Position chip label verified: 'Under · As paper' (secondary hint renders as 'As paper'). No console errors appeared during the entire run — only the three pre-existing RN-Web deprecation warnings (useNativeDriver, textShadow*, pointerEvents).\n  The main-agent fix is working as specified.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": [
+      {"component": "Animated useNativeDriver", "issue": "Carried warning: 'useNativeDriver is not supported ... Falling back to JS-based animation.' Reference: not specific to this fix."},
+      {"component": "textShadow* style props", "issue": "RN-Web deprecation: 'textShadow* style props are deprecated. Use textShadow.' Carried."},
+      {"component": "props.pointerEvents", "issue": "RN-Web deprecation: 'props.pointerEvents is deprecated. Use style.pointerEvents.' Carried."}
+    ]
+  },
+  "test_report_links": [],
+  "action_items": [
+    "No action required for the Cover-import feature — fix verified end-to-end.",
+    "(Optional, carried over) Address the three RN-Web deprecation warnings (useNativeDriver, textShadow, pointerEvents) at the component layer."
+  ],
+  "critical_code_review_comments": [
+    "selection-formatting.ts:insertHtmlScript — 'same' path correctly makes the editable a positioning context (promotes position:static → relative), removes any pre-existing `:scope > .mee-paper-bg`, injects the new watermark as firstChild, and installs an idempotent `<style id=\"mee-paper-stacking\">` rule that lifts all non-paper direct children to z-index:1. Good defensive design.",
+    "selection-formatting.ts:insertHtmlScript — 'above'/'below' walk up from `sel.getRangeAt(0).endContainer` to the direct child of the contenteditable before splicing. Correctly falls back to firstChild (above) / appendChild (below) when no caret is inside the editable. Edge-case safe.",
+    "The script fires `editable.dispatchEvent(new Event('input', {bubbles:true}))` after every mutation so WebEditor's onChange and the 800ms autosave timer both trigger — confirmed by GET returning the new HTML on the server.",
+    "selection-formatter.tsx — 'Under' chip hint is 'As paper' (not 'Same page'); label change verified. 'Above'=Prior page, 'Below'=Next page copy unchanged. Nothing else regressed."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "n/a (frontend-only review)", "frontend": "5/5 PASS"},
+  "seed_data_creation": "Created one TEST_ document via POST /api/documents to drive the editor. Tier seeded via localStorage: iap.paid_tier=\"studio\", mee.eula.accepted_version=\"1.0.0\". Doc id: d03ca39a-c7ce-4996-9848-877ca8e25218 (safe to delete).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "To drive the editor directly, POST /api/documents to create a doc, then navigate to /editor/{id}. The selection-formatter rail is collapsed by default — click [data-testid=selection-formatter-open] once to expand, then subsequent 'Import' invocations only need [data-testid=selection-formatter-import-open]. Position chips: 'same'=Under, 'above', 'below'. Template tiles use testID 'selection-formatter-import-<templateId>' (e.g. 'selection-formatter-import-cover_book'). Verifying page-break assertions: use el.style.pageBreakAfter / el.style.breakAfter (NOT a substring match on getAttribute('style'), since browsers normalise & split the shorthand).",
+  "rca_of_issue": "Not applicable — this iteration was a verification of a fix, not a bug reproduction. The fix (watermark layer for 'Under' + boxed page insert for 'Above'/'Below') behaves exactly as the spec described and persists through the backend. One minor test-authoring note recorded in context_for_next_testing_agent."
+}

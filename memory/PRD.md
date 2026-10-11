@@ -1716,3 +1716,29 @@ Behaviour:
 
 The old "Home / Close" pair used previously is retired. All flow
 routing still lands here via `/` → `/start`.
+
+## Feb 2026 — Import Cover: real "paper" + visible page framing
+
+The left-rail Import rail (`SelectionFormatter`) finally does what the
+three position chips promise. `insertHtmlScript` was rewritten to use
+DOM manipulation instead of `execCommand("insertHTML")`:
+
+- **Under · As paper** — the picked Cover HTML is injected as a
+  `.mee-paper-bg` layer (`position:absolute; inset:0; opacity:0.28;
+  pointer-events:none; contenteditable=false`) *as the first child*
+  of the contenteditable. A once-installed `<style
+  id="mee-paper-stacking">` tag stacks every other direct child with
+  `position:relative; z-index:1`, so body text reads cleanly on top.
+  Picking a new cover with Under selected swaps the previous
+  `.mee-paper-bg` in place.
+- **Above · Prior page** — insert a visually-boxed
+  `.mee-page-insert` (dashed border, min-height 900px, white bg,
+  `page-break-after:always`) as the previous sibling of the direct
+  editable-child containing the caret.
+- **Below · Next page** — same box inserted as the next sibling,
+  with `page-break-before:always` so printers also break there.
+
+The chip hint for `same` was renamed from "Same page" to **"As
+paper"** so the paper/background intent is obvious. Autosave fires via
+a synthetic `input` event — the inserted DOM is persisted and
+restored on reload.

@@ -230,7 +230,7 @@ agent_communication:
 
         Regression: fonts count now 74 (was 29). Any hard-coded "29 fonts" assertion should be updated.
 
-        Preview URL: https://font-license-tool.preview.emergentagent.com. API base same host + /api.
+        Preview URL: https://mee-preview.preview.emergentagent.com. API base same host + /api.
 
         Please verify:
           Backend:
@@ -259,7 +259,7 @@ agent_communication:
         4. **Upgraded in-fonts license modal**: now includes a "See all licenses" button that jumps to `/licenses`.
         5. **4-tier system with paywall + feature locks + 10-day trial** (from previous iteration, still intact after the rename).
 
-        Preview URL: https://font-license-tool.preview.emergentagent.com
+        Preview URL: https://mee-preview.preview.emergentagent.com
         API base: same host + `/api`.
 
         Please verify (frontend, 390x844 viewport):
@@ -290,7 +290,7 @@ agent_communication:
            Documents are user-scoped: when authenticated, list/get/create/update/delete only touch documents where user_id matches the current user; when anonymous, only documents with user_id null are visible (backward-compatible with existing anonymous docs).
            Frontend: `src/lib/auth.tsx` provides AuthProvider + useAuth. Settings tab has a new "CLOUD SYNC · BETA" card with Google sign-in / signed-in state / sign-out.
 
-        Preview URL: https://font-license-tool.preview.emergentagent.com (API base: same host + /api).
+        Preview URL: https://mee-preview.preview.emergentagent.com (API base: same host + /api).
 
         Please verify:
           Backend (regression + auth):

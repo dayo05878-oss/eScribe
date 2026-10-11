@@ -336,7 +336,7 @@ export function SelectionFormatter({
                 [
                   { k: "above", label: "Above", hint: "Prior page" },
                   { k: "below", label: "Below", hint: "Next page" },
-                  { k: "same", label: "Under", hint: "Same page" },
+                  { k: "same", label: "Under", hint: "As paper" },
                 ] as const
               ).map((p) => {
                 const active = importPos === p.k;

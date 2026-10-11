@@ -195,35 +195,136 @@ export function clearSizeScript(): string {
 }
 
 /**
- * Inserts raw HTML at the current caret / selection position.
- * `where` controls page-break framing:
- *   * "above" → page break BEFORE the insertion (new page then content)
- *   * "below" → page break AFTER  the insertion (content then new page)
- *   * "same"  → no page break, drop content inline at the caret
+ * Inserts raw HTML into the document in one of three framings:
+ *   * "above" → inserted as a visually-boxed "page" immediately BEFORE
+ *               the block containing the caret, plus a print
+ *               `page-break-after:always` so printers also break here.
+ *   * "below" → same box, inserted immediately AFTER the block
+ *               containing the caret, with `page-break-before:always`.
+ *   * "same"  → treated as "Under" — the HTML becomes a watermark /
+ *               paper layer behind the editable content. Any previous
+ *               paper layer is removed so the user can swap covers.
+ *
+ * We deliberately avoid `document.execCommand("insertHTML", …)` here:
+ * it has no notion of block ancestors (so "above"/"below" would end up
+ * mid-paragraph) and it can't position content behind the caret for
+ * the "Under" use case. Instead we walk the selection to the nearest
+ * direct child of the contenteditable and splice via DOM APIs.
+ *
  * Used by the "Import Cover" commands on the left rail.
  */
 export function insertHtmlScript(
   html: string,
   where: "above" | "below" | "same",
 ): string {
-  const payload =
-    where === "above"
-      ? `<div style="page-break-before:always;break-before:page;"></div>${html}`
-      : where === "below"
-        ? `${html}<div style="page-break-after:always;break-after:page;"></div>`
-        : html;
-  // JSON.stringify safely escapes quotes, backslashes, and newlines
-  // for both execCommand("insertHTML") and the setContent fallback.
-  const safe = JSON.stringify(payload);
+  const safe = JSON.stringify(html);
+  const whereLit = JSON.stringify(where);
+
   return wrapIIFE(`
-    try {
-      document.execCommand("insertHTML", false, ${safe});
-    } catch (e) {
-      // Fallback: append to body if insertHTML is unavailable.
-      var wrap = document.createElement("div");
-      wrap.innerHTML = ${safe};
-      document.body.appendChild(wrap);
+    var html = ${safe};
+    var where = ${whereLit};
+    var editable = document.querySelector('[contenteditable=true]') || document.body;
+
+    // -----------------------------------------------------------------
+    // "Under" = cover becomes the paper/background of the editable area
+    // -----------------------------------------------------------------
+    if (where === "same") {
+      // Make the editable area a positioning context.
+      var cs = window.getComputedStyle(editable);
+      if (cs.position === "static" || !cs.position) {
+        editable.style.position = "relative";
+      }
+      // Replace any previous paper layer so the user can swap covers.
+      var prev = editable.querySelector(":scope > .mee-paper-bg");
+      if (prev && prev.parentNode) prev.parentNode.removeChild(prev);
+
+      // Insert the cover as a fixed-size, non-editable watermark.
+      var bg = document.createElement("div");
+      bg.className = "mee-paper-bg";
+      bg.setAttribute("contenteditable", "false");
+      bg.style.cssText = [
+        "position:absolute",
+        "left:0","top:0","right:0","bottom:0",
+        "z-index:0",
+        "opacity:0.28",
+        "pointer-events:none",
+        "overflow:hidden",
+      ].join(";");
+      bg.innerHTML = html;
+      // Must be the FIRST child so the sibling-rule below lifts the
+      // real content above it.
+      if (editable.firstChild) editable.insertBefore(bg, editable.firstChild);
+      else editable.appendChild(bg);
+
+      // Install the stacking rule once per document.
+      var styleId = "mee-paper-stacking";
+      if (!document.getElementById(styleId)) {
+        var s = document.createElement("style");
+        s.id = styleId;
+        s.textContent =
+          "[contenteditable=true]>*:not(.mee-paper-bg){position:relative;z-index:1;}";
+        document.head.appendChild(s);
+      }
+
+      // Mark dirty so the native/web onChange persists the new HTML.
+      editable.dispatchEvent(new Event("input", { bubbles: true }));
+      return;
     }
+
+    // -----------------------------------------------------------------
+    // "Above" / "Below" = insert as a visually-boxed new page
+    // -----------------------------------------------------------------
+    var pageBreak =
+      where === "above"
+        ? "page-break-after:always;break-after:page;"
+        : "page-break-before:always;break-before:page;";
+    var page = document.createElement("div");
+    page.className = "mee-page-insert";
+    page.style.cssText = [
+      "position:relative",
+      "min-height:900px",
+      "margin:24px 0",
+      "padding:40px",
+      "background:#ffffff",
+      "border:1px dashed rgba(0,0,0,0.18)",
+      "border-radius:4px",
+      "box-shadow:0 2px 6px rgba(0,0,0,0.06)",
+      pageBreak,
+    ].join(";");
+    page.innerHTML = html;
+
+    // Find the direct child of \`editable\` that contains the caret so
+    // the new page lands outside the current paragraph, not mid-text.
+    var anchorBlock = null;
+    var sel = window.getSelection && window.getSelection();
+    if (sel && sel.rangeCount) {
+      var node = sel.getRangeAt(0).endContainer;
+      while (node && node !== editable && node.parentNode !== editable) {
+        node = node.parentNode;
+      }
+      if (node && node.parentNode === editable) anchorBlock = node;
+    }
+
+    if (!anchorBlock) {
+      // No caret inside editable — default to end for "below", start
+      // for "above" so the user still sees the insertion land.
+      if (where === "above") {
+        if (editable.firstChild) editable.insertBefore(page, editable.firstChild);
+        else editable.appendChild(page);
+      } else {
+        editable.appendChild(page);
+      }
+    } else if (where === "above") {
+      editable.insertBefore(page, anchorBlock);
+    } else {
+      if (anchorBlock.nextSibling) {
+        editable.insertBefore(page, anchorBlock.nextSibling);
+      } else {
+        editable.appendChild(page);
+      }
+    }
+
+    editable.dispatchEvent(new Event("input", { bubbles: true }));
   `);
 }
 
