@@ -16,6 +16,7 @@
 
 import Feather from "@react-native-vector-icons/feather";
 import Constants from "expo-constants";
+import * as MediaLibrary from "expo-media-library";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import * as ScreenOrientation from "expo-screen-orientation";
 import * as Sharing from "expo-sharing";
@@ -23,6 +24,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert,
   Image,
+  Linking,
+  Platform,
   ScrollView,
   StyleSheet,
   Text,
@@ -140,27 +143,91 @@ export default function FeatureCardScreen() {
     };
   }, []);
 
-  // Share the current card as a PNG via the system share sheet.
-  // The sheet lets the writer save to Files / Photos / AirDrop /
-  // open in another app — exactly what the Play / App Store listing
-  // workflow needs.
+  // Save the captured card as a PNG directly into the device's
+  // Downloads folder when possible — the one-tap writer download that
+  // doesn't bounce through an app picker:
+  //   • Android: write the PNG to the system Download album via
+  //     expo-media-library (shows up in Files → Downloads and Google
+  //     Photos "Download" bucket).
+  //   • iOS: iOS has no world-visible Downloads folder; we open the
+  //     native share sheet pre-filtered so the writer can tap
+  //     "Save to Files" → Downloads with one more step. This is the
+  //     closest native equivalent.
+  //   • Web: open the capture URI in a new tab so the browser's
+  //     download affordance kicks in.
   const handleShare = useCallback(async () => {
     if (exporting) return;
     try {
       setExporting(true);
-      const canShare = await Sharing.isAvailableAsync();
-      if (!canShare) {
-        Alert.alert("Sharing unavailable", "This device doesn't expose a system share sheet.");
-        return;
-      }
       const node: any = viewShotRef.current;
-      // ViewShot's capture() returns a file:// URI we can hand to the
-      // share sheet directly.
       const uri = await node?.capture?.();
       if (!uri) throw new Error("ViewShot returned no URI");
+
+      // Web: hand the URI to the browser.
+      if (Platform.OS === "web") {
+        try {
+          await Linking.openURL(uri);
+        } catch {
+          // Some browsers block programmatic opens; silent fail is OK.
+        }
+        return;
+      }
+
+      // Android: save straight into the Download album.
+      if (Platform.OS === "android") {
+        try {
+          const perm = await MediaLibrary.requestPermissionsAsync(true);
+          if (!perm.granted) {
+            Alert.alert(
+              "Storage access needed",
+              "Allow storage access to save the Feature Card to Downloads.",
+              [
+                { text: "Not now", style: "cancel" },
+                {
+                  text: "Open Settings",
+                  onPress: () => Linking.openSettings().catch(() => {}),
+                },
+              ],
+            );
+            return;
+          }
+          const asset = await MediaLibrary.createAssetAsync(uri);
+          try {
+            // Prefer the real "Download" album so the file lands next
+            // to anything else the device has downloaded.
+            const album = await MediaLibrary.getAlbumAsync("Download");
+            if (album) {
+              await MediaLibrary.addAssetsToAlbumAsync([asset], album, false);
+            } else {
+              await MediaLibrary.createAlbumAsync("Download", asset, false);
+            }
+          } catch {
+            // Album move is best-effort; the asset is already saved.
+          }
+          Alert.alert(
+            "Saved to Downloads",
+            "The Feature Card is in your Downloads folder.",
+          );
+          return;
+        } catch (libErr) {
+          // Media library failed — fall through to share sheet.
+          console.warn("Downloads save failed, falling back to share:", libErr);
+        }
+      }
+
+      // iOS (and Android fallback): open the system share sheet so the
+      // writer can tap "Save to Files" and route the PNG into Downloads.
+      const canShare = await Sharing.isAvailableAsync();
+      if (!canShare) {
+        Alert.alert(
+          "Can't export the card",
+          "This device doesn't expose a system share sheet.",
+        );
+        return;
+      }
       await Sharing.shareAsync(uri, {
         mimeType: "image/png",
-        dialogTitle: `My eScribe Engine · Feature card V1-V${mode === "4" ? "4" : "6"}`,
+        dialogTitle: `Save Feature Card V1-V${mode === "4" ? "4" : "6"} to Files`,
         UTI: "public.png",
       });
     } catch (e: any) {
@@ -233,7 +300,7 @@ export default function FeatureCardScreen() {
             color={colors.onBrand}
           />
           <Text style={styles.shareBtnText}>
-            {exporting ? "Exporting…" : "Download PNG"}
+            {exporting ? "Saving…" : "Download PNG"}
           </Text>
         </TouchableOpacity>
       </View>
