@@ -363,7 +363,11 @@ export default function PreviewGalleryScreen() {
                   </Text>
                   <Text style={styles.themeCount}>
                     {g.items.length} {activeType === "cover" ? "covers" : "monograms"}
-                    {isReserved ? " · reserved — awaiting release" : ""}
+                    {isReserved
+                      ? g.key === "terra"
+                        ? " · unlocks with V.6 Terra"
+                        : " · unlocks with V.5 Extant"
+                      : ""}
                   </Text>
                 </View>
                 {isReserved ? (
@@ -413,13 +417,19 @@ export default function PreviewGalleryScreen() {
             ) : null}
             <View style={styles.modalMeta}>
               {selected?.pending_design ? (
+                // These items ARE already designated — they live in a
+                // reserved tier (V.5 Extant or V.6 Terra). The restriction
+                // isn't that they lack a tier assignment; they can't be
+                // picked because the version they belong to hasn't shipped
+                // yet. State that plainly instead of calling it "pending".
                 <Text style={styles.modalPending}>
-                  Pending tier designation · hidden from the editor Import rail
-                  until assigned a tier.
+                  {selected.min_tier === "terra"
+                    ? "Reserved for V.6 Terra — unlocks when V.6 ships."
+                    : "Reserved for V.5 Extant — unlocks when V.5 ships."}
                 </Text>
               ) : (
                 <Text style={styles.modalShipped}>
-                  Shipped at {selected?.min_tier?.toUpperCase() ?? "—"}.
+                  Available at {selected?.min_tier?.toUpperCase() ?? "—"}.
                 </Text>
               )}
             </View>
