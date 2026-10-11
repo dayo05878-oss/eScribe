@@ -68,15 +68,69 @@ def _vars(p: dict) -> str:
     )
 
 
-def _wrap(p: dict, body: str) -> str:
+# Palette "signatures" — decorative overlays keyed by palette name so
+# that the four palettes that would otherwise read as solid colored
+# rectangles (Cobalt/Mustard, Oxblood/Rose, Emerald/Brass, Peacock/Coral)
+# each pick up a distinctive secondary element. These are injected by
+# `_wrap()` BEFORE the body so the main composition stacks above them.
+# Ink & Fire and Chalk & Magma already read well on their own, so they
+# get no signature. Report-theme covers opt out via `apply_sig=False`
+# because their hand-tuned layouts already carry the diversity.
+PALETTE_SIGNATURE = {
+    # Mustard vertical bar on the right edge, with an inner gold hairline.
+    "Cobalt & Mustard": (
+        '<div aria-hidden="true" style="position:absolute;top:0;right:0;'
+        'bottom:0;width:34px;background:#FBBF24;pointer-events:none;"></div>'
+        '<div aria-hidden="true" style="position:absolute;top:0;right:38px;'
+        'bottom:0;width:1px;background:#FBBF24;opacity:0.55;pointer-events:none;"></div>'
+    ),
+    # Hot-pink diagonal corner wedge in the top-right.
+    "Oxblood & Rose": (
+        '<svg aria-hidden="true" style="position:absolute;top:0;right:0;'
+        'pointer-events:none;" width="160" height="160" viewBox="0 0 160 160">'
+        '<polygon points="160,0 160,160 0,0" fill="#F472B6" opacity="0.85"/>'
+        '<polygon points="160,0 160,90 70,0" fill="#FBCFE8" opacity="0.9"/>'
+        '</svg>'
+    ),
+    # Brass double-line perimeter frame — classic cover edging.
+    "Emerald & Brass": (
+        '<div aria-hidden="true" style="position:absolute;top:14px;left:14px;'
+        'right:14px;bottom:14px;border:1.5px solid #D4AF37;pointer-events:none;"></div>'
+        '<div aria-hidden="true" style="position:absolute;top:20px;left:20px;'
+        'right:20px;bottom:20px;border:0.75px solid #D4AF37;opacity:0.6;'
+        'pointer-events:none;"></div>'
+    ),
+    # Coral curved swash across the bottom third.
+    "Peacock & Coral": (
+        '<svg aria-hidden="true" style="position:absolute;bottom:0;left:0;'
+        'right:0;pointer-events:none;" width="100%" height="110" '
+        'viewBox="0 0 400 110" preserveAspectRatio="none">'
+        '<path d="M0 70 Q 120 10, 240 50 T 400 40 L 400 110 L 0 110 Z" '
+        'fill="#FB7185" opacity="0.9"/>'
+        '<path d="M0 85 Q 120 40, 240 70 T 400 60" '
+        'stroke="#FFF7ED" stroke-width="1.5" fill="none" opacity="0.6"/>'
+        '</svg>'
+    ),
+}
+
+
+def _wrap(p: dict, body: str, apply_sig: bool = True) -> str:
+    sig = PALETTE_SIGNATURE.get(p["name"], "") if apply_sig else ""
     return (
         '<section class="mee-cover" style="'
         + _vars(p)
         + 'padding:56px;page-break-after:always;min-height:100vh;'
         + 'position:relative;overflow:hidden;">'
+        + sig
         + body
         + "</section>"
     )
+
+
+def _wrap_r(p: dict, body: str) -> str:
+    """Report-theme wrapper — skips the palette signature overlay
+    because Report's hand-tuned layouts already carry diversity."""
+    return _wrap(p, body, apply_sig=False)
 
 
 def _mono_wrap(p: dict, pattern_svg: str, footer_text: str = "Monogram paper") -> str:
@@ -85,29 +139,31 @@ def _mono_wrap(p: dict, pattern_svg: str, footer_text: str = "Monogram paper") -
     The paper itself is forced to **pure white** so the motif pattern
     reads crystal clear regardless of palette. The palette's ink and
     accent are what paint the pattern, giving each variant a distinct
-    personality while keeping the sheet pristine."""
-    # Boost pattern opacity so motifs pop against the pure-white paper.
-    # Each hand-tuned opacity is scaled up to the ~0.75-0.9 range so the
-    # pattern reads clearly without crushing hairlines into solid blocks.
-    # Stroke-widths are also doubled so the motifs survive the gallery
-    # thumbnail downsample (816×1056 → 304×228 is a ~3.5× scale down).
+    personality while keeping the sheet pristine.
+
+    Opacity and stroke-widths are tuned so the pattern is a soft,
+    legible *enhancer* behind body text — not a dominant foreground.
+    If a reader opens a monogram sheet and types, the ink should sit
+    comfortably on top without fighting the motif."""
+    # Gentle opacity (0.22-0.46) — motif reads as a soft watermark.
+    # Stroke widths are only ~1.3-1.6× the original to stay delicate.
     boosted = pattern_svg
     for old, new in (
-        # opacity bumps
-        ("opacity='0.3'",  "opacity='0.70'"),
-        ("opacity='0.35'", "opacity='0.75'"),
-        ("opacity='0.4'",  "opacity='0.80'"),
-        ("opacity='0.45'", "opacity='0.82'"),
-        ("opacity='0.5'",  "opacity='0.85'"),
-        ("opacity='0.55'", "opacity='0.88'"),
-        ("opacity='0.6'",  "opacity='0.90'"),
-        # stroke-width bumps (2.4-2.6× to survive downscale)
-        ("stroke-width='0.6'", "stroke-width='1.6'"),
-        ("stroke-width='0.8'", "stroke-width='2.0'"),
-        ("stroke-width='1'",   "stroke-width='2.6'"),
-        ("stroke-width='1.2'", "stroke-width='3.0'"),
-        ("stroke-width='1.5'", "stroke-width='3.6'"),
-        ("stroke-width='2'",   "stroke-width='4.8'"),
+        # opacity → subtle enhancer range
+        ("opacity='0.3'",  "opacity='0.22'"),
+        ("opacity='0.35'", "opacity='0.26'"),
+        ("opacity='0.4'",  "opacity='0.30'"),
+        ("opacity='0.45'", "opacity='0.34'"),
+        ("opacity='0.5'",  "opacity='0.38'"),
+        ("opacity='0.55'", "opacity='0.42'"),
+        ("opacity='0.6'",  "opacity='0.46'"),
+        # stroke-widths — modest bump, keep hairlines delicate
+        ("stroke-width='0.6'", "stroke-width='1.0'"),
+        ("stroke-width='0.8'", "stroke-width='1.3'"),
+        ("stroke-width='1'",   "stroke-width='1.5'"),
+        ("stroke-width='1.2'", "stroke-width='1.8'"),
+        ("stroke-width='1.5'", "stroke-width='2.2'"),
+        ("stroke-width='2'",   "stroke-width='2.8'"),
     ):
         boosted = boosted.replace(old, new)
     # URL-encode the SVG into a data URL. Order matters:
@@ -231,7 +287,7 @@ def make_book(variant: int, p: dict) -> str:
 def make_report(variant: int, p: dict) -> str:
     """Report — mark, kicker, big title, prepared-for/by rows."""
     if variant == 2:
-        return _wrap(p, f"""
+        return _wrap_r(p, f"""
 <div style="position:absolute;top:0;left:0;right:0;height:14%;background:var(--mee-ink);display:flex;align-items:center;padding:0 56px;">
   <div style="width:28px;height:28px;background:var(--mee-accent);"></div>
   <span style="margin-left:16px;color:var(--mee-bg);font-size:11px;letter-spacing:5px;text-transform:uppercase;">Annual Report</span>
@@ -246,7 +302,7 @@ def make_report(variant: int, p: dict) -> str:
   </div>
 </div>""")
     if variant == 3:
-        return _wrap(p, f"""
+        return _wrap_r(p, f"""
 <div style="position:absolute;top:0;left:0;bottom:0;width:28%;background:var(--mee-accent);"></div>
 <div style="position:absolute;top:48px;left:48px;width:calc(28% - 96px);color:var(--mee-bg);">
   <div style="width:36px;height:36px;background:var(--mee-ink);"></div>
@@ -261,7 +317,7 @@ def make_report(variant: int, p: dict) -> str:
   <div style="margin-top:16px;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:var(--mee-muted);">[Client] · [Date] · [Analyst]</div>
 </div>""")
     if variant == 4:
-        return _wrap(p, f"""
+        return _wrap_r(p, f"""
 <div style="text-align:center;padding-top:80px;">
   <div style="width:60px;height:60px;background:var(--mee-ink);margin:0 auto;display:flex;align-items:center;justify-content:center;color:var(--mee-bg);font-weight:800;">R</div>
   <div style="margin-top:24px;font-size:10px;letter-spacing:6px;text-transform:uppercase;color:var(--mee-accent);">Annual Report · 2026</div>
@@ -273,7 +329,7 @@ def make_report(variant: int, p: dict) -> str:
   </div>
 </div>""")
     if variant == 5:
-        return _wrap(p, f"""
+        return _wrap_r(p, f"""
 <svg aria-hidden="true" style="position:absolute;top:0;left:0;" width="100%" height="100%" viewBox="0 0 400 500" preserveAspectRatio="none">
   <polygon points="0,0 400,0 400,80 0,120" fill="var(--mee-accent)" opacity="0.3"/>
   <polygon points="0,500 400,500 400,420 0,380" fill="var(--mee-ink)" opacity="0.15"/>
@@ -285,7 +341,7 @@ def make_report(variant: int, p: dict) -> str:
   <p style="font-size:14px;color:var(--mee-muted);">[Client] · [Analyst] · [Date]</p>
 </div>""")
     if variant == 6:
-        return _wrap(p, f"""
+        return _wrap_r(p, f"""
 <div style="position:absolute;top:0;left:0;right:0;height:60%;background:linear-gradient(180deg,var(--mee-ink) 0%,var(--mee-muted) 100%);"></div>
 <div style="position:relative;padding-top:100px;padding-left:56px;color:var(--mee-bg);">
   <div style="font-size:10px;letter-spacing:5px;color:var(--mee-accent);text-transform:uppercase;">Report · 2026</div>
@@ -297,7 +353,7 @@ def make_report(variant: int, p: dict) -> str:
   <div><div style="font-size:9px;letter-spacing:3px;color:var(--mee-muted);text-transform:uppercase;">Prepared for</div><div style="font-weight:700;">[Client]</div></div>
   <div><div style="font-size:9px;letter-spacing:3px;color:var(--mee-muted);text-transform:uppercase;">By</div><div style="font-weight:700;">[Firm]</div></div>
 </div>""")
-    return _wrap(p, f"""
+    return _wrap_r(p, f"""
 <div style="padding-top:60px;display:flex;align-items:center;gap:16px;">
   <div style="width:40px;height:40px;background:var(--mee-ink);"></div>
   <div style="font-size:10px;letter-spacing:5px;color:var(--mee-muted);text-transform:uppercase;">Technical Report · 2026</div>
