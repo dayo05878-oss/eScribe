@@ -311,7 +311,9 @@ export default function FeatureCardScreen() {
                     ]}
                     activeOpacity={0.75}
                     onPress={() =>
-                      router.push(`/preview-gallery?focus=${c.key}` as any)
+                      router.push(
+                        `/preview-gallery?from=feature-card&focus=${c.key}` as any,
+                      )
                     }
                     testID={`feature-hero-${c.key}`}
                   >
@@ -398,7 +400,9 @@ export default function FeatureCardScreen() {
                 labels). */}
             <TouchableOpacity
               style={styles.footerRow}
-              onPress={() => router.push("/preview-gallery" as any)}
+              onPress={() =>
+                router.push("/preview-gallery?from=feature-card" as any)
+              }
               testID="feature-card-open-gallery"
             >
               <Feather name="external-link" size={12} color={colors.brandPrimary} />

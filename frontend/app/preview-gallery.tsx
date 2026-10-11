@@ -246,21 +246,24 @@ export default function PreviewGalleryScreen() {
         </View>
       </View>
 
-      {/* Return-trip pill — shown when the writer landed here from the
-          Versions screen (via the tappable Blueprint bullet). Lets
-          them get back to the pricing cards in one tap without the
-          full back-stack confusion. */}
-      {from === "versions" ? (
+      {/* Return-trip pill — shown whenever the writer arrived here from
+          a known entry point (Versions marketing bullet, Feature Card
+          hero). One tap returns them to where they were without
+          back-stack confusion. */}
+      {from === "versions" || from === "feature-card" ? (
         <TouchableOpacity
           style={styles.returnPill}
           onPress={() => {
             if (router.canGoBack()) router.back();
+            else if (from === "feature-card") router.push("/feature-card" as any);
             else router.push("/versions" as any);
           }}
-          testID="preview-gallery-return-versions"
+          testID="preview-gallery-return"
         >
           <Feather name="arrow-left" size={13} color={colors.onBrand} />
-          <Text style={styles.returnPillText}>Return to Versions</Text>
+          <Text style={styles.returnPillText}>
+            {from === "feature-card" ? "Return to Feature Card" : "Return to Versions"}
+          </Text>
         </TouchableOpacity>
       ) : null}
 
