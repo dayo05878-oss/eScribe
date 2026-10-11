@@ -230,6 +230,11 @@ export default function EditorScreen() {
     const tryPush = () => {
       if (isWeb) webEditorRef.current?.setContentHTML(doc.content_html || "");
       else editorRef.current?.setContentHTML(doc.content_html || "");
+      // ALSO re-apply the doc's font + size — `initialCss` baked the
+      // defaults at useMemo time; without this nudge a doc created
+      // with "Fjalla One" at the step-3 Font picker would render in
+      // whatever `initialCss` captured (usually Fraunces).
+      applyFontToSurface(doc.font_family, doc.font_size);
     };
     // Small delay to ensure the surface is mounted.
     setTimeout(tryPush, 250);
@@ -513,30 +518,48 @@ export default function EditorScreen() {
     scheduleSave({ title: t });
   };
 
+  // Script that re-skins the editor surface with a given font family.
+  // We call this both from the font picker (writer action) AND from
+  // the initial document-load effect (so a Resume opened with
+  // "Fjalla One" at step 3 actually RENDERS in Fjalla One — the
+  // `initialCss` useMemo bakes the family at first render but has
+  // `[]` deps so it never re-runs when the loaded doc arrives with a
+  // different family).
+  const applyFontToSurface = useCallback(
+    (family: string, size: number) => {
+      const url = googleFontCssUrl(family);
+      const script = `(() => {
+        try {
+          document.querySelectorAll('link[data-freetype]').forEach(e => e.remove());
+          var l = document.createElement('link');
+          l.rel = 'stylesheet';
+          l.setAttribute('data-freetype', '1');
+          l.href = ${JSON.stringify(url)};
+          document.head.appendChild(l);
+          document.body.style.fontFamily = ${JSON.stringify(`"${family}", -apple-system, Georgia, serif`)};
+          document.body.style.fontSize = ${JSON.stringify(`${size}px`)};
+          true;
+        } catch (e) { console.log(e); }
+      })();`;
+      try {
+        if (isWeb) {
+          webEditorRef.current?.runScript?.(script);
+        } else {
+          editorRef.current?.injectJavascript?.(script);
+        }
+      } catch {
+        // Non-fatal — the WebView may not be mounted yet. The load
+        // effect calls this on a settle timer, so the second attempt
+        // from any later font change still works.
+      }
+    },
+    [],
+  );
+
   const onPickFont = async (family: string) => {
     setFontFamily(family);
     setShowFontPicker(false);
-    // Update editor CSS live by re-injecting a font-face link and body rule.
-    const url = googleFontCssUrl(family);
-    try {
-      editorRef.current?.injectJavascript?.(
-        `(() => {
-          try {
-            document.querySelectorAll('link[data-freetype]').forEach(e => e.remove());
-            var l = document.createElement('link');
-            l.rel = 'stylesheet';
-            l.setAttribute('data-freetype', '1');
-            l.href = ${JSON.stringify(url)};
-            document.head.appendChild(l);
-            document.body.style.fontFamily = ${JSON.stringify(`"${family}", -apple-system, Georgia, serif`)};
-            document.body.style.fontSize = ${JSON.stringify(`${fontSize}px`)};
-            true;
-          } catch (e) { console.log(e); }
-        })();`,
-      );
-    } catch {
-      // WebView not available (e.g. web preview). Non-fatal.
-    }
+    applyFontToSurface(family, fontSize);
     scheduleSave({ font_family: family });
   };
 
