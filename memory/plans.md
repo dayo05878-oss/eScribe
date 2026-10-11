@@ -124,3 +124,75 @@ MONOGRAMS (slot → min_tier)
 36-40:  v6          (V6 overflow)
 ```
 _Owner may override any slot individually by number._
+
+---
+
+## 🎨 Final Cover + Monogram Tier Allocation (Oct 2026, M5 close-out)
+
+### Design shift log
+- Originally shipped as "Publisher" for V5. User renamed to **Extant (V5)** and
+  added **Terra (V6)** as a sixth tier. Both are *reserved* — their cover and
+  monogram inventory ships in the catalogue flagged `pending_design=True` so
+  `/api/templates` filters them out, while `/api/templates/gallery` still
+  exposes them for internal review and pre-marketing captures.
+
+### Covers (49 generated + Resume = 50 total)
+Each of the 7 themes (Book, Report, Thesis, Proposal, Newsletter, Journal,
+Pitch Deck) has 7 variants (v1 original BP + v2-v7 procedurally generated).
+
+| Variant | Tier         | Live?    |
+|---------|--------------|----------|
+| v1      | Blueprint    | ✅        |
+| v2      | Author       | ✅        |
+| v3      | Studio       | ✅        |
+| v4      | Carpet       | ✅        |
+| v5      | **Extant**   | 🔒 Reserved for V5 |
+| v6      | **Terra**    | 🔒 Reserved for V6 |
+
+v7 "extras" (one per theme) placed per the user's bonus matrix:
+
+| Theme       | v7 tier    | Live?    |
+|-------------|------------|----------|
+| Book        | Blueprint  | ✅        |
+| Thesis      | Blueprint  | ✅        |
+| Journal     | Author     | ✅        |
+| Pitch Deck  | Studio     | ✅        |
+| Newsletter  | Carpet     | ✅        |
+| Proposal    | **Extant** | 🔒        |
+| Report      | **Terra**  | 🔒        |
+
+Plus the standalone Resume → Blueprint.
+
+**Final tier counts:**
+- Blueprint: 10  (7 originals + Resume + Book v7 + Thesis v7)
+- Author:     8  (7 v2 + Journal v7)
+- Studio:     8  (7 v3 + Pitch v7)
+- Carpet:     8  (7 v4 + Newsletter v7)
+- Extant:     8  (7 v5 + Proposal v7) — reserved
+- Terra:      8  (7 v6 + Report v7)   — reserved
+
+### Monograms (35 generated + 5 originals = 40 total)
+5 themes (Quill, Swoosh, Ribbon, Deco, Botanical), each with v1 original BP
++ v2-v8 variants.
+
+| Variant | Tier         | Live?    |
+|---------|--------------|----------|
+| v1      | Blueprint    | ✅        |
+| v2      | Author       | ✅        |
+| v3      | Studio       | ✅        |
+| v4      | Carpet       | ✅        |
+| v5      | **Extant**   | 🔒 Reserved |
+| v6      | **Terra**    | 🔒 Reserved |
+| v7      | *pending*    | 📝 unassigned |
+| v8      | *pending*    | 📝 unassigned |
+
+**Final tier counts:**
+- Blueprint: 5 · Author: 5 · Studio: 5 · Carpet: 5
+- Extant: 5 · Terra: 5 (reserved)
+- Pending: 10 (v7+v8 of 5 themes)
+
+### Promotion mechanics when Extant / Terra ship
+To go live, flip `pending_design=True → False` in the matrix inside
+`cover_templates_generated.py` for the matching variants, add `"extant"` and
+`"terra"` to the valid tier set in `server.py` (`/api/trials`), and update
+the `feature-card.tsx` tier columns if the pricing / name changes.

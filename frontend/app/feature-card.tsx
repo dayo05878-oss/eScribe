@@ -66,8 +66,8 @@ const ROWS: Row[] = [
   { group: "Writing", label: "Spellcheck languages",         cells: { blueprint: "En", author: "+Fr/Es/Pt", studio: "+Ru/Hi", carpet: "+De/Zh", publisher: "+", v6: "+" } },
 
   // Covers / monograms
-  { group: "Design",  label: "Cover templates",              cells: { blueprint: "8", author: "16", studio: "24", carpet: "32", publisher: "40", v6: "50" } },
-  { group: "Design",  label: "Monogram paper motifs",        cells: { blueprint: "5", author: "10", studio: "15", carpet: "20", publisher: "35", v6: "40" } },
+  { group: "Design",  label: "Cover templates",              cells: { blueprint: "10", author: "18", studio: "26", carpet: "34", publisher: "42", v6: "50" } },
+  { group: "Design",  label: "Monogram paper motifs",        cells: { blueprint: "5", author: "10", studio: "15", carpet: "20", publisher: "25", v6: "30" } },
   { group: "Design",  label: "Themes",                       cells: { blueprint: "1", author: "+Dark/Blue", studio: "+Sepia/Grey", carpet: "+3", publisher: "+", v6: "+" } },
 
   // Templates

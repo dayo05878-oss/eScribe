@@ -1067,6 +1067,38 @@ def _build_cover_slots() -> list[dict[str, Any]]:
         "journal":    [1, 2, 3, 4, 5, 0],
         "pitch":      [0, 3, 1, 5, 2, 4],
     }
+    # Tier allocation matrix.
+    #
+    # Variants 2-6 roll out across tiers in lock-step:
+    #   v2 → Author · v3 → Studio · v4 → Carpet
+    #   v5 → Extant (V5, reserved) · v6 → Terra (V6, reserved)
+    #
+    # Variant 7 is the "extra" bonus cover. Each group's v7 is placed in
+    # a tier of the user's choosing to pack a seventh unique cover into
+    # that tier's lineup. Two of the extras (Proposal, Report) go into
+    # the reserved V5/V6 tiers.
+    TIER_FOR_V2_TO_V6: dict[int, str] = {
+        2: "author",
+        3: "studio",
+        4: "carpet",
+        5: "extant",
+        6: "terra",
+    }
+    V7_TIER_FOR_THEME: dict[str, str] = {
+        "book":       "blueprint",  # extra Book → Blueprint
+        "thesis":     "blueprint",  # extra Thesis → Blueprint
+        "journal":    "author",     # extra Journal → Author
+        "pitch":      "studio",     # extra Pitch Deck → Studio
+        "newsletter": "carpet",     # extra Newsletter → Carpet
+        "proposal":   "extant",     # extra Proposal → Extant (reserved)
+        "report":     "terra",      # extra Report → Terra (reserved)
+    }
+    # Reserved tiers that have NOT shipped yet — their covers stay flagged
+    # `pending_design=True` so the live `/api/templates` endpoint filters
+    # them out, while still being discoverable via `/api/templates/gallery`
+    # for internal review.
+    RESERVED_TIERS = {"extant", "terra"}
+
     out: list[dict[str, Any]] = []
     global _SIG_THEME_IDX, _SIG_PALETTE_IDX
     for theme_idx, (theme_key, cfg) in enumerate(COVER_THEMES.items()):
@@ -1080,17 +1112,25 @@ def _build_cover_slots() -> list[dict[str, Any]]:
             _SIG_THEME_IDX = theme_idx
             _SIG_PALETTE_IDX = palette_idx
             html = cfg["fn"](variant, palette)
+            tier = (
+                V7_TIER_FOR_THEME.get(theme_key, "carpet")
+                if variant == 7
+                else TIER_FOR_V2_TO_V6[variant]
+            )
+            is_reserved = tier in RESERVED_TIERS
             out.append({
                 "id": f"cover_{theme_key}_v{variant}",
                 "name": f"{cfg['label']} · v{variant}",
                 "category": "Covers",
-                "min_tier": None,
+                "min_tier": tier,
                 "icon": "image",
                 "description": f"{cfg['label']} variant {variant} · {palette['name']}",
                 "html": html,
                 "type": "cover",
                 "slot": slot,
-                "pending_design": True,
+                # Reserved tiers (V5/V6) stay hidden from the live catalog
+                # until those tiers ship. Everything else goes live.
+                "pending_design": is_reserved,
                 "theme": theme_key,
                 "variant": variant,
                 "palette": palette["name"],
@@ -1114,23 +1154,38 @@ def _build_monogram_slots() -> list[dict[str, Any]]:
         "botanical": [1, 2, 3, 4, 5, 6, 0],
     }
     out: list[dict[str, Any]] = []
+    # Monograms mirror the cover tier matrix for v2-v6 (Author, Studio,
+    # Carpet, Extant, Terra). v7/v8 remain pending until the writer
+    # directs where to place them — same as the cover v7 extras.
+    MONO_TIER_FOR_V2_TO_V6: dict[int, str] = {
+        2: "author",
+        3: "studio",
+        4: "carpet",
+        5: "extant",
+        6: "terra",
+    }
+    MONO_RESERVED_TIERS = {"extant", "terra"}
     for theme_key, cfg in MONOGRAM_THEMES.items():
         order = MONO_PALETTE_ORDER.get(theme_key, [0, 1, 2, 3, 4, 5, 6])
         for variant in range(2, 9):  # 2..8
             slot = cfg["slot_start"] + (variant - 1)
             palette = MONO_PALETTES[order[variant - 2]]
             html = cfg["fn"](variant, palette)
+            tier = MONO_TIER_FOR_V2_TO_V6.get(variant)
+            # v7/v8 stay pending (no tier yet). v5/v6 are reserved and
+            # also stay pending so they don't appear in the live catalog.
+            is_live = tier is not None and tier not in MONO_RESERVED_TIERS
             out.append({
                 "id": f"monogram_{theme_key}_v{variant}",
                 "name": f"Monogram · {cfg['label']} v{variant}",
                 "category": "Covers",
-                "min_tier": None,
+                "min_tier": tier,
                 "icon": "image",
                 "description": f"{cfg['label']} monogram variant {variant} · {palette['name']}",
                 "html": html,
                 "type": "monogram_paper",
                 "slot": slot,
-                "pending_design": True,
+                "pending_design": not is_live,
                 "theme": theme_key,
                 "variant": variant,
                 "palette": palette["name"],
