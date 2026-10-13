@@ -19,7 +19,7 @@ import Feather from "@react-native-vector-icons/feather";
 import Constants from "expo-constants";
 import { useQuery } from "@tanstack/react-query";
 import { Stack, router, useLocalSearchParams } from "expo-router";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
   Image,
   Modal,
@@ -76,8 +76,10 @@ const TIER_ORDER = [
   { key: "author",    label: "V2 · Author" },
   { key: "studio",    label: "V3 · Studio" },
   { key: "carpet",    label: "V4 · Carpet" },
-  { key: "extant",    label: "V5 · Extant" },
-  { key: "terra",     label: "V6 · Terra" },
+  // V5 (Extant) and V6 (Terra) templates still live on the backend
+  // and in /app/memory/plans.md, but they're hidden from the public
+  // Preview Gallery until those tiers actually ship. See user
+  // request on 2026-10-11.
 ] as const;
 
 const TIER_LABEL: Record<string, string> = {  // kept for future external use
@@ -163,12 +165,25 @@ export default function PreviewGalleryScreen() {
     return match?.label ?? themeKey;
   };
 
-  const totalCovers = data.filter((t) => t.type === "cover").length;
-  const totalMonograms = data.filter((t) => t.type === "monogram_paper").length;
+  // Set of tier keys we actually render in Preview — used to keep
+  // top-level totals / escape-chip counts honest (ignoring V5/V6
+  // reserved tiers which are hidden from this gallery).
+  const visibleTierKeys = useMemo(
+    () => new Set(TIER_ORDER.map((t) => t.key as string)),
+    [],
+  );
+  const inVisibleTier = useCallback(
+    (t: { min_tier?: string | null }) =>
+      visibleTierKeys.has(((t.min_tier ?? "blueprint") as string)),
+    [visibleTierKeys],
+  );
+
+  const totalCovers = data.filter((t) => t.type === "cover" && inVisibleTier(t)).length;
+  const totalMonograms = data.filter((t) => t.type === "monogram_paper" && inVisibleTier(t)).length;
   const totalShipped = data
-    .filter((t) => t.type === activeType && !t.pending_design).length;
+    .filter((t) => t.type === activeType && inVisibleTier(t) && !t.pending_design).length;
   const totalPending = data
-    .filter((t) => t.type === activeType && t.pending_design).length;
+    .filter((t) => t.type === activeType && inVisibleTier(t) && t.pending_design).length;
   // Count visible in the current filter (if any).
   const visibleInActiveType = grouped.reduce((n, g) => n + g.items.length, 0);
   const filterActive = focus !== null;

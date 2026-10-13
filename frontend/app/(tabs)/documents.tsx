@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppHeader } from "@/src/components/app-header";
 import { ImportSheet } from "@/src/components/import-sheet";
 import { Paywall } from "@/src/components/paywall";
+import { RenameDocumentSheet } from "@/src/components/rename-document-sheet";
 import { api, DocumentListItem } from "@/src/lib/api";
 import { useBackground } from "@/src/lib/background";
 import { tierRank, useEntitlements } from "@/src/lib/entitlements";
@@ -73,6 +74,9 @@ export default function DocumentsScreen() {
   const [filter, setFilter] = useState<Filter>("saved");
   const [showPaywall, setShowPaywall] = useState(false);
   const [showImport, setShowImport] = useState(false);
+  // Rename flow — writers tap the pencil on a row to open this sheet.
+  // `renameTarget` holds the doc being renamed; null closes the sheet.
+  const [renameTarget, setRenameTarget] = useState<DocumentListItem | null>(null);
   const [sortMode, setSortMode] = useState<"version" | "category">("version");
   const [query, setQuery] = useState("");
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -350,14 +354,26 @@ export default function DocumentsScreen() {
           </Text>
         </View>
         {selectionMode ? null : (
-          <TouchableOpacity
-            onPress={() => confirmDelete(item)}
-            hitSlop={12}
-            style={styles.deleteBtn}
-            testID={`document-delete-${item.id}`}
-          >
-            <Feather name="trash-2" size={16} color={colors.muted} />
-          </TouchableOpacity>
+          <View style={styles.rowActions}>
+            <TouchableOpacity
+              onPress={() => setRenameTarget(item)}
+              hitSlop={12}
+              style={styles.rowActionBtn}
+              testID={`document-rename-${item.id}`}
+              accessibilityLabel="Rename document"
+            >
+              <Feather name="edit-2" size={16} color={colors.muted} />
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => confirmDelete(item)}
+              hitSlop={12}
+              style={styles.rowActionBtn}
+              testID={`document-delete-${item.id}`}
+              accessibilityLabel="Delete document"
+            >
+              <Feather name="trash-2" size={16} color={colors.muted} />
+            </TouchableOpacity>
+          </View>
         )}
       </Pressable>
     );
@@ -713,6 +729,17 @@ export default function DocumentsScreen() {
       </Modal>
 
       <ImportSheet visible={showImport} onClose={() => setShowImport(false)} />
+
+      <RenameDocumentSheet
+        visible={!!renameTarget}
+        initialTitle={renameTarget?.title ?? ""}
+        onClose={() => setRenameTarget(null)}
+        onRename={async (newTitle) => {
+          if (!renameTarget) return;
+          await api.updateDocument(renameTarget.id, { title: newTitle });
+          await qc.invalidateQueries({ queryKey: ["documents"] });
+        }}
+      />
     </View>
   );
 }
@@ -926,6 +953,15 @@ const useStyles = makeStyles((colors) => ({
   },
   rowMeta: { color: colors.muted, fontSize: 12 },
   deleteBtn: { padding: 6 },
+  rowActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  rowActionBtn: {
+    padding: 6,
+    borderRadius: 8,
+  },
   divider: {
     height: 0.5,
     backgroundColor: colors.divider,

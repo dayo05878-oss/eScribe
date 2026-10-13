@@ -493,6 +493,11 @@ export default function FeatureCardScreen() {
               {cols.map((c) => {
                 const hero = HERO_PICKS[c.key];
                 const dim = c.highlight === "planned";
+                // Planned tiers (V5 Extant, V6 Terra) are hidden from the
+                // Preview Gallery per the writer's roadmap. Only V1-V4
+                // columns drill into the gallery; planned columns stay
+                // as inert preview tiles with the "reserved" tag.
+                const clickable = !dim;
                 return (
                   <TouchableOpacity
                     key={c.key}
@@ -501,12 +506,14 @@ export default function FeatureCardScreen() {
                       { width: exportColWidth },
                       dim && styles.cellHeaderPlanned,
                     ]}
-                    activeOpacity={0.75}
-                    onPress={() =>
+                    activeOpacity={clickable ? 0.75 : 1}
+                    disabled={!clickable}
+                    onPress={() => {
+                      if (!clickable) return;
                       router.push(
                         `/preview-gallery?from=feature-card&focus=${c.key}` as any,
-                      )
-                    }
+                      );
+                    }}
                     testID={`feature-hero-${c.key}`}
                   >
                     {hero ? (

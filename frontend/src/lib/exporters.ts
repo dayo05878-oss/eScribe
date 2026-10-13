@@ -5,7 +5,7 @@
 // RTF is the classic interchange format between word processors. PDF is a
 // final delivery format.
 
-import * as FileSystem from "expo-file-system";
+import * as FileSystem from "expo-file-system/legacy";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import { Platform } from "react-native";
@@ -15,9 +15,25 @@ import { renderPrintableHtml, stripCommandPills } from "./print-renderer";
 export type ExportFormat = "html" | "txt" | "rtf" | "pdf";
 
 const documentsDir = (): string => {
-  // Cache directory is fine for a share-and-forget file. Documents dir
-  // keeps it around for the user if they cancel the share sheet.
-  return (FileSystem as any).documentDirectory ?? (FileSystem as any).cacheDirectory ?? "";
+  // Scoped cacheDirectory is the only path Expo Go lets us write to AND
+  // share from — anything outside the current experience's sandbox
+  // gets rejected by Sharing.shareAsync at runtime. documentDirectory
+  // works too but survives app restarts, so it's a nicer default for
+  // exports the writer might want to keep.
+  return FileSystem.documentDirectory ?? FileSystem.cacheDirectory ?? "";
+};
+
+// Normalise a base64 string produced by expo-print or react-native-view-shot:
+// strip any `data:…;base64,` prefix, drop whitespace that long payloads
+// sometimes carry, and pad with "=" to a multiple of 4 so the native
+// decoder doesn't throw "not a valid base64 encoded string length".
+const normaliseB64 = (raw: string): string => {
+  let b = raw.replace(/^data:[^;]+;base64,/i, "").replace(/\s+/g, "");
+  const mod = b.length % 4;
+  if (mod === 2) b += "==";
+  else if (mod === 3) b += "=";
+  else if (mod === 1) b = b.slice(0, -1);
+  return b;
 };
 
 const sanitize = (name: string) =>
@@ -164,8 +180,25 @@ async function writeFile(filename: string, content: string, mime: string): Promi
     return webDownload(filename, content, mime);
   }
   const uri = documentsDir() + filename;
+  try { await FileSystem.deleteAsync(uri, { idempotent: true }); } catch {}
   await FileSystem.writeAsStringAsync(uri, content, {
-    encoding: (FileSystem as any).EncodingType?.UTF8 ?? "utf8",
+    encoding: FileSystem.EncodingType.UTF8,
+  });
+  return uri;
+}
+
+// Write a base64-encoded binary payload into scoped cacheDirectory
+// with the native `{encoding: Base64}` decode. This is the proven
+// pattern used across the app (feature-card, snippet-composer,
+// save-as PDF). Writing to anywhere outside the experience sandbox
+// — or passing a base64 string to legacy writeAsStringAsync against
+// a `content://` URI — produces a 120-byte stub instead of the real
+// binary.
+async function writeBinary(filename: string, base64: string): Promise<string> {
+  const uri = documentsDir() + filename;
+  try { await FileSystem.deleteAsync(uri, { idempotent: true }); } catch {}
+  await FileSystem.writeAsStringAsync(uri, normaliseB64(base64), {
+    encoding: FileSystem.EncodingType.Base64,
   });
   return uri;
 }
@@ -239,15 +272,20 @@ export async function exportDocument(params: {
         }
         uri = `${base}.pdf`;
       } else {
-        const result = await Print.printToFileAsync({ html: printable, base64: false });
-        // Copy to a nicer filename
-        const nicer = documentsDir() + `${base}.pdf`;
-        try {
-          await FileSystem.copyAsync({ from: result.uri, to: nicer });
-          uri = nicer;
-        } catch {
-          uri = result.uri;
-        }
+        // PROVEN PATTERN — see feature-card.tsx / snippet-composer.tsx.
+        // 1. `Print.printToFileAsync({base64: true})` — base64 bytes
+        //    bypass the "Print sandbox path isn't readable" Expo Go
+        //    rejection we hit when trying to copy result.uri.
+        // 2. `writeAsStringAsync` into scoped cache with `{encoding:
+        //    Base64}` — native decode produces a real binary PDF
+        //    with the friendly filename.
+        // 3. The downstream `Sharing.shareAsync` call just works.
+        const result = await Print.printToFileAsync({
+          html: printable,
+          base64: true,
+        });
+        if (!result?.base64) throw new Error("PDF generation returned no base64");
+        uri = await writeBinary(`${base}.pdf`, result.base64);
       }
       break;
     }
