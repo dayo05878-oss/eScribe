@@ -561,6 +561,30 @@ export default function HomeScreen() {
                         <Feather name="edit-2" size={11} color={colors.onBrandPrimary} />
                       </TouchableOpacity>
                     ) : null}
+                    {/* SALIHUB pill — pocket of doodle games for the
+                        gaps between paragraphs. Opens the carousel
+                        screen; the carousel itself handles tier
+                        gating per-game. */}
+                    <TouchableOpacity
+                      style={styles.salihubPill}
+                      onPress={() => router.push("/salihub" as any)}
+                      testID="home-salihub-pill"
+                      accessibilityLabel="Open SALIHUB — the downtime games carousel"
+                    >
+                      <Feather
+                        name="target"
+                        size={12}
+                        color={colors.onBrandPrimary}
+                      />
+                      <Text style={styles.salihubPillText}>
+                        SALIHUB
+                      </Text>
+                      <Feather
+                        name="chevron-right"
+                        size={12}
+                        color={colors.onBrandPrimary}
+                      />
+                    </TouchableOpacity>
                   </View>
                 </View>
 
@@ -984,6 +1008,24 @@ const useStyles = makeStyles((colors) => ({
     fontSize: 12,
     fontWeight: "700",
     letterSpacing: 0.3,
+  },
+  // SALIHUB pill uses a complementary darker accent so it reads as a
+  // *sibling* of Versions / Cover but clearly distinct — writers
+  // mentally categorise it as "downtime", not "workflow".
+  salihubPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: colors.onSurface,
+  },
+  salihubPillText: {
+    color: colors.surface,
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 1.2,
   },
 
   tplRow: {
