@@ -2298,3 +2298,31 @@ previews, no current-family highlight.
   the writer sees exactly what they just beat. Pure RN `Animated`
   (no Reanimated dep) to stay cheap on low-end devices.
 
+## Game 7 — Baby Basha Germ (seventh & final SALIHUB doodle)
+- Flipped the B-slot from "Reserved" to **"Baby Basha Germ"** —
+  a toddler-vs-germs platformer-basher adapted to the MGC console:
+  - **BANK** slides a bash crosshair across the room floor.
+  - **THROTTLE** winds the plush rattle. Crossing `BASH_TRIGGER`
+    (0.80) fires a bash at the crosshair; throttle must drop back
+    under `BASH_REARM` (0.55) before the next bash arms.
+  - **PITCH** hops the toddler between crib tiers on L2+.
+- 9-level ladder (per SALIHUB uniform-ladder rule):
+  - **Nursery (L1-L3, fully playable)**: Playmat → Crib Climb → the
+    Dust Bunny King boss with an "inhale pause" vulnerability window.
+  - **Kitchen (L4-L6)** and **Bathroom/Finale (L7-L9)** scaffold the
+    same core loop with placeholder germ pools and themed paper
+    colours; zone-specific bosses (Sir Spills-a-Lot, Grime Reaper,
+    Lord Influenza) ship in follow-up passes.
+- Cleanliness Multiplier climbs on consecutive bashes, decays after
+  `COMBO_DECAY_SEC` idle, and resets on a whiff or sneeze hit.
+- Full debrief card (`game-over-card.tsx`) with score, peak combo,
+  germs bashed, per-level breakdown, and the "🍼 NEW LOCAL #1 —
+  SIPPY CUP" badge when the run beats the previous best.
+- Throttle-floor brief + forgiveness toggle wired alongside the
+  other six games. Registry tier bumped to V.6 Terra (allow-through
+  in preview; real tier gate flips on when V6 ships).
+- Not shipping in this pass (deferred to a later session):
+  Toybox Upgrade Shop, Naptime Rush fever mode, zone-specific
+  bosses for Kitchen & Bathroom, and the Backyard zone's L10-L12
+  expansion back to the full 12-room spec.
+

@@ -173,16 +173,21 @@ export const SALIHUB_GAMES: readonly SaliGame[] = [
   },
   {
     letter: "B",
-    slug: "reserved",
-    title: "Bonus",
-    tagline: "Reserved category",
+    slug: "bonus",
+    title: "Baby Basha Germ",
+    tagline: "Toddler vs. household germs",
     hero:
-      "Reserved category for now.",
+      "A hybrid platformer-basher: aim with bank, charge the plush rattle with throttle, hop between crib tiers with pitch, and smash dust mites, drool blobs, and zone bosses across a 9-room gauntlet. Combo ladder climbs from Bronze Pacifier to Platinum Sippy Cup.",
     tier: "terra",
     accent: "#7C3AED",
     accentSoft: "#EDE9FE",
     glyph: "✺",
-    status: "reserved",
+    // Seventh and final SALIHUB doodle. Nursery zone (L1-L3) is
+    // fully playable this ship, with the L3 Dust Bunny King boss
+    // + inhale-window mechanic. Kitchen (L4-L6) and Bathroom
+    // (L7-L9) share the same core loop with placeholder germ pools
+    // until zone-specific art + bosses land. See `/src/games/bonus/`.
+    status: "ready",
   },
 ] as const;
 

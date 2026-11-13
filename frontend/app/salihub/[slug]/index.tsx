@@ -40,6 +40,10 @@ import {
   getRuns as getUnderwaterRuns,
   type UWRun,
 } from "@/src/games/underwater/highscores";
+import {
+  getRuns as getBonusRuns,
+  type BBGRun,
+} from "@/src/games/bonus/highscores";
 import ForgivenessToggle from "@/src/components/forgiveness-toggle";
 import { useEntitlements } from "@/src/lib/entitlements";
 import { useForgiveness } from "@/src/lib/forgiveness";
@@ -54,6 +58,8 @@ const SHIPPING_TIERS: ReadonlySet<string> = new Set([
   "carpet",
   // v5 "extant" — see note in /app/salihub/[slug]/play.tsx.
   "extant",
+  // v6 "terra" — preview-mode allow-through.
+  "terra",
 ]);
 
 function tierLabel(t: SaliGame["tier"]): string {
@@ -108,7 +114,8 @@ export default function SalihubGameScreen() {
     game?.slug === "land" ||
     game?.slug === "innards" ||
     game?.slug === "high-seas" ||
-    game?.slug === "underwater";
+    game?.slug === "underwater" ||
+    game?.slug === "bonus";
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
@@ -134,6 +141,10 @@ export default function SalihubGameScreen() {
         });
       } else if (game?.slug === "underwater") {
         getUnderwaterRuns().then((r) => {
+          if (!cancelled) setRuns(r);
+        });
+      } else if (game?.slug === "bonus") {
+        getBonusRuns().then((r) => {
           if (!cancelled) setRuns(r);
         });
       } else {

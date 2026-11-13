@@ -25,6 +25,7 @@ import LandGame from "@/src/games/land/land";
 import InnardsGame from "@/src/games/innards/innards";
 import HighSeasGame from "@/src/games/high-seas/high-seas";
 import UnderwaterGame from "@/src/games/underwater/underwater";
+import BonusGame from "@/src/games/bonus/bonus";
 import { useEntitlements } from "@/src/lib/entitlements";
 import type { Tier } from "@/src/lib/tier";
 import { tierMeets } from "@/src/lib/tier";
@@ -39,6 +40,8 @@ const SHIPPING_TIERS: ReadonlySet<string> = new Set([
   // Tier and tierRank("extant") = -1 — meaning every writer passes
   // the gate during preview. Flip this out once the v5 product ships.
   "extant",
+  // v6 "terra" — same preview-mode allow-through as extant.
+  "terra",
 ]);
 
 export default function SaliPlayScreen() {
@@ -115,6 +118,14 @@ export default function SaliPlayScreen() {
           // chase with rearview mirror → pike siege → emergency
           // ascent → drift-net escape with the torch arm).
           <UnderwaterGame state={ctrl} />
+        ) : game.slug === "bonus" ? (
+          // Seventh (and final) SALIHUB doodle. Toddler vs. germs
+          // platformer-basher. BANK aims a bash crosshair, THROTTLE
+          // winds the plush rattle (bash fires above the trigger
+          // threshold), PITCH jumps between crib tiers. Nursery
+          // zone (L1-L3) ships fully playable; Kitchen & Bathroom
+          // zones scaffold the same loop for now.
+          <BonusGame state={ctrl} />
         ) : (
           <DebugSurface game={game} state={ctrl} />
         )}
