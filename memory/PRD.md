@@ -2401,3 +2401,36 @@ previews, no current-family highlight.
 - Boss hits charge the meter three times faster so it's a real
   reward during the L3/L6/L9 fights.
 
+## Baby Basha Germ — Fever visuals + Combo milestones
+### Shockwave bursts
+- Added a transient `Shockwave` ref list — each entry is an
+  expanding SVG ring + soft inner fill that lives for
+  `SHOCKWAVE_LIFETIME_SEC` (0.55s) and grows to
+  `SHOCKWAVE_MAX_RADIUS` (72px).
+- During **Naptime Rush** every auto-smashed germ drops a pink or
+  amber burst at its last position, turning the "cleanse wave"
+  copy into an actual on-screen chain reaction.
+- **Milestone celebrations** spawn one big burst in the matching
+  medal colour at the toddler's feet so writers see a visible
+  fanfare the moment they hit x5 / x8 / x10.
+- The burst list is capped at 24 entries so a Rush full of germs
+  can't flood the renderer.
+
+### Combo milestones (Bronze → Gold → Platinum)
+- Three milestones fire exactly once per run, each awarding a
+  score bonus and lighting up a HUD pip:
+  | Combo | Milestone | Bonus | Emoji |
+  |---|---|---|---|
+  | x5 | Bronze Pacifier | +200 | 🏅 |
+  | x8 | Gold Rattle | +500 | 🥇 |
+  | x10 | Platinum Sippy Cup | +1200 | 🏆 |
+- Milestones stack with the normal per-germ scoring, so a clean
+  x10 chain pays 200 + 500 + 1200 = 1900 bonus on top of the
+  base score. Pips light up on the right-hand side of the HUD
+  (filled badge + brightened emoji + dark text).
+- A banner reading e.g. "🏆 PLATINUM SIPPY CUP · +1200" flashes
+  for 1.8s at the top of the room.
+- Both the check + award logic live in `checkMilestones`, called
+  from every place the combo bumps (standard bash + boss hit), so
+  the rewards fire the instant the combo threshold is crossed.
+

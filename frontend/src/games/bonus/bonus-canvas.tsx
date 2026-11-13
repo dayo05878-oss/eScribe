@@ -106,6 +106,49 @@ const RUSH_CHARGE_PER_BOSS_HIT = 3.0;    // boss hits charge faster
 const RUSH_CHARGE_FULL = 60;
 const RUSH_DURATION_SEC = 5.0;
 const RUSH_MULTIPLIER = 3;
+// Each auto-smash drops a shockwave burst at the germ's last
+// position; renders as an expanding translucent ring that fades.
+const SHOCKWAVE_LIFETIME_SEC = 0.55;
+const SHOCKWAVE_MAX_RADIUS = 72;
+
+// Combo milestones — climb the rattle-to-sippy-cup reward ladder.
+// Each milestone fires exactly once per run and awards a bonus
+// score chunk, plus lights up the matching HUD pip so writers can
+// see their progression at a glance.
+type MilestoneKey = "bronze" | "gold" | "platinum";
+const MILESTONES: {
+  key: MilestoneKey;
+  threshold: number;
+  label: string;
+  emoji: string;
+  bonus: number;
+  color: string;
+}[] = [
+  {
+    key: "bronze",
+    threshold: 5,
+    label: "Bronze Pacifier",
+    emoji: "🏅",
+    bonus: 200,
+    color: "#CA8A04",
+  },
+  {
+    key: "gold",
+    threshold: 8,
+    label: "Gold Rattle",
+    emoji: "🥇",
+    bonus: 500,
+    color: "#F59E0B",
+  },
+  {
+    key: "platinum",
+    threshold: 10,
+    label: "Platinum Sippy Cup",
+    emoji: "🏆",
+    bonus: 1200,
+    color: "#E0E7FF",
+  },
+];
 
 // Upgrade effects — derived from the current UpgradeState tier.
 function bashDamage(tier: number): number {
@@ -243,6 +286,23 @@ export default function BBGCanvas({ state }: Props) {
   const rushActiveRef = useRef(false);
   const rushElapsedRef = useRef(0);
 
+  // Transient shockwave bursts spawned during Naptime Rush. Each
+  // expands + fades over SHOCKWAVE_LIFETIME_SEC. Also used for
+  // combo-milestone celebrations so the writer sees a big ring the
+  // moment they hit x5 / x8 / x10.
+  type Shockwave = {
+    id: number;
+    x: number;
+    y: number;
+    age: number;              // 0..1 normalised against lifetime
+    color: string;
+  };
+  const shockwavesRef = useRef<Shockwave[]>([]);
+  const nextShockwaveIdRef = useRef(1);
+
+  // Combo-milestone claims — each fires once per run.
+  const milestonesHitRef = useRef<Set<MilestoneKey>>(new Set());
+
   // --- Pre-launch brief gate ------------------------------------- //
   const briefingPendingRef = useRef(true);
   const [briefingPending, setBriefingPending] = useState(true);
@@ -287,6 +347,41 @@ export default function BBGCanvas({ state }: Props) {
     [],
   );
 
+  // Spawn a shockwave burst at (x, y). Keeps the list bounded so the
+  // Rush auto-smash can't flood the renderer.
+  const spawnShockwave = useCallback((x: number, y: number, color: string) => {
+    const list = shockwavesRef.current;
+    if (list.length > 24) list.shift();
+    list.push({
+      id: nextShockwaveIdRef.current++,
+      x,
+      y,
+      age: 0,
+      color,
+    });
+  }, []);
+
+  // Check the current combo against milestone thresholds. Each fires
+  // exactly once per run — award bonus points, flash a celebratory
+  // shockwave at the toddler, and show a brief banner.
+  const checkMilestones = useCallback(
+    (combo: number) => {
+      for (const m of MILESTONES) {
+        if (combo < m.threshold) continue;
+        if (milestonesHitRef.current.has(m.key)) continue;
+        milestonesHitRef.current.add(m.key);
+        scoreRef.current += m.bonus;
+        touchStat(levelRef.current, (st) => (st.score += m.bonus));
+        // Big shockwave ring + banner.
+        spawnShockwave(box.w / 2, box.h * 0.82, m.color);
+        setBrief(`${m.emoji} ${m.label.toUpperCase()} · +${m.bonus}`);
+        setTimeout(() => setBrief(null), 1800);
+        beeps.play("chime");
+      }
+    },
+    [box.w, box.h, beeps, spawnShockwave, touchStat],
+  );
+
   // --- Reset / replay -------------------------------------------- //
   const resetRun = useCallback(() => {
     levelRef.current = 1;
@@ -314,6 +409,9 @@ export default function BBGCanvas({ state }: Props) {
     rushChargeRef.current = 0;
     rushActiveRef.current = false;
     rushElapsedRef.current = 0;
+    shockwavesRef.current = [];
+    nextShockwaveIdRef.current = 1;
+    milestonesHitRef.current = new Set();
     runStartMsRef.current = null;
     gameOverReasonRef.current = null;
     setGameOverReason(null);
@@ -475,6 +573,7 @@ export default function BBGCanvas({ state }: Props) {
       // for a mobile room count, and the visual chain reads as a
       // "cleanse wave" sweeping away everything.
       if (germsRef.current.length > 0) {
+        const victim = germsRef.current[0];
         germsRef.current = germsRef.current.slice(1);
         germsBashedRef.current += 1;
         germsThisLevelRef.current += 1;
@@ -483,6 +582,12 @@ export default function BBGCanvas({ state }: Props) {
           st.score += GERM_BASE_SCORE * RUSH_MULTIPLIER;
           st.germsBashed += 1;
         });
+        // Rainbow-ish pink/amber shockwave bursts — NAPTIME palette.
+        spawnShockwave(
+          victim.x,
+          victim.y,
+          Math.random() < 0.5 ? "#F472B6" : "#FBBF24",
+        );
       }
       if (rushElapsedRef.current >= RUSH_DURATION_SEC) {
         rushActiveRef.current = false;
@@ -500,6 +605,16 @@ export default function BBGCanvas({ state }: Props) {
       setBrief("NAPTIME RUSH · x3 · invincible!");
       setTimeout(() => setBrief(null), 2200);
       beeps.play("chime");
+    }
+
+    // --- Shockwave burst decay --- //
+    if (shockwavesRef.current.length > 0) {
+      const alive: Shockwave[] = [];
+      for (const sw of shockwavesRef.current) {
+        sw.age += dt / SHOCKWAVE_LIFETIME_SEC;
+        if (sw.age < 1) alive.push(sw);
+      }
+      shockwavesRef.current = alive;
     }
 
     // --- Throttle floor + bash arming --- //
@@ -841,6 +956,7 @@ export default function BBGCanvas({ state }: Props) {
         comboRef.current = Math.min(10, comboRef.current + 1);
         maxComboRef.current = Math.max(maxComboRef.current, comboRef.current);
         comboTimerRef.current = 0;
+        checkMilestones(comboRef.current);
       } else {
         // whiff: combo drops a notch after a clear miss
         comboRef.current = 1;
@@ -888,6 +1004,7 @@ export default function BBGCanvas({ state }: Props) {
       comboRef.current = Math.min(10, comboRef.current + 1);
       maxComboRef.current = Math.max(maxComboRef.current, comboRef.current);
       comboTimerRef.current = 0;
+      checkMilestones(comboRef.current);
     } else {
       // miss resets combo but doesn't dock lives
       comboRef.current = 1;
@@ -1173,6 +1290,32 @@ export default function BBGCanvas({ state }: Props) {
             </G>
           ) : null}
 
+          {/* Transient shockwave bursts (Naptime Rush + milestones) */}
+          {shockwavesRef.current.map((sw) => {
+            const r = sw.age * SHOCKWAVE_MAX_RADIUS;
+            const op = 0.8 * (1 - sw.age);
+            return (
+              <G key={`sw-${sw.id}`}>
+                <Circle
+                  cx={sw.x}
+                  cy={sw.y}
+                  r={r}
+                  fill="none"
+                  stroke={sw.color}
+                  strokeWidth={3}
+                  opacity={op}
+                />
+                <Circle
+                  cx={sw.x}
+                  cy={sw.y}
+                  r={r * 0.55}
+                  fill={sw.color}
+                  opacity={op * 0.25}
+                />
+              </G>
+            );
+          })}
+
           {/* Germs */}
           {germsRef.current.map((g) => (
             <GermGlyph key={`g-${g.id}`} g={g} />
@@ -1388,6 +1531,39 @@ export default function BBGCanvas({ state }: Props) {
             </Text>
           </View>
         ) : null}
+      </View>
+
+      {/* Combo milestone pips — light up at x5 / x8 / x10 */}
+      <View style={styles.pips} pointerEvents="none">
+        {MILESTONES.map((m) => {
+          const hit = milestonesHitRef.current.has(m.key);
+          return (
+            <View
+              key={m.key}
+              style={[
+                styles.pipBox,
+                hit ? { borderColor: m.color, backgroundColor: m.color } : null,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.pipEmoji,
+                  hit ? styles.pipEmojiOn : null,
+                ]}
+              >
+                {m.emoji}
+              </Text>
+              <Text
+                style={[
+                  styles.pipThresh,
+                  hit ? { color: "#0F172A" } : null,
+                ]}
+              >
+                x{m.threshold}
+              </Text>
+            </View>
+          );
+        })}
       </View>
 
       {/* Naptime Rush meter — left edge, grows gold as it fills */}
@@ -1694,5 +1870,36 @@ const styles = StyleSheet.create({
     fontSize: 8,
     color: "#F8FAFC",
     fontWeight: "900",
+  },
+  pips: {
+    position: "absolute",
+    top: 54,
+    right: 10,
+    flexDirection: "column",
+    gap: 6,
+    zIndex: 11,
+  },
+  pipBox: {
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderColor: "rgba(124,58,237,0.55)",
+    backgroundColor: "rgba(15,23,42,0.6)",
+    alignItems: "center",
+    minWidth: 42,
+  },
+  pipEmoji: {
+    fontSize: 14,
+    opacity: 0.35,
+  },
+  pipEmojiOn: {
+    opacity: 1,
+  },
+  pipThresh: {
+    color: "#CBD5E1",
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 0.4,
   },
 });
