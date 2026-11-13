@@ -1,0 +1,36 @@
+{
+  "summary": "Retest of the Space Mission Replay fixes (frontend only, web preview at 844x390 landscape and 390x844 for the start screen). 9 of 10 requested items PASS. The stale levelN fix works: the HUD went from L1 to L2 at about 27s (5s countdown + 22s level). Score goes up on L2 and later levels. Sprites appear: inkwells on L2, asteroids on L3, satellites on L4, a creature with OXYGEN LEAK and EVASIVE MANEUVERS on L5, quasar bursts on L7, debris on L9. Hull breach ending works (lives reach 0). The recap card fits the viewport: title at y=95, card is scrollable, REPLAY is reachable after scrolling. Subtitle reads 'Level 9 · Event Horizon'. Per-level SCORE column is filled (L2 14, L3 4 ... L9 205). NEW HIGH shows on run 1, 'Ranked #2 locally · best 34' on run 2. Start screen shows the empty state first, then a top-3 list (★ 31, #2 27, 'L8 · just now') after browser back, with no reload. No useNativeDriver warnings at boot or when the 'Exported TEST_Export_Doc.html' toast fires. Documents, Fonts and Settings tabs and the editor load. FAIL (HIGH): the L9 'Crossed the event horizon.' ending can never happen. The ship is pulled RIGHT to the black hole centre (x is about 0.717, BH_CENTER_NX=0.72), but the end check is shipX <= 0.15 (left edge). The ship sits inside the black hole forever and earns about 14 pts/s; holding bank-left fully only moves it to 0.711. No deprecated Expo packages found (expo-av, expo-barcode-scanner, expo-background-fetch are not present).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "L9 Event Horizon gravity / end condition", "issue": "The pull moves the ship toward BH_CENTER_NX=0.72 (the black hole is drawn on the right). The event-horizon check is `shipXRef.current > 0.15 ? survive : triggerGameOver` (space-canvas.tsx:711-719), so it only fires at the LEFT edge, away from the black hole. Test result: the ship settled at x=0.717 within 1s and stayed for 30s with no game over (passive play, then full bank-left). Score kept climbing about 14/s. Also `resistX` subtracts from x, so throttle pushes the ship LEFT toward the 0.15 threshold, which is backwards. The 'EVENT HORIZON xx% into the well' moment (bhClosestXRef tracks the minimum x) is inverted too: it shows 48% while the ship is inside the black hole.", "testID": "space-game-surface", "priority": "HIGH"},
+      {"component": "Mission Replay card REPLAY button", "issue": "At 844x390 the REPLAY button starts at y=498, below the viewport. Players must scroll inside the card to reach it. The title is fully visible, so the clipping fix works, but there is no visual cue that the card scrolls. Consider a sticky footer with REPLAY outside the ScrollView.", "testID": "space-replay", "priority": "LOW"},
+      {"component": "L8 Navigation-lost timeout", "issue": "setTimeout(triggerGameOver, 1800) at space-canvas.tsx:369-371 is never cleared. If the level changes, REPLAY is pressed, or the screen unmounts within 1.8s, the game still ends or a phantom run is saved with recordRun.", "testID": "space-debug-next", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/salihub/space/play", "issues": ["There is no exit/back control on the play screen (headerShown:false; only mgc-pause). On web the only way back to the start screen is browser back. The review brief mentions a 'header back arrow' that does not exist on this screen.", "The canopy centre strut (vertical line at about x=420) is drawn over the 'DBG ◂ L1' chip text, so it looks struck through."]},
+      {"screen": "/salihub/space (start)", "issues": ["The Stack header title 'S · Space' is dark text on the dark-indigo header: low contrast.", "The hero title 'Space' (dark navy) and subtitle 'Zero-gravity doodle' (muted grey) on the indigo hero card: low contrast.", "The HIGH SCORES rows have no testIDs (hsRow / hsEmpty), so automation has to match on text."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/space_l9.py"],
+  "action_items": [
+    "HIGH: Fix the L9 event-horizon logic in space-canvas.tsx:697-720. Either (a) end the run when the ship gets within an event-horizon radius of (BH_CENTER_NX, BH_CENTER_NY), e.g. distance < 0.08, and make throttle push the ship AWAY from the black hole (+resistX, since the black hole is on the right), or (b) move BH_CENTER_NX to the left (e.g. 0.12) and update the render at lines 1028 and 1076. Also fix the bhClosestXRef 'into the well' metric to use distance to the black hole.",
+    "LOW: Clear the L8 'Navigation lost' setTimeout in the effect cleanup and in reset()/jumpToLevel.",
+    "LOW: Pin REPLAY below the ScrollView (sticky footer) so it is always visible on short landscape screens.",
+    "LOW: Add an in-game exit/back button on the play screen, fix the low-contrast header title and hero text on /salihub/space, and add testIDs to the high-score rows and empty state."
+  ],
+  "critical_code_review_comments": [
+    "space-canvas.tsx is 1889 lines. Split it into modules (game loop / physics, level effects, recap card, render layers).",
+    "step() still closes over `size` and `mgc` from the render when phase flipped to play. A canvas resize mid-run would use a stale size for collisions. Consider stepRef.current = step on every render.",
+    "On web, Alert.alert (export guard 'Add some content…') does nothing, so the export silently fails on a blank doc. This was there before this iteration."
+  ],
+  "updated_files": ["/app/tests/space_l9.py (new helper script; no app code changed)"],
+  "success_rate": {"backend": "N/A", "frontend": "90% (9/10 requested items pass; L9 event-horizon ending fails)"},
+  "seed_data_creation": "None. Runs and the TEST_Export Doc were stored only in the browser localStorage of disposable Playwright contexts.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use an 844x390 viewport for /salihub/space/play. Long-press = mouse.down, wait 800ms, mouse.up on space-debug-next. Fast path to L9 with full lives: after the 6.5s countdown, debug-next once, tap space-coord-lock, then debug-next 7 times 150ms apart. Get the ship position by finding the svg circle with stroke #67E8F9 and r=14 (cx / svg width). Nav-lost game-over path: debug-next to L2, tap space-coord-dismiss, debug-next 6x, wait about 2s. Use page.go_back() to return to /salihub/space (the play screen has no back button). Export toast: start-pill-versions → versions-cta → scroll eula-scroll → eula-accept → home-go-fab → fill editor-title and type into web-editor-surface (4+ chars) → editor-more → file-ops-export → file-ops-export-html.",
+  "rca_of_issue": "L9: the gravity vector points at (0.72, 0.5), so the ship converges on the black hole centre. The failure check `shipX <= 0.15` comes from a left-side black-hole design that no longer matches BH_CENTER_NX or the render. To reproduce: jump to L9 with full lives and wait. The ship stays at x≈0.717 and the run never ends."
+}

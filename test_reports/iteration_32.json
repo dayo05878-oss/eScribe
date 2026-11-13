@@ -1,0 +1,42 @@
+{
+  "summary": "Frontend-only pass on the SALIHUB Space game (Mission Replay Summary, local high scores, useNativeDriver cleanup) plus regression checks. WORKING: the /salihub/space start screen (launchpad hero image + Play CTA); Play opens /salihub/space/play, runs the 5s countdown and starts gameplay (HUD shows Level 1/9, Score 0, Lives 3); the debug next/prev long-press buttons; the COORD LOCK prompt (lock adds +12); the Mission Replay card (MISSION REPLAY title, level, reason, SCORE, Best moments box, LVL/NAME/SCORE/FLAGS table); the NEW HIGH pill on the first run; 'Ranked #2 locally · best 12' on a later lower-score run; REPLAY clears the recap and restarts the countdown; AsyncStorage 'mee.space.scores.v1' is written correctly; the YOUR BEST chip shows on a fresh load of /salihub/space; no useNativeDriver/Animated warnings at boot, from toasts ('Exported Resume.txt') or on SALIHUB pages; the /salihub wheel and all 7 slug pages load; Documents → editor opens. CRITICAL BUG: the game loop's step() uses a stale levelN. Score never goes up after L1, nothing spawns, L9 gravity/event horizon never happens and Hull breach can't happen. The recap could only be reached through the L8 'Navigation lost' path. Other bugs: the recap card overflows the play area in landscape, the start-screen best score is stale after going back, and the play area has 0 width in portrait web.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SpaceCanvas game loop (step)", "issue": "CRITICAL stale closure. The RAF game-loop useEffect has deps [phase] only (space-canvas.tsx:612-628), so tick → step() keeps the levelN captured when phase last became 'play' (always 1). jumpToLevel calls setPhase('play') while phase is already 'play' (no effect re-run), and auto-advance uses setLevelN(fn), so step keeps running with levelN=1 forever. levelSpec(levelN), throttleFloor(levelN), scoreRate, spawns, the black-hole branch, stats rows and the triggerGameOver closure all use L1. Verified: at L9 for 30s, score stayed 0 and there was no gravity and no game over. Natural L1→L2 advance after 22s, then 8s on L2: score still 0 (scoreRate 2 × throttle 0.3 should give about 5). No asteroids spawned on any level.", "testID": "space-game-surface", "priority": "CRITICAL"},
+      {"component": "Mission Replay per-level table", "issue": "Per-level scores are wrong because of the stale levelN: the +12 earned on L2 (coord lock) showed as L2 = 0, and every row shows 0. TOP LEVEL never appears in Best moments, so it always falls back to 'BRIEF RUN'.", "testID": "space-replay", "priority": "HIGH"},
+      {"component": "Mission Replay card layout", "issue": "In landscape 844x390 (the console locks to landscape) the play area is about 319px tall. gameOverCard has no maxHeight or outer ScrollView, so the 'MISSION REPLAY' title is clipped at the top and the REPLAY button is mostly off-screen (bbox y=373, h=34, bottom 407 > viewport 390). Reference: space-canvas.tsx:1700-1718", "testID": "space-replay", "priority": "HIGH"},
+      {"component": "Salihub start screen YOUR BEST chip", "issue": "bestRun is loaded in a mount-only useEffect ([slug]/index.tsx:72-82). After a run, going back to /salihub/space does not refresh it: it showed NONE after go_back and only appeared after a full reload. Use useFocusEffect. Reference: app/salihub/[slug]/index.tsx:72", "testID": "salihub-play-space", "priority": "MEDIUM"},
+      {"component": "Space play surface (portrait web)", "issue": "At 390x844 portrait web, space-game-surface is 0px wide (x=201, w=0): the cockpit is invisible and only the stick controls show. Native locks to landscape via ScreenOrientation, but web preview and tablets in portrait show a blank game.", "testID": "space-game-surface", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Start screen High Scores", "issue": "The review request says a Space 'High Scores card/list' should render even when empty. The code only shows a single 'YOUR BEST' chip and hides it entirely when there are no runs. Reported as a mismatch with the spec; no list exists.", "affected_testIDs": ["salihub-play-space"]}
+    ],
+    "design_issues": [
+      {"screen": "Mission Replay", "issues": ["The subtitle combines recap.maxLevel with spec.name of the *current* level. After a debug-prev these can disagree (e.g. 'Level 8 · Asteroid Field').", "No rank line at all when the run falls outside the top 10 (slot null)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "CRITICAL: Fix the stale levelN in the game loop. Keep a levelNRef (levelNRef.current = levelN on every render) and read it inside step/maybeSpawn/triggerGameOver, OR store step in a ref (stepRef.current = step each render; tick calls stepRef.current(dt)). Then re-verify: score accrues on L2+, asteroids spawn on L3, L9 gravity leads to 'Crossed the event horizon.', and Lives=0 leads to 'Hull breach'.",
+    "HIGH: Give the recap card maxHeight (e.g. '96%') and put the body in a ScrollView, or use a compact layout, so the title and REPLAY button stay visible inside a ~320px-tall landscape play area.",
+    "MEDIUM: Use useFocusEffect in app/salihub/[slug]/index.tsx so YOUR BEST refreshes after returning from a run.",
+    "MEDIUM: Handle portrait web/tablet in the MGC console: give the play area a min width, or show a 'rotate device' hint.",
+    "LOW: Decide whether the start screen needs a High Scores list with an empty state, as the spec says, instead of a single hidden-when-empty chip."
+  ],
+  "critical_code_review_comments": [
+    "space-canvas.tsx is 1860 lines. Split it: recap card, sprites, the step() physics and the level scripting should become their own modules or hooks.",
+    "triggerGameOver is a useCallback on [beeps, levelN], but it is called from the stale step() closure, so its levelN is stale as well.",
+    "highscores.ts: recordRun is solid (sorted, capped at 10, schema-guarded). isNewRecord is true for a first run even with score 0, which matches the spec.",
+    "useNativeDriver is correctly gated with Platform.OS !== 'web' in boot-splash, toast, app-header and mgc/console. The cockpit uses useNativeDriver:false. No remaining 'useNativeDriver: true'.",
+    "No deprecated Expo packages (expo-av / expo-barcode-scanner / expo-background-fetch) in package.json."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "~70% (recap/highscore/replay/regression pass; core gameplay loop broken by stale levelN; layout issues)"},
+  "seed_data_creation": "None in the backend. Exporting Resume.txt during the toast test was client-side only. AsyncStorage high-score runs were written only inside ephemeral Playwright browser contexts.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use a landscape viewport 844x390 for /salihub/space/play; portrait gives a 0-width surface. Long-press with mouse.down, wait 800ms, mouse.up on 'space-debug-next' / 'space-debug-prev'. Reliable game-over path until the stale-closure fix lands: debug-next to L2, tap 'space-coord-dismiss', long-press next 6x to L8, wait about 2s for 'Navigation lost — Earth coordinates unset.'. Tap 'space-coord-lock' first for +12. Each browser_automation call is a fresh context, so localStorage starts empty and multi-run tests must happen in one script. Documents: go to /documents directly (the '/' start flow goes to /versions?firstRun=1).",
+  "rca_of_issue": "Reproduced: jumped to L9 with debug-next and waited 30s at throttle floor 0.8: SCORE stayed 0 and there was no event horizon. Natural L1→L2 advance: SCORE stayed 0. Root cause: the useEffect(() => { tick → step(dt) }, [phase]) closure captures step from the render where phase changed. step reads levelN from that closure, and levelN changes never re-run the effect. Mitigation: read the level through a ref or call step through a ref."
+}

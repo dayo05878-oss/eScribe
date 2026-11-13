@@ -134,6 +134,64 @@ backend:
           comment: "29 curated open-source fonts (OFL/APACHE/UBUNTU + license details). Verified /api/fonts, /api/fonts?license=UBUNTU, /api/fonts/licenses."
 
 frontend:
+  - task: "Space game — Mission Replay Summary (recap card)"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/games/space/space-canvas.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: |
+            On every mission end (oxygen depletion, hull breach, event horizon crossing, coord-fault at L8), the
+            Space game now builds and renders a full Mission Replay card. The card is rendered inside the
+            existing `gameOver` overlay in `app/frontend/src/games/space/space-canvas.tsx` and includes:
+              1. Per-level score table (level number + name + score + flags such as O₂× or ♥-N) in a scrollable list.
+              2. Best Moments list (TOP LEVEL, CREATURES SHAKEN, INK COLLECTED, EVENT HORIZON closeness,
+                 GRAVITY BONUS) — up to 4 adaptive rows derived from statsRef + bhClosestXRef + l9BonusRef.
+              3. NEW HIGH badge rendered inline with the final score when this run's score beats the stored
+                 local best. Uses `recordRun` from `highscores.ts` (AsyncStorage) and resolves the leaderboard
+                 slot asynchronously; the card stays responsive even if storage is slow.
+              4. "Ranked #N locally · best X" line for sub-personal-best runs.
+            Per-level stats (score, ink collected, lives lost, O₂ incidents, creatures shaken) are updated
+            every tick in `step()` and a `rollingStat.score` line keeps the active level fresh so if the run
+            ends mid-level the recap still shows accurate numbers.
+            UI accessible via testID `space-replay` on the Replay button; recap renders in #1A0944 card with
+            purple border, FDE68A accent on score, and FACC15 pill for NEW HIGH.
+  - task: "Space game — Local high scores (AsyncStorage)"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/games/space/highscores.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: |
+            Offline AsyncStorage leaderboard at key `mee.space.scores.v1`. `recordRun` is now called on every
+            mission end and returns `{ slot, isNewRecord, previousBest }` which the recap card consumes.
+            Also surfaced on the Space start screen (`app/salihub/[slug]/index.tsx`) as the local high score
+            board.
+  - task: "RN 0.88 — useNativeDriver on web cleanup"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/components/boot-splash.tsx, /app/frontend/src/components/toast.tsx, /app/frontend/src/components/app-header.tsx"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: |
+            Removed the recurring "Animated: `useNativeDriver` is not supported because the native animated
+            module is missing" warning on web by switching every `useNativeDriver: true` to
+            `useNativeDriver: Platform.OS !== "web"` in boot-splash, toast, and app-header. Native builds
+            still use the native driver; web falls back to JS without logging.
+
+frontend_prev:
   - task: "Tab navigation (Documents, Fonts, Settings)"
     implemented: true
     working: true
@@ -197,6 +255,48 @@ metadata:
   run_ui: true
 
 test_plan:
+  current_focus:
+    - "Space game — L9 Event Horizon ending (Euclidean distFromBh < 0.08)"
+  stuck_tasks: []
+  test_all: false
+  test_priority: "high_first"
+
+frontend_latest:
+  - task: "Space game — L9 Event Horizon ending"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/games/space/space-canvas.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: false
+          agent: "testing"
+          comment: |
+            Iteration 33: L9 'Crossed the event horizon.' never fires. Ship settled at x≈0.717
+            (just left of BH_CENTER_NX=0.72) and ran for 30s with no game over.
+        - working: false
+          agent: "testing"
+          comment: |
+            Iteration 34: ending fires correctly (reason + 94% metric) but in ~117ms — too fast.
+        - working: false
+          agent: "testing"
+          comment: |
+            Iteration 35: ending never fires again — throttle floor gave free resist that beat pull cap.
+        - working: true
+          agent: "testing"
+          comment: |
+            Iteration 36: ALL 5 CHECKS PASS. Passive L9 ends in ~5.3s with "Crossed the event horizon."
+            and "100% into the well". GRAVITY BONUS +20 pts. Full throttle survives L9 (ship pinned at
+            left edge, Hull breach ending triggered by debris after 29s instead). L1→L2 still auto-advances.
+        - working: true
+          agent: "main"
+          comment: |
+            Minor code tidy-up — extracted L9_START_SHIP_X / L9_START_SHIP_Y / L9_HORIZON_RADIUS as
+            module-level constants so the entry useEffect, jumpToLevel, and the recap EVENT HORIZON %
+            all read from one source of truth. Physics unchanged.
+
+test_plan_prev:
   current_focus:
     - "Font Preview floating card (long-press → modal)"
     - "Preview-mode 1-template limit + alert"

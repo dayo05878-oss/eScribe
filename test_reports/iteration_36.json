@@ -1,0 +1,33 @@
+{
+  "summary": "Third re-check of the Space L9 Event Horizon ending after the throttle-above-floor resist fix. Frontend only, web preview /salihub/space at 844x390. Results: A PASS, B PASS, C PASS, D PASS, E PASS. A: on a passive run the ship drifts into the well and the run ends after about 5.0s (about 5.3s counting from L9 entry). Reason shown: 'Crossed the event horizon.' B: GRAVITY BONUS +20 pts. C: EVENT HORIZON reads '100% into the well'. D: with throttle held at full the ship is pushed to the left edge (0.096, 0.500), distance 0.624, and survives the black hole for 29.5s. That run ended only by 'Hull breach' after debris took all 3 lives, and the recap read 'EVENT HORIZON 5% into the well'. E: L1 auto-advanced to L2 after 27.3s and the coord-lock prompt appeared. No console errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Space L9", "issues": [
+        "A passive death comes very early: about 5.3s after L9 entry, right at the bottom of the 5-40s target. Most of that is the 4s BH_RAMP_SEC, so a player has only about 1-2s of full pull to notice and react. Consider lowering BH_GRAV_STRENGTH or raising BH_RAMP_SEC if more breathing room is wanted.",
+        "Full throttle is far stronger than needed. Resist is 0.38 u/s against an actual pull of about 0.14 u/s at entry distance, so the ship is pinned to the left wall (x=0.096) for the whole level and the black hole is no threat. Tuning note only; it meets requirement D."
+      ]},
+      {"screen": "Space L2 coord-lock", "issues": ["The 'COORD LOCK' banner sits on top of the coord-lock modal's title 'Lock Earth coordinates?' and partly hides it."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/space_l9_trace.py", "/app/tests/space_l9.py"],
+  "action_items": [
+    "Optional: lengthen the passive L9 time-to-death (currently about 5.3s) by lowering BH_GRAV_STRENGTH, e.g. to 0.035, or raising BH_RAMP_SEC to 6.",
+    "Optional: lower BH_RESIST_STRENGTH, e.g. to 0.25, so full throttle beats the 0.2 pull cap without pinning the ship to the wall.",
+    "Minor: stop the COORD LOCK banner from overlapping the coord-lock modal title on L2."
+  ],
+  "critical_code_review_comments": [
+    "space-canvas.tsx:759-762: resist is now based on throttle above the floor. Fix verified: passive play gets zero resist.",
+    "space-canvas.tsx:605: L9_START_DIST is hardcoded from the entry position (0.2, 0.35) and repeats the values at lines 365-366. Extract L9_START_X/Y constants so the two stay in sync."
+  ],
+  "updated_files": ["/app/tests/space_l9_trace.py (new helper: L9 trace once per second, MODE passive or full)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% (5/5 requested checks)"},
+  "seed_data_creation": "None. Runs were recorded only in the browser's local high-score storage.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use /app/tests/space_l9_trace.py through browser_automation by exec-wrapping it into an async def __run(page). Replace MODE = \"passive\" with \"full\" to hold the mgc-throttle slider at the top. Trace samples the circle with stroke #67E8F9 against its ownerSVGElement rect. Passive trace: t0 (0.201,0.447) d=0.522; t1 0.490; t2 0.413; t3 0.261; t4 0.132; ends at about 5s. Full throttle: pinned at (0.096,0.500) d=0.624 until Hull breach at 29.5s.",
+  "rca_of_issue": "Confirmed fixed. Before, the throttle floor of 0.7 x 0.38 = 0.266 of resist beat the 0.2 pull cap. Now resist = clamp01((thr - floor)/(1 - floor)) x 0.38, which is 0 at the floor, so gravity wins on passive play."
+}

@@ -1,0 +1,30 @@
+{
+  "summary": "Re-check of the Space L9 'Event Horizon' ending after the physics rebalance, on the web preview at 844x390 (/salihub/space, fast path through debug-next). FAIL: the event horizon can no longer be reached. Passive play on L9 never moves the ship toward the black hole. The ship is pushed to the left edge and stays at about (0.098, 0.500), 0.622 from the black hole centre, for the full 25s. The run did end at 25.3s, but by 'Hull breach — mission end.' (debris collisions, LIVES 0), not by the horizon. A: REPLAY appeared after 25.3s, but for the wrong reason. B: FAIL, the reason is Hull breach, not 'Crossed the event horizon.'. C: PASS, GRAVITY BONUS +105 pts. D: PASS, the GRAVITY PULL banner is not in the DOM once MISSION REPLAY shows. E: the EVENT HORIZON metric reads '46% into the well' even though the ship never got closer than it started. F: not separately tested; since even the minimum throttle beats the pull, full throttle obviously survives. No console errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "L9 black hole physics (space-canvas.tsx about lines 735-765)", "issue": "Resist always beats pull, so the ship can never cross the event horizon. On L9 the throttle floor is throttleFloor(9) = LEVELS[7].startThrottle = 0.7, so effectiveThrottle is at least 0.7 and resist is at least 0.7*0.38 = 0.266 u/s. The pull is capped at BH_PULL_MAX = 0.2. From the start distance of about 0.55 the raw pull is only about 0.05/(0.30+0.05) = 0.14 u/s. Net motion is away from the black hole, so the ship is pinned at x of about 0.098 (left clamp).", "testID": "space-game-surface", "priority": "CRITICAL"},
+      {"component": "L9 recap EVENT HORIZON metric", "issue": "Shows '46% into the well' even though the ship only moved away from the black hole (closest distance is about the start distance). The percentage base doesn't match the new start position of (0.2, 0.35).", "testID": "space-replay", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/space_l9_timing.py", "/app/tests/space_l9.py"],
+  "action_items": [
+    "Make passive play lose on L9. Recommended fix: base resist only on throttle above the floor, e.g. resistMag = clamp01((c.throttle - floor) / (1 - floor)) * BH_RESIST_STRENGTH. Passive play then gives resist 0, the pull wins, and the run ends in about 6-10s (4s ramp plus drift). Full throttle (1.0) gives resist 0.38 > 0.2, so the ship survives. Alternative: raise BH_PULL_MAX above 0.8*0.38 = 0.304 (e.g. 0.34) so the floor/start throttle loses but full throttle (0.38) still wins. Note that the softened d2 limits the raw pull at distance (rawPull at d=0.55 is about 0.14), so BH_GRAV_STRENGTH may need to go up to about 0.1 as well.",
+    "Recompute the EVENT HORIZON % from the L9 entry distance (about 0.585 from (0.2, 0.35)) so the number is honest.",
+    "Optional: consider making the L9 debris lighter, or L9 will mostly end in Hull breach before the gravity ending."
+  ],
+  "critical_code_review_comments": [
+    "The comment says 'strong enough to actually save the player if they hold full throttle', but effectiveThrottle can't go below the 0.7 floor on L9, so 'passive' already means 0.7*0.38 = 0.266, more than BH_PULL_MAX 0.2. Players can never lose to the black hole.",
+    "The pitch easing (shipY toward 0.5 - pitch*0.38 at rate 4/s) also overrides the vertical pull/resist each frame. This is harmless while the BH y is 0.5, but worth knowing."
+  ],
+  "updated_files": ["/app/tests/space_l9_timing.py (new trace script, test-only)"],
+  "success_rate": {"backend": "N/A", "frontend": "50% (C, D pass; A ends for the wrong reason, B fails, E implausible)"},
+  "seed_data_creation": "None",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use /salihub/space at 844x390 (the root URL is the MEE start screen). Tap salihub-play-space, wait 7.5s, long-press space-debug-next for 800ms, tap space-coord-lock, then long-press debug-next 7 times. Sample the ship from the svg circle with stroke #67E8F9 (cx/svg width, cy/svg height). The BH centre is (0.72, 0.5) and horizon death is at dist < 0.08. /app/tests/space_l9_timing.py prints the per-0.5s trace.",
+  "rca_of_issue": "Trace (passive, every 0.5s): t=0 (0.140, 0.441) d=0.583; t=0.5 (0.096, 0.491) d=0.624; t=1 to 25s steady at (0.097-0.099, 0.500) d=0.622; game over at 25.3s by Hull breach (LIVES 0, HUD level 9). Root cause: the throttle floor of 0.7 times BH_RESIST_STRENGTH 0.38 = 0.266 is greater than BH_PULL_MAX 0.2, so the net force always points away from the black hole."
+}

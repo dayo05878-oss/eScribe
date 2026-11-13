@@ -1,0 +1,32 @@
+{
+  "summary": "Focused frontend re-test of the Space L9 'Event Horizon' ending at 844x390 on the web preview. Run 4 times. The literal checks pass: REPLAY (space-replay) appears, the reason reads 'Crossed the event horizon.', and the best-moment line reads 'EVENT HORIZON 94% into the well'. But L9 is now an instant death. Measured frame by frame with rAF: the ship enters L9 at (0.500, 0.500), 0.220 from the black hole centre, and is pulled straight to it. Distance 0.220 -> 0.202 -> 0.187 -> 0.166 -> 0.143 -> 0.117 -> 0.090 -> 0.062 (game over) in about 117 ms, over 7 frames. The player cannot react, GRAVITY BONUS is always +0 pts, and the recap TOP LEVEL shows L8 (L9 gets no score). The math shows this cannot be survived: at the start, pull is about 1.1 units/s and grows as the ship gets closer, while full throttle only resists 0.55*0.03*8 = 0.132 units/s. The fix replaced an ending that never fired with one that fires instantly. Regressions: L3 to L8 progression, OXYGEN LEAK and EVASIVE on L5, QUASAR on L7, the MISSION REPLAY title, NEW HIGH, and the start-screen leaderboard after go_back ('BEST · L9 ★ 35 L9 · just now') all OK. The natural L1 to L2 change happened between 20s and 29s from tapping Play (expected about 27s). No useNativeDriver warnings or console errors. Hull-breach ending NOT re-tested this iteration; that code was not changed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "L9 black-hole physics", "issue": "L9 ends 117 ms after entry with no input. Gravity is far stronger than throttle can resist: pullX = dx*invD*0.38/d2 is about 4.67 at the start (d=0.22), times 0.03*8 = about 1.12 units/s. Max throttle resist is 0.132 units/s. Even at full throttle the ship cannot escape, and the player never sees L9. Reference: /app/frontend/src/games/space/space-canvas.tsx:88 (BH_GRAV_STRENGTH=0.38), 703-726.", "testID": "space-game-surface", "priority": "HIGH"},
+      {"component": "Recap card / GRAVITY PULL banner", "issue": "When game over fires during the L9 intro, the orange 'GRAVITY PULL' level banner draws on top of the MISSION REPLAY card and covers the reason and score row. Seen in run 1.", "testID": "space-replay", "priority": "MEDIUM"},
+      {"component": "Recap TOP LEVEL vs leaderboard", "issue": "The recap TOP LEVEL reads 'L8 · 15 pts' and GRAVITY BONUS '+0 pts', but the leaderboard records the run as L9. This happens because L9 lasts less than 0.2s.", "testID": "space-replay", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/space_l9.py"],
+  "action_items": [
+    "HIGH: Rebalance the L9 gravity so the event horizon is a threat over time, not an instant kill. Suggestions: (a) cut BH_GRAV_STRENGTH a lot, or drop the inverse-square term (for example pull = BH_GRAV_STRENGTH * unit vector, ramping with l9SurvivedRef), so that full throttle (0.132/s) can beat it and minimum throttle slowly loses (target 10-40s of passive survival). (b) Or make resist stronger than pull at d > 0.15. (c) Add a short grace period (about 3s) after entering L9 before the pull starts, and set the ship's start position further left (for example x=0.25).",
+    "MEDIUM: Hide or clear the level-intro banner (GRAVITY PULL / level title) when game over fires, so it does not cover the MISSION REPLAY card.",
+    "After the rebalance, re-run the passive test. Expected: REPLAY within 60s but after 5s or more, GRAVITY BONUS > 0, EVENT HORIZON above 90%. Also check that full throttle delays or prevents the ending."
+  ],
+  "critical_code_review_comments": [
+    "space-canvas.tsx:707-710: the inverse-square pull (dx*invD/d2) with BH_GRAV_STRENGTH=0.38 and the 0.03*dt*8 scale moves about 1.1 units/s at d=0.22, and more as the ship gets closer. Resist is linear and capped at 0.132/s, so the system always collapses in a few frames.",
+    "space-canvas.tsx:689 pitch lerp and 693 bank drift run before the gravity block; at 60fps the bank drift (0.45/s max) also cannot beat the pull.",
+    "space-canvas.tsx:801-802: a leftover comment ('this stub remains for clarity') with no code; the legacy stub itself was removed correctly."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "Literal L9 checks 3/3 pass (REPLAY, reason text, EH %); gameplay viability FAIL. Regression items rechecked 8/9 OK (hull breach not re-run)."},
+  "seed_data_creation": "None (game high scores are stored in the browser's local storage per Playwright context only)",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use /salihub/space at 844x390. Fast path to L9: tap salihub-play-space, wait 7s, long-press space-debug-next (mouse down, 800ms, up), tap space-coord-lock, then long-press debug-next 7 times 150ms apart. To get frame-accurate ship position, run a rAF recorder in page.evaluate that finds the svg circle with stroke #67E8F9 and r=14 (cx/svg width, cy/svg height); the BH centre is (0.72, 0.5). The leaderboard only fills after a finished run; use page.go_back() to return to the start screen.",
+  "rca_of_issue": "Repro: enter L9 with no input. Ship (x, distance) per frame: (0.500, 0.220) -> (0.518, 0.202) -> (0.533, 0.187) -> (0.554, 0.166) -> (0.577, 0.143) -> (0.603, 0.117) -> (0.630, 0.090) -> (0.658, 0.062) game over at +117 ms. Root cause: the gravity size is about 8x the maximum throttle resistance, and it grows as 1/d^2. Mitigation: see action_items[0]."
+}

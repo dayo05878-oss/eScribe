@@ -34,18 +34,21 @@ export function BootSplash({ onDone }: Props) {
       "1.0.0") as string;
 
   useEffect(() => {
+    // Driver has to be JS on web — RCTAnimation isn't available
+    // there, so native driver falls back with a noisy warning.
+    const useNative = Platform.OS !== "web";
     // Punch the logo in immediately for a snappy feel.
     Animated.parallel([
       Animated.timing(logoOpacity, {
         toValue: 1,
         duration: 260,
-        useNativeDriver: true,
+        useNativeDriver: useNative,
       }),
       Animated.spring(logoScale, {
         toValue: 1,
         friction: 6,
         tension: 60,
-        useNativeDriver: true,
+        useNativeDriver: useNative,
       }),
     ]).start();
 
@@ -55,7 +58,7 @@ export function BootSplash({ onDone }: Props) {
       Animated.timing(opacity, {
         toValue: 0,
         duration: FADE_MS,
-        useNativeDriver: true,
+        useNativeDriver: useNative,
       }).start(({ finished }) => {
         if (finished) {
           setDone(true);

@@ -15,6 +15,7 @@ import { useEffect, useRef } from "react";
 import {
   Animated,
   Easing,
+  Platform,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -50,6 +51,10 @@ export function Toast({
 
   useEffect(() => {
     if (!message) return;
+    // On web the native animated module isn't wired in RN-Web, so
+    // forcing useNativeDriver=true just logs a warning and silently
+    // falls back. We opt in only on iOS/Android.
+    const useNative = Platform.OS !== "web";
     opacity.setValue(0);
     translateY.setValue(-12);
     Animated.parallel([
@@ -57,13 +62,13 @@ export function Toast({
         toValue: 1,
         duration: 220,
         easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
+        useNativeDriver: useNative,
       }),
       Animated.timing(translateY, {
         toValue: 0,
         duration: 220,
         easing: Easing.out(Easing.cubic),
-        useNativeDriver: true,
+        useNativeDriver: useNative,
       }),
     ]).start();
 
@@ -73,13 +78,13 @@ export function Toast({
           toValue: 0,
           duration: 240,
           easing: Easing.in(Easing.cubic),
-          useNativeDriver: true,
+          useNativeDriver: useNative,
         }),
         Animated.timing(translateY, {
           toValue: -12,
           duration: 240,
           easing: Easing.in(Easing.cubic),
-          useNativeDriver: true,
+          useNativeDriver: useNative,
         }),
       ]).start(() => onDismiss?.());
     }, durationMs);

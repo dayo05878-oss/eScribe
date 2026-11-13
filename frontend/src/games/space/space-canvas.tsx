@@ -21,6 +21,7 @@ import {
   LayoutChangeEvent,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -43,6 +44,7 @@ import Cockpit from "./cockpit";
 import { LEVELS, level as levelSpec, throttleFloor } from "./levels";
 import { useBeeps } from "./beeps";
 import { hapticSelection } from "./haptics";
+import { recordRun } from "./highscores";
 
 // ----------------------------------------------------------------- //
 // Tunables                                                          //
@@ -83,9 +85,15 @@ const QUASAR_PROJECTILES_PER_BURST = 3;
 const QUASAR_RUMBLE_AMP = 3;
 
 // L9 gravity
-const BH_GRAV_STRENGTH = 0.38;
+const BH_GRAV_STRENGTH = 0.05;
+const BH_PULL_MAX = 0.2;          // cap on gravity pull magnitude (units/s)
+const BH_RESIST_STRENGTH = 0.38;  // throttle push-back magnitude (units/s)
+const BH_RAMP_SEC = 4;            // seconds for pull to ramp from 0 → full
 const BH_CENTER_NX = 0.72;
 const BH_CENTER_NY = 0.5;
+const L9_START_SHIP_X = 0.2;
+const L9_START_SHIP_Y = 0.35;
+const L9_HORIZON_RADIUS = 0.08;
 const L9_BONUS_PER_SEC = 6;
 
 // ----------------------------------------------------------------- //
@@ -121,6 +129,27 @@ type Creature = {
   born: number;
 };
 
+// Per-level statistics kept across the whole run so the mission
+// replay card can show a line per level reached. All numbers are
+// cumulative *inside* that level — no cross-level math on this.
+type LevelStat = {
+  level: number;
+  score: number;          // score accrued inside this level
+  livesLost: number;      // lives taken by collisions on this level
+  o2Low: boolean;         // oxygen dropped below 50% at some point
+  o2Incidents: number;    // number of times oxygen crossed 50% down
+  creaturesShaken: number;
+  inkCollected: number;
+  reached: string;        // ISO stamp when the writer first entered
+};
+
+// "Best moment" one-liner surfaced at the top of the recap card so
+// the writer gets a story moment to remember the run by.
+type BestMoment = {
+  label: string;
+  detail: string;
+};
+
 // ----------------------------------------------------------------- //
 // Component                                                         //
 // ----------------------------------------------------------------- //
@@ -135,6 +164,16 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
 
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const [levelN, setLevelN] = useState(1);
+  // Mirror `levelN` in a ref so the long-lived `step()` closure
+  // (which only re-binds on `phase` change) always reads the
+  // current level. Without this the game loop stays stuck on L1
+  // forever — asteroids never spawn past 1, scores freeze, L9
+  // gravity never activates, so the recap card can only ever
+  // come from the Level 8 "Navigation lost" ending.
+  const levelNRef = useRef(1);
+  useEffect(() => {
+    levelNRef.current = levelN;
+  }, [levelN]);
   const [phase, setPhase] = useState<"launch" | "play">("launch");
   const [countdown, setCountdown] = useState(5);
   const [, setFrame] = useState(0);
@@ -207,6 +246,36 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
   const l9BonusRef = useRef(0);
   const fatalMsgRef = useRef<string | null>(null);
 
+  // --- Run stats ----------------------------------------------------
+  // Cumulative stats per level reached, rebuilt on every `reset`.
+  // The recap card, highscores, and the "best moment" line all read
+  // from here when the mission ends.
+  const statsRef = useRef<Map<number, LevelStat>>(new Map());
+  // Per-level score baseline so `score accrued on this level` doesn't
+  // bleed over from earlier levels.
+  const levelScoreStartRef = useRef(0);
+  // Oxygen hysteresis — only count a new incident after O₂ has
+  // climbed back above 70% so we don't tick for every 1Hz blip.
+  const o2IncidentArmedRef = useRef(true);
+  // Peak score delta in a short window — drives the "Hot Streak"
+  // best-moment line.
+  const peakStreakRef = useRef(0);
+  const streakWindowRef = useRef({ start: 0, score: 0 });
+  // Tracks the longest no-hit streak (seconds since last life lost).
+  const lastHitAtRef = useRef(0);
+  const longestNoHitRef = useRef(0);
+  // L9: closest approach to the event horizon (lower = closer).
+  const bhClosestXRef = useRef(1);
+
+  // Snapshot of the completed run surfaced on the Game-Over card.
+  const [recap, setRecap] = useState<{
+    stats: LevelStat[];
+    moments: BestMoment[];
+    finalScore: number;
+    maxLevel: number;
+    rank: { slot: number | null; isNewRecord: boolean; previousBest: number | null } | null;
+  } | null>(null);
+
   // --- Starfield (one-time) -----------------------------------------
   const stars = useMemo(() => {
     const out: { x: number; y: number; layer: number }[] = [];
@@ -232,6 +301,26 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
   // scripted mechanic and wires beeps + UI.
   useEffect(() => {
     if (phase !== "play") return;
+
+    // Initialise or extend this level's stat row and reset the
+    // per-level score baseline so "score on this level" is clean.
+    if (!statsRef.current.has(levelN)) {
+      statsRef.current.set(levelN, {
+        level: levelN,
+        score: 0,
+        livesLost: 0,
+        o2Low: false,
+        o2Incidents: 0,
+        creaturesShaken: 0,
+        inkCollected: 0,
+        reached: new Date().toISOString(),
+      });
+    }
+    levelScoreStartRef.current = scoreRef.current;
+    o2IncidentArmedRef.current = true;
+    // Reset streak window — hot streaks are per-level so we don't
+    // credit a L2 blip to L9's bh survival.
+    streakWindowRef.current = { start: elapsedRef.current, score: scoreRef.current };
 
     if (levelN === 2) {
       coordPromptActiveRef.current = true;
@@ -277,6 +366,14 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
     }
 
     if (levelN === 9) {
+      // Position the ship far from the BH so the player has breathing
+      // room and actual agency (pitch away, throttle to resist). BH
+      // sits at (0.72, 0.5); start them on the left and slightly up.
+      shipXRef.current = L9_START_SHIP_X;
+      shipYRef.current = L9_START_SHIP_Y;
+      bhClosestXRef.current = 1;
+      l9SurvivedRef.current = 0;
+      l9BonusRef.current = 0;
       flashMechanicBanner("GRAVITY PULL");
     }
 
@@ -370,6 +467,15 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
     l9SurvivedRef.current = 0;
     l9BonusRef.current = 0;
     fatalMsgRef.current = null;
+    statsRef.current = new Map();
+    levelScoreStartRef.current = 0;
+    o2IncidentArmedRef.current = true;
+    peakStreakRef.current = 0;
+    streakWindowRef.current = { start: 0, score: 0 };
+    lastHitAtRef.current = 0;
+    longestNoHitRef.current = 0;
+    bhClosestXRef.current = 1;
+    setRecap(null);
     setGameOver(null);
     setCoordPromptOpen(false);
     setEvasiveActive(false);
@@ -393,6 +499,17 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
       setEvasiveActive(false);
       setCoordPromptOpen(false);
       coordPromptActiveRef.current = false;
+      // Reposition the ship when entering L9 so the player has
+      // breathing room before the black hole's gravity dominates.
+      // BH sits at (0.72, 0.5); start the ship far left + slightly
+      // off-axis so there's pitch work to do, not just throttle.
+      if (next === 9) {
+        shipXRef.current = L9_START_SHIP_X;
+        shipYRef.current = L9_START_SHIP_Y;
+        bhClosestXRef.current = 1;
+        l9SurvivedRef.current = 0;
+        l9BonusRef.current = 0;
+      }
       setLevelN(next);
       setPhase("play");
       beeps.play("chime");
@@ -419,9 +536,131 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
 
   const triggerGameOver = useCallback(
     (msg: string) => {
+      // Guard against re-entry — a late sprite collision landing on
+      // the same frame we crossed the event horizon shouldn't
+      // overwrite the recap.
+      if (fatalMsgRef.current) return;
       fatalMsgRef.current = msg;
       setGameOver(msg);
+      // Clear any flashing mechanic banner so it can't overlap the
+      // Mission Replay recap card.
+      if (mechanicBannerTimerRef.current) {
+        clearTimeout(mechanicBannerTimerRef.current);
+        mechanicBannerTimerRef.current = null;
+      }
+      setMechanicBanner(null);
       beeps.play("warn");
+      hapticSelection();
+
+      // Always read the freshest level from the ref — this callback
+      // is captured by `step()` when `phase` flips to "play", so the
+      // enclosed `levelN` prop would freeze at that moment.
+      const curLevel = levelNRef.current;
+      // Finalise the current level's score so the row isn't stale.
+      const curStat = statsRef.current.get(curLevel);
+      if (curStat) {
+        curStat.score = Math.max(
+          0,
+          scoreRef.current - levelScoreStartRef.current,
+        );
+      }
+
+      // Snapshot every level we touched, sorted ascending.
+      const statsSnapshot = Array.from(statsRef.current.values())
+        .map((s) => ({ ...s, score: Math.floor(s.score) }))
+        .sort((a, b) => a.level - b.level);
+      const finalScore = Math.floor(scoreRef.current);
+      const maxLevel = statsSnapshot.length
+        ? statsSnapshot[statsSnapshot.length - 1].level
+        : curLevel;
+
+      // Build the "best moments" list — up to 4 lines picked from
+      // whatever actually happened in the run.
+      const moments: BestMoment[] = [];
+      const topLvl = statsSnapshot.reduce<LevelStat | null>(
+        (acc, s) => (acc && acc.score >= s.score ? acc : s),
+        null,
+      );
+      if (topLvl && topLvl.score > 0) {
+        moments.push({
+          label: "TOP LEVEL",
+          detail: `L${topLvl.level} · ${topLvl.score} pts`,
+        });
+      }
+      const totalShaken = statsSnapshot.reduce(
+        (n, s) => n + s.creaturesShaken,
+        0,
+      );
+      if (totalShaken > 0) {
+        moments.push({
+          label: "CREATURES SHAKEN",
+          detail: `${totalShaken} wrangled`,
+        });
+      }
+      const totalInk = statsSnapshot.reduce((n, s) => n + s.inkCollected, 0);
+      if (totalInk > 0) {
+        moments.push({ label: "INK COLLECTED", detail: `${totalInk} wells` });
+      }
+      if (bhClosestXRef.current < 1) {
+        // Ship starts L9 at (L9_START_SHIP_X, L9_START_SHIP_Y);
+        // horizon radius is L9_HORIZON_RADIUS. Normalise so
+        // "100% into the well" means the ship actually crossed, 0%
+        // means it never left its entry distance.
+        const startDist = Math.hypot(
+          BH_CENTER_NX - L9_START_SHIP_X,
+          BH_CENTER_NY - L9_START_SHIP_Y,
+        );
+        const progress = clamp01(
+          (startDist - bhClosestXRef.current) /
+            Math.max(0.001, startDist - L9_HORIZON_RADIUS),
+        );
+        moments.push({
+          label: "EVENT HORIZON",
+          detail: `${Math.round(progress * 100)}% into the well`,
+        });
+      }
+      if (l9BonusRef.current > 0 && moments.length < 4) {
+        moments.push({
+          label: "GRAVITY BONUS",
+          detail: `+${Math.floor(l9BonusRef.current)} pts`,
+        });
+      }
+      if (moments.length === 0) {
+        moments.push({
+          label: "BRIEF RUN",
+          detail: "Try pushing deeper next time.",
+        });
+      }
+
+      // Surface the recap immediately with `rank: null`, then fill
+      // in the leaderboard slot once AsyncStorage answers. This way
+      // the card never blocks on I/O.
+      setRecap({
+        stats: statsSnapshot,
+        moments: moments.slice(0, 4),
+        finalScore,
+        maxLevel,
+        rank: null,
+      });
+      recordRun({ score: finalScore, maxLevel, reason: msg })
+        .then((rankInfo) => {
+          setRecap((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  rank: {
+                    slot: rankInfo.slot,
+                    isNewRecord: rankInfo.isNewRecord,
+                    previousBest: rankInfo.previousBest?.score ?? null,
+                  },
+                }
+              : prev,
+          );
+        })
+        .catch(() => {
+          // Storage failure is non-fatal; the card stays with rank
+          // null and just doesn't show the leaderboard line.
+        });
     },
     [beeps],
   );
@@ -448,6 +687,12 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
   function step(dt: number) {
     const c = ctrlRef.current;
     if (!c) return;
+    // Read the *current* level through the ref — the step closure
+    // was captured when `phase` flipped to "play", so the enclosed
+    // `levelN` prop would freeze at the value it had when gameplay
+    // started (and never advance past L1). The ref is updated in
+    // the useEffect tied to the `levelN` state.
+    const levelN = levelNRef.current;
     elapsedRef.current += dt;
     levelTimerRef.current += dt;
     const spec = levelSpec(levelN);
@@ -492,27 +737,63 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
     const targetRot = c.bank * 28;
     shipRotRef.current += (targetRot - shipRotRef.current) * clamp01(dt * 8);
 
-    // L9: gravity pull drags shipX toward BH
+    // L9: gravity pull drags the ship toward the black hole (which
+    // sits at 0.72/0.5). Throttle fights the pull, bank nudges
+    // vertically off-axis. The run ends when the ship crosses the
+    // event horizon — i.e. when the Euclidean distance from the BH
+    // center drops under a small threshold.
     if (spec.theme === "black-hole") {
       const dx = BH_CENTER_NX - shipXRef.current;
       const dy = BH_CENTER_NY - shipYRef.current;
-      const d2 = dx * dx + dy * dy + 0.02;
-      const pullX = (dx / Math.sqrt(d2)) * BH_GRAV_STRENGTH / d2;
-      // Throttle fights the pull — effectively pushes you away.
-      const resistX = effectiveThrottle * 0.55;
+      // Softened squared distance (keeps pull finite near the core).
+      const d2 = dx * dx + dy * dy + 0.05;
+      const invD = 1 / Math.sqrt(d2);
+      // Ramp the pull in over the first ~3s of L9 so the player gets
+      // a moment to read the field before being yanked. After ramp,
+      // the pull magnitude is also capped so it can't exceed what a
+      // full-throttle resist can beat.
+      const l9Time = l9SurvivedRef.current;
+      const ramp = clamp01(l9Time / BH_RAMP_SEC);
+      const rawPull = BH_GRAV_STRENGTH * ramp / Math.max(d2, 0.02);
+      const pullMag = Math.min(rawPull, BH_PULL_MAX);
+      // Pull vector points from ship → BH center.
+      const pullX = (dx * invD) * pullMag;
+      const pullY = (dy * invD) * pullMag;
+      // Resist points AWAY from BH. Only throttle ABOVE the level's
+      // throttle floor contributes — otherwise passive players (sitting
+      // at the floor) get free resist and never die.
+      const throttleAboveFloor = clamp01(
+        (effectiveThrottle - floor) / Math.max(0.001, 1 - floor),
+      );
+      const resistMag = throttleAboveFloor * BH_RESIST_STRENGTH;
+      const resistX = (-dx * invD) * resistMag;
+      const resistY = (-dy * invD) * resistMag;
       shipXRef.current = clamp(
         0.05,
-        shipXRef.current + (pullX * 0.03 - resistX * 0.03) * dt * 8,
+        shipXRef.current + (pullX + resistX) * dt,
         0.95,
       );
-      // Survival bonus accrues each tick we're still alive on L9.
-      if (shipXRef.current > 0.15) {
-        l9SurvivedRef.current += dt;
-        const bonus = L9_BONUS_PER_SEC * effectiveThrottle * dt;
-        l9BonusRef.current += bonus;
-        scoreRef.current += bonus;
-      } else {
-        // Hit the event horizon.
+      shipYRef.current = clamp(
+        0.05,
+        shipYRef.current + (pullY + resistY) * dt,
+        0.95,
+      );
+      // Measure distance after the update for the fatal check +
+      // closest-approach recap stat.
+      const distFromBh = Math.hypot(
+        BH_CENTER_NX - shipXRef.current,
+        BH_CENTER_NY - shipYRef.current,
+      );
+      if (distFromBh < bhClosestXRef.current) {
+        bhClosestXRef.current = distFromBh;
+      }
+      // Survival bonus accrues each tick we're alive on L9 (accrues
+      // first so the final bonus isn't always 0 on near-instant ends).
+      l9SurvivedRef.current += dt;
+      const bonus = L9_BONUS_PER_SEC * effectiveThrottle * dt;
+      l9BonusRef.current += bonus;
+      scoreRef.current += bonus;
+      if (distFromBh < L9_HORIZON_RADIUS) {
         triggerGameOver("Crossed the event horizon.");
       }
     }
@@ -541,6 +822,7 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
       );
       if (shakeEnergyRef.current >= shakeNeededRef.current) {
         // Shake the critter(s) loose.
+        const shakenCount = creaturesRef.current.length;
         creaturesRef.current = [];
         shakeEnergyRef.current = 0;
         setEvasiveActive(false);
@@ -548,12 +830,39 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
         // Short recovery bonus + oxygen refill begins next frame.
         scoreRef.current += 20;
         mgc.setHud({ score: Math.floor(scoreRef.current) });
+        const st = statsRef.current.get(levelN);
+        if (st) st.creaturesShaken += shakenCount;
       }
     } else if (oxygenRef.current < 1) {
       // Auto-repair kicks in once no creatures remain.
       oxygenRef.current = Math.min(1, oxygenRef.current + OXYGEN_REFILL_PER_SEC * dt);
     }
+
+    // Oxygen incident tracking — a single incident is "O₂ dropped
+    // below 50% then recovered above 70%", so two separate dips in
+    // the same level count as two incidents.
+    if (oxygenRef.current < 0.5 && o2IncidentArmedRef.current) {
+      o2IncidentArmedRef.current = false;
+      const st = statsRef.current.get(levelN);
+      if (st) {
+        st.o2Low = true;
+        st.o2Incidents += 1;
+      }
+    } else if (oxygenRef.current > 0.7 && !o2IncidentArmedRef.current) {
+      o2IncidentArmedRef.current = true;
+    }
+
+    // Closest approach to the black hole — surfaces as a best moment.
+    // (moved into the gravity block; this stub remains for clarity.)
+
     lastCtrlRef.current = { pitch: c.pitch, bank: c.bank };
+
+    // NOTE: a legacy L9 closest-approach tracker used to live here
+    // and compared `shipXRef.current` against `bhClosestXRef.current`
+    // — that mixed an X coordinate with a Euclidean distance and
+    // corrupted the "EVENT HORIZON xx% into the well" best-moment
+    // line. The proper distance-based tracking now lives inside the
+    // black-hole block above (around line 729).
 
     // --- Quasar bursts (L7) --------------------------------------
     if (spec.theme === "quasar") {
@@ -650,9 +959,28 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
         score: Math.floor(scoreRef.current),
         lives: livesRef.current,
       });
+      // Credit per-level counters so the mission replay card shows
+      // accurate ink/lives numbers.
+      const statHit = statsRef.current.get(levelN);
+      if (statHit) {
+        if (hudScoreDelta > 0) statHit.inkCollected += hudScoreDelta;
+        if (hudLivesDelta < 0) statHit.livesLost += -hudLivesDelta;
+      }
       if (livesRef.current <= 0) {
         triggerGameOver("Hull breach — mission end.");
       }
+    }
+
+    // --- Rolling per-level score ----------------------------------
+    // Keeps `stat.score` up-to-date each tick so if we end the run
+    // mid-level the recap still shows the real value we accrued
+    // inside that level (not just the levels we finished cleanly).
+    const rollingStat = statsRef.current.get(levelN);
+    if (rollingStat) {
+      rollingStat.score = Math.max(
+        0,
+        scoreRef.current - levelScoreStartRef.current,
+      );
     }
 
     // --- Auto-advance ---------------------------------------------
@@ -1063,25 +1391,120 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
 
       {gameOver ? (
         <View style={styles.gameOver} pointerEvents="box-none">
-          <View style={styles.gameOverCard}>
-            <Text style={styles.gameOverTitle}>Mission End</Text>
-            <Text style={styles.gameOverSub}>
-              Level {levelN} · {spec.name}
-            </Text>
-            <Text style={styles.gameOverReason}>{gameOver}</Text>
-            <Text style={styles.gameOverScore}>
-              SCORE {Math.floor(scoreRef.current)}
-              {l9BonusRef.current > 0
-                ? `   +${Math.floor(l9BonusRef.current)} L9 bonus`
-                : ""}
-            </Text>
-            <TouchableOpacity
-              onPress={reset}
-              style={styles.replayBtn}
-              testID="space-replay"
+          <View style={[styles.gameOverCard, { maxHeight: H * 0.9 }]}>
+            <ScrollView
+              style={{ alignSelf: "stretch" }}
+              contentContainerStyle={styles.gameOverCardContent}
+              showsVerticalScrollIndicator={false}
             >
-              <Text style={styles.replayText}>REPLAY</Text>
-            </TouchableOpacity>
+              <Text style={styles.gameOverTitle}>MISSION REPLAY</Text>
+              <Text style={styles.gameOverSub}>
+                Level {recap?.maxLevel ?? levelN} ·{" "}
+                {(recap?.maxLevel
+                  ? LEVELS[(recap.maxLevel ?? 1) - 1]?.name
+                  : spec.name) ?? spec.name}
+              </Text>
+              <Text style={styles.gameOverReason}>{gameOver}</Text>
+
+              {/* Final score block — padded so the badge has a seat. */}
+              <View style={styles.scoreRow}>
+                <Text style={styles.gameOverScore}>
+                  SCORE {recap?.finalScore ?? Math.floor(scoreRef.current)}
+                </Text>
+                {recap?.rank?.isNewRecord ? (
+                  <View style={styles.newHighBadge}>
+                    <Text style={styles.newHighBadgeText}>NEW HIGH</Text>
+                  </View>
+                ) : null}
+              </View>
+
+              {/* Leaderboard slot — only once storage has answered. */}
+              {recap?.rank && !recap.rank.isNewRecord && recap.rank.slot ? (
+                <Text style={styles.rankLine}>
+                  Ranked #{recap.rank.slot} locally
+                  {recap.rank.previousBest != null
+                    ? ` · best ${recap.rank.previousBest}`
+                    : ""}
+                </Text>
+              ) : null}
+              {recap?.rank?.isNewRecord ? (
+                <Text style={styles.rankLine}>
+                  You beat
+                  {recap.rank.previousBest != null
+                    ? ` the previous best of ${recap.rank.previousBest}.`
+                    : " a blank board — first run on record."}
+                </Text>
+              ) : null}
+
+              {/* Best moments — up to 4 lines. */}
+              {recap && recap.moments.length > 0 ? (
+                <View style={styles.momentsBox}>
+                  {recap.moments.map((m, i) => (
+                    <View key={`${m.label}-${i}`} style={styles.momentRow}>
+                      <Text style={styles.momentLabel}>{m.label}</Text>
+                      <Text style={styles.momentDetail}>{m.detail}</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+
+              {/* Per-level table — flattened into the outer scroll
+                  so gesture handling stays simple on native. */}
+              {recap && recap.stats.length > 0 ? (
+                <View style={styles.statsBox}>
+                  <View style={styles.statsHeaderRow}>
+                    <Text style={[styles.statsHeader, styles.colLvl]}>LVL</Text>
+                    <Text style={[styles.statsHeader, styles.colName]}>
+                      NAME
+                    </Text>
+                    <Text style={[styles.statsHeader, styles.colScore]}>
+                      SCORE
+                    </Text>
+                    <Text style={[styles.statsHeader, styles.colFlags]}>
+                      FLAGS
+                    </Text>
+                  </View>
+                  {recap.stats.map((s) => {
+                    const lvlName = LEVELS[s.level - 1]?.name ?? "—";
+                    return (
+                      <View key={s.level} style={styles.statsRow}>
+                        <Text style={[styles.statsCell, styles.colLvl]}>
+                          L{s.level}
+                        </Text>
+                        <Text
+                          style={[styles.statsCell, styles.colName]}
+                          numberOfLines={1}
+                        >
+                          {lvlName}
+                        </Text>
+                        <Text style={[styles.statsCell, styles.colScore]}>
+                          {s.score}
+                        </Text>
+                        <Text
+                          style={[styles.statsCell, styles.colFlags]}
+                          numberOfLines={1}
+                        >
+                          {s.o2Incidents > 0
+                            ? `O₂×${s.o2Incidents}`
+                            : s.o2Low
+                            ? "O₂!"
+                            : ""}
+                          {s.livesLost > 0 ? ` ♥-${s.livesLost}` : ""}
+                        </Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              ) : null}
+
+              <TouchableOpacity
+                onPress={reset}
+                style={styles.replayBtn}
+                testID="space-replay"
+              >
+                <Text style={styles.replayText}>REPLAY</Text>
+              </TouchableOpacity>
+            </ScrollView>
           </View>
         </View>
       ) : null}
@@ -1391,16 +1814,22 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(5,0,23,0.6)",
   },
   gameOverCard: {
-    paddingHorizontal: 24,
-    paddingVertical: 20,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
     backgroundColor: "#1A0944",
     borderRadius: 14,
     borderWidth: 1,
     borderColor: "#7C3AED",
-    alignItems: "center",
-    gap: 6,
-    minWidth: 240,
+    minWidth: 260,
     maxWidth: 360,
+    width: "92%",
+    overflow: "hidden",
+  },
+  gameOverCardContent: {
+    paddingHorizontal: 20,
+    paddingVertical: 18,
+    alignItems: "center",
+    gap: 4,
   },
   gameOverTitle: {
     color: "#F5E9FF",
@@ -1428,6 +1857,105 @@ const styles = StyleSheet.create({
     marginVertical: 8,
     textAlign: "center",
   },
+  scoreRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginTop: 6,
+    marginBottom: 2,
+    flexWrap: "wrap",
+    justifyContent: "center",
+  },
+  newHighBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    backgroundColor: "#FACC15",
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: "#B45309",
+  },
+  newHighBadgeText: {
+    color: "#452210",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1.6,
+  },
+  rankLine: {
+    color: "#C4B5FD",
+    fontSize: 11,
+    fontWeight: "700",
+    textAlign: "center",
+    marginBottom: 6,
+  },
+  momentsBox: {
+    width: "100%",
+    marginTop: 6,
+    marginBottom: 6,
+    gap: 3,
+  },
+  momentRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    backgroundColor: "rgba(124,58,237,0.18)",
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "rgba(167,139,250,0.35)",
+  },
+  momentLabel: {
+    color: "#A7F3D0",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1.2,
+  },
+  momentDetail: {
+    color: "#F5E9FF",
+    fontSize: 11,
+    fontWeight: "700",
+    flexShrink: 1,
+    textAlign: "right",
+    marginLeft: 8,
+  },
+  statsBox: {
+    width: "100%",
+    marginTop: 4,
+    marginBottom: 8,
+    borderWidth: 1,
+    borderColor: "rgba(124,58,237,0.45)",
+    borderRadius: 10,
+    overflow: "hidden",
+    backgroundColor: "rgba(0,0,0,0.3)",
+  },
+  statsHeaderRow: {
+    flexDirection: "row",
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    backgroundColor: "rgba(124,58,237,0.35)",
+  },
+  statsHeader: {
+    color: "#F5E9FF",
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 1.1,
+  },
+  statsRow: {
+    flexDirection: "row",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: "rgba(167,139,250,0.25)",
+  },
+  statsCell: {
+    color: "#E9D5FF",
+    fontSize: 11,
+    fontWeight: "700",
+  },
+  colLvl: { width: 28 },
+  colName: { flex: 1 },
+  colScore: { width: 54, textAlign: "right" },
+  colFlags: { width: 72, textAlign: "right" },
   replayBtn: {
     paddingHorizontal: 22,
     paddingVertical: 10,

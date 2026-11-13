@@ -7,7 +7,8 @@
 // the Play button activates automatically.
 
 import Feather from "@react-native-vector-icons/feather";
-import { Stack, router, useLocalSearchParams } from "expo-router";
+import { Stack, router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import { useCallback, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
@@ -18,7 +19,8 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { gameBySlug, SaliGame } from "@/src/games/registry";
-import ShipHero from "@/src/games/space/ship-hero";
+import ShipLaunchpad from "@/src/games/space/ship-launchpad";
+import { getRuns, type SpaceRun } from "@/src/games/space/highscores";
 import { useEntitlements } from "@/src/lib/entitlements";
 import type { Tier } from "@/src/lib/tier";
 import { tierMeets } from "@/src/lib/tier";
@@ -43,10 +45,49 @@ function tierLabel(t: SaliGame["tier"]): string {
   }
 }
 
+// Short "4h ago" / "2d ago" formatter for the best-run chip. Falls
+// back to an absolute date if the run is older than a week.
+function relativeDate(iso: string): string {
+  const then = Date.parse(iso);
+  if (Number.isNaN(then)) return "";
+  const seconds = Math.max(1, Math.floor((Date.now() - then) / 1000));
+  if (seconds < 60) return "just now";
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days}d ago`;
+  return new Date(then).toLocaleDateString();
+}
+
 export default function SalihubGameScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const ent = useEntitlements();
   const game = gameBySlug(String(slug ?? ""));
+
+  // Space persists runs; we fetch the full list so the hero can show
+  // a tiny Top-3 leaderboard above the Play button (and an empty
+  // state before the first run). Refreshed on every screen focus so
+  // a REPLAY → back navigation picks up the newly recorded best
+  // without a full reload.
+  const [runs, setRuns] = useState<SpaceRun[] | null>(null);
+  const bestRun = runs && runs.length > 0 ? runs[0] : null;
+  useFocusEffect(
+    useCallback(() => {
+      let cancelled = false;
+      if (game?.slug === "space") {
+        getRuns().then((r) => {
+          if (!cancelled) setRuns(r);
+        });
+      } else {
+        setRuns(null);
+      }
+      return () => {
+        cancelled = true;
+      };
+    }, [game?.slug]),
+  );
 
   if (!game) {
     return (
@@ -98,7 +139,7 @@ export default function SalihubGameScreen() {
           </View>
           {game.slug === "space" ? (
             <View style={styles.shipHero}>
-              <ShipHero width={260} height={150} glow />
+              <ShipLaunchpad width={280} height={200} igniting />
             </View>
           ) : (
             <Text style={[styles.glyph, { color: game.accent }]}>{game.glyph}</Text>
@@ -129,6 +170,57 @@ export default function SalihubGameScreen() {
           <Text style={styles.copyEyebrow}>HOW IT PLAYS</Text>
           <Text style={styles.copyBody}>{game.hero}</Text>
         </View>
+
+        {/* Local high scores — Space only. Shows the writer's top
+            three runs as a compact leaderboard, with an empty
+            state so the slot never just vanishes. */}
+        {game.slug === "space" ? (
+          <View style={styles.bestBlock}>
+            <View style={styles.bestHeaderRow}>
+              <Feather name="award" size={13} color={game.accent} />
+              <Text style={[styles.bestLabel, { color: game.accent }]}>
+                HIGH SCORES
+              </Text>
+              {bestRun ? (
+                <Text style={styles.bestHeaderMeta}>
+                  BEST · L{bestRun.maxLevel}
+                </Text>
+              ) : null}
+            </View>
+            {runs && runs.length > 0 ? (
+              <View style={styles.hsList}>
+                {runs.slice(0, 3).map((r, i) => (
+                  <View
+                    key={`${r.endedAt}-${i}`}
+                    style={[
+                      styles.hsRow,
+                      { borderColor: i === 0 ? game.accent : colors.border },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.hsRank,
+                        i === 0 ? { color: game.accent } : null,
+                      ]}
+                    >
+                      {i === 0 ? "★" : `#${i + 1}`}
+                    </Text>
+                    <Text style={styles.hsScore}>
+                      {r.score.toLocaleString()}
+                    </Text>
+                    <Text style={styles.hsMeta} numberOfLines={1}>
+                      L{r.maxLevel} · {relativeDate(r.endedAt)}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ) : (
+              <Text style={styles.hsEmpty}>
+                No runs yet — your first launch will claim the board.
+              </Text>
+            )}
+          </View>
+        ) : null}
 
         {/* Play / status row */}
         <View style={styles.actionBlock}>
@@ -285,6 +377,68 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
     fontSize: 15,
     lineHeight: 22,
+  },
+  bestBlock: {
+    paddingHorizontal: 22,
+    paddingTop: 14,
+  },
+  bestHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 8,
+  },
+  bestLabel: {
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1.4,
+  },
+  bestHeaderMeta: {
+    color: colors.muted,
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 1.1,
+    marginLeft: "auto",
+  },
+  hsList: {
+    gap: 6,
+  },
+  hsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    backgroundColor: colors.surface,
+  },
+  hsRank: {
+    width: 28,
+    color: colors.muted,
+    fontSize: 12,
+    fontWeight: "900",
+    letterSpacing: 1,
+  },
+  hsScore: {
+    color: colors.onSurface,
+    fontSize: 15,
+    fontWeight: "900",
+    letterSpacing: 0.4,
+    minWidth: 60,
+  },
+  hsMeta: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: "700",
+    flex: 1,
+    textAlign: "right",
+  },
+  hsEmpty: {
+    color: colors.muted,
+    fontSize: 12,
+    fontStyle: "italic",
+    paddingVertical: 10,
   },
   actionBlock: {
     paddingHorizontal: 22,

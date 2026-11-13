@@ -6,7 +6,7 @@
 import Feather from "@react-native-vector-icons/feather";
 import { useNavigation, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Animated, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Animated, Platform, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 import { LogoWithTm } from "@/src/components/logo-with-tm";
 import { useEntitlements } from "@/src/lib/entitlements";
@@ -49,13 +49,16 @@ export function AppHeader() {
   useEffect(() => {
     const nextRank = tierRank(ent.effectiveTier);
     if (nextRank > prevRank.current) {
+      // JS driver on web — RN-Web has no RCTAnimation so the native
+      // driver falls back with a warning.
+      const useNative = Platform.OS !== "web";
       setShowConfetti(true);
       Animated.sequence([
         Animated.parallel([
           Animated.timing(scale, {
             toValue: 1.35,
             duration: 220,
-            useNativeDriver: true,
+            useNativeDriver: useNative,
           }),
           Animated.timing(flash, {
             toValue: 1,
@@ -68,7 +71,7 @@ export function AppHeader() {
           Animated.spring(scale, {
             toValue: 1,
             damping: 6,
-            useNativeDriver: true,
+            useNativeDriver: useNative,
           }),
           Animated.timing(flash, {
             toValue: 0,

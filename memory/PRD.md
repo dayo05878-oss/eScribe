@@ -2065,10 +2065,18 @@ previews, no current-family highlight.
   projectiles fires from the upper-right quasar, each triggers a
   short visual rumble (~3px for 0.4s). Hits cost a life and grant
   invulnerability for 1.2s.
-- **L9 gravity pull**: Ship X is dragged toward the black hole at
-  `(0.72, 0.5)`; throttle fights the pull. Each surviving tick
-  pays `L9_BONUS_PER_SEC × throttle`. Crossing `x < 0.15` ends the
-  mission ("Crossed the event horizon.").
+- **L9 gravity pull** (final balanced version, Jun 2026): Ship spawns
+  at `(0.2, 0.35)` on L9 entry. BH sits at `(0.72, 0.5)` with horizon
+  radius `0.08`. Gravity uses a softened 1/d² pull capped at
+  `BH_PULL_MAX` (0.2 u/s) and ramped in over `BH_RAMP_SEC` (4s).
+  Resist comes from throttle ABOVE the level's throttle floor
+  (so passive flight = no resist = certain horizon crossing),
+  scaled by `BH_RESIST_STRENGTH` (0.38). Full-throttle beats the
+  pull cap so the player can survive. Each surviving tick pays
+  `L9_BONUS_PER_SEC × throttle`. Crossing the horizon triggers
+  "Crossed the event horizon." Mission Replay card now also
+  shows "EVENT HORIZON xx% into the well" where 100% = crossed,
+  0% = never left entry distance.
 - **Mechanic banner**: Centered orange chip that flashes for 1.6s
   when a new mechanic kicks in — "COORD LOCK" (L2), "OXYGEN LEAK"
   (L5), "TWIN HITCHHIKERS" (L6 after the 6s delay), "QUASAR"
