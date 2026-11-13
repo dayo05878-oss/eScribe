@@ -2163,3 +2163,42 @@ previews, no current-family highlight.
 - **Audio**: reuses Space's `beeps.ts` (`alert` / `warn` / `chime`
   / `launch`). Future pass: ATC-flavoured samples for the L1
   tower-clearance line and the L8 mayday callout.
+
+### SALIHUB — Interest picker + permanent pick slots (Jun 2026)
+- **Marketing copy** (SALIHUB landing hero): "A pocket of
+  low-stakes play for the gaps between paragraphs. Click on a pie
+  slice for a description, then select the 2 actual tabs below it
+  for the doodles that you want to permanently choose as your
+  first 2 games (Blueprint), or the next level games (opening at
+  1 more for each current level of Author, Studio, and Carpet),
+  depending on your level or tier."
+- **Descriptor popup**: tapping any pie slice (unlocked, locked, or
+  picked) raises a compact card anchored to the top-right of the
+  wheel showing the game's letter badge, title, tagline, tier
+  chip, hero paragraph, and a context-aware CTA — "Play" for
+  already-picked games, "Lock into a slot" for unlocked but
+  unpicked games, or "Unlock V.X ..." routing to `/versions` for
+  future-tier games. Tapping the same slice again, another slice,
+  or the ✕ dismisses the card.
+- **Pick slots row**: below the wheel, N slot cards where
+  N = 2 + tierRank(effectiveTier) — i.e. 2 at Blueprint, 3 at
+  Author, 4 at Studio, 5 at Carpet (future 6 Extant, 7 Terra).
+  With a slice selected, empty slots arm with a brand outline and
+  "Tap to lock" label; tapping fires a native `Alert.alert`
+  confirm ("Lock in this pick? ... permanent"), and on Confirm
+  the slug is appended to the picks array and persisted. Tapping
+  a filled slot opens that game's start screen — picked = Play
+  gate from SALIHUB.
+- **Permanence**: picks are truly immutable. The `useSalihubPicks`
+  hook (`/app/frontend/src/lib/salihub-picks.ts`, AsyncStorage key
+  `salihub.picks.v1`) exposes `picks`, `slotCount`, `isPicked`,
+  `canPick`, and `lockIn`, but intentionally no `remove` or
+  `replace` surface. Future-tier upgrades add new slots without
+  disturbing locked ones.
+- **Future-slot preview**: a small ghost-lock row under the slots
+  shows how many more slots will open at higher tiers so writers
+  understand the growth path.
+- **Legend**: chips below the wheel highlight picked games with a
+  filled accent-soft background and a check-circle icon so a
+  glance at the legend tells the writer which doodles are theirs.
+

@@ -1,0 +1,41 @@
+{
+  "summary": "Frontend-only pass on Innards Phase C (L5–L9) at 844x390, with 2 full end-to-end runs on the public preview URL. RUN 1, with zero input: the game auto-advances L1(0s)→L2(8.2)→L3(22.2)→L4(44.2)→L5(104.0)→L6(134.2)→L7(154.0)→L8(156.8)→L9(176.7). The debrief appears at 2:58 with no crash and no page or console errors. L5 shows the green Bile Ledge scene and the FLUSH meter goes 0→100%. L6 shows the blue rush scene with fast streaks. L7 shows the pink gut-wall scene, the STAB meter fills and 'WALL BREACHED · +500' shows. L8 shows the purple scene and the CREST meter goes 1→99%. BUT the brief at L8 end is 'WAVE PASSED YOU · +600 · routing to GUT EXIT', so the idle path goes to L9b RESCUE (win). The debrief reads 'Worm's grace · expedition complete · +2000', SCORE 5,355, REACHED 'L9 · Immune Siege / Worm Rescue', and has no L9a siege text. This does not match the expected behaviour. RUN 2, with the throttle slider held at 100%: L8 gives 'CRESTED HOT · +600 · routing to BLOODSTREAM'. L9a shows the dark purple WBC scene and the HULL bar drains 100→49%. The 'WBC CONTACT · PUSH THROTTLE' alert fires. The debrief reads 'Swarm overwhelmed the hull · +500', SCORE 5,171, TIME 3:20. In this run 'WALL BREACHED · +500' was never seen (a stale queued intro timer overwrote it). REMATCH resets to L1/9 with SCORE 0 and hides the card. DEV_START_LEVEL=1 and DEV_START_L9_SIEGE=false are untouched.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "L8→L9 branch (idle path)", "issue": "The zero-input run goes to L9b RESCUE/WIN, not L9a siege. innardsThrottleFloor(8) returns L7's startThrottle (0.65), because the floor is defined as the previous level's startThrottle. The crest samples push the raw throttleRef (0.65), not the effective throttle. So avg = 0.65, which is below L8_SIEGE_THRESHOLD (0.85), and siege=false. Even sampling the effective throttle (max with L8 startThrottle 0.8) would still be below 0.85. Siege is only reachable if the user pushes the slider above 0.85. Reference: src/games/innards/levels.ts:210-213, innards-canvas.tsx:142, 713, 347", "testID": "innards-brief-banner", "priority": "CRITICAL"},
+      {"component": "Queued intro timer overwrites clear brief", "issue": "advanceLevel calls setTimeout(() => showBrief(intro), 1800), but this timer is never tracked or cancelled. When a level lasts under about 1.8s (L7 at full throttle lasts 1.9s), the previous level's queued intro fires after the next clear brief. In run 2, 'WALL BREACHED · +500' was never seen. 'Engine redlining…' (the L7 intro) showed while the HUD already read L8, and the next intro then followed. The same race is possible at L9b, which also takes about 2s. Reference: innards-canvas.tsx:363-366", "testID": "innards-brief-banner", "priority": "HIGH"},
+      {"component": "Top HUD score out of sync at game over", "issue": "endRun paths `return` before the 'Publish HUD' setHud call, so the terminal bonus never reaches the MGC header. Run 1: header showed SCORE 3355 while the debrief showed 5,355. Run 2: header 4670 vs debrief 5,171. Reference: innards-canvas.tsx:746-788 vs 793", "testID": "innards-gameover-card", "priority": "MEDIUM"},
+      {"component": "L9a breach path unreachable", "issue": "The effective throttle is never below 0.7 (L9 startThrottle), so the drain is at most 1/22*(1-0.55*0.7) ≈ 0.028/s, which removes only about 70% of the hull in 25s. 'Lost to the swarm · heroic failure' and the 'SWARM INSIDE · HULL FAILING' alert can never happen. Every siege ends with the timeout text 'Swarm overwhelmed the hull'. At full throttle the hull still ends at 49%. The comment '~22s to breach if the writer idles' is wrong. Reference: innards-canvas.tsx:147-148, 721-727", "testID": "innards-hull-bar", "priority": "MEDIUM"},
+      {"component": "L7 / L9b durations", "issue": "STAB_RATE and RESCUE_RATE are multiplied by an extra ×10. L7 completes in about 2.8s idle (1.9s at full) and L9b in about 2.1s, while the comment says '~16s at full throttle'. The whole loop takes 2:58 idle, not the expected ~3.5 min, and the L7/L9b scenes are barely visible. Reference: innards-canvas.tsx:132, 683, 151, 768", "testID": "innards-secondary-bar", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Innards L5–L9", "issues": ["The brief banner (top) still overlaps the HUD strip label 'L9/9 · IMMUNE SIEGE / WORM RESCUE' and the red 'THROTTLE FLOOR · STUCK AT LEVEL MINIMUM' banner. On the idle path these three stack on every level and hide the top third of the porthole.", "The secondary/hull bar sits mid-porthole across the scene centre, for example over the L7 wall puncture and the L9 worm/WBC focus."]},
+      {"screen": "Innards debrief", "issues": ["The REACHED value is truncated to 'L9 · Immune Siege /…' (numberOfLines=1). It does not show the actual branch; consider showing 'Immune Siege' or 'Worm Rescue' depending on the branch."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["browser_automation inline scripts: idle full loop L1→L9→debrief→REMATCH; full-throttle loop L1→L9a siege→debrief"],
+  "action_items": [
+    "CRITICAL: Make the idle path reach L9a siege as the spec requires. Either sample the effective throttle (Math.max(throttleRef, spec.startThrottle)) in L8 and lower L8_SIEGE_THRESHOLD to ≤0.8, or make innardsThrottleFloor(8) return ≥0.85. Then re-verify that the debrief reads the siege text with a score in the 2000s range.",
+    "Store the queued intro setTimeout in a ref and cancel it in advanceLevel, showBrief and resetRun, so a stale intro never overwrites the next clear brief (WALL BREACHED, L9 briefs).",
+    "Call mgcRef.current.setHud({score}) inside endRun (or before each early return) so the header SCORE matches the debrief.",
+    "Retune L9A_HULL_DRAIN or the throttle shield so 'Lost to the swarm' is reachable, or remove the dead breach branch. Fix the misleading comments.",
+    "Decide whether the ×10 factor on the L7/L9b rates is intended. The current L7 (~2s) and L9b (~2s) give little scene time.",
+    "Optional: innards-canvas.tsx is 1383 lines; split it (for example, a per-level tick module)."
+  ],
+  "critical_code_review_comments": [
+    "innards-canvas.tsx is 1383 lines (more than the 700-line limit).",
+    "innardsThrottleFloor uses the previous level's startThrottle, so THR shows one level behind: L5 shows 45, L6 30, L7 50, L8 65, L9 80. L6 shows 30 even though the L6 start is 0.5.",
+    "onBeaconTap still uses raw setBrief + an untracked setTimeout instead of showBrief (innards-canvas.tsx:810-811).",
+    "No deprecated Expo packages and no HTML elements in the innards scenes."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "~67% (6 of 9 checks passed: L5, L6, L7 and L9a render/meters, REMATCH, no errors/crash. Failed: the idle L8→siege branch, the siege debrief text on the idle path, and HUD overlap)"},
+  "seed_data_creation": "None. Two runs were written only to the local highscores store.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Viewport 844x390, URL {EXPO_PACKAGER_PROXY_URL}/salihub/innards/play. The idle loop takes about 179s and the full-throttle loop about 198s, so poll every 300ms in one browser call (it fits). To hold full throttle: get the bbox of mgc-throttle, mouse down at the bottom, step-move upward 24 times with 30ms waits, then mouse up. This holds 100% for the whole run. Read the level from innards-hud-strip, briefs from innards-brief-banner, meters from innards-secondary-bar and innards-hull-bar.",
+  "rca_of_issue": "Idle routes to rescue because the L8 throttle floor is 0.65 (previous level's start), samples use the raw floored throttle, and the siege threshold is 0.85. avg 0.65 < 0.85 → l8SiegeRef=false → L9b win. Reproduce: open play and do not touch anything; at about 177s the brief reads 'WAVE PASSED YOU … GUT EXIT'."
+}

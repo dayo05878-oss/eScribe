@@ -22,6 +22,7 @@ import { MGCConsole, type MGCControlState, type MGCGameRef } from "@/src/games/m
 import SpaceGame from "@/src/games/space/space";
 import AirGame from "@/src/games/air/air";
 import LandGame from "@/src/games/land/land";
+import InnardsGame from "@/src/games/innards/innards";
 import { useEntitlements } from "@/src/lib/entitlements";
 import type { Tier } from "@/src/lib/tier";
 import { tierMeets } from "@/src/lib/tier";
@@ -92,6 +93,10 @@ export default function SaliPlayScreen() {
         ) : game.slug === "land" ? (
           // Third shipped doodle. Graph-paper landspeed F1.
           <LandGame state={ctrl} />
+        ) : game.slug === "innards" ? (
+          // Fourth shipped doodle. Pill-cam submersible expedition
+          // through the human body — hand-drawn SVG throughout.
+          <InnardsGame state={ctrl} />
         ) : (
           <DebugSurface game={game} state={ctrl} />
         )}

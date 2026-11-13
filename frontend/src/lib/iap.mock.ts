@@ -55,10 +55,10 @@ function emit() {
 }
 
 async function getStoredTier(): Promise<Tier> {
-  // TESTING OVERRIDE (Jun 2026 QA session): default to "author" so the
-  // SALIHUB Land game (requires Author tier) is unlocked for the
+  // TESTING OVERRIDE (Jun 2026 QA session): default to "studio" so the
+  // SALIHUB Innards game (requires Studio tier) is unlocked for the
   // automated E2E gameplay run. Revert to "blueprint" when QA is done.
-  const DEFAULT_TIER: Tier = "author";
+  const DEFAULT_TIER: Tier = "studio";
   const v = (await storage.getItem<string>(PAID_TIER_KEY, DEFAULT_TIER)) as Tier | null;
   if (v && TIER_ORDER.includes(v)) return v;
   return DEFAULT_TIER;

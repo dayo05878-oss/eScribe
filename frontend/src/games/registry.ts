@@ -125,7 +125,12 @@ export const SALIHUB_GAMES: readonly SaliGame[] = [
     accent: "#B45309",
     accentSoft: "#FEF3C7",
     glyph: "◉",
-    status: "reserved",
+    // Shipped as the fourth SALIHUB doodle. Hand-drawn SVG pill-cam
+    // expedition — Phase A exposes L1 (plate/mirror) + L2 (esophagus
+    // dive); L3–L9 (stomach, acid, bile ledge, flush, boundary stab,
+    // tsunami, siege/rescue) ship in the next drop. See
+    // `/src/games/innards/`.
+    status: "ready",
   },
   {
     letter: "H",

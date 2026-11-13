@@ -1,0 +1,41 @@
+{
+  "summary": "Frontend-only pass on SALIHUB Innards Phase B (L1–L4) at 844x390 landscape. Ran the full idle path end to end in one session of about 104s. L1 auto-advances at 8.0s. In L2 the beacon prompt self-dismisses after exactly 5.0s with no tap, so the stale-state fix works; tapping the beacon gives +150. L3 starts at 22.0s with 6 AUTO-SNAP · +25 briefs. L4 starts at 44.0s and shows 13 ACID SPLASH briefs. The HULL bar ticks from 100% down to 4%, going green, then amber below 50%, then red below 25%. The debrief appeared with 'Pressure hull held. Phase B complete · +600', SCORE 1,272, REACHED 'L4 · Pressure Hull', PHOTOS 6, TIME 1:44, ★ NEW PERSONAL BEST and the PHASE B note listing L5–L9. REMATCH resets to L1 with score 0. Space, Air, Land and Innards all launch from /salihub and their play surfaces mount and tick. No page errors. One functional bug: the 'STOMACH CLEARED · +300' brief never renders. Several layout overlap issues are listed below.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "L3→L4 clear brief", "issue": "'STOMACH CLEARED · +300' never renders (not seen in 2 runs polled every 200ms). advanceLevel() calls setBrief('STOMACH CLEARED…') and then setBrief(L4 intro) in the same synchronous call, so React batches them and only the L4 intro shows. The +300 is still added to the score. The STOMACH timer also clears the L4 intro after 1.6s instead of 2.6s. Reference: src/games/innards/innards-canvas.tsx:210-236", "testID": "innards-brief-banner", "priority": "HIGH"},
+      {"component": "Brief banner timers", "issue": "setTimeout(() => setBrief(null)) calls are never tracked or cancelled, so an older timer can clear a newer brief early, including timers left over from the previous run after REMATCH. resetRun() also never schedules a clear, so after REMATCH the L1 intro brief stays until L2. Reference: innards-canvas.tsx:162-200, 213, 236, 403, 436, 475", "testID": "innards-brief-banner", "priority": "MEDIUM"},
+      {"component": "L4 hull warnings", "issue": "On the default idle path (throttle at the floor), floorStuckRef is always true in L3/L4. That suppresses 'HULL AT 50% · PUSH THROTTLE' and 'HULL CRITICAL · BREACH IMMINENT', so idle players only see the bar change colour. The warnings do fire once the throttle is above the floor (confirmed at 47%). Reference: innards-canvas.tsx:481", "testID": "innards-hull-bar", "priority": "MEDIUM"},
+      {"component": "Entitlement race on /salihub", "issue": "For roughly the first 500ms after /salihub loads, Land and Innards read as 'locked'. Tapping them in that window sends the user to the /versions paywall even though the tier is Studio. Reference: app/salihub/index.tsx:114-117, 309-314", "testID": "salihub-slice-tap-land / salihub-slice-tap-innards", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Innards L4", "issues": ["HULL bar (innards-hull-bar) sits on top of the THR and DEPTH readout chips; their digits peek out underneath."]},
+      {"screen": "Innards L1–L4", "issues": ["Brief banner (top:12) overlaps the top-left HUD strip 'Lx/9 · NAME' (top:6) whenever a brief is showing.", "In L3/L4 the THROTTLE FLOOR warning appears twice (red cockpit banner at the top and floor pill at the bottom). Together with the brief banner this covers much of the new stomach and acid scenes for idle players.", "The pylorus pit and rugae in the stomach scene are faint or hidden behind cockpit chrome at 844x390. The acid border strobe was not clearly visible in screenshots."]},
+      {"screen": "Innards debrief (390px-high landscape)", "issues": ["Compact mode hides the 'EXPEDITION DEBRIEF' kicker. The PHASE B note body is below the fold and only visible by scrolling."]},
+      {"screen": "Innards portrait (390x844 web)", "issues": ["The play surface collapses to zero width and only the MGC controls show. This is the shared MGC layout and the game is meant for landscape, but there is no 'rotate device' hint."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["browser_automation scripts (inline): full idle L1→L4→debrief→rematch run; beacon-tap + throttle-above-floor run; Space/Air/Land/Innards launch regression"],
+  "action_items": [
+    "Fix the L3→L4 brief: show 'STOMACH CLEARED · +300' first, then the L4 intro after about 1.6s (or combine them into one message). Store the brief timeout in a ref and clear it before each new setBrief.",
+    "Track and clear brief timers in resetRun, and schedule the L1 intro clear in resetRun so it also happens after REMATCH and REPLAY.",
+    "Let the hull warnings (50% and 25%) take priority over the throttle-floor warning in L4, or show both. Also remove the duplicate THROTTLE FLOOR display (cockpit banner plus floorPill).",
+    "Move the hull bar so it does not cover the THR and DEPTH chips. Offset the brief banner so it does not cover the HUD strip label.",
+    "Gate the /salihub slice taps until entitlements have loaded (for example, show a loading state) so users with access are not sent to /versions.",
+    "Optional: innards-canvas.tsx is 1003 lines; move EsophagusScene into esophagus-scene.tsx like the stomach and acid scenes. L2 score uses throttleRef rather than the effective throttle, so idle players earn 0 in L2. L4 blurb says 'Under 5 minutes' but the level is 60s and acidTimerSec is unused."
+  ],
+  "critical_code_review_comments": [
+    "innards-canvas.tsx is over 700 lines (1003).",
+    "The idle-path L4 survival margin is thin: the hull ends at about 4% (0.44 from continuous burn plus 13 splashes × 0.04). It is deterministic because dt is capped and splashes are scheduled by level time, but any later tuning change could make the idle path breach.",
+    "setRenderTick on every rAF frame re-renders the whole canvas tree, including the debrief, every frame. That is fine on web; watch performance on low-end Android."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "~89% (8 of 9 requested checks passed; the 'STOMACH CLEARED · +300' brief failed)"},
+  "seed_data_creation": "None. Runs were recorded only in the local highscores store.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use an 844x390 viewport and go to /salihub/innards/play directly. The idle run takes about 104s (L1 8s, L2 14s, L3 22s, L4 60s). Throttle slider testID 'mgc-throttle': drag with mouse down, stepwise moves with ~30ms waits, then mouse up (fast steps= drags may not stick). On /salihub, wait about 1s for entitlements before tapping slices.",
+  "rca_of_issue": "STOMACH CLEARED brief: advanceLevel(prev=3) sets the brief, then immediately overwrites it with innardsLevel(4).intro in the same tick, so React 18 batching drops the first value."
+}

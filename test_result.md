@@ -603,3 +603,78 @@ agent_communication:
             5. Snippet composer (editor-more → editor-snippet-open): save preset (snippet-save-preset → snippet-preset-name + snippet-preset-confirm) creates a chip in the PRESETS row; tapping a preset chip loads it (style + font). Long-press deletes.
             6. Settings tab shows a "CLOUD SYNC · BETA" section with a "Sign in with Google" button (setting-sign-in). Do NOT complete the OAuth flow — just verify the button + copy render.
 
+    -agent: "main"
+    -message: |
+        INNARDS GAME — PHASE B SHIPPED (L3 Stomach + L4 Pressure Hull).
+        Removed the Phase A hard-stop; renamed PHASE_A_MAX_LEVEL → PHASE_B_MAX_LEVEL = 4 (old symbol still exported for compat).
+        New files:
+          - /app/frontend/src/games/innards/stomach-scene.tsx  (L3 hand-drawn SVG: rugae folds, drifting food particles, rising gas bubbles, pylorus pit, camera-flash burst)
+          - /app/frontend/src/games/innards/acid-scene.tsx     (L4 hand-drawn SVG: acid pool with sloshing double sine waves, rising steam bubbles, floating hull-flake debris, corrosive splash wash, danger strobe border)
+        Updated:
+          - innards-canvas.tsx: new refs (photoFlash, hullIntegrity, splash, nextSplashAt, warningRef); L3 tick drives auto-snaps every (maxDuration/photoOps) sec, awards PHOTO_BONUS=25 each, +300 L3 clear bonus on advance; L4 tick drives continuous acid burn scaled by throttle shield + periodic splash events, awards +600 clear bonus on survival, +150 consolation on hull breach; Phase B hard-stop fires "paused" debrief after L4; beacon dismissal bug fixed (deadline-ref-driven, no longer depends on stale `showBeacon` state)
+          - cockpit-view.tsx: new optional `hullIntegrity` prop renders a 3-color (green/amber/red) hull integrity bar at the bottom of the porthole on L4
+          - game-over-card.tsx: phase note updated to Phase B with L5–L9 Phase C pipeline copy
+          - levels.ts: constant renamed
+        Please run a frontend-only pass that:
+          1. Launches /salihub/innards (Dev mock tier = "studio" unlocks it) and taps START.
+          2. Watches L1 auto-advance at ~8s to L2.
+          3. Confirms the HOMING BEACON prompt (top-right) opens for 5s on L2 and self-dismisses on timeout (do NOT tap it) — this is the regression I just fixed.
+          4. Lets L2 auto-advance at ~14s to L3 (Stomach Arrival). Verifies the stomach-scene renders (visible rugae, bubble column, dark pit on the right) and that "AUTO-SNAP · +25" briefs fire periodically, score accrues.
+          5. Lets L3 auto-advance at ~22s to L4 (Pressure Hull). Verifies a HULL bar is visible at the bottom of the porthole starting at ~99%, that the acid pool + yellow surface wave renders, and that "ACID SPLASH — hull damage!" briefs fire every ~4.5s with the HULL % dropping each time.
+          6. Lets L4 run to completion (maxDuration=60s). Expect the EXPEDITION DEBRIEF card to show title "Pressure hull held. Phase B complete · +600", REACHED "L4 · Pressure Hull", PHOTOS > 0, BEACON "—" (since we never tapped), and a "PHASE B" phase-note describing L5–L9 as scripted-but-not-shipped.
+          7. REMATCH button restarts a clean run (score resets to 0, back to L1).
+        Known non-issues:
+          - Writer is never required to touch the sliders; floor-stuck banner is expected to show throughout once the game has engaged (throttle stays at 0).
+          - AsyncStorage high-score list under key `mee.innards.scores.v1` is written each run; `★ NEW PERSONAL BEST` chip may appear on the first full playthrough of this session.
+        Tests to skip:
+          - Space, Air, Land games (unchanged this drop).
+          - MGC console internals.
+          - Dev mock tier rollback (deliberately still "studio" until SALIHUB ships all 7 games).
+
+    -agent: "main"
+    -message: |
+        INNARDS GAME — PHASE C SHIPPED (L5 Bile Ledge, L6 Flushed Onward, L7 Boundary Stab, L8 Tsunami Crest, L9 Immune Siege / Worm Rescue).
+        PHASE_B_MAX_LEVEL → PHASE_C_MAX_LEVEL = 9 (old aliases kept for compat in levels.ts).
+        New files (all under /app/frontend/src/games/innards/):
+          - ledge-scene.tsx      (L5 hand-drawn SVG: bile shelf, stranded)
+          - flush-scene.tsx      (L6 hand-drawn SVG: forced water flush)
+          - stab-scene.tsx       (L7 hand-drawn SVG: gut wall + capillaries)
+          - crest-scene.tsx      (L8 hand-drawn SVG: tsunami wave building)
+          - endgame-scene.tsx    (L9 dual mode: `siege` red WBC swarm vs `rescue` worm)
+        Updated:
+          - innards-canvas.tsx: added runTick branches for L5/6/7/8/9 and the L8→L9 branching (end-of-L8 throttle average over last 6s; avg ≥ 0.85 → L9a siege/loss, avg < 0.85 → L9b rescue/win). Secondary meters (FLUSH, STAB, CREST, RESCUE) rendered via new generic `secondary` prop on cockpit-view. L9a drains hull like L4. L9b writes +2000 win bonus on rescue=1.0.
+          - cockpit-view.tsx: new optional `secondary` prop renders a 2nd meter under the hull bar with configurable label/value/tone.
+          - game-over-card.tsx: endgame copy supports outcome="win" / "fail" with the new +2000 / +500 / +400 bonuses.
+          - levels.ts: PHASE_C_MAX_LEVEL added; INNARDS_LEVELS now carries 9 entries (names/themes/start throttle/duration all set).
+
+        SCREENSHOT QA (just completed, 844×390 landscape):
+          - L5 Bile Ledge: green ledge scene renders, FLUSH meter animates up.
+          - L6 Flushed Onward: blue water-rush scene renders, high scroll speed visible.
+          - L7 Boundary Stab: pink capillary wall scene renders, STAB meter animates.
+          - L8 Tsunami Crest: purple wave scene renders, CREST meter animates to 25% in 5s.
+          - L9 Rescue (branch = win): expedition debrief card shows "Worm's grace · expedition complete · +2000" with ★ NEW PERSONAL BEST chip.
+          - L9 Siege (branch = loss): red WBC swarm scene renders with HULL meter slowly draining.
+        Branching logic (L8 → L9) was verified functionally by forcing the DEV_START_L9_SIEGE toggle: endgame-scene mounts with mode="siege" or mode="rescue" accordingly.
+
+        PLEASE RUN A FULL FRONTEND GAME-LOOP TEST on /salihub/innards/play. The game should play ITSELF end-to-end with no manual input required (every level auto-advances by time, and throttle floors are respected).
+          Required flow:
+          1. Launch /salihub/innards (tier is already "studio" via dev mock, so Innards is unlocked) and tap START to reach /salihub/innards/play.
+          2. Watch L1 (Plate & Pills) auto-advance at ~8s.
+          3. L2 (Esophagus) — the HOMING BEACON prompt should NOT be tapped (let it self-dismiss). L2 auto-advances at ~14s.
+          4. L3 (Stomach) — expect periodic "AUTO-SNAP · +25" briefs; L3 auto-advances at ~22s with a "STOMACH CLEARED · +300" bonus.
+          5. L4 (Pressure Hull) — HULL meter visible at bottom of porthole, acid splashes every ~4.5s. L4 auto-advances at ~60s with "HULL HELD · +600".
+          6. L5 (Bile Ledge) — green scene, FLUSH meter on cockpit. Auto-advances at ~30s with "FLUSH INCOMING · +200".
+          7. L6 (Flushed Onward) — blue scene, forced scroll. Auto-advances at ~20s with "GUT SPRINT CLEARED · +400".
+          8. L7 (Boundary Stab) — pink scene, STAB meter fills with throttle floor (0.65). Breach fires earlier than the 35s timeout; expect "WALL BREACHED · +500".
+          9. L8 (Tsunami Crest) — purple scene, CREST meter. Last 6s of L8 the engine samples the throttle average (will be ≥ 0.85 because L8's floor is 0.8 and L9's floor is 0.7, and no manual push-down happens). Expect "CRESTED HOT · +600 · routing to BLOODSTREAM" → L9 routes to siege.
+         10. L9 (Immune Siege) — red/purple scene, HULL meter drains; expect the debrief card "Lost to the swarm · heroic failure · +500" or "Swarm overwhelmed the hull · +500" at timeout.
+         11. The debrief card should show REACHED "L9 · Immune Siege / Worm Rescue" with a final score in the 2000s range.
+          Known non-issues:
+            - Writer never touches the sliders, so "THROTTLE FLOOR · STUCK AT LEVEL MINIMUM" is expected to show for the entire run after L1.
+            - BEACON row of the debrief will read "—" (untapped).
+            - AsyncStorage score is written under `mee.innards.scores.v1`.
+          Tests to skip:
+            - Space, Air, Land games (unchanged this drop).
+            - MGC console internals.
+            - Backend endpoints (unchanged; Innards is 100% offline).
+          IMPORTANT: Do NOT alter DEV_START_LEVEL or DEV_START_L9_SIEGE at the top of innards-canvas.tsx — both must stay at the production defaults (1 and false). Those are present only for screenshot QA.

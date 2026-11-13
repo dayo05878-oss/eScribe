@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only re-verification of the iteration_45 fixes for Innards Phase C. Tested at 844x390 on the public preview URL with 2 full end-to-end runs. All 5 fixes and the regression check PASS. RUN A held the throttle at 100% for the whole run. L7 took 16.8s (152.9→169.7s) and 'WALL BREACHED · +500' showed for about 1.7s before the L8 intro. L8 gave 'CRESTED HOT · +600 · routing to BLOODSTREAM'. On L9a the hull fell 99→20%: 'WBC CONTACT' fired at about 12.5s and 'SWARM INSIDE · HULL FAILING' at about 21.6s (hull 30%). The run timed out with 'Swarm overwhelmed the hull · +500'. The header SCORE (5366) matched the debrief (5,366), and REACHED read 'L9 · Immune Siege'. RUN B had zero input. L7 took 25.7s and 'WALL BREACHED · +500' showed. L8 gave 'WAVE PASSED YOU · +600 · routing to GUT EXIT', which is the correct win branch for an idle run per the spec. L9b RESCUE took 19.0s, ending 'Worm's grace · expedition complete · +2000'. The header SCORE (5782) matched the debrief (5,782), REACHED read 'L9 · Worm Rescue' with no truncation, and total time was 3:38. REMATCH reset to LEVEL 1/9, SCORE 0, strip L1/9 and hid the card. There were no page errors or console errors in either run.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "L9a breach ending ('Lost to the swarm')", "issue": "This ending is still effectively unreachable. On L9 the throttle floor is innardsThrottleFloor(9) = 0.8 (L8's startThrottle), so the effective throttle is at least 0.8. The drain at 0.8 is (1/14)*(1-0.55*0.8)*25s = 1.00, so the hull reaches 0 only at about the same moment as the 25s timeout, with no margin. At full throttle the hull ends at about 20%. Every observed siege ends with 'Swarm overwhelmed the hull'. Reference: innards-canvas.tsx:153-154, 782, 802", "testID": "innards-hull-bar", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Innards L9 (and other idle levels)", "issues": ["Still open from iter 45: the brief banner overlaps the HUD strip 'L9/9 · IMMUNE SIEGE / WORM RESCUE' and the red 'THROTTLE FLOOR · STUCK AT LEVEL MINIMUM' banner, and together they cover the top third of the porthole.", "The HUD strip still reads the combined 'IMMUNE SIEGE / WORM RESCUE' during L9, while the debrief now shows the actual branch. Consider showing the branch name in the strip too."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["browser_automation inline scripts: full-throttle run L1→L9a siege→debrief; idle run L1→L9b rescue→debrief→REMATCH"],
+  "action_items": [
+    "LOW: The comments in innards-canvas.tsx:147-158 are inaccurate. The L9 idle floor is 0.8, not 0.7. L9a idle does not breach in ~14s (it is ~25s at 0.8), full throttle ends at about 20% hull rather than ~38%, and L9b idle takes ~19s, not ~22s. Either retune L9A_HULL_DRAIN (e.g. 1/12) so 'Lost to the swarm' is reachable at the floor, or remove that dead branch.",
+    "Optional design: fix the brief banner / HUD strip / throttle-floor banner stacking at the top of the porthole.",
+    "Optional: innards-canvas.tsx is 1439 lines; split it into per-level tick modules."
+  ],
+  "critical_code_review_comments": [
+    "introTimerRef is now cleared in resetRun, advanceLevel, the unmount cleanup and endRun, which fixes the stale-intro race.",
+    "endRun calls setHud with finalScore, so the header and debrief now agree in all terminal branches.",
+    "innards-canvas.tsx is 1439 lines (more than the 700-line limit).",
+    "innardsThrottleFloor still uses the previous level's startThrottle, so THR shows one level behind (L7 shows 50 while the effective throttle is 0.65)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% of requested checks (7/7): WALL BREACHED brief, header==debrief score (both branches), HULL FAILING reachable, L7 ~17s at full / L9b ~15-19s, REACHED branch name, idle run to rescue, REMATCH reset"},
+  "seed_data_creation": "None. The 2 runs were written only to the local highscores store.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Viewport 844x390, URL {EXPO_PACKAGER_PROXY_URL}/salihub/innards/play. The idle loop takes about 219s and the full-throttle loop about 215s; both fit in one browser call when polling every 250ms. To hold full throttle: take the bbox of mgc-throttle, mouse down at the bottom, step-move to the top 24 times with 30ms waits, then mouse up. Read the header score with the regex SCORE\\s+(\\d+) on body innerText. Idle runs route to L9b rescue (win), which is correct per the spec. Full-throttle runs route to L9a siege (loss)."
+}
