@@ -43,18 +43,17 @@ import { SALIHUB_GAMES, SaliGame } from "@/src/games/registry";
 import { useEntitlements } from "@/src/lib/entitlements";
 import { useSalihubPicks } from "@/src/lib/salihub-picks";
 import type { Tier } from "@/src/lib/tier";
-import { tierMeets } from "@/src/lib/tier";
 import { colors } from "@/src/theme";
 
-// Only the four currently-shipping tiers are gateable at runtime.
-// Games reserved for V5 Extant / V6 Terra are always locked until
-// those tiers ship.
-const SHIPPING_TIERS: ReadonlySet<string> = new Set([
-  "blueprint",
-  "author",
-  "studio",
-  "carpet",
-]);
+// SALIHUB is tier-agnostic: any writer can pick any of the seven
+// doodles. Tier only controls *how many* picks a writer gets
+// (2 at Blueprint, +1 per paid tier). The per-game "unlock" idea
+// was removed in Jun 2026 at the user's direction — the marketing
+// copy on this screen is the source of truth.
+//
+// We still render each game's tier chip on the descriptor so
+// writers know which of their paid tiers "earned" the slot that
+// pick fills, but it's informational, not a gate.
 
 function tierLabel(t: SaliGame["tier"]): string {
   switch (t) {
