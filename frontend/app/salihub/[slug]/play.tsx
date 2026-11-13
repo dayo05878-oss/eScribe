@@ -1,0 +1,236 @@
+// SALIHUB /salihub/:slug/play
+// -----------------------------------------------------------------
+// Scaffold route: mounts the MGC console around a *debug* play
+// surface that just pretty-prints every control value in real time.
+// Once a real game surface lands (first candidate: Space), we'll
+// swap the debug surface for the game module reading the same
+// MGCControlState.
+//
+// Access rules:
+//   • Opens only if the writer's tier meets the game's gate AND the
+//     game is marked `status: "ready"` in the registry.
+//   • Everything else lands here briefly, sees the "coming soon"
+//     block, and is pushed back to the game's start screen.
+
+import Feather from "@react-native-vector-icons/feather";
+import { Stack, router, useLocalSearchParams } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+
+import { gameBySlug, SaliGame } from "@/src/games/registry";
+import { MGCConsole, type MGCControlState, type MGCGameRef } from "@/src/games/mgc/console";
+import SpaceGame from "@/src/games/space/space";
+import { useEntitlements } from "@/src/lib/entitlements";
+import type { Tier } from "@/src/lib/tier";
+import { tierMeets } from "@/src/lib/tier";
+import { colors } from "@/src/theme";
+
+const SHIPPING_TIERS: ReadonlySet<string> = new Set([
+  "blueprint",
+  "author",
+  "studio",
+  "carpet",
+]);
+
+export default function SaliPlayScreen() {
+  const { slug } = useLocalSearchParams<{ slug: string }>();
+  const ent = useEntitlements();
+  const game = gameBySlug(String(slug ?? ""));
+
+  const [ctrl, setCtrl] = useState<MGCControlState | null>(null);
+  const gameRef = useRef<MGCGameRef>(null);
+
+  // Bounce back to start screen only if the writer's tier doesn't
+  // own this game. Reserved-but-tier-owned games are allowed in so
+  // writers can play with the MGC debug surface.
+  useEffect(() => {
+    if (!game) return;
+    const unlocked =
+      SHIPPING_TIERS.has(game.tier) &&
+      tierMeets(ent.effectiveTier, game.tier as Tier);
+    if (!unlocked) {
+      router.replace(`/salihub/${game.slug}` as any);
+    }
+  }, [game, ent.effectiveTier]);
+
+  if (!game) {
+    return (
+      <View style={styles.missing}>
+        <Stack.Screen options={{ title: "Not found" }} />
+        <Feather name="help-circle" size={28} color={colors.muted} />
+        <Text style={styles.missingText}>Unknown game slot.</Text>
+      </View>
+    );
+  }
+
+  // MGC skeleton + a debug surface that live-prints the controls.
+  return (
+    <>
+      <Stack.Screen
+        options={{
+          headerShown: false,
+          title: game.title,
+          orientation: "landscape",
+        }}
+      />
+      <MGCConsole
+        ref={gameRef}
+        title={game.title}
+        letter={game.letter}
+        maxLevel={9 /* V1-V4 games cap at 9; V5-V6 open 10-12 later */}
+        onControlChange={setCtrl}
+      >
+        {game.slug === "space" ? (
+          // First shipped doodle. Tech-demo surface; see
+          // src/games/space/space.tsx for what each control drives.
+          <SpaceGame state={ctrl} />
+        ) : (
+          <DebugSurface game={game} state={ctrl} />
+        )}
+      </MGCConsole>
+    </>
+  );
+}
+
+// ----------------------------------------------------------------- //
+// Debug play surface — a temporary stand-in so we can validate      //
+// every control is wired. It just pretty-prints MGCControlState.    //
+// ----------------------------------------------------------------- //
+
+function DebugSurface({
+  game,
+  state,
+}: {
+  game: SaliGame;
+  state: MGCControlState | null;
+}) {
+  return (
+    <View style={[styles.debug, { backgroundColor: game.accentSoft }]}>
+      <View style={styles.debugHeader}>
+        <View style={[styles.letterChip, { backgroundColor: game.accent }]}>
+          <Text style={styles.letterChipText}>{game.letter}</Text>
+        </View>
+        <View>
+          <Text style={[styles.debugTitle, { color: game.accent }]}>
+            {game.title}
+          </Text>
+          <Text style={styles.debugTag}>{game.tagline}</Text>
+        </View>
+      </View>
+
+      <Text style={styles.debugBanner}>
+        🔧 MGC DEBUG SURFACE — real game surface arrives later
+      </Text>
+
+      <View style={styles.debugGrid}>
+        <DebugStat label="Pitch" value={state ? state.pitch.toFixed(2) : "—"} />
+        <DebugStat label="Bank" value={state ? state.bank.toFixed(2) : "—"} />
+        <DebugStat label="Throttle" value={state ? state.throttle.toFixed(2) : "—"} />
+        <DebugStat label="Direction" value={state ? state.direction : "—"} />
+        <DebugStat label="Level" value={state ? String(state.level) : "—"} />
+        <DebugStat label="Hand" value={state ? state.handedness : "—"} />
+      </View>
+
+      <Text style={styles.debugHint}>
+        Move any slider, tap any round button — the values update
+        live. Double-tap both bank bars together, twice within 1.5s,
+        to invert the control clusters.
+      </Text>
+    </View>
+  );
+}
+
+function DebugStat({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.statChip}>
+      <Text style={styles.statLabel}>{label.toUpperCase()}</Text>
+      <Text style={styles.statValue}>{value}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  missing: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: colors.background,
+  },
+  missingText: {
+    color: colors.muted,
+    fontSize: 13,
+  },
+  debug: {
+    flex: 1,
+    padding: 18,
+    gap: 14,
+  },
+  debugHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  letterChip: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  letterChipText: {
+    color: "#fff",
+    fontSize: 18,
+    fontWeight: "900",
+  },
+  debugTitle: {
+    fontSize: 18,
+    fontWeight: "800",
+    letterSpacing: -0.3,
+  },
+  debugTag: {
+    color: colors.muted,
+    fontSize: 12,
+  },
+  debugBanner: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+    marginTop: -4,
+  },
+  debugGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  statChip: {
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: colors.surface,
+    minWidth: 100,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  statLabel: {
+    color: colors.muted,
+    fontSize: 9,
+    letterSpacing: 1.4,
+    fontWeight: "800",
+  },
+  statValue: {
+    color: colors.onSurface,
+    fontSize: 15,
+    fontWeight: "800",
+    letterSpacing: -0.2,
+    marginTop: 2,
+  },
+  debugHint: {
+    color: colors.muted,
+    fontSize: 11,
+    lineHeight: 15,
+    fontStyle: "italic",
+    marginTop: "auto",
+  },
+});

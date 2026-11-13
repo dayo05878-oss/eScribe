@@ -1,0 +1,798 @@
+// MGC — Multi-Game Console.
+// -----------------------------------------------------------------
+// Shared landscape control chrome every SALIHUB doodle plugs into.
+// It owns the controls, the HUD, and the handedness state; each
+// game only renders its own play surface in the middle and reads
+// the live `MGCControlState` via the `onControlChange` callback.
+//
+// Landscape layout (right-handed default)
+// -----------------------------------------------------------------
+// ┌─ top strip ─────────────────────────────────────────────────────┐
+// │  ⏸  LEVEL  3 / 9                                 game · letter │
+// └──────────────────────────────────────────────────────────────────┘
+// ┌──LEFT──────────────┐┌────── PLAY SURFACE ──────┐┌──RIGHT─────────┐
+// │ [+]                ││                          ││            [↑] │
+// │     ┃             ││      (game renders       ││           [fwd]│
+// │     ┃  PITCH      ││        its world         ││      ┃         │
+// │     ┃             ││        here)             ││      ┃ THROTTLE│
+// │ [−] ┃              ││                          ││      ┃         │
+// │                    ││                          ││           [rev]│
+// │ ━━━━━ BANK ━━━━━━━ ││                          ││ ━━ BANK ━━━━━━ │
+// └────────────────────┘└──────────────────────────┘└────────────────┘
+//
+// Gesture: double-tap on *both* bank bars within 350ms, performed
+// twice in under 1.5s, flips L↔R control clusters (handedness
+// swap). A flasher banner confirms the swap and offers a choice
+// between a persistent save (Lock) and a one-game override
+// (Session). The gesture is always available.
+
+import Feather from "@react-native-vector-icons/feather";
+import * as ScreenOrientation from "expo-screen-orientation";
+import {
+  createContext,
+  forwardRef,
+  useCallback,
+  useContext,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import {
+  Alert,
+  Animated,
+  Easing,
+  LayoutChangeEvent,
+  PanResponder,
+  Platform,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+import { colors } from "@/src/theme";
+
+// ----------------------------------------------------------------- //
+// Public types                                                      //
+// ----------------------------------------------------------------- //
+
+/** Live snapshot of every control on the console. */
+export type MGCControlState = {
+  pitch: number;     // −1 dive … 0 level … +1 climb
+  bank: number;      // −1 left … 0 wings level … +1 right
+  throttle: number;  // 0 idle … 1 full
+  direction: "forward" | "neutral" | "reverse";
+  level: number;     // current difficulty level (1-based)
+  handedness: Handedness;
+};
+
+export type Handedness = "right" | "left";
+
+export type MGCGameRef = {
+  /** Called by the game to publish score / lives into the top HUD. */
+  setHud: (hud: { score?: number; lives?: number }) => void;
+};
+
+export type MGCConsoleProps = {
+  /** Writer-facing game name — shown on the top strip. */
+  title: string;
+  /** Carousel letter (S / A / L / …). */
+  letter: string;
+  /** Max difficulty level available to this writer for this game. */
+  maxLevel: number;
+  /** Starting level (default 1). */
+  initialLevel?: number;
+  /** Starting handedness (default "right"). */
+  initialHandedness?: Handedness;
+  /** Fired every time any control value changes. Debounce / sample
+   *  inside the game — this callback runs on every PanResponder
+   *  move, not just on commit. */
+  onControlChange?: (state: MGCControlState) => void;
+  /** Game's play surface. Receives no props directly — it reads
+   *  state via `onControlChange` (push model) or `useMGC()` (pull). */
+  children: React.ReactNode;
+};
+
+// ----------------------------------------------------------------- //
+// Context — lets the game pull state via `useMGC()` if it prefers   //
+// the pull model.                                                   //
+// ----------------------------------------------------------------- //
+
+type MGCContextValue = MGCControlState & {
+  /** Called by the game to update HUD stats without re-renders. */
+  setHud: (hud: { score?: number; lives?: number }) => void;
+};
+
+const MGCContext = createContext<MGCContextValue | null>(null);
+
+export function useMGC(): MGCContextValue {
+  const v = useContext(MGCContext);
+  if (!v)
+    throw new Error(
+      "useMGC() must be called inside a <MGCConsole> subtree.",
+    );
+  return v;
+}
+
+// ----------------------------------------------------------------- //
+// Small inline slider — PanResponder-based, works on web + native   //
+// without pulling in another dependency.                            //
+// ----------------------------------------------------------------- //
+
+type SliderProps = {
+  orientation: "horizontal" | "vertical";
+  bipolar?: boolean;          // true = range −1..+1, false = 0..1
+  value: number;
+  onChange: (v: number) => void;
+  onDoubleTap?: () => void;   // used by the hand-swap gesture
+  label?: string;
+  trackColor?: string;
+  thumbColor?: string;
+  testID?: string;
+  size?: number;              // longest dimension in px
+  thickness?: number;         // cross-axis dimension
+};
+
+function MGCSlider({
+  orientation,
+  bipolar = true,
+  value,
+  onChange,
+  onDoubleTap,
+  label,
+  trackColor,
+  thumbColor,
+  testID,
+  size = 180,
+  thickness = 38,
+}: SliderProps) {
+  const [extent, setExtent] = useState(size);
+  const lastTapRef = useRef(0);
+
+  const onLayout = useCallback(
+    (e: LayoutChangeEvent) => {
+      const { width, height } = e.nativeEvent.layout;
+      setExtent(orientation === "horizontal" ? width : height);
+    },
+    [orientation],
+  );
+
+  // Convert a pointer offset (0..extent) to a value in the configured
+  // range, clamped.
+  const offsetToValue = useCallback(
+    (offset: number) => {
+      const t = Math.max(0, Math.min(1, offset / extent));
+      // On vertical sliders the top = +1 (climb / full throttle),
+      // the bottom = −1 (dive) or 0 (idle), so invert.
+      const u = orientation === "vertical" ? 1 - t : t;
+      return bipolar ? u * 2 - 1 : u;
+    },
+    [extent, bipolar, orientation],
+  );
+
+  const commit = useCallback(
+    (locationX: number, locationY: number) => {
+      onChange(
+        offsetToValue(orientation === "horizontal" ? locationX : locationY),
+      );
+    },
+    [offsetToValue, onChange, orientation],
+  );
+
+  const responder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderGrant: (evt) => {
+          // Detect double-tap by proximity in time (<300ms).
+          const now = Date.now();
+          if (onDoubleTap && now - lastTapRef.current < 300) {
+            onDoubleTap();
+          }
+          lastTapRef.current = now;
+          commit(evt.nativeEvent.locationX, evt.nativeEvent.locationY);
+        },
+        onPanResponderMove: (evt) => {
+          commit(evt.nativeEvent.locationX, evt.nativeEvent.locationY);
+        },
+      }),
+    [commit, onDoubleTap],
+  );
+
+  // Visual thumb position.
+  const t = bipolar ? (value + 1) / 2 : value;
+  const posPct = orientation === "vertical" ? (1 - t) * 100 : t * 100;
+
+  const trackStyle =
+    orientation === "horizontal"
+      ? { width: size, height: thickness }
+      : { width: thickness, height: size };
+
+  const thumbSize = thickness - 10;
+  const thumbStyle =
+    orientation === "horizontal"
+      ? {
+          left: `${posPct}%` as const,
+          top: (thickness - thumbSize) / 2,
+          marginLeft: -thumbSize / 2,
+          width: thumbSize,
+          height: thumbSize,
+        }
+      : {
+          top: `${posPct}%` as const,
+          left: (thickness - thumbSize) / 2,
+          marginTop: -thumbSize / 2,
+          width: thumbSize,
+          height: thumbSize,
+        };
+
+  return (
+    <View
+      {...responder.panHandlers}
+      onLayout={onLayout}
+      style={[
+        styles.sliderTrack,
+        trackStyle,
+        { backgroundColor: trackColor ?? colors.border },
+      ]}
+      testID={testID}
+    >
+      {bipolar ? (
+        <View
+          style={[
+            styles.sliderCenterTick,
+            orientation === "horizontal"
+              ? { left: "50%", width: 1, height: "60%", top: "20%" }
+              : { top: "50%", height: 1, width: "60%", left: "20%" },
+          ]}
+        />
+      ) : null}
+      <View
+        style={[
+          styles.sliderThumb,
+          thumbStyle,
+          {
+            backgroundColor: thumbColor ?? colors.brandPrimary,
+            borderRadius: thumbSize / 2,
+          },
+        ]}
+      />
+      {label ? (
+        <Text style={styles.sliderLabel} pointerEvents="none">
+          {label}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
+// ----------------------------------------------------------------- //
+// Small round button — used for level up/down + forward/reverse.    //
+// ----------------------------------------------------------------- //
+
+function MGCRoundButton({
+  icon,
+  label,
+  active,
+  onPress,
+  tint,
+  testID,
+}: {
+  icon: React.ComponentProps<typeof Feather>["name"];
+  label: string;
+  active?: boolean;
+  onPress: () => void;
+  tint?: string;
+  testID?: string;
+}) {
+  const bg = active ? tint ?? colors.brandPrimary : colors.surface;
+  const fg = active ? "#fff" : colors.onSurface;
+  return (
+    <TouchableOpacity
+      onPress={onPress}
+      style={[
+        styles.roundBtn,
+        { backgroundColor: bg, borderColor: tint ?? colors.border },
+      ]}
+      testID={testID}
+      accessibilityLabel={label}
+    >
+      <Feather name={icon} size={18} color={fg} />
+    </TouchableOpacity>
+  );
+}
+
+// ----------------------------------------------------------------- //
+// The console                                                       //
+// ----------------------------------------------------------------- //
+
+export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCConsole(
+  {
+    title,
+    letter,
+    maxLevel,
+    initialLevel = 1,
+    initialHandedness = "right",
+    onControlChange,
+    children,
+  },
+  ref,
+) {
+  // Live control state. We hold each as React state to drive the HUD
+  // + control glyphs, but publish each change via `onControlChange`
+  // for the game to consume at high frequency.
+  const [pitch, setPitch] = useState(0);
+  const [bank, setBank] = useState(0);
+  const [throttle, setThrottle] = useState(0);
+  const [direction, setDirection] = useState<"forward" | "neutral" | "reverse">(
+    "neutral",
+  );
+  const [level, setLevel] = useState(initialLevel);
+  const [handedness, setHandedness] = useState<Handedness>(initialHandedness);
+  const [paused, setPaused] = useState(false);
+  const [hud, setHud] = useState<{ score: number; lives: number }>({
+    score: 0,
+    lives: 3,
+  });
+
+  // Flasher for the hand-swap gesture.
+  const flashAnim = useRef(new Animated.Value(0)).current;
+  const [flashVisible, setFlashVisible] = useState(false);
+
+  // Expose setHud to game via ref (imperative, zero re-renders of
+  // game surface).
+  useImperativeHandle(
+    ref,
+    () => ({
+      setHud: (partial) =>
+        setHud((prev) => ({ ...prev, ...partial })),
+    }),
+    [],
+  );
+
+  // Lock the screen to landscape while the console is mounted.
+  useEffect(() => {
+    ScreenOrientation.lockAsync(
+      ScreenOrientation.OrientationLock.LANDSCAPE,
+    ).catch(() => {});
+    return () => {
+      ScreenOrientation.unlockAsync().catch(() => {});
+    };
+  }, []);
+
+  // Publish a fresh snapshot whenever anything changes.
+  useEffect(() => {
+    onControlChange?.({
+      pitch,
+      bank,
+      throttle,
+      direction,
+      level,
+      handedness,
+    });
+  }, [pitch, bank, throttle, direction, level, handedness, onControlChange]);
+
+  // Hand-swap gesture — two "both banks tapped together" combos
+  // within 1.5s.
+  const bothTapRef = useRef<{ left: number; right: number }>({
+    left: 0,
+    right: 0,
+  });
+  const comboCountRef = useRef(0);
+  const comboTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const triggerSwap = useCallback(() => {
+    setFlashVisible(true);
+    Animated.sequence([
+      Animated.timing(flashAnim, {
+        toValue: 1,
+        duration: 150,
+        useNativeDriver: Platform.OS !== "web",
+        easing: Easing.out(Easing.cubic),
+      }),
+      Animated.timing(flashAnim, {
+        toValue: 0,
+        duration: 150,
+        delay: 400,
+        useNativeDriver: Platform.OS !== "web",
+      }),
+    ]).start(() => setFlashVisible(false));
+    const next: Handedness = handedness === "right" ? "left" : "right";
+    setHandedness(next);
+    // Lock / Session dialog (per spec).
+    setTimeout(() => {
+      Alert.alert(
+        "Controls flipped",
+        `Left and right clusters have swapped. Lock this as your default for every game, or try it just for this one?`,
+        [
+          {
+            text: "Session (this game)",
+            onPress: () => {
+              /* already set locally — nothing more to do */
+            },
+          },
+          {
+            text: "Lock (all games)",
+            onPress: () => {
+              // Future wiring: persist via writer-prefs so every
+              // MGC mount defaults to this handedness. For scaffold
+              // we only hold the choice in-memory.
+            },
+            style: "default",
+          },
+        ],
+        { cancelable: false },
+      );
+    }, 450);
+  }, [flashAnim, handedness]);
+
+  const noteBankTap = useCallback(
+    (side: "left" | "right") => {
+      const now = Date.now();
+      bothTapRef.current[side] = now;
+      const other = side === "left" ? bothTapRef.current.right : bothTapRef.current.left;
+      if (other && now - other < 350) {
+        // Both bank bars double-tapped together within 350ms — count
+        // one combo.
+        comboCountRef.current += 1;
+        if (comboCountRef.current >= 2) {
+          comboCountRef.current = 0;
+          if (comboTimerRef.current) {
+            clearTimeout(comboTimerRef.current);
+            comboTimerRef.current = null;
+          }
+          triggerSwap();
+          return;
+        }
+        if (comboTimerRef.current) clearTimeout(comboTimerRef.current);
+        comboTimerRef.current = setTimeout(() => {
+          comboCountRef.current = 0;
+        }, 1500);
+      }
+    },
+    [triggerSwap],
+  );
+
+  // Toggle forward → neutral → reverse → forward.
+  const cycleDirection = useCallback((btn: "fwd" | "rev") => {
+    setDirection((d) => {
+      if (btn === "fwd") {
+        return d === "forward" ? "neutral" : "forward";
+      }
+      return d === "reverse" ? "neutral" : "reverse";
+    });
+  }, []);
+
+  // Context value for games that prefer pull-based reads.
+  const ctxValue = useMemo<MGCContextValue>(
+    () => ({
+      pitch,
+      bank,
+      throttle,
+      direction,
+      level,
+      handedness,
+      setHud: (p) => setHud((prev) => ({ ...prev, ...p })),
+    }),
+    [pitch, bank, throttle, direction, level, handedness],
+  );
+
+  // Build the two clusters, then swap them on left-handed mode.
+  const leftCluster = (
+    <View style={styles.cluster}>
+      <View style={styles.topRow}>
+        <View style={styles.btnColumn}>
+          <MGCRoundButton
+            icon="plus"
+            label="Increase level"
+            onPress={() => setLevel((l) => Math.min(maxLevel, l + 1))}
+            testID="mgc-level-up"
+          />
+          <MGCRoundButton
+            icon="minus"
+            label="Decrease level"
+            onPress={() => setLevel((l) => Math.max(1, l - 1))}
+            testID="mgc-level-down"
+          />
+        </View>
+        <MGCSlider
+          orientation="vertical"
+          bipolar
+          value={pitch}
+          onChange={setPitch}
+          label="PITCH"
+          testID="mgc-pitch"
+        />
+      </View>
+      <MGCSlider
+        orientation="horizontal"
+        bipolar
+        value={bank}
+        onChange={setBank}
+        onDoubleTap={() => noteBankTap("left")}
+        label="BANK"
+        testID="mgc-bank-left"
+      />
+    </View>
+  );
+
+  const rightCluster = (
+    <View style={styles.cluster}>
+      <View style={styles.topRow}>
+        <MGCSlider
+          orientation="vertical"
+          bipolar={false}
+          value={throttle}
+          onChange={setThrottle}
+          label="THROTTLE"
+          testID="mgc-throttle"
+          trackColor={colors.border}
+          thumbColor={colors.brandPrimary}
+        />
+        <View style={styles.btnColumn}>
+          <MGCRoundButton
+            icon="arrow-up"
+            label="Forward"
+            active={direction === "forward"}
+            onPress={() => cycleDirection("fwd")}
+            tint={colors.brandPrimary}
+            testID="mgc-forward"
+          />
+          <MGCRoundButton
+            icon="arrow-down"
+            label="Reverse"
+            active={direction === "reverse"}
+            onPress={() => cycleDirection("rev")}
+            tint="#B45309"
+            testID="mgc-reverse"
+          />
+        </View>
+      </View>
+      <MGCSlider
+        orientation="horizontal"
+        bipolar
+        value={bank}
+        onChange={setBank}
+        onDoubleTap={() => noteBankTap("right")}
+        label="BANK"
+        testID="mgc-bank-right"
+      />
+    </View>
+  );
+
+  const [clusterA, clusterB] =
+    handedness === "right" ? [leftCluster, rightCluster] : [rightCluster, leftCluster];
+
+  return (
+    <MGCContext.Provider value={ctxValue}>
+      <SafeAreaView
+        style={styles.root}
+        edges={Platform.OS === "web" ? [] : ["top", "bottom"]}
+      >
+        {/* Top HUD strip — Level + Pause per spec. We also
+            softly surface title + letter for context. */}
+        <View style={styles.hud}>
+          <TouchableOpacity
+            onPress={() => setPaused((p) => !p)}
+            style={styles.hudPause}
+            testID="mgc-pause"
+            accessibilityLabel={paused ? "Resume" : "Pause"}
+          >
+            <Feather
+              name={paused ? "play" : "pause"}
+              size={16}
+              color={colors.onSurface}
+            />
+          </TouchableOpacity>
+          <View style={styles.hudCenter}>
+            <Text style={styles.hudTitle}>
+              <Text style={styles.hudLetter}>{letter}</Text>
+              {"  "}
+              {title}
+            </Text>
+            <Text style={styles.hudLevel}>
+              LEVEL <Text style={styles.hudLevelNum}>{level}</Text> / {maxLevel}
+            </Text>
+          </View>
+          <View style={styles.hudRight}>
+            {/* Games push into these via `ref.setHud({...})` */}
+            <Text style={styles.hudStat}>SCORE {hud.score}</Text>
+            <Text style={styles.hudStat}>LIVES {hud.lives}</Text>
+          </View>
+        </View>
+
+        {/* Three-column body */}
+        <View style={styles.body}>
+          {clusterA}
+          <View style={styles.playSurface} testID="mgc-play-surface">
+            {paused ? (
+              <View style={styles.pauseOverlay}>
+                <Feather name="pause" size={34} color={colors.onSurface} />
+                <Text style={styles.pauseText}>Paused</Text>
+              </View>
+            ) : null}
+            {children}
+          </View>
+          {clusterB}
+        </View>
+
+        {/* Flasher — shown briefly during a hand swap */}
+        {flashVisible ? (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.flasher,
+              {
+                opacity: flashAnim,
+              },
+            ]}
+          >
+            <Text style={styles.flasherText}>CONTROLS INVERTED</Text>
+          </Animated.View>
+        ) : null}
+      </SafeAreaView>
+    </MGCContext.Provider>
+  );
+});
+
+// ----------------------------------------------------------------- //
+// Styles                                                            //
+// ----------------------------------------------------------------- //
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  hud: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    gap: 10,
+  },
+  hudPause: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  hudCenter: {
+    flex: 1,
+    alignItems: "center",
+  },
+  hudTitle: {
+    color: colors.onSurface,
+    fontSize: 13,
+    fontWeight: "800",
+    letterSpacing: 0.4,
+  },
+  hudLetter: {
+    color: colors.brandPrimary,
+    fontWeight: "900",
+  },
+  hudLevel: {
+    color: colors.muted,
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 1.2,
+    marginTop: 1,
+  },
+  hudLevelNum: {
+    color: colors.brandPrimary,
+    fontSize: 12,
+  },
+  hudRight: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  hudStat: {
+    color: colors.muted,
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.8,
+  },
+  body: {
+    flex: 1,
+    flexDirection: "row",
+    padding: 10,
+    gap: 10,
+  },
+  cluster: {
+    gap: 10,
+    alignItems: "center",
+    justifyContent: "flex-end",
+  },
+  topRow: {
+    flexDirection: "row",
+    gap: 10,
+    alignItems: "center",
+  },
+  btnColumn: {
+    gap: 10,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  roundBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1.5,
+  },
+  sliderTrack: {
+    borderRadius: 10,
+    justifyContent: "center",
+    position: "relative",
+    overflow: "hidden",
+  },
+  sliderCenterTick: {
+    position: "absolute",
+    backgroundColor: colors.muted,
+    opacity: 0.4,
+  },
+  sliderThumb: {
+    position: "absolute",
+    shadowColor: "#000",
+    shadowOpacity: 0.15,
+    shadowOffset: { width: 0, height: 1 },
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  sliderLabel: {
+    position: "absolute",
+    alignSelf: "center",
+    color: colors.muted,
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 1.4,
+  },
+  playSurface: {
+    flex: 1,
+    backgroundColor: colors.surface,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: "hidden",
+  },
+  pauseOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(0,0,0,0.35)",
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 10,
+    gap: 6,
+  },
+  pauseText: {
+    color: "#fff",
+    fontSize: 14,
+    fontWeight: "800",
+    letterSpacing: 1.2,
+  },
+  flasher: {
+    position: "absolute",
+    top: "40%",
+    alignSelf: "center",
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: "#DC2626",
+    borderRadius: 8,
+  },
+  flasherText: {
+    color: "#fff",
+    fontWeight: "900",
+    letterSpacing: 2,
+    fontSize: 14,
+  },
+});

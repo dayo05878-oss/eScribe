@@ -19,7 +19,7 @@
 import Feather from "@react-native-vector-icons/feather";
 import { useQuery } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -114,6 +114,49 @@ export function SelectionFormatter({
   // resolves another family so the font-row rerenders in-face.
   const [fontTick, setFontTick] = useState<number>(0);
   const [uploadingFont, setUploadingFont] = useState(false);
+
+  // Double-tap guard for the collapsed "Aa" tab. A single tap near
+  // the top-left of the paper used to swallow the first touch of a
+  // drag-to-select gesture, so the rail now requires a second tap
+  // within DOUBLE_TAP_MS to pop open. The first tap flashes a hint
+  // chip ("tap again") so the ergonomics stay discoverable.
+  const lastTapRef = useRef<number>(0);
+  const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [tabHint, setTabHint] = useState<boolean>(false);
+  const DOUBLE_TAP_MS = 350;
+
+  const handleTabTap = useCallback(() => {
+    const now = Date.now();
+    const prev = lastTapRef.current;
+    lastTapRef.current = now;
+    if (now - prev < DOUBLE_TAP_MS) {
+      // Second tap landed in the window — open the formatter.
+      lastTapRef.current = 0;
+      if (hintTimerRef.current) {
+        clearTimeout(hintTimerRef.current);
+        hintTimerRef.current = null;
+      }
+      setTabHint(false);
+      setExpanded(true);
+      return;
+    }
+    // First tap — arm the window and show a short hint so the user
+    // knows to tap again. Hint auto-dismisses after the window
+    // elapses.
+    setTabHint(true);
+    if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+    hintTimerRef.current = setTimeout(() => {
+      setTabHint(false);
+      hintTimerRef.current = null;
+    }, DOUBLE_TAP_MS + 150);
+  }, []);
+
+  // Cancel the hint timer on unmount.
+  useEffect(() => {
+    return () => {
+      if (hintTimerRef.current) clearTimeout(hintTimerRef.current);
+    };
+  }, []);
 
   const closeMenu = useCallback(() => setOpenMenu(null), []);
 
@@ -495,12 +538,18 @@ export function SelectionFormatter({
         ) : (
           <TouchableOpacity
             style={styles.tab}
-            onPress={() => setExpanded(true)}
+            onPress={handleTabTap}
             testID="selection-formatter-open"
-            accessibilityLabel="Open selection font, size, and import tools"
+            accessibilityLabel="Double-tap to open selection font, size, and import tools"
+            accessibilityHint="Single-taps are ignored so dragging to select text nearby stays unaffected"
           >
             <Text style={styles.tabText}>Aa</Text>
             <Feather name="chevron-right" size={14} color={colors.onBrandPrimary} />
+            {tabHint ? (
+              <View style={styles.tabHint} pointerEvents="none">
+                <Text style={styles.tabHintText}>Tap again</Text>
+              </View>
+            ) : null}
           </TouchableOpacity>
         )}
       </View>
@@ -1185,6 +1234,28 @@ function makeStyles(colors: ReturnType<typeof useTheme>["colors"]) {
       fontWeight: "700",
       fontSize: 14,
       letterSpacing: 0.3,
+    },
+    tabHint: {
+      position: "absolute",
+      left: "100%",
+      marginLeft: 6,
+      top: "50%",
+      marginTop: -11,
+      backgroundColor: colors.brandPrimary,
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 999,
+      shadowColor: "#000",
+      shadowOpacity: 0.18,
+      shadowRadius: 4,
+      shadowOffset: { width: 0, height: 1 },
+      elevation: 2,
+    },
+    tabHintText: {
+      color: colors.onBrandPrimary,
+      fontSize: 10,
+      fontWeight: "800",
+      letterSpacing: 0.4,
     },
     panel: {
       backgroundColor: colors.surface,

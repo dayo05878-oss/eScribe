@@ -1976,3 +1976,26 @@ previews, no current-family highlight.
   config added to `app.json`.
 - 100% offline — logo bytes live in the app documents directory and
   the inserted HTML is self-contained.
+
+### SALIHUB — Space game (SVG tech demo)
+- Swapped `@shopify/react-native-skia` out of the Space render path.
+  The Skia Web `PathBuilder` crash on Expo 58 made the preview
+  unusable, so the game now renders with `react-native-svg` + a
+  plain JS RAF game loop. Identical code path on web + native.
+- `/app/frontend/src/games/space/space.tsx` — thin pass-through
+  (no WASM boot step anymore).
+- `/app/frontend/src/games/space/space-canvas.tsx` — SVG surface:
+  - 60-dot parallax starfield across 3 depth layers.
+  - Ship (triangle) steered by MGC: PITCH → climb/dive,
+    BANK → drift + rotation, THROTTLE → world scroll speed,
+    DIR → forward / neutral (crawl) / reverse.
+  - Collectible cyan "inkwell stars" spawn every ~0.85s, worth
+    +1 SCORE.
+  - Rocky asteroids spawn every ~2.2s, cost 1 LIFE on contact
+    with a ~1.1s post-hit invulnerability (blink).
+  - SCORE + LIVES publish to MGC's top HUD via `useMGC().setHud`.
+  - Game Over card with Replay button when lives hit 0.
+  - Spawning pauses in neutral / reverse so the field doesn't flood.
+- `@shopify/react-native-skia` stays installed for later SALIHUB
+  games that may want it on native; the WASM / `WithSkiaWeb` plumbing
+  is gone from the Space path.

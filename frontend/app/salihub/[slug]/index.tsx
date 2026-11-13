@@ -152,6 +152,24 @@ export default function SalihubGameScreen() {
                   ? "The hub is ready; this doodle itself is still on the designer's workbench. We'll flip the switch in a future update."
                   : `You'll find this one when you upgrade to ${tierLabel(game.tier)}.`}
               </Text>
+              {/* When the slot is unlocked by tier but the game
+                  surface isn't shipped yet, let the writer open the
+                  MGC skeleton with a debug play area so they can
+                  still play with the controls. */}
+              {unlocked ? (
+                <TouchableOpacity
+                  onPress={() =>
+                    router.push(`/salihub/${game.slug}/play` as any)
+                  }
+                  style={[styles.previewBtn, { borderColor: game.accent }]}
+                  testID={`salihub-preview-${game.slug}`}
+                >
+                  <Feather name="tool" size={13} color={game.accent} />
+                  <Text style={[styles.previewBtnText, { color: game.accent }]}>
+                    Preview the Multi-Game Console
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
               {!unlocked ? (
                 <TouchableOpacity
                   onPress={() => router.push("/versions" as any)}
@@ -312,6 +330,23 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   upgradeBtnText: {
+    fontSize: 13,
+    fontWeight: "800",
+    letterSpacing: 0.2,
+  },
+  previewBtn: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderStyle: "dashed",
+    marginTop: 4,
+  },
+  previewBtnText: {
     fontSize: 13,
     fontWeight: "800",
     letterSpacing: 0.2,

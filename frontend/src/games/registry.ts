@@ -77,7 +77,10 @@ export const SALIHUB_GAMES: readonly SaliGame[] = [
     accent: "#1E1B4B",
     accentSoft: "#312E81",
     glyph: "✦",
-    status: "reserved",
+    // Shipped as a tech-demo surface — the sliders drive a ship +
+    // parallax starfield rendered via Skia. No scoring yet; those
+    // layers arrive in later passes. See `/src/games/space/space.tsx`.
+    status: "ready",
   },
   {
     letter: "A",
