@@ -256,10 +256,54 @@ metadata:
 
 test_plan:
   current_focus:
-    - "Space game — L9 Event Horizon ending (Euclidean distFromBh < 0.08)"
+    - "Space game — GameOverCard refactor"
+    - "Space game — L9 physics tuning pass"
+    - "Space game — L2 mechanic banner polish"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
+
+frontend_latest:
+  - task: "Space game — GameOverCard refactor"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/games/space/game-over-card.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: |
+            Iteration 38: recap card unchanged visually, SCORE/NEW HIGH/REPLAY all work.
+  - task: "Space game — L9 physics tuning pass"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/games/space/space-canvas.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: |
+            Iteration 38: passive L9 ends in 8.6–9.1s with "Crossed the event horizon.",
+            EVENT HORIZON 100%, GRAVITY BONUS +36. Final values:
+              BH_GRAV_STRENGTH 0.025, BH_PULL_MAX 0.2, BH_RESIST_STRENGTH 0.26,
+              BH_RAMP_SEC 10.
+  - task: "Space game — L2 mechanic banner polish"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/games/space/space-canvas.tsx"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "testing"
+          comment: |
+            Iteration 38: mechanic banner is now hidden while the coord-lock prompt is
+            open — no overlap on L2. "Lock Earth coordinates?" shows cleanly.
 
 frontend_latest:
   - task: "Space game — L9 Event Horizon ending"

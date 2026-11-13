@@ -20,6 +20,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { gameBySlug, SaliGame } from "@/src/games/registry";
 import { MGCConsole, type MGCControlState, type MGCGameRef } from "@/src/games/mgc/console";
 import SpaceGame from "@/src/games/space/space";
+import AirGame from "@/src/games/air/air";
 import { useEntitlements } from "@/src/lib/entitlements";
 import type { Tier } from "@/src/lib/tier";
 import { tierMeets } from "@/src/lib/tier";
@@ -84,6 +85,9 @@ export default function SaliPlayScreen() {
           // First shipped doodle. Tech-demo surface; see
           // src/games/space/space.tsx for what each control drives.
           <SpaceGame state={ctrl} />
+        ) : game.slug === "air" ? (
+          // Second shipped doodle. Cockpit-first flight sim.
+          <AirGame state={ctrl} />
         ) : (
           <DebugSurface game={game} state={ctrl} />
         )}

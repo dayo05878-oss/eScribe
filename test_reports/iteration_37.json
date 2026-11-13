@@ -1,0 +1,31 @@
+{
+  "summary": "Space game re-check after the GameOverCard refactor, the L9 tuning pass and the L2 banner move. Frontend only, web preview /salihub/space -> /salihub/space/play, 844x390. Overall: 2 FAIL, rest PASS. (1) Refactor: PASS. The recap card looks the same as before. It shows the MISSION REPLAY title, 'Level 9 · Event Horizon', the reason text, SCORE plus the NEW HIGH badge, 'You beat a blank board', TOP LEVEL, 'EVENT HORIZON 100% into the well' (4% on the full-throttle run), GRAVITY BONUS, the L1-L9 stats table with ♥ flags, and REPLAY (space-replay). REPLAY scrolls into view and works: it resets to L1 with score 0 and 3 lives. (2) L9 passive timing: FAIL. Over 3 passive runs the game ended after about 5.2-6.2s from L9 entry (trace), or about 6.5-7s counting the debug long-press. The target was 8-20s and the requested window was 7-25s. Before the change it ended at about 5.3s, so the change barely moved it. The ending itself is correct: reason 'Crossed the event horizon.', EVENT HORIZON 100%, GRAVITY BONUS +23 pts. Full throttle: PASS. The ship is pushed to the left edge (0.098, 0.500), distance 0.622, and survives the black hole; that run ended only by 'Hull breach' at 27.3s with GRAVITY BONUS +160. (3) L2 banner: PARTIAL. The title 'Lock Earth coordinates?' is fully visible and both buttons are visible at the same time as the banner. But the orange COORD LOCK banner (absolute y 116-155, i.e. 56px from the surface top, 39px tall) still overlaps the top 19px of the coord card (card y 136-304). Its bottom edge touches the 'MEE AI' label (y 155) with 0px gap. (4) L1 auto-advanced to L2 after 27.5s: PASS. Hull breach ending: PASS. DISMISS closes the prompt: PASS. No console errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "L9 black hole tuning", "issue": "A passive L9 run still ends in about 5.2-6.2s (target 8-20s). Raising BH_RAMP_SEC from 4 to 6 has little effect, and BH_RESIST_STRENGTH does not affect passive runs at all (resist is 0 at the throttle floor). Trace: t0 d=0.522, t1 0.500, t2 0.448, t3 0.347, t4 0.195, t5 0.088, then game over.", "testID": "space-replay", "priority": "HIGH"},
+      {"component": "L2 mechanicBanner vs coord-lock card", "issue": "Banner box is y=116-155 (absolute) and the card box is y=136-304, so they overlap by 19px. The banner covers the card's top border and touches the 'MEE AI' label (0px gap, and the 18px orange glow spills onto it). The title (y=172) is fully visible. There are only about 26px between the level banner bottom (about 48px from the surface top) and the card top (76px from the surface top), which is too little for a 39px banner. Reference: space-canvas.tsx:1509-1529", "testID": "space-coord-lock", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/space_l9.py", "/app/tests/space_l9_trace.py"],
+  "action_items": [
+    "L9 passive timing: a passive run currently takes t ≈ sqrt(5.7*BH_RAMP_SEC) seconds (pull ≈ 0.155*ramp at the start, d=0.52). To reach 8-20s: lower BH_GRAV_STRENGTH from 0.05 to about 0.015-0.02 (with BH_RAMP_SEC=6), or raise BH_RAMP_SEC to about 15-20s. Keep BH_PULL_MAX at or below BH_RESIST_STRENGTH so full throttle still survives.",
+    "L2 banner overlap: make the mechanicBanner smaller (e.g. fontSize 14, paddingVertical 4, height about 26px) so it fits between the level banner and the card. Alternatively, move the coord-lock card down by about 24px, or put the banner below the card.",
+    "Optional: GameOverCard is given no onExit, so the EXIT button (space-exit) never shows. Confirm this is intended.",
+    "Optional: the comment at space-canvas.tsx:743 still says '~3s' ramp, and the comments at lines 139/143 say './game-over-card.ts' but the file is .tsx."
+  ],
+  "critical_code_review_comments": [
+    "BH_RESIST_STRENGTH only matters when throttle is above the floor, so the 0.38 -> 0.26 change cannot make the passive run any longer. Only BH_GRAV_STRENGTH, BH_PULL_MAX and BH_RAMP_SEC affect passive timing.",
+    "On full throttle the ship is still pinned at the left clamp (x≈0.098) for the whole level, the same as iteration 36. Net push-away is now 0.06 instead of 0.18, but the clamp hides the difference, so 'less margin' cannot be seen on screen.",
+    "space-canvas.tsx is still 1697 lines (more than 700). Physics/mechanics could be split out further."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "75%"},
+  "seed_data_creation": "None",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use /app/tests/space_l9_trace.py, pasting its contents into browser_automation; it starts at /salihub/space and clicks salihub-play-space. Set MODE='full' to hold the mgc-throttle slider. To measure the L2 banner: find the leaf div with text 'COORD LOCK' and take its parentElement rect; for the card, walk up from space-coord-lock until the width is 300px or more. The banner auto-hides after about 1.5-2s, so measure within about 1s of reaching L2."
+}

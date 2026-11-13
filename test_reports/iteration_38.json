@@ -1,0 +1,22 @@
+{
+  "summary": "Second re-check of the Space game polish (frontend only, web preview /salihub/space -> /salihub/space/play, 844x390). ALL PASS. (A) L2 banner: PASS. Reached L2 through the natural L1 auto-advance (27.2s). Sampled every 200ms for 3s: the 'COORD LOCK' banner node was never in the DOM while the coord-lock prompt was open. The card (y 136-304) shows the title 'Lock Earth coordinates?' and the DISMISS / LOCK IT buttons cleanly, with no overlap. On the debug-next path the banner was also absent before dismiss. When space-coord-dismiss is tapped within about 0.3s, the orange banner (y 116-155) shows for about 1s and then auto-hides. This was flagged as acceptable, and nothing overlaps because the card has closed. (B) L9 passive timing: PASS. Run 1 ended 9.1s after L9 entry and run 2 ended 8.6s after (about 9.4-9.9s counting the 0.8s debug long-press). Both are inside the 8-20s target. In iteration 37 the same measurement was 5.2-6.2s. Both runs gave reason 'Crossed the event horizon.', EVENT HORIZON 100% into the well and GRAVITY BONUS +36 pts. The ship drifted smoothly from x=0.20 to 0.61 (distance to the well 0.523 -> 0.113). (C) No regressions: PASS. L1 auto-advanced to L2 at 27.2s. Passive play after DISMISS ended with 'Hull breach — mission end.' after 48.5s (Level 4). The recap card shows MISSION REPLAY, SCORE plus NEW HIGH, the stats table and REPLAY. Tapping space-replay resets to LEVEL 1/9, SCORE 0, LIVES 3 with the launch countdown. No console errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Space L9", "issues": ["Optional: passive L9 now ends at about 8.6-9.1s, near the bottom of the 8-20s window. In run 1 the ship also lost a life (3->2) at about 8s, just before crossing, so the L9 row showed ♥-1. If more slack is wanted, raise BH_RAMP_SEC slightly (e.g. 12)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/space_l9_trace.py", "/app/tests/space_l9.py"],
+  "action_items": [],
+  "critical_code_review_comments": ["space-canvas.tsx:1286 gating `mechanicBanner && !coordPromptOpen` is correct. BH tunables at lines 91-94 (GRAV 0.025, RAMP 10s) match the review request."],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "none",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The Space game has passed. Passive L9 takes about 8.6-9.1s from entry. The COORD LOCK banner is hidden while the prompt is open and shows for about 1s after a quick dismiss. Use /app/tests/space_l9_trace.py, which starts at /salihub/space and clicks salihub-play-space.",
+  "rca_of_issue": ""
+}

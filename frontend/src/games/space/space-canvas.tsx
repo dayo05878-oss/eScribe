@@ -21,7 +21,6 @@ import {
   LayoutChangeEvent,
   Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -45,6 +44,11 @@ import { LEVELS, level as levelSpec, throttleFloor } from "./levels";
 import { useBeeps } from "./beeps";
 import { hapticSelection } from "./haptics";
 import { recordRun } from "./highscores";
+import GameOverCard, {
+  type BestMoment,
+  type LevelStat,
+  type LocalRank,
+} from "./game-over-card";
 
 // ----------------------------------------------------------------- //
 // Tunables                                                          //
@@ -85,10 +89,10 @@ const QUASAR_PROJECTILES_PER_BURST = 3;
 const QUASAR_RUMBLE_AMP = 3;
 
 // L9 gravity
-const BH_GRAV_STRENGTH = 0.05;
+const BH_GRAV_STRENGTH = 0.025;
 const BH_PULL_MAX = 0.2;          // cap on gravity pull magnitude (units/s)
-const BH_RESIST_STRENGTH = 0.38;  // throttle push-back magnitude (units/s)
-const BH_RAMP_SEC = 4;            // seconds for pull to ramp from 0 → full
+const BH_RESIST_STRENGTH = 0.26;  // throttle push-back magnitude (units/s)
+const BH_RAMP_SEC = 10;           // seconds for pull to ramp from 0 → full
 const BH_CENTER_NX = 0.72;
 const BH_CENTER_NY = 0.5;
 const L9_START_SHIP_X = 0.2;
@@ -132,23 +136,11 @@ type Creature = {
 // Per-level statistics kept across the whole run so the mission
 // replay card can show a line per level reached. All numbers are
 // cumulative *inside* that level — no cross-level math on this.
-type LevelStat = {
-  level: number;
-  score: number;          // score accrued inside this level
-  livesLost: number;      // lives taken by collisions on this level
-  o2Low: boolean;         // oxygen dropped below 50% at some point
-  o2Incidents: number;    // number of times oxygen crossed 50% down
-  creaturesShaken: number;
-  inkCollected: number;
-  reached: string;        // ISO stamp when the writer first entered
-};
+// (type lives in ./game-over-card.tsx — re-exported via import)
 
 // "Best moment" one-liner surfaced at the top of the recap card so
 // the writer gets a story moment to remember the run by.
-type BestMoment = {
-  label: string;
-  detail: string;
-};
+// (type lives in ./game-over-card.tsx — re-exported via import)
 
 // ----------------------------------------------------------------- //
 // Component                                                         //
@@ -273,7 +265,7 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
     moments: BestMoment[];
     finalScore: number;
     maxLevel: number;
-    rank: { slot: number | null; isNewRecord: boolean; previousBest: number | null } | null;
+    rank: LocalRank | null;
   } | null>(null);
 
   // --- Starfield (one-time) -----------------------------------------
@@ -748,7 +740,7 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
       // Softened squared distance (keeps pull finite near the core).
       const d2 = dx * dx + dy * dy + 0.05;
       const invD = 1 / Math.sqrt(d2);
-      // Ramp the pull in over the first ~3s of L9 so the player gets
+      // Ramp the pull in over `BH_RAMP_SEC` seconds so the writer gets
       // a moment to read the field before being yanked. After ramp,
       // the pull magnitude is also capped so it can't exceed what a
       // full-throttle resist can beat.
@@ -1288,8 +1280,10 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
       </View>
 
       {/* Mechanic banner — flashes briefly when a new scripted
-          mechanic kicks in (COORD LOCK, OXYGEN LEAK, QUASAR, etc.) */}
-      {mechanicBanner ? (
+          mechanic kicks in (COORD LOCK, OXYGEN LEAK, QUASAR, etc.)
+          Hidden while the coord-lock prompt is open so it doesn't
+          cover the modal title. */}
+      {mechanicBanner && !coordPromptOpen ? (
         <View style={styles.mechanicBanner} pointerEvents="none">
           <Text style={styles.mechanicBannerText}>{mechanicBanner}</Text>
         </View>
@@ -1390,123 +1384,15 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
       </View>
 
       {gameOver ? (
-        <View style={styles.gameOver} pointerEvents="box-none">
-          <View style={[styles.gameOverCard, { maxHeight: H * 0.9 }]}>
-            <ScrollView
-              style={{ alignSelf: "stretch" }}
-              contentContainerStyle={styles.gameOverCardContent}
-              showsVerticalScrollIndicator={false}
-            >
-              <Text style={styles.gameOverTitle}>MISSION REPLAY</Text>
-              <Text style={styles.gameOverSub}>
-                Level {recap?.maxLevel ?? levelN} ·{" "}
-                {(recap?.maxLevel
-                  ? LEVELS[(recap.maxLevel ?? 1) - 1]?.name
-                  : spec.name) ?? spec.name}
-              </Text>
-              <Text style={styles.gameOverReason}>{gameOver}</Text>
-
-              {/* Final score block — padded so the badge has a seat. */}
-              <View style={styles.scoreRow}>
-                <Text style={styles.gameOverScore}>
-                  SCORE {recap?.finalScore ?? Math.floor(scoreRef.current)}
-                </Text>
-                {recap?.rank?.isNewRecord ? (
-                  <View style={styles.newHighBadge}>
-                    <Text style={styles.newHighBadgeText}>NEW HIGH</Text>
-                  </View>
-                ) : null}
-              </View>
-
-              {/* Leaderboard slot — only once storage has answered. */}
-              {recap?.rank && !recap.rank.isNewRecord && recap.rank.slot ? (
-                <Text style={styles.rankLine}>
-                  Ranked #{recap.rank.slot} locally
-                  {recap.rank.previousBest != null
-                    ? ` · best ${recap.rank.previousBest}`
-                    : ""}
-                </Text>
-              ) : null}
-              {recap?.rank?.isNewRecord ? (
-                <Text style={styles.rankLine}>
-                  You beat
-                  {recap.rank.previousBest != null
-                    ? ` the previous best of ${recap.rank.previousBest}.`
-                    : " a blank board — first run on record."}
-                </Text>
-              ) : null}
-
-              {/* Best moments — up to 4 lines. */}
-              {recap && recap.moments.length > 0 ? (
-                <View style={styles.momentsBox}>
-                  {recap.moments.map((m, i) => (
-                    <View key={`${m.label}-${i}`} style={styles.momentRow}>
-                      <Text style={styles.momentLabel}>{m.label}</Text>
-                      <Text style={styles.momentDetail}>{m.detail}</Text>
-                    </View>
-                  ))}
-                </View>
-              ) : null}
-
-              {/* Per-level table — flattened into the outer scroll
-                  so gesture handling stays simple on native. */}
-              {recap && recap.stats.length > 0 ? (
-                <View style={styles.statsBox}>
-                  <View style={styles.statsHeaderRow}>
-                    <Text style={[styles.statsHeader, styles.colLvl]}>LVL</Text>
-                    <Text style={[styles.statsHeader, styles.colName]}>
-                      NAME
-                    </Text>
-                    <Text style={[styles.statsHeader, styles.colScore]}>
-                      SCORE
-                    </Text>
-                    <Text style={[styles.statsHeader, styles.colFlags]}>
-                      FLAGS
-                    </Text>
-                  </View>
-                  {recap.stats.map((s) => {
-                    const lvlName = LEVELS[s.level - 1]?.name ?? "—";
-                    return (
-                      <View key={s.level} style={styles.statsRow}>
-                        <Text style={[styles.statsCell, styles.colLvl]}>
-                          L{s.level}
-                        </Text>
-                        <Text
-                          style={[styles.statsCell, styles.colName]}
-                          numberOfLines={1}
-                        >
-                          {lvlName}
-                        </Text>
-                        <Text style={[styles.statsCell, styles.colScore]}>
-                          {s.score}
-                        </Text>
-                        <Text
-                          style={[styles.statsCell, styles.colFlags]}
-                          numberOfLines={1}
-                        >
-                          {s.o2Incidents > 0
-                            ? `O₂×${s.o2Incidents}`
-                            : s.o2Low
-                            ? "O₂!"
-                            : ""}
-                          {s.livesLost > 0 ? ` ♥-${s.livesLost}` : ""}
-                        </Text>
-                      </View>
-                    );
-                  })}
-                </View>
-              ) : null}
-
-              <TouchableOpacity
-                onPress={reset}
-                style={styles.replayBtn}
-                testID="space-replay"
-              >
-                <Text style={styles.replayText}>REPLAY</Text>
-              </TouchableOpacity>
-            </ScrollView>
-          </View>
-        </View>
+        <GameOverCard
+          reason={gameOver}
+          recap={recap}
+          fallbackLevel={levelN}
+          fallbackLevelName={spec.name}
+          fallbackScore={Math.floor(scoreRef.current)}
+          viewportH={H}
+          onReplay={reset}
+        />
       ) : null}
     </View>
   );
@@ -1624,7 +1510,9 @@ const styles = StyleSheet.create({
   },
   mechanicBanner: {
     position: "absolute",
-    top: "28%",
+    // Sits just below the level banner so it never overlaps the
+    // coord-lock prompt on L2 or the mission-replay card.
+    top: 56,
     alignSelf: "center",
     paddingHorizontal: 18,
     paddingVertical: 8,
@@ -1806,167 +1694,6 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: "900",
     letterSpacing: 1.2,
-  },
-  gameOver: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(5,0,23,0.6)",
-  },
-  gameOverCard: {
-    paddingHorizontal: 0,
-    paddingVertical: 0,
-    backgroundColor: "#1A0944",
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "#7C3AED",
-    minWidth: 260,
-    maxWidth: 360,
-    width: "92%",
-    overflow: "hidden",
-  },
-  gameOverCardContent: {
-    paddingHorizontal: 20,
-    paddingVertical: 18,
-    alignItems: "center",
-    gap: 4,
-  },
-  gameOverTitle: {
-    color: "#F5E9FF",
-    fontSize: 22,
-    fontWeight: "900",
-    letterSpacing: 1.2,
-  },
-  gameOverSub: {
-    color: "#C4B5FD",
-    fontSize: 11,
-    fontWeight: "800",
-    letterSpacing: 1.2,
-  },
-  gameOverReason: {
-    color: "#FCA5A5",
-    fontSize: 12,
-    marginTop: 4,
-    textAlign: "center",
-  },
-  gameOverScore: {
-    color: "#FDE68A",
-    fontSize: 14,
-    fontWeight: "900",
-    letterSpacing: 1.4,
-    marginVertical: 8,
-    textAlign: "center",
-  },
-  scoreRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-    marginTop: 6,
-    marginBottom: 2,
-    flexWrap: "wrap",
-    justifyContent: "center",
-  },
-  newHighBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    backgroundColor: "#FACC15",
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: "#B45309",
-  },
-  newHighBadgeText: {
-    color: "#452210",
-    fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 1.6,
-  },
-  rankLine: {
-    color: "#C4B5FD",
-    fontSize: 11,
-    fontWeight: "700",
-    textAlign: "center",
-    marginBottom: 6,
-  },
-  momentsBox: {
-    width: "100%",
-    marginTop: 6,
-    marginBottom: 6,
-    gap: 3,
-  },
-  momentRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    backgroundColor: "rgba(124,58,237,0.18)",
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: "rgba(167,139,250,0.35)",
-  },
-  momentLabel: {
-    color: "#A7F3D0",
-    fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: 1.2,
-  },
-  momentDetail: {
-    color: "#F5E9FF",
-    fontSize: 11,
-    fontWeight: "700",
-    flexShrink: 1,
-    textAlign: "right",
-    marginLeft: 8,
-  },
-  statsBox: {
-    width: "100%",
-    marginTop: 4,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: "rgba(124,58,237,0.45)",
-    borderRadius: 10,
-    overflow: "hidden",
-    backgroundColor: "rgba(0,0,0,0.3)",
-  },
-  statsHeaderRow: {
-    flexDirection: "row",
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    backgroundColor: "rgba(124,58,237,0.35)",
-  },
-  statsHeader: {
-    color: "#F5E9FF",
-    fontSize: 9,
-    fontWeight: "900",
-    letterSpacing: 1.1,
-  },
-  statsRow: {
-    flexDirection: "row",
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: "rgba(167,139,250,0.25)",
-  },
-  statsCell: {
-    color: "#E9D5FF",
-    fontSize: 11,
-    fontWeight: "700",
-  },
-  colLvl: { width: 28 },
-  colName: { flex: 1 },
-  colScore: { width: 54, textAlign: "right" },
-  colFlags: { width: 72, textAlign: "right" },
-  replayBtn: {
-    paddingHorizontal: 22,
-    paddingVertical: 10,
-    borderRadius: 999,
-    backgroundColor: "#F97316",
-  },
-  replayText: {
-    color: "#fff",
-    fontWeight: "900",
-    letterSpacing: 1.4,
-    fontSize: 12,
   },
 });
 void Platform;

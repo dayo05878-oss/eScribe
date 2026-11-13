@@ -86,14 +86,17 @@ export const SALIHUB_GAMES: readonly SaliGame[] = [
     letter: "A",
     slug: "air",
     title: "Air",
-    tagline: "Paper-plane glide",
+    tagline: "Single-seat jet, nine levels",
     hero:
-      "Fold, launch, and glide a paper plane through warm uplifts and cold pockets. Longer glides earn fresher paper. A single-tap game — the plane does the rest.",
+      "A funky modern light jet. Takeoff clearance, airfield circuits, valley runs, canyon walls, and a drone swarm waiting at the end. Rudder pedals on both bank bars, pitch on the left, pure throttle on the right. Fly it from the cockpit, or flip to an exterior view any time.",
     tier: "blueprint",
     accent: "#0369A1",
     accentSoft: "#BAE6FD",
     glyph: "✈",
-    status: "reserved",
+    // Shipped as the second SALIHUB doodle. Cockpit-first flight
+    // sim with 9 scripted levels; MGC BANK bars drive the rudder
+    // pedals (yaw) rather than ailerons. See `/src/games/air/`.
+    status: "ready",
   },
   {
     letter: "L",

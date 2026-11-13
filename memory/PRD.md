@@ -2087,3 +2087,79 @@ previews, no current-family highlight.
   warn/error/success + selection). Web is a no-op. Every existing
   `beeps.play(...)` call site now fires an appropriate haptic
   pulse automatically.
+
+### SALIHUB — Air game (second shipped doodle, Jun 2026)
+- **Slot**: SALIHUB letter `A`, slug `air`, tier `blueprint` (second
+  free game alongside Space on day one).
+- **Files**: `/src/games/air/` — `levels.ts`, `air-canvas.tsx`,
+  `cockpit-view.tsx`, `jet-hero.tsx`, `game-over-card.tsx`,
+  `highscores.ts`, `air.tsx` (public entry). Reuses Space's
+  `beeps.ts` and `haptics.ts` as-is.
+- **Registry change**: `A` flipped from `status: "reserved"` to
+  `status: "ready"`; tagline + hero copy rewritten for the jet.
+- **Play route**: `app/salihub/[slug]/play.tsx` now dispatches
+  `space → SpaceGame`, `air → AirGame`, everything else falls
+  back to the MGC debug surface.
+- **Control mapping (MGC defaults)**:
+  * Left cluster = PITCH (vertical bipolar) + level +/- buttons.
+  * Right cluster = THROTTLE (vertical 0..1) + fwd/rev buttons.
+  * Both BANK bars act as the rudder pedals (yaw / heading), not
+    ailerons. Rudder trim is surfaced in the cockpit panel.
+  * Hand-swap gesture inherited from MGC (double-tap both bank bars
+    twice within 1.5s).
+- **Views**:
+  * Cockpit-first by default — canopy frame + top SPD/ALT/HDG
+    strip, dashboard panel with ADI, airspeed + altitude tapes,
+    rudder trim, PITCH / THROTTLE plates, a tiny **vintage airship
+    model** on the glare shield, an **N-MEE** tail-number decal,
+    and a faded **coffee-ring smudge** near the throttle quadrant.
+  * **EXTERIOR / COCKPIT toggle** in the top-right flips to a
+    chase-cam that renders the `JetHero` SVG tracking the plane's
+    world X.
+- **Scoring philosophy**:
+  * Each level's `startThrottle` is also the floor for every
+    subsequent level. Dragging below the floor triggers an
+    audible `alert` beep and **clamps** the throttle (banner
+    "THROTTLE FLOOR · STUCK AT LEVEL MINIMUM").
+  * Points/sec scale with `scoreRate × airspeed`.
+  * L3 pays a graze bonus when altitude < 0.18 (valley hug).
+  * L4 pays a graze bonus when distance-to-wall < 0.15 (canyon
+    hug); grazes < 0.02 crash.
+  * L9 pays a flat time-survived bonus on top of the per-tick rate.
+- **Level script** (all 9 shipped):
+  * **L1 Takeoff**: 5-second auto-climb to a baseline altitude.
+    Pitch / throttle are temporarily auto-driven; floor enforcement
+    kicks in after the takeoff window closes.
+  * **L2 Airfield Circuits**: 3-second grace, then ATC prompt
+    "Lock airfield coordinates?" with YES/NO buttons and a 5s
+    window. YES = +40 score + "Locked airfield coords" best-moment
+    + chime. NO/ignored = armed fatal `NAV FAULT · BASE UNFINDABLE`
+    that fires on arrival at L8.
+  * **L3 Valley Run**: ground band renders; low altitude pays a
+    per-tick bonus; sparse birds.
+  * **L4 Canyon Pass**: left + right canyon walls at x=0.2 / 0.8;
+    wall grazing pays, grazing < 0.02 crashes.
+  * **L5 eWar Lockon**: jammer latches at ~1.5s; writer must
+    wiggle PITCH + BANK (rudder) to build a shake-meter past
+    `JAMMER_SHAKE_THRESHOLD = 1.4`; success pays +60 score and
+    a "Shook the jammer loose" best-moment.
+  * **L6 Bird Strike**: at ~3s, engine health drops to 0.55 and
+    6 birds spawn. Engine auto-repairs at +1.5% / sec. Airspeed
+    is capped by engine health.
+  * **L7 Dogfight**: single drone (0.6/s) + tracer fire (1.3/s).
+  * **L8 Tag Team**: second drone + mayday prompt ("MAYDAY
+    recommended. Return to base?"); if L2 coord-lock was skipped,
+    the fatal nav error fires here.
+  * **L9 Swarm**: drone + tracer density ramps with elapsed time;
+    flat +6 pts/sec survival bonus; levels auto-complete on
+    LEVEL_DURATION expiry → "Debrief: You outflew the swarm."
+- **Mission recap** (`game-over-card.tsx`): final score, reached
+  level, local leaderboard slot (`★ NEW PERSONAL BEST` when rank 1),
+  best moments (up to 3), per-level breakdown (score / drones
+  evaded / seconds).
+- **High scores** (`highscores.ts`): offline-first, AsyncStorage
+  under `mee.air.scores.v1`, cap 10 runs, same shape as Space.
+  Start screen renders top-3 above the Play button when runs exist.
+- **Audio**: reuses Space's `beeps.ts` (`alert` / `warn` / `chime`
+  / `launch`). Future pass: ATC-flavoured samples for the L1
+  tower-clearance line and the L8 mayday callout.
