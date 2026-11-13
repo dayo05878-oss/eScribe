@@ -175,9 +175,9 @@ export const SALIHUB_GAMES: readonly SaliGame[] = [
     letter: "B",
     slug: "bonus",
     title: "Baby Basha Germ",
-    tagline: "Toddler vs. household germs",
+    tagline: "Future hygiene officer at work",
     hero:
-      "A hybrid platformer-basher: aim with bank, charge the plush rattle with throttle, hop between crib tiers with pitch, and smash dust mites, drool blobs, and zone bosses across a 9-room gauntlet. Combo ladder climbs from Bronze Pacifier to Platinum Sippy Cup.",
+      "BabyBashaGerm, a future hygiene officer with diaper and pacifier battles household germs.",
     tier: "terra",
     accent: "#7C3AED",
     accentSoft: "#EDE9FE",
