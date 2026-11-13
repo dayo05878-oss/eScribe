@@ -72,7 +72,7 @@ export const SALIHUB_GAMES: readonly SaliGame[] = [
     title: "Space",
     tagline: "Zero-gravity doodle",
     hero:
-      "A tiny spark drifts through a black-paper sky. Tilt, tap, or swipe to steer past asteroids and collect inkwell stars. Three lives, no timers, no stress — just a two-minute breather between paragraphs.",
+      "A game of zero gravity survival through asteroid belts, event horizons, and other hazards.",
     tier: "blueprint",
     accent: "#1E1B4B",
     accentSoft: "#312E81",
@@ -88,7 +88,7 @@ export const SALIHUB_GAMES: readonly SaliGame[] = [
     title: "Air",
     tagline: "Single-seat jet, nine levels",
     hero:
-      "A funky modern light jet. Takeoff clearance, airfield circuits, valley runs, canyon walls, and a drone swarm waiting at the end. Rudder pedals on both bank bars, pitch on the left, pure throttle on the right. Fly it from the cockpit, or flip to an exterior view any time.",
+      "A game of survival through daring acrobatics, airborne threats, and technical issues.",
     tier: "blueprint",
     accent: "#0369A1",
     accentSoft: "#BAE6FD",
@@ -104,7 +104,7 @@ export const SALIHUB_GAMES: readonly SaliGame[] = [
     title: "Land",
     tagline: "Pen-sketch landspeed F1",
     hero:
-      "A seriously souped-up F1 landspeed car on graph paper — extra exhausts, scaled trims, three mirrors. 21 laps across 9 scripted levels: prep lane, start lights, chicanes, a water jump, banked bullies, a box-in attack, bumper-cars at speed, and an all-out last lap. Throttle only ever climbs — try to drag below the floor and it sticks with an alert. Drive it from the cockpit, or flip to a chase cam.",
+      "A racing game with treacherous tracks and even more treacherous competitors.",
     tier: "author",
     accent: "#15803D",
     accentSoft: "#DCFCE7",
@@ -120,7 +120,7 @@ export const SALIHUB_GAMES: readonly SaliGame[] = [
     title: "Innards",
     tagline: "Pill-cam expedition",
     hero:
-      "You swallow a pill-sized submersible loaded with shrunken explorers. Navigate winding ink-black passages, snap findings, and surface before the battery blinks out.",
+      "An exploratory pill-cam tiny tour down the bio corridor, with surprises galore in store.",
     tier: "studio",
     accent: "#B45309",
     accentSoft: "#FEF3C7",
@@ -138,7 +138,7 @@ export const SALIHUB_GAMES: readonly SaliGame[] = [
     title: "High Seas",
     tagline: "Watercolour speedboat",
     hero:
-      "A speedboat skips across watercolour swells. Catch wakes for a boost, dodge rogue waves, and plot the shortest line to a lighthouse marked on wet paper.",
+      "A game of surf war as turf war, where survival alone is worth the high score.",
     tier: "carpet",
     accent: "#0F766E",
     accentSoft: "#CCFBF1",
@@ -151,7 +151,7 @@ export const SALIHUB_GAMES: readonly SaliGame[] = [
     title: "Underwater",
     tagline: "Mini-sub descent",
     hero:
-      "A mini-submersible drops into the trench. Steady the ballast, light the dark with a soft inkwell torch, and surface with a sketch of what you saw.",
+      "A game of survival amongst ocean predators and successive deep-sea dangers.",
     tier: "extant",
     accent: "#1D4ED8",
     accentSoft: "#DBEAFE",
@@ -161,10 +161,10 @@ export const SALIHUB_GAMES: readonly SaliGame[] = [
   {
     letter: "B",
     slug: "reserved",
-    title: "Reserved",
-    tagline: "A secret we'll announce",
+    title: "Bonus",
+    tagline: "Reserved category",
     hero:
-      "Slot B is reserved for the day MEE's seventh doodle is revealed. The letter is held; the game is still in the designer's notebook.",
+      "Reserved category for now.",
     tier: "terra",
     accent: "#7C3AED",
     accentSoft: "#EDE9FE",
