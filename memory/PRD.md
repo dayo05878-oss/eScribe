@@ -2322,7 +2322,31 @@ previews, no current-family highlight.
   other six games. Registry tier bumped to V.6 Terra (allow-through
   in preview; real tier gate flips on when V6 ships).
 - Not shipping in this pass (deferred to a later session):
-  Toybox Upgrade Shop, Naptime Rush fever mode, zone-specific
-  bosses for Kitchen & Bathroom, and the Backyard zone's L10-L12
-  expansion back to the full 12-room spec.
+  Toybox Upgrade Shop, Naptime Rush fever mode, bathroom-zone
+  bosses, and the Backyard zone's L10-L12 expansion back to the
+  full 12-room spec.
+
+## Baby Basha Germ — Kitchen zone shipped (L4-L6)
+- **L4 Highchair Heights** — Crumb Creep germs bounce in sine-arc
+  hops across the floor (`CRUMB_HOP_HEIGHT` 46px, `CRUMB_HOP_PERIOD`
+  0.9s). Bash hit test now uses an elliptical model (horiz < radius,
+  vert < radius beyond a 60px slack band) so the writer can swat
+  germs mid-hop with pure lateral aiming.
+- **L5 Countertop Chaos** — 35% chance per spawn to roll a Spill
+  Slime that bobs vertically (`SPILL_BOB_AMP` 14px). Bashing a
+  Spill Slime spawns two fast Spill Mini fragments that scatter
+  left and right — writer must chase both splits to keep the combo
+  alive and clear the count.
+- **L6 Sir Spills-a-Lot** — yellow gelatinous puddle with a sticky-
+  jam swirl and 8 HP pips. Always damageable, but each hit sheds a
+  Crumb Creep minion with a 4-second heal timer; if the crumb
+  survives it flies back to the boss and heals +1 HP (brief
+  flashes "REABSORBED · boss healed"). Writer must bash the body
+  AND clear the crumbs before they fly home.
+- Per-germ art landed inline in `GermGlyph` (crumb cracker-chunk
+  with angry eyes, green spill slime with drip, tiny bubbly
+  mini-slime). Sir Spills gets its own branch in the boss renderer.
+- Refactor: factored a `damageBoss()` helper so both the inhale-
+  window path (Dust Bunny King) and the always-on path (Sir Spills)
+  share the K.O. + clear-bonus + advance side-effects.
 

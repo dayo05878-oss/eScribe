@@ -78,14 +78,40 @@ const BOSS_MINION_EVERY = 1.8;
 // Damage required to K.O. the Dust Bunny King.
 const BOSS_HP_L3 = 6;
 
+// L6 Sir Spills-a-Lot — bash him directly for damage, but each hit
+// also sheds a Crumb Creep. If that crumb survives long enough it
+// flies back and heals him by 1 HP.
+const BOSS_HP_L6 = 8;
+const SPILLS_HEAL_AFTER = 4.0;      // seconds before crumb flies home
+
 // Germ walking speed on L1 (x/sec, normalised 0..1 lateral).
 const DUST_MITE_SPEED = 0.11;
 const DROOL_BLOB_SPEED = 0.16;
+// Kitchen zone germ speeds.
+const CRUMB_CREEP_SPEED = 0.22;     // bouncy, fast
+const SPILL_SLIME_SPEED = 0.13;     // slow but splits when hit
+const SPILL_MINI_SPEED = 0.26;      // the fragments are fast
+
+// L5 spill-slime vertical bob amplitude + period
+const SPILL_BOB_AMP = 14;
+const SPILL_BOB_PERIOD = 1.2;
+
+// L4 crumb-creep bounce arc
+const CRUMB_HOP_HEIGHT = 46;
+const CRUMB_HOP_PERIOD = 0.9;
 
 // Minimum germ spawn interval scales down with level.
 function germSpawnInterval(level: number): number {
   return Math.max(0.5, 1.9 - (level - 1) * 0.15);
 }
+
+type GermKind =
+  | "dust-mite"
+  | "drool-blob"
+  | "lint-minion"
+  | "crumb-creep"     // L4/L6 bouncing germ
+  | "spill-slime"     // L5 splits into 2 mini-slimes on hit
+  | "spill-mini";     // fragment from a spill-slime
 
 type Germ = {
   id: number;
@@ -96,11 +122,19 @@ type Germ = {
   vx: number;
   // Which crib tier (0..CRIB_TIERS-1); L1 germs live on tier 0.
   tier: number;
-  kind: "dust-mite" | "drool-blob" | "lint-minion";
+  kind: GermKind;
   // 1-click germs die at hp 0; boss minions / armoured mold take
   // more taps.
   hp: number;
   maxHp: number;
+  // Age in seconds — drives vertical bounce animations for the
+  // Kitchen germs so the renderer doesn't need its own ref clock.
+  age: number;
+  // Base y position (used to anchor bob/hop motion around).
+  baseY: number;
+  // L6 Sir-Spills minions have a "heal timer" — if they survive this
+  // long they return to the boss and heal him by 1 HP.
+  healTimer?: number;
 };
 
 type BossState = {
@@ -379,9 +413,19 @@ export default function BBGCanvas({ state }: Props) {
       // Advance germs
       const alive: Germ[] = [];
       for (const g of germsRef.current) {
+        g.age += dt;
         g.x += g.vx * dt;
         if (g.x < -30) g.x = box.w + 20;
         if (g.x > box.w + 30) g.x = -20;
+        // Kitchen motion: crumbs hop in an arc, slimes bob vertically.
+        if (g.kind === "crumb-creep") {
+          const t01 = (g.age % CRUMB_HOP_PERIOD) / CRUMB_HOP_PERIOD;
+          g.y = g.baseY - Math.sin(t01 * Math.PI) * CRUMB_HOP_HEIGHT;
+        } else if (g.kind === "spill-slime") {
+          g.y =
+            g.baseY +
+            Math.sin((g.age / SPILL_BOB_PERIOD) * Math.PI * 2) * SPILL_BOB_AMP;
+        }
         alive.push(g);
       }
       germsRef.current = alive;
@@ -440,12 +484,33 @@ export default function BBGCanvas({ state }: Props) {
     if (level === 2) tier = Math.floor(Math.random() * CRIB_TIERS);
     const yByTier = [h * 0.78, h * 0.58, h * 0.38];
     const y = level === 2 ? yByTier[tier] : h * 0.78;
-    const kind =
-      spec.zone === "nursery"
-        ? (level === 2 ? "drool-blob" : "dust-mite")
-        : "dust-mite"; // zone-specific germs fold in later passes
+
+    // Zone-specific germ kinds.
+    let kind: GermKind;
+    if (spec.zone === "nursery") {
+      kind = level === 2 ? "drool-blob" : "dust-mite";
+    } else if (spec.zone === "kitchen") {
+      // L4 = pure crumb-creep, L5 = mix of crumb + spill-slime.
+      if (level === 4) {
+        kind = "crumb-creep";
+      } else {
+        // L5 — spill slimes are rarer but worth more; crumbs fill the
+        // room so the writer practises their double-tap pacing.
+        kind = Math.random() < 0.35 ? "spill-slime" : "crumb-creep";
+      }
+    } else {
+      // Bathroom placeholder — same dust-mite logic until L7-L9 ship.
+      kind = "dust-mite";
+    }
+
     const speed =
-      kind === "drool-blob" ? DROOL_BLOB_SPEED : DUST_MITE_SPEED;
+      kind === "crumb-creep"
+        ? CRUMB_CREEP_SPEED
+        : kind === "spill-slime"
+        ? SPILL_SLIME_SPEED
+        : kind === "drool-blob"
+        ? DROOL_BLOB_SPEED
+        : DUST_MITE_SPEED;
     const vx = speed * w * (fromLeft ? 1 : -1);
     germsRef.current.push({
       id: nextGermIdRef.current++,
@@ -456,7 +521,62 @@ export default function BBGCanvas({ state }: Props) {
       kind,
       hp: 1,
       maxHp: 1,
+      age: 0,
+      baseY: y,
     });
+  };
+
+  // Spawn two mini-slime fragments at the given position. Used when
+  // a Spill Slime is bashed on L5 — the writer must chase the splits.
+  const spawnSpillMinis = (atX: number, atY: number) => {
+    const w = box.w;
+    const vx1 = SPILL_MINI_SPEED * w * 1;
+    const vx2 = SPILL_MINI_SPEED * w * -1;
+    germsRef.current.push({
+      id: nextGermIdRef.current++,
+      x: atX,
+      y: atY,
+      vx: vx1,
+      tier: 0,
+      kind: "spill-mini",
+      hp: 1,
+      maxHp: 1,
+      age: 0,
+      baseY: atY,
+    });
+    germsRef.current.push({
+      id: nextGermIdRef.current++,
+      x: atX,
+      y: atY,
+      vx: vx2,
+      tier: 0,
+      kind: "spill-mini",
+      hp: 1,
+      maxHp: 1,
+      age: 0,
+      baseY: atY,
+    });
+  };
+
+  // Apply 1 point of damage to the current boss; handle K.O.,
+  // score bonus and advance. Isolated so both the inhale-window
+  // (Dust Bunny King) and always-on (Sir Spills) hit paths share
+  // the same side-effects.
+  const damageBoss = (
+    boss: BossState,
+    spec: ReturnType<typeof bbgLevel>,
+  ) => {
+    boss.hp -= 1;
+    scoreRef.current += 120 * comboRef.current;
+    touchStat(spec.n, (st) => (st.score += 120 * comboRef.current));
+    beeps.play("chime");
+    if (boss.hp <= 0) {
+      scoreRef.current += spec.clearBonus;
+      touchStat(spec.n, (st) => (st.score += spec.clearBonus));
+      setBrief(`BOSS DOWN · +${spec.clearBonus}`);
+      setTimeout(() => setBrief(null), 2000);
+      advanceLevel();
+    }
   };
 
   const doBash = (s: MGCControlState, spec: ReturnType<typeof bbgLevel>) => {
@@ -464,16 +584,19 @@ export default function BBGCanvas({ state }: Props) {
     const cx = box.w * ((s.bank + 1) / 2);
     const cy = box.h * 0.82; // bash hits at floor height
     beeps.play("blip");
-
     if (spec.boss && bossRef.current) {
       // Boss hit logic
       const boss = bossRef.current;
-      // Try minions first (visually they orbit near boss height).
       let hitSomething = false;
+
+      // Try minions first — hop-tolerant hit test so crumbs mid-arc
+      // still count as hits.
       for (const g of germsRef.current) {
         const dx = g.x - cx;
         const dy = g.y - cy;
-        if (dx * dx + dy * dy < BASH_RADIUS * BASH_RADIUS) {
+        const horiz = Math.abs(dx);
+        const vert = Math.max(0, Math.abs(dy) - 60);
+        if (horiz < BASH_RADIUS && vert < BASH_RADIUS) {
           g.hp -= 1;
           if (g.hp <= 0) {
             germsBashedRef.current += 1;
@@ -483,28 +606,61 @@ export default function BBGCanvas({ state }: Props) {
           }
         }
       }
-      // Clean up dead minions.
       germsRef.current = germsRef.current.filter((g) => g.hp > 0);
-      // Then — if boss is inhaling and crosshair is near its nose, hit.
-      if (boss.phase === "inhaling") {
+
+      // Boss-body hit tests differ per boss.
+      if (spec.boss === "dust-bunny-king") {
+        // Nose only — and only during the inhale window.
+        if (boss.phase === "inhaling") {
+          const dx = boss.x - cx;
+          const bossY = box.h * 0.32;
+          const dy = bossY - cy;
+          if (dx * dx + dy * dy < (BASH_RADIUS + 20) * (BASH_RADIUS + 20)) {
+            damageBoss(boss, spec);
+            hitSomething = true;
+          }
+        }
+      } else if (spec.boss === "sir-spills") {
+        // Always damageable, but each hit sheds a Crumb Creep.
         const dx = boss.x - cx;
         const bossY = box.h * 0.32;
         const dy = bossY - cy;
-        if (dx * dx + dy * dy < (BASH_RADIUS + 20) * (BASH_RADIUS + 20)) {
-          boss.hp -= 1;
-          scoreRef.current += 120 * comboRef.current;
-          touchStat(spec.n, (st) => (st.score += 120 * comboRef.current));
-          beeps.play("chime");
-          if (boss.hp <= 0) {
-            scoreRef.current += spec.clearBonus;
-            touchStat(spec.n, (st) => (st.score += spec.clearBonus));
-            setBrief(`BOSS DOWN · +${spec.clearBonus}`);
-            setTimeout(() => setBrief(null), 2000);
-            advanceLevel();
-          }
+        const horiz = Math.abs(dx);
+        const vert = Math.max(0, Math.abs(dy) - 50);
+        if (horiz < BASH_RADIUS + 20 && vert < BASH_RADIUS + 20) {
+          damageBoss(boss, spec);
+          // Shed a crumb creep that WILL fly back to heal if not
+          // killed. Spawn to the side so the writer can see it leave.
+          const side = Math.random() < 0.5 ? -1 : 1;
+          germsRef.current.push({
+            id: nextGermIdRef.current++,
+            x: boss.x + side * 20,
+            y: box.h * 0.55,
+            vx: side * box.w * 0.24,
+            tier: 0,
+            kind: "crumb-creep",
+            hp: 1,
+            maxHp: 1,
+            age: 0,
+            baseY: box.h * 0.55,
+            healTimer: 0,
+          });
           hitSomething = true;
         }
+      } else {
+        // Fallback for bosses not yet authored — treat a near-miss
+        // inhale-style tap as a hit so the level is still clearable.
+        if (boss.phase === "inhaling") {
+          const dx = boss.x - cx;
+          const bossY = box.h * 0.32;
+          const dy = bossY - cy;
+          if (dx * dx + dy * dy < (BASH_RADIUS + 20) * (BASH_RADIUS + 20)) {
+            damageBoss(boss, spec);
+            hitSomething = true;
+          }
+        }
       }
+
       if (hitSomething) {
         comboRef.current = Math.min(10, comboRef.current + 1);
         maxComboRef.current = Math.max(maxComboRef.current, comboRef.current);
@@ -516,22 +672,35 @@ export default function BBGCanvas({ state }: Props) {
       return;
     }
 
-    // Standard level — look for a germ under the crosshair.
+    // Standard level — look for a germ under the crosshair. Kitchen
+    // germs (crumb-creeps, spill-slimes) bob/hop vertically, so the
+    // hit test allows ~60px of vertical slack while keeping lateral
+    // aiming precise: horiz < BASH_RADIUS and vert < BASH_RADIUS
+    // beyond the slack band.
     let hit: Germ | null = null;
-    let bestDist = BASH_RADIUS * BASH_RADIUS;
+    let bestScore = BASH_RADIUS * BASH_RADIUS + 1;
     for (const g of germsRef.current) {
       const dx = g.x - cx;
       const dy = g.y - cy;
-      const d2 = dx * dx + dy * dy;
-      if (d2 < bestDist) {
-        bestDist = d2;
+      const horiz = Math.abs(dx);
+      const vert = Math.max(0, Math.abs(dy) - 60);
+      if (horiz >= BASH_RADIUS || vert >= BASH_RADIUS) continue;
+      const score = horiz * horiz + vert * vert;
+      if (score < bestScore) {
+        bestScore = score;
         hit = g;
       }
     }
     if (hit) {
-      hit.hp -= 1;
-      if (hit.hp <= 0) {
-        germsRef.current = germsRef.current.filter((g) => g !== hit);
+      const target = hit;
+      target.hp -= 1;
+      if (target.hp <= 0) {
+        // Spill-slime splits into two mini-slimes BEFORE it's cleared
+        // from the field. Minis are themselves 1-hp 1-click kills.
+        if (target.kind === "spill-slime") {
+          spawnSpillMinis(target.x, target.y);
+        }
+        germsRef.current = germsRef.current.filter((g) => g !== target);
         germsBashedRef.current += 1;
         germsThisLevelRef.current += 1;
         awardGerm(spec.n, 1);
@@ -554,18 +723,128 @@ export default function BBGCanvas({ state }: Props) {
     });
   };
 
-  const runBossTick = (dt: number, kind: NonNullable<ReturnType<typeof bbgLevel>["boss"]>) => {
+  const runBossTick = (
+    dt: number,
+    kind: NonNullable<ReturnType<typeof bbgLevel>["boss"]>,
+  ) => {
     if (!bossRef.current) {
       bossRef.current = {
-        hp: kind === "dust-bunny-king" ? BOSS_HP_L3 : 10,
+        hp:
+          kind === "dust-bunny-king"
+            ? BOSS_HP_L3
+            : kind === "sir-spills"
+            ? BOSS_HP_L6
+            : 10,
         phase: "roaming",
         phaseElapsed: 0,
         x: box.w * 0.5,
-        vx: box.w * 0.18,
+        vx: box.w * (kind === "sir-spills" ? 0.08 : 0.18),
       };
     }
     const boss = bossRef.current;
     boss.phaseElapsed += dt;
+
+    // Dust Bunny King (L3) — roaming + inhaling cycle. Nose vulnerable
+    // only during the inhale window.
+    if (kind === "dust-bunny-king") {
+      if (boss.phase === "roaming") {
+        boss.x += boss.vx * dt;
+        if (boss.x < box.w * 0.15) {
+          boss.x = box.w * 0.15;
+          boss.vx = Math.abs(boss.vx);
+        }
+        if (boss.x > box.w * 0.85) {
+          boss.x = box.w * 0.85;
+          boss.vx = -Math.abs(boss.vx);
+        }
+        // Spawn lint minions
+        germSpawnTimerRef.current -= dt;
+        if (germSpawnTimerRef.current <= 0) {
+          germSpawnTimerRef.current = BOSS_MINION_EVERY;
+          germsRef.current.push({
+            id: nextGermIdRef.current++,
+            x: boss.x,
+            y: box.h * 0.6,
+            vx: (Math.random() < 0.5 ? -1 : 1) * box.w * 0.22,
+            tier: 0,
+            kind: "lint-minion",
+            hp: 1,
+            maxHp: 1,
+            age: 0,
+            baseY: box.h * 0.6,
+          });
+        }
+        // Advance minions
+        for (const g of germsRef.current) {
+          g.age += dt;
+          g.x += g.vx * dt;
+        }
+        germsRef.current = germsRef.current.filter(
+          (g) => g.x > -30 && g.x < box.w + 30,
+        );
+        if (boss.phaseElapsed > 3.5) {
+          boss.phase = "inhaling";
+          boss.phaseElapsed = 0;
+        }
+      } else {
+        if (boss.phaseElapsed > BOSS_INHALE_SEC) {
+          boss.phase = "roaming";
+          boss.phaseElapsed = 0;
+        }
+      }
+      return;
+    }
+
+    // Sir Spills-a-Lot (L6) — always vulnerable, but each hit sheds a
+    // Crumb Creep minion that will fly BACK to him and heal 1 HP if
+    // not killed within ~4 seconds. Also drifts across the kitchen
+    // island slowly, so the crosshair has to track him.
+    if (kind === "sir-spills") {
+      boss.x += boss.vx * dt;
+      if (boss.x < box.w * 0.18) {
+        boss.x = box.w * 0.18;
+        boss.vx = Math.abs(boss.vx);
+      }
+      if (boss.x > box.w * 0.82) {
+        boss.x = box.w * 0.82;
+        boss.vx = -Math.abs(boss.vx);
+      }
+      const bossY = box.h * 0.32;
+      // Advance / heal crumb minions
+      const survivors: Germ[] = [];
+      for (const g of germsRef.current) {
+        g.age += dt;
+        // Crumb Creep hop arc
+        if (g.kind === "crumb-creep") {
+          const t01 = (g.age % CRUMB_HOP_PERIOD) / CRUMB_HOP_PERIOD;
+          g.y = g.baseY - Math.sin(t01 * Math.PI) * CRUMB_HOP_HEIGHT;
+          g.healTimer = (g.healTimer ?? 0) + dt;
+          if (g.healTimer >= SPILLS_HEAL_AFTER) {
+            // Fly back to Sir Spills — direct line toward his body.
+            const dx = boss.x - g.x;
+            const dy = bossY - g.y;
+            const mag = Math.max(1, Math.hypot(dx, dy));
+            g.x += (dx / mag) * box.w * 0.6 * dt;
+            g.y += (dy / mag) * box.h * 0.6 * dt;
+            if (mag < 40) {
+              // Reabsorbed → heal boss and remove crumb.
+              boss.hp = Math.min(BOSS_HP_L6, boss.hp + 1);
+              setBrief("REABSORBED · boss healed");
+              setTimeout(() => setBrief(null), 1200);
+              continue;
+            }
+          }
+        } else {
+          g.x += g.vx * dt;
+        }
+        if (g.x > -30 && g.x < box.w + 30) survivors.push(g);
+      }
+      germsRef.current = survivors;
+      return;
+    }
+
+    // Future bosses (grime-reaper, lord-influenza) — fall back to the
+    // Dust Bunny King's cycle until their own phases are authored.
     if (boss.phase === "roaming") {
       boss.x += boss.vx * dt;
       if (boss.x < box.w * 0.15) {
@@ -576,39 +855,13 @@ export default function BBGCanvas({ state }: Props) {
         boss.x = box.w * 0.85;
         boss.vx = -Math.abs(boss.vx);
       }
-      // Spawn minions
-      germSpawnTimerRef.current -= dt;
-      if (germSpawnTimerRef.current <= 0) {
-        germSpawnTimerRef.current = BOSS_MINION_EVERY;
-        // Lint minions orbit near floor
-        germsRef.current.push({
-          id: nextGermIdRef.current++,
-          x: boss.x,
-          y: box.h * 0.6,
-          vx: (Math.random() < 0.5 ? -1 : 1) * box.w * 0.22,
-          tier: 0,
-          kind: "lint-minion",
-          hp: 1,
-          maxHp: 1,
-        });
-      }
-      // Advance minions
-      for (const g of germsRef.current) {
-        g.x += g.vx * dt;
-      }
-      germsRef.current = germsRef.current.filter(
-        (g) => g.x > -30 && g.x < box.w + 30,
-      );
-      // After ~3.5s roaming, boss pauses to inhale (nose vulnerable).
       if (boss.phaseElapsed > 3.5) {
         boss.phase = "inhaling";
         boss.phaseElapsed = 0;
       }
-    } else {
-      if (boss.phaseElapsed > BOSS_INHALE_SEC) {
-        boss.phase = "roaming";
-        boss.phaseElapsed = 0;
-      }
+    } else if (boss.phaseElapsed > BOSS_INHALE_SEC) {
+      boss.phase = "roaming";
+      boss.phaseElapsed = 0;
     }
   };
 
@@ -705,43 +958,84 @@ export default function BBGCanvas({ state }: Props) {
 
           {/* Boss (L3+) */}
           {spec.boss && bossSpec ? (
-            <G>
-              <Circle
-                cx={bossSpec.x}
-                cy={box.h * 0.32}
-                r={44}
-                fill="#9CA3AF"
-                opacity={0.85}
-              />
-              <Circle
-                cx={bossSpec.x}
-                cy={box.h * 0.32}
-                r={36}
-                fill="#D1D5DB"
-                opacity={0.7}
-              />
-              {/* Eyes */}
-              <Circle cx={bossSpec.x - 12} cy={box.h * 0.30} r={5} fill="#0F172A" />
-              <Circle cx={bossSpec.x + 12} cy={box.h * 0.30} r={5} fill="#0F172A" />
-              {/* Nose — glows pink when inhaling (vulnerable) */}
-              <Circle
-                cx={bossSpec.x}
-                cy={box.h * 0.34}
-                r={bossSpec.phase === "inhaling" ? 10 : 6}
-                fill={bossSpec.phase === "inhaling" ? "#F472B6" : "#FB7185"}
-                opacity={bossSpec.phase === "inhaling" ? 1 : 0.8}
-              />
-              {/* HP pips */}
-              {Array.from({ length: BOSS_HP_L3 }).map((_, i) => (
-                <Circle
-                  key={`hp-${i}`}
-                  cx={bossSpec.x - 30 + i * 12}
-                  cy={box.h * 0.22}
-                  r={4}
-                  fill={i < bossSpec.hp ? "#FBBF24" : "#4B5563"}
+            spec.boss === "sir-spills" ? (
+              <G>
+                {/* Gelatinous puddle body */}
+                <Path
+                  d={`M${bossSpec.x - 56} ${box.h * 0.36} Q${bossSpec.x - 60} ${box.h * 0.18} ${bossSpec.x - 10} ${box.h * 0.20} Q${bossSpec.x + 10} ${box.h * 0.14} ${bossSpec.x + 46} ${box.h * 0.22} Q${bossSpec.x + 64} ${box.h * 0.32} ${bossSpec.x + 48} ${box.h * 0.40} Q${bossSpec.x + 10} ${box.h * 0.46} ${bossSpec.x - 20} ${box.h * 0.44} Q${bossSpec.x - 54} ${box.h * 0.42} ${bossSpec.x - 56} ${box.h * 0.36} Z`}
+                  fill="#FDE68A"
+                  stroke="#92400E"
+                  strokeWidth={2}
+                  opacity={0.95}
                 />
-              ))}
-            </G>
+                {/* Sticky-jam swirl */}
+                <Path
+                  d={`M${bossSpec.x - 20} ${box.h * 0.30} Q${bossSpec.x} ${box.h * 0.26} ${bossSpec.x + 24} ${box.h * 0.32} Q${bossSpec.x + 10} ${box.h * 0.38} ${bossSpec.x - 10} ${box.h * 0.36} Z`}
+                  fill="#F87171"
+                  opacity={0.7}
+                />
+                {/* Eyes */}
+                <Circle cx={bossSpec.x - 10} cy={box.h * 0.28} r={5} fill="#0F172A" />
+                <Circle cx={bossSpec.x + 10} cy={box.h * 0.28} r={5} fill="#0F172A" />
+                <Circle cx={bossSpec.x - 10} cy={box.h * 0.27} r={1.5} fill="#F8FAFC" />
+                <Circle cx={bossSpec.x + 10} cy={box.h * 0.27} r={1.5} fill="#F8FAFC" />
+                {/* Mouth */}
+                <Path
+                  d={`M${bossSpec.x - 10} ${box.h * 0.36} Q${bossSpec.x} ${box.h * 0.40} ${bossSpec.x + 10} ${box.h * 0.36}`}
+                  stroke="#0F172A"
+                  strokeWidth={1.8}
+                  fill="none"
+                />
+                {/* HP pips */}
+                {Array.from({ length: BOSS_HP_L6 }).map((_, i) => (
+                  <Circle
+                    key={`hp-${i}`}
+                    cx={bossSpec.x - 40 + i * 12}
+                    cy={box.h * 0.10}
+                    r={4}
+                    fill={i < bossSpec.hp ? "#FBBF24" : "#4B5563"}
+                  />
+                ))}
+              </G>
+            ) : (
+              <G>
+                <Circle
+                  cx={bossSpec.x}
+                  cy={box.h * 0.32}
+                  r={44}
+                  fill="#9CA3AF"
+                  opacity={0.85}
+                />
+                <Circle
+                  cx={bossSpec.x}
+                  cy={box.h * 0.32}
+                  r={36}
+                  fill="#D1D5DB"
+                  opacity={0.7}
+                />
+                {/* Eyes */}
+                <Circle cx={bossSpec.x - 12} cy={box.h * 0.30} r={5} fill="#0F172A" />
+                <Circle cx={bossSpec.x + 12} cy={box.h * 0.30} r={5} fill="#0F172A" />
+                {/* Nose — glows pink when inhaling (vulnerable) */}
+                <Circle
+                  cx={bossSpec.x}
+                  cy={box.h * 0.34}
+                  r={bossSpec.phase === "inhaling" ? 10 : 6}
+                  fill={bossSpec.phase === "inhaling" ? "#F472B6" : "#FB7185"}
+                  opacity={bossSpec.phase === "inhaling" ? 1 : 0.8}
+                />
+                {/* HP pips */}
+                {Array.from({ length: BOSS_HP_L3 }).map((_, i) => (
+                  <Circle
+                    key={`hp-${i}`}
+                    cx={bossSpec.x - 30 + i * 12}
+                    cy={box.h * 0.22}
+                    r={4}
+                    fill={i < bossSpec.hp ? "#FBBF24" : "#4B5563"}
+                  />
+                ))}
+              </G>
+            )
           ) : null}
 
           {/* Toddler at floor centre */}
@@ -875,6 +1169,55 @@ function GermGlyph({ g }: { g: Germ }) {
         />
         <Circle cx={g.x - 4} cy={g.y - 4} r={2} fill="#0F172A" />
         <Circle cx={g.x + 4} cy={g.y - 4} r={2} fill="#0F172A" />
+      </G>
+    );
+  }
+  if (g.kind === "crumb-creep") {
+    // Bouncy cheerio/cracker chunk with two angry eyes. "Healing"
+    // crumbs (healTimer >= SPILLS_HEAL_AFTER) glow red so the writer
+    // knows to swat them before they fly home.
+    const glow = (g.healTimer ?? 0) >= SPILLS_HEAL_AFTER;
+    return (
+      <G>
+        <Path
+          d={`M${g.x - 12} ${g.y - 2} Q${g.x - 10} ${g.y - 12} ${g.x} ${g.y - 10} Q${g.x + 10} ${g.y - 12} ${g.x + 12} ${g.y - 2} L${g.x + 10} ${g.y + 8} L${g.x - 10} ${g.y + 8} Z`}
+          fill={glow ? "#F97316" : "#FBBF24"}
+          stroke={glow ? "#9A3412" : "#92400E"}
+          strokeWidth={1.5}
+        />
+        <Circle cx={g.x - 4} cy={g.y - 3} r={1.8} fill="#0F172A" />
+        <Circle cx={g.x + 4} cy={g.y - 3} r={1.8} fill="#0F172A" />
+        <Path
+          d={`M${g.x - 3} ${g.y + 3} Q${g.x} ${g.y + 6} ${g.x + 3} ${g.y + 3}`}
+          stroke="#0F172A"
+          strokeWidth={1.2}
+          fill="none"
+        />
+      </G>
+    );
+  }
+  if (g.kind === "spill-slime") {
+    return (
+      <G>
+        <Path
+          d={`M${g.x - 18} ${g.y + 4} Q${g.x - 20} ${g.y - 14} ${g.x} ${g.y - 12} Q${g.x + 20} ${g.y - 14} ${g.x + 18} ${g.y + 4} Q${g.x + 10} ${g.y + 14} ${g.x} ${g.y + 10} Q${g.x - 10} ${g.y + 14} ${g.x - 18} ${g.y + 4} Z`}
+          fill="#86EFAC"
+          stroke="#166534"
+          strokeWidth={1.8}
+        />
+        <Circle cx={g.x - 6} cy={g.y - 3} r={2} fill="#0F172A" />
+        <Circle cx={g.x + 6} cy={g.y - 3} r={2} fill="#0F172A" />
+        {/* drip */}
+        <Circle cx={g.x + 12} cy={g.y + 12} r={2} fill="#86EFAC" stroke="#166534" strokeWidth={1} />
+      </G>
+    );
+  }
+  if (g.kind === "spill-mini") {
+    return (
+      <G>
+        <Circle cx={g.x} cy={g.y} r={7} fill="#BBF7D0" stroke="#166534" strokeWidth={1.4} />
+        <Circle cx={g.x - 2} cy={g.y - 1} r={1.2} fill="#0F172A" />
+        <Circle cx={g.x + 2} cy={g.y - 1} r={1.2} fill="#0F172A" />
       </G>
     );
   }
