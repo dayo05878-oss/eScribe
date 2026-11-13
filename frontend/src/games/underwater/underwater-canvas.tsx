@@ -60,6 +60,7 @@ import UWGameOverCard, {
   type UWRecap,
 } from "./game-over-card";
 import UWInteriorView from "./interior-view";
+import ThrottleFloorBrief from "@/src/games/common/throttle-floor-brief";
 import { useSubSounds } from "./sounds";
 
 // ----------------------------------------------------------------- //
@@ -176,6 +177,12 @@ export default function UnderwaterCanvas({ state }: Props) {
   // Beacon prompt visible (triggers a button in React land because
   // we don't have a tappable zone inside the SVG)
   const [beaconPromptLive, setBeaconPromptLive] = useState(false);
+
+  // Pre-dive briefing gate — holds the game loop at zero while the
+  // writer reads the throttle-floor explainer on first launch. Ref
+  // keeps tickGame from re-rendering on every set.
+  const briefingPendingRef = useRef(true);
+  const [briefingPending, setBriefingPending] = useState(true);
 
   // Latest MGC state in a ref
   const stateRef = useRef<MGCControlState | null>(state);
@@ -383,7 +390,7 @@ export default function UnderwaterCanvas({ state }: Props) {
       const dtMs = Math.min(64, t - last);
       const dt = dtMs / 1000;
       lastTimeRef.current = t;
-      if (!gameOverReasonRef.current) tickGame(dt);
+      if (!gameOverReasonRef.current && !briefingPendingRef.current) tickGame(dt);
       setTick((n) => (n + 1) % 1_000_000);
       rafRef.current = requestAnimationFrame(loop);
     };
@@ -1050,6 +1057,22 @@ export default function UnderwaterCanvas({ state }: Props) {
           }
         }}
       />
+
+      {briefingPending ? (
+        <ThrottleFloorBrief
+          slug="underwater"
+          accent="#0EA5E9"
+          vehicle="sub"
+          cta="DIVE"
+          onReady={() => {
+            // Reset L1 elapsed so the 10s cradle countdown starts
+            // fresh once the writer actually sees the controls.
+            levelElapsedRef.current = 0;
+            briefingPendingRef.current = false;
+            setBriefingPending(false);
+          }}
+        />
+      ) : null}
     </View>
   );
 }

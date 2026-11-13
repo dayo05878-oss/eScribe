@@ -2256,16 +2256,45 @@ previews, no current-family highlight.
 
 ## Innards refactor — Esophagus scene extracted (Nov 2026)
 - Split `innards-canvas.tsx` into smaller files as part of the P2
-  maintainability pass. Latest cut extracts the L2 tunnel visual:
+  maintainability pass. Latest cuts:
   - **New:** `/app/frontend/src/games/innards/esophagus-scene.tsx`
     (259 lines) — self-contained SVG scene (concentric peristaltic
     rings, mucus droplets, uvula fade, water-surge cascade).
-  - **Trimmed:** `innards-canvas.tsx` from **1438 → 1204 lines**
-    (−234 lines). Dead `react-native-svg` imports removed; no new
-    lint or bundler errors. Game loop & level progression verified
-    unchanged (L1 → L2 transition still fires the water-surge banner
-    at the correct beat).
-- Next candidates for extraction (future passes): any remaining
-  inline sub-renderers inside `innards-canvas.tsx`; most per-level
-  scenes have already been split out to their own files.
+  - **New:** `/app/frontend/src/games/innards/scene-router.tsx`
+    (181 lines) — pure dispatch that replaces the 95-line inline
+    `level ===` ternary in the main canvas.
+  - **Trimmed:** `innards-canvas.tsx` from **1438 → ~1130 lines**
+    (−300). Dead `react-native-svg` imports removed; no new lint or
+    bundler errors.
+
+## Throttle-floor brief (first-launch gate) — All 6 games
+- Added `/app/frontend/src/games/common/throttle-floor-brief.tsx`
+  — a reusable `<Modal>`-based overlay shown the first time a writer
+  opens any SALIHUB doodle. Explains the shared MGC rule: the
+  vehicle is always moving; releasing the throttle only drops to
+  the current level's floor, never zero.
+- Persisted per-slug in AsyncStorage (`mee.brief.throttle-floor.v1.<slug>`),
+  so each game teaches itself exactly once.
+- Each game canvas gates its tick loop on a `briefingPendingRef`
+  so no countdown / cradle / launch sequence runs behind the
+  overlay. Space's launch useEffect lists `briefingPending` in
+  its deps so the T−5 countdown kicks in the moment the writer
+  dismisses the brief.
+- Per-game copy:
+  | Game | Vehicle | CTA | Accent |
+  |---|---|---|---|
+  | Space | shuttle | LAUNCH | #1E1B4B |
+  | Air | jet | TAKE OFF | #0369A1 |
+  | Land | racecar | DRIVE | #15803D |
+  | Innards | pill-cam | SWALLOW | #B45309 |
+  | High Seas | boat | CAST OFF | #0F766E |
+  | Underwater | sub | DIVE | #0EA5E9 |
+
+## High Seas — Victory Ribbon (new #1 celebration)
+- Added `/app/frontend/src/games/high-seas/victory-ribbon.tsx` —
+  replaces the static "🏆 NEW LOCAL RECORD" badge in the Race
+  Debrief with an animated cradle (±3° rock), pulsing gold glow,
+  delayed-fade sparkle row, and a "Previous best: X" caption so
+  the writer sees exactly what they just beat. Pure RN `Animated`
+  (no Reanimated dep) to stay cheap on low-end devices.
 

@@ -49,6 +49,7 @@ import GameOverCard, {
   type LevelStat,
   type LocalRank,
 } from "./game-over-card";
+import ThrottleFloorBrief from "@/src/games/common/throttle-floor-brief";
 
 // ----------------------------------------------------------------- //
 // Tunables                                                          //
@@ -169,6 +170,12 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
   const [phase, setPhase] = useState<"launch" | "play">("launch");
   const [countdown, setCountdown] = useState(5);
   const [, setFrame] = useState(0);
+
+  // Pre-launch throttle-floor brief gate. Holds the launch countdown
+  // and gameplay tick until the writer dismisses the first-time
+  // throttle-floor explainer.
+  const briefingPendingRef = useRef(true);
+  const [briefingPending, setBriefingPending] = useState(true);
 
   // Scripted UI state that needs to drive React re-renders.
   const [coordPromptOpen, setCoordPromptOpen] = useState(false);
@@ -385,6 +392,7 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
   // --- Lifecycle: launch sequence -----------------------------------
   useEffect(() => {
     if (phase !== "launch") return;
+    if (briefingPending) return;
     let raf: number | null = null;
     let t0: number | null = null;
     let lastCount = 6;
@@ -426,7 +434,7 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
       if (raf != null) cancelAnimationFrame(raf);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase]);
+  }, [phase, briefingPending]);
 
   // --- Layout --------------------------------------------------------
   const onLayout = (e: LayoutChangeEvent) => {
@@ -665,7 +673,7 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
       const t = nowSeconds();
       const dt = Math.min(0.05, Math.max(0, t - last));
       last = t;
-      if (!fatalMsgRef.current && phase === "play") step(dt);
+      if (!fatalMsgRef.current && phase === "play" && !briefingPendingRef.current) step(dt);
       setFrame((f) => (f + 1) & 0xffff);
       raf = requestAnimationFrame(tick);
     };
@@ -674,7 +682,7 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
       if (raf != null) cancelAnimationFrame(raf);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [phase]);
+  }, [phase, briefingPending]);
 
   function step(dt: number) {
     const c = ctrlRef.current;
@@ -1392,6 +1400,19 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
           fallbackScore={Math.floor(scoreRef.current)}
           viewportH={H}
           onReplay={reset}
+        />
+      ) : null}
+
+      {briefingPending ? (
+        <ThrottleFloorBrief
+          slug="space"
+          accent="#1E1B4B"
+          vehicle="shuttle"
+          cta="LAUNCH"
+          onReady={() => {
+            briefingPendingRef.current = false;
+            setBriefingPending(false);
+          }}
         />
       ) : null}
     </View>

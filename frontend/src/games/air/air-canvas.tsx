@@ -49,6 +49,7 @@ import AirGameOverCard, {
 } from "./game-over-card";
 import CockpitView from "./cockpit-view";
 import JetHero from "./jet-hero";
+import ThrottleFloorBrief from "@/src/games/common/throttle-floor-brief";
 import { useAirVoice } from "./voice";
 
 // ----------------------------------------------------------------- //
@@ -174,6 +175,10 @@ export default function AirCanvas({ state }: Props) {
   const [showCoordPrompt, setShowCoordPrompt] = useState(false);
   const [gameOverReason, setGameOverReason] = useState<string | null>(null);
   const [recap, setRecap] = useState<AirRecap | null>(null);
+
+  // Pre-launch throttle-floor brief gate.
+  const briefingPendingRef = useRef(true);
+  const [briefingPending, setBriefingPending] = useState(true);
 
   // Mirror UI state to refs so the per-frame game loop sees the latest
   // value — reading state directly in tickGame is stale (captured at
@@ -314,7 +319,7 @@ export default function AirCanvas({ state }: Props) {
       const dt = dtMs / 1000;
       lastTimeRef.current = ts;
 
-      if (!gameOverReason) {
+      if (!gameOverReason && !briefingPendingRef.current) {
         tickGame(dt);
       }
 
@@ -982,6 +987,19 @@ export default function AirCanvas({ state }: Props) {
         viewportH={box.h}
         onReplay={resetRun}
       />
+
+      {briefingPending ? (
+        <ThrottleFloorBrief
+          slug="air"
+          accent="#0369A1"
+          vehicle="jet"
+          cta="TAKE OFF"
+          onReady={() => {
+            briefingPendingRef.current = false;
+            setBriefingPending(false);
+          }}
+        />
+      ) : null}
     </View>
   );
 }

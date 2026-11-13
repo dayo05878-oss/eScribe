@@ -38,15 +38,9 @@ import InnardsGameOverCard, {
   type InnardsRecap,
 } from "./game-over-card";
 import InnardsCockpitView from "./cockpit-view";
-import IntroScene from "./intro-scene";
-import EsophagusScene from "./esophagus-scene";
-import StomachScene from "./stomach-scene";
-import AcidScene from "./acid-scene";
-import LedgeScene from "./ledge-scene";
-import FlushScene from "./flush-scene";
-import StabScene from "./stab-scene";
-import CrestScene from "./crest-scene";
-import EndgameScene, { type EndgameMode } from "./endgame-scene";
+import InnardsSceneRouter from "./scene-router";
+import ThrottleFloorBrief from "@/src/games/common/throttle-floor-brief";
+import type { EndgameMode } from "./endgame-scene";
 
 // ----------------------------------------------------------------- //
 // Dev helper                                                        //
@@ -214,6 +208,11 @@ export default function InnardsCanvas({ state }: Props) {
   const [showBeacon, setShowBeacon] = useState(false);
   const [beaconProgress, setBeaconProgress] = useState(1); // 1..0 (shrinks)
   const [box, setBox] = useState({ w: 0, h: 0 });
+  // Pre-launch throttle-floor brief gate — holds the loop at zero
+  // until the writer dismisses it the first time they swallow the
+  // pill-cam on this device.
+  const briefingPendingRef = useRef(true);
+  const [briefingPending, setBriefingPending] = useState(true);
   // `renderTick` nudges the component on every rAF so the SVG scene
   // (which reads refs) repaints without us lifting every pixel into
   // React state.
@@ -526,7 +525,7 @@ export default function InnardsCanvas({ state }: Props) {
       const now = ts();
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
-      if (!gameOverReasonRef.current) {
+      if (!gameOverReasonRef.current && !briefingPendingRef.current) {
         runTick(dt);
       }
       // nudge render to pick up SVG ref changes
@@ -872,102 +871,30 @@ export default function InnardsCanvas({ state }: Props) {
 
   return (
     <View style={styles.root} onLayout={onLayout}>
-      {/* Background scene */}
+      {/* Background scene — router dispatch; see ./scene-router.tsx */}
       {box.w > 0 && box.h > 0 ? (
-        level === 1 ? (
-          <IntroScene
-            width={box.w}
-            height={box.h}
-            progress={Math.min(1, levelElapsedRef.current / INTRO_SEC)}
-          />
-        ) : level === 2 ? (
-          <EsophagusScene
-            width={box.w}
-            height={box.h}
-            scroll={scrollRef.current}
-            bank={bankRef.current}
-            elapsed={levelElapsedRef.current}
-            paperTop={levelSpec.paperTop}
-            paperBottom={levelSpec.paperBottom}
-          />
-        ) : level === 3 ? (
-          <StomachScene
-            width={box.w}
-            height={box.h}
-            scroll={scrollRef.current}
-            bank={bankRef.current}
-            elapsed={levelElapsedRef.current}
-            paperTop={levelSpec.paperTop}
-            paperBottom={levelSpec.paperBottom}
-            flash={photoFlashRef.current}
-          />
-        ) : level === 4 ? (
-          <AcidScene
-            width={box.w}
-            height={box.h}
-            elapsed={levelElapsedRef.current}
-            bank={bankRef.current}
-            paperTop={levelSpec.paperTop}
-            paperBottom={levelSpec.paperBottom}
-            integrity={hullIntegrityRef.current}
-            splash={splashRef.current}
-          />
-        ) : level === 5 ? (
-          <LedgeScene
-            width={box.w}
-            height={box.h}
-            elapsed={levelElapsedRef.current}
-            bank={bankRef.current}
-            paperTop={levelSpec.paperTop}
-            paperBottom={levelSpec.paperBottom}
-            flushPct={flushPctRef.current}
-          />
-        ) : level === 6 ? (
-          <FlushScene
-            width={box.w}
-            height={box.h}
-            elapsed={levelElapsedRef.current}
-            scroll={scrollRef.current}
-            bank={bankRef.current}
-            paperTop={levelSpec.paperTop}
-            paperBottom={levelSpec.paperBottom}
-          />
-        ) : level === 7 ? (
-          <StabScene
-            width={box.w}
-            height={box.h}
-            elapsed={levelElapsedRef.current}
-            bank={bankRef.current}
-            paperTop={levelSpec.paperTop}
-            paperBottom={levelSpec.paperBottom}
-            stabPct={stabPctRef.current}
-          />
-        ) : level === 8 ? (
-          <CrestScene
-            width={box.w}
-            height={box.h}
-            elapsed={levelElapsedRef.current}
-            bank={bankRef.current}
-            paperTop={levelSpec.paperTop}
-            paperBottom={levelSpec.paperBottom}
-            crestPct={crestPctRef.current}
-          />
-        ) : (
-          <EndgameScene
-            width={box.w}
-            height={box.h}
-            elapsed={levelElapsedRef.current}
-            bank={bankRef.current}
-            paperTop={levelSpec.paperTop}
-            paperBottom={levelSpec.paperBottom}
-            mode={(l8SiegeRef.current ? "siege" : "rescue") as EndgameMode}
-            progress={
-              l8SiegeRef.current
-                ? l9WbcProgressRef.current
-                : l9ProgressRef.current
-            }
-          />
-        )
+        <InnardsSceneRouter
+          level={level}
+          width={box.w}
+          height={box.h}
+          spec={levelSpec}
+          introProgress={Math.min(1, levelElapsedRef.current / INTRO_SEC)}
+          scroll={scrollRef.current}
+          bank={bankRef.current}
+          elapsed={levelElapsedRef.current}
+          photoFlash={photoFlashRef.current}
+          hullIntegrity={hullIntegrityRef.current}
+          splash={splashRef.current}
+          flushPct={flushPctRef.current}
+          stabPct={stabPctRef.current}
+          crestPct={crestPctRef.current}
+          endgameMode={(l8SiegeRef.current ? "siege" : "rescue") as EndgameMode}
+          endgameProgress={
+            l8SiegeRef.current
+              ? l9WbcProgressRef.current
+              : l9ProgressRef.current
+          }
+        />
       ) : null}
 
       {/* Cockpit chrome — only once the pill has been swallowed (L2+) */}
@@ -1065,6 +992,19 @@ export default function InnardsCanvas({ state }: Props) {
         onInstantRematch={resetRun}
         onExit={onExit}
       />
+
+      {briefingPending ? (
+        <ThrottleFloorBrief
+          slug="innards"
+          accent="#B45309"
+          vehicle="pill-cam"
+          cta="SWALLOW"
+          onReady={() => {
+            briefingPendingRef.current = false;
+            setBriefingPending(false);
+          }}
+        />
+      ) : null}
     </View>
   );
 }

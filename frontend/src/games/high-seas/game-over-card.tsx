@@ -13,6 +13,7 @@ import {
 } from "react-native";
 
 import { SEA_LEVELS } from "./levels";
+import VictoryRibbon from "./victory-ribbon";
 
 export type SeaLevelStat = {
   level: number;
@@ -106,9 +107,7 @@ export default function SeaGameOverCard({
           </View>
 
           {recap?.rank?.isNewRecord ? (
-            <View style={styles.record}>
-              <Text style={styles.recordText}>🏆 NEW LOCAL RECORD</Text>
-            </View>
+            <VictoryRibbon previousBest={recap.rank.previousBest} />
           ) : recap?.rank?.slot ? (
             <Text style={styles.rank}>Local slot #{recap.rank.slot}</Text>
           ) : null}

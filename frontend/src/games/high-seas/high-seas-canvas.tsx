@@ -55,6 +55,7 @@ import SeaGameOverCard, {
   type SeaRecap,
 } from "./game-over-card";
 import CockpitView from "./cockpit-view";
+import ThrottleFloorBrief from "@/src/games/common/throttle-floor-brief";
 import { useBoatSounds } from "./sounds";
 
 // ----------------------------------------------------------------- //
@@ -173,6 +174,11 @@ export default function HighSeasCanvas({ state }: Props) {
   const [gameOverReason, setGameOverReason] = useState<string | null>(null);
   const gameOverReasonRef = useRef<string | null>(null);
   const [recap, setRecap] = useState<SeaRecap | null>(null);
+
+  // Pre-launch throttle-floor brief — holds the loop at zero until
+  // the writer dismisses it the first time they open this doodle.
+  const briefingPendingRef = useRef(true);
+  const [briefingPending, setBriefingPending] = useState(true);
 
   // Latest MGC state in a ref
   const stateRef = useRef<MGCControlState | null>(state);
@@ -316,7 +322,7 @@ export default function HighSeasCanvas({ state }: Props) {
       const dtMs = Math.min(64, t - last);
       const dt = dtMs / 1000;
       lastTimeRef.current = t;
-      if (!gameOverReasonRef.current) tickGame(dt);
+      if (!gameOverReasonRef.current && !briefingPendingRef.current) tickGame(dt);
       setTick((n) => (n + 1) % 1_000_000);
       rafRef.current = requestAnimationFrame(loop);
     };
@@ -945,6 +951,19 @@ export default function HighSeasCanvas({ state }: Props) {
           }
         }}
       />
+
+      {briefingPending ? (
+        <ThrottleFloorBrief
+          slug="high-seas"
+          accent="#0F766E"
+          vehicle="boat"
+          cta="CAST OFF"
+          onReady={() => {
+            briefingPendingRef.current = false;
+            setBriefingPending(false);
+          }}
+        />
+      ) : null}
     </View>
   );
 }

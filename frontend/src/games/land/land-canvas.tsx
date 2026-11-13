@@ -65,6 +65,7 @@ import LandGameOverCard, {
 } from "./game-over-card";
 import CockpitView from "./cockpit-view";
 import RacecarHero from "./racecar-hero";
+import ThrottleFloorBrief from "@/src/games/common/throttle-floor-brief";
 
 // ----------------------------------------------------------------- //
 // Tunables                                                          //
@@ -216,6 +217,9 @@ export default function LandCanvas({ state }: Props) {
   // a fatal hit triggers (iter 41 minor polish).
   const gameOverReasonRef = useRef<string | null>(null);
   const [recap, setRecap] = useState<LandRecap | null>(null);
+  // Pre-launch throttle-floor brief gate.
+  const briefingPendingRef = useRef(true);
+  const [briefingPending, setBriefingPending] = useState(true);
   // Lights stage: 0 none, 1 red, 2 yellow, 3 green. Mirror into a
   // ref so the game loop (which closes over the first render) can
   // read the latest stage without a stale-closure bug.
@@ -389,7 +393,7 @@ export default function LandCanvas({ state }: Props) {
       const dtMs = Math.min(64, t - last);
       const dt = dtMs / 1000;
       lastTimeRef.current = t;
-      if (!gameOverReason) tickGame(dt);
+      if (!gameOverReason && !briefingPendingRef.current) tickGame(dt);
       setTick((n) => (n + 1) % 1_000_000);
       rafRef.current = requestAnimationFrame(loop);
     };
@@ -1339,6 +1343,19 @@ export default function LandCanvas({ state }: Props) {
           }
         }}
       />
+
+      {briefingPending ? (
+        <ThrottleFloorBrief
+          slug="land"
+          accent="#15803D"
+          vehicle="racecar"
+          cta="DRIVE"
+          onReady={() => {
+            briefingPendingRef.current = false;
+            setBriefingPending(false);
+          }}
+        />
+      ) : null}
     </View>
   );
 }
