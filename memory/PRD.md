@@ -2165,6 +2165,12 @@ previews, no current-family highlight.
   tower-clearance line and the L8 mayday callout.
 
 ### SALIHUB — Interest picker + permanent pick slots (Jun 2026)
+- **Tier-agnostic by design**: every doodle is pickable at every
+  tier. The `tier` field on each `SaliGame` is kept for future
+  reporting but is NOT a gate — writers pick purely on interest.
+  Tier controls only *how many* picks a writer gets:
+  2 at V.1 Blueprint, +1 per paid tier (3 Author / 4 Studio /
+  5 Carpet; future 6 Extant / 7 Terra).
 - **Marketing copy** (SALIHUB landing hero): "A pocket of
   low-stakes play for the gaps between paragraphs. Click on a pie
   slice for a description, then select the 2 actual tabs below it
@@ -2172,33 +2178,36 @@ previews, no current-family highlight.
   first 2 games (Blueprint), or the next level games (opening at
   1 more for each current level of Author, Studio, and Carpet),
   depending on your level or tier."
-- **Descriptor popup**: tapping any pie slice (unlocked, locked, or
-  picked) raises a compact card anchored to the top-right of the
-  wheel showing the game's letter badge, title, tagline, tier
-  chip, hero paragraph, and a context-aware CTA — "Play" for
-  already-picked games, "Lock into a slot" for unlocked but
-  unpicked games, or "Unlock V.X ..." routing to `/versions` for
-  future-tier games. Tapping the same slice again, another slice,
-  or the ✕ dismisses the card.
+- **Descriptions are the interest test**: every game's `hero`
+  field is a single short sentence (no verbose language) so a
+  writer can scan the seven and pick on gut. Current copy:
+  Space — zero-gravity survival through asteroid belts / event
+  horizons / hazards; Air — survival through daring acrobatics,
+  airborne threats, technical issues; Land — racing with
+  treacherous tracks + competitors; Innards — exploratory pill-cam
+  tour down the bio corridor; High Seas — surf war as turf war,
+  survival for high score; Underwater — survival amongst ocean
+  predators + deep-sea dangers; Bonus — reserved category for now.
+- **Descriptor popup**: tapping any pie slice raises a compact
+  card anchored to the top-right of the wheel showing the game's
+  letter badge, title, tagline, the short interest-picker line,
+  and a context CTA — "Play" for already-picked games, "Lock into
+  a slot" for unpicked games when a slot is available, or an
+  "All your pick slots are full" line otherwise. Tapping the same
+  slice again, another slice, or the ✕ dismisses the card.
 - **Pick slots row**: below the wheel, N slot cards where
-  N = 2 + tierRank(effectiveTier) — i.e. 2 at Blueprint, 3 at
-  Author, 4 at Studio, 5 at Carpet (future 6 Extant, 7 Terra).
-  With a slice selected, empty slots arm with a brand outline and
-  "Tap to lock" label; tapping fires a native `Alert.alert`
-  confirm ("Lock in this pick? ... permanent"), and on Confirm
-  the slug is appended to the picks array and persisted. Tapping
-  a filled slot opens that game's start screen — picked = Play
-  gate from SALIHUB.
+  N = 2 + tierRank(effectiveTier). With a slice selected, empty
+  slots arm with a brand outline and "Tap to lock" label; tapping
+  fires a native `Alert.alert` confirm ("Lock in this pick? ...
+  permanent"), and on Confirm the slug is appended to the picks
+  array and persisted. Tapping a filled slot opens that game's
+  start screen — picked = Play gate from SALIHUB.
 - **Permanence**: picks are truly immutable. The `useSalihubPicks`
   hook (`/app/frontend/src/lib/salihub-picks.ts`, AsyncStorage key
   `salihub.picks.v1`) exposes `picks`, `slotCount`, `isPicked`,
   `canPick`, and `lockIn`, but intentionally no `remove` or
   `replace` surface. Future-tier upgrades add new slots without
   disturbing locked ones.
-- **Future-slot preview**: a small ghost-lock row under the slots
-  shows how many more slots will open at higher tiers so writers
-  understand the growth path.
-- **Legend**: chips below the wheel highlight picked games with a
-  filled accent-soft background and a check-circle icon so a
-  glance at the legend tells the writer which doodles are theirs.
+- **Hub centre shows pick progress** ("N/M PICKED") to mirror the
+  slots-row counter above the pie.
 

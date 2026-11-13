@@ -42,7 +42,6 @@ import Svg, { Circle, Defs, G, Path, Text as SvgText } from "react-native-svg";
 import { SALIHUB_GAMES, SaliGame } from "@/src/games/registry";
 import { useEntitlements } from "@/src/lib/entitlements";
 import { useSalihubPicks } from "@/src/lib/salihub-picks";
-import type { Tier } from "@/src/lib/tier";
 import { colors } from "@/src/theme";
 
 // SALIHUB is tier-agnostic: any writer can pick any of the seven
@@ -50,22 +49,6 @@ import { colors } from "@/src/theme";
 // (2 at Blueprint, +1 per paid tier). The per-game "unlock" idea
 // was removed in Jun 2026 at the user's direction — the marketing
 // copy on this screen is the source of truth.
-//
-// We still render each game's tier chip on the descriptor so
-// writers know which of their paid tiers "earned" the slot that
-// pick fills, but it's informational, not a gate.
-
-function tierLabel(t: SaliGame["tier"]): string {
-  switch (t) {
-    case "blueprint": return "V.1 Blueprint";
-    case "author":    return "V.2 Author";
-    case "studio":    return "V.3 Studio";
-    case "carpet":    return "V.4 Carpet";
-    case "extant":    return "V.5 Extant";
-    case "terra":     return "V.6 Terra";
-    default:          return String(t);
-  }
-}
 
 // SVG path for a single pie slice drawn from the centre.
 function slicePath(
@@ -112,16 +95,6 @@ export default function SalihubScreen() {
 
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
 
-  const isUnlocked = useCallback(
-    (g: SaliGame): boolean => {
-      if (!SHIPPING_TIERS.has(g.tier)) return false;
-      return tierMeets(ent.effectiveTier, g.tier as Tier);
-    },
-    [ent.effectiveTier],
-  );
-
-  const unlockedCount = SALIHUB_GAMES.filter(isUnlocked).length;
-
   const pieSize = useMemo(() => {
     return Math.max(260, Math.min(420, width - 48));
   }, [width]);
@@ -141,9 +114,8 @@ export default function SalihubScreen() {
     [selectedSlug],
   );
 
-  // Tapping a slice ALWAYS surfaces its descriptor. Routing /
-  // opening is handled by the picks row + the descriptor CTA so a
-  // writer can read before committing.
+  // Tapping a slice ALWAYS surfaces its descriptor. All games are
+  // pickable at every tier — descriptors are the interest test.
   const handleSlicePress = useCallback((g: SaliGame) => {
     setSelectedSlug((prev) => (prev === g.slug ? null : g.slug));
   }, []);
@@ -183,7 +155,7 @@ export default function SalihubScreen() {
 
   // When a writer taps an empty slot while a slice is selected,
   // route through the confirm flow. Taps on filled slots just open
-  // that game.
+  // that game. No tier gate — every game is pickable.
   const handleSlotPress = useCallback(
     (slotIndex: number) => {
       const filledSlug = picksApi.picks[slotIndex];
@@ -198,13 +170,6 @@ export default function SalihubScreen() {
         );
         return;
       }
-      if (!isUnlocked(selectedGame)) {
-        Alert.alert(
-          "Locked tier",
-          `"${selectedGame.title}" opens at ${tierLabel(selectedGame.tier)}. Upgrade to unlock, then come back to pick it.`,
-        );
-        return;
-      }
       if (picksApi.isPicked(selectedGame.slug)) {
         Alert.alert(
           "Already picked",
@@ -214,7 +179,7 @@ export default function SalihubScreen() {
       }
       confirmLockIn(selectedGame);
     },
-    [picksApi, selectedGame, isUnlocked, openPickedGame, confirmLockIn],
+    [picksApi, selectedGame, openPickedGame, confirmLockIn],
   );
 
   return (
@@ -260,7 +225,6 @@ export default function SalihubScreen() {
               <Defs>{/* no gradients — keep it flat & print-like */}</Defs>
 
               {SALIHUB_GAMES.map((g, i) => {
-                const unlocked = isUnlocked(g);
                 const picked = picksApi.isPicked(g.slug);
                 const isSelected = selectedSlug === g.slug;
                 const start = sliceOffset + i * perSlice;
@@ -274,16 +238,8 @@ export default function SalihubScreen() {
                   <G key={g.slug}>
                     <Path
                       d={d}
-                      fill={unlocked ? g.accent : colors.border}
-                      fillOpacity={
-                        isSelected
-                          ? 1
-                          : picked
-                            ? 1
-                            : unlocked
-                              ? 0.95
-                              : 0.4
-                      }
+                      fill={g.accent}
+                      fillOpacity={isSelected ? 1 : picked ? 1 : 0.95}
                       stroke={isSelected ? colors.brandPrimary : colors.surface}
                       strokeWidth={isSelected ? 4 : 2}
                       {...(Platform.OS !== "web"
@@ -295,7 +251,7 @@ export default function SalihubScreen() {
                     <SvgText
                       x={letterP.x}
                       y={letterP.y + 7}
-                      fill={unlocked ? "#fff" : colors.muted}
+                      fill="#fff"
                       fontSize={pieSize * 0.08}
                       fontWeight="900"
                       textAnchor="middle"
@@ -307,8 +263,8 @@ export default function SalihubScreen() {
                     <SvgText
                       x={glyphP.x}
                       y={glyphP.y + (pieSize * 0.045) / 2}
-                      fill={unlocked ? "#fff" : colors.muted}
-                      fillOpacity={unlocked ? 0.75 : 0.6}
+                      fill="#fff"
+                      fillOpacity={0.75}
                       fontSize={pieSize * 0.045}
                       fontWeight="700"
                       textAnchor="middle"
@@ -320,8 +276,8 @@ export default function SalihubScreen() {
                     <SvgText
                       x={labelP.x}
                       y={labelP.y + (pieSize * 0.028) / 2}
-                      fill={unlocked ? "#fff" : colors.muted}
-                      fillOpacity={unlocked ? 0.95 : 0.7}
+                      fill="#fff"
+                      fillOpacity={0.95}
                       fontSize={pieSize * 0.028}
                       fontWeight="700"
                       textAnchor="middle"
@@ -333,7 +289,9 @@ export default function SalihubScreen() {
                 );
               })}
 
-              {/* Hub disc */}
+              {/* Hub disc — shows current pick progress against the
+                  writer's slot allowance (tier-agnostic: every slice
+                  is pickable, the tier only decides how many). */}
               <Circle
                 cx={cx}
                 cy={cy}
@@ -351,7 +309,7 @@ export default function SalihubScreen() {
                 textAnchor="middle"
                 pointerEvents="none"
               >
-                {unlockedCount}
+                {`${picksApi.picks.length}/${picksApi.slotCount}`}
               </SvgText>
               <SvgText
                 x={cx}
@@ -363,7 +321,7 @@ export default function SalihubScreen() {
                 textAnchor="middle"
                 pointerEvents="none"
               >
-                {`OF ${SALIHUB_GAMES.length} UNLOCKED`}
+                PICKED
               </SvgText>
             </Svg>
 
@@ -375,13 +333,10 @@ export default function SalihubScreen() {
                   const mid = start + perSlice / 2;
                   const hitP = polar(cx, cy, (rOuter + rInner) / 2, mid);
                   const hitSize = Math.min(72, pieSize * 0.22);
-                  const unlocked = isUnlocked(g);
                   return (
                     <TouchableOpacity
                       key={`tap-${g.slug}`}
-                      accessibilityLabel={`${g.title} — ${
-                        unlocked ? "open descriptor" : "locked descriptor"
-                      }`}
+                      accessibilityLabel={`${g.title} — open descriptor`}
                       testID={`salihub-slice-tap-${g.slug}`}
                       onPress={() => handleSlicePress(g)}
                       style={{
@@ -403,14 +358,13 @@ export default function SalihubScreen() {
             {selectedGame ? (
               <DescriptorCard
                 game={selectedGame}
-                unlocked={isUnlocked(selectedGame)}
                 picked={picksApi.isPicked(selectedGame.slug)}
                 canPick={picksApi.canPick(selectedGame.slug)}
+                slotsFull={picksApi.picks.length >= picksApi.slotCount}
                 pieSize={pieSize}
                 onClose={handleCloseDescriptor}
                 onOpen={() => openPickedGame(selectedGame.slug)}
                 onLockIn={() => confirmLockIn(selectedGame)}
-                onViewVersions={() => router.push("/versions" as any)}
               />
             ) : null}
           </View>
@@ -447,7 +401,6 @@ export default function SalihubScreen() {
                   armedForSlice={
                     !filledGame &&
                     selectedGame != null &&
-                    isUnlocked(selectedGame) &&
                     !picksApi.isPicked(selectedGame.slug) &&
                     picksApi.picks.length < picksApi.slotCount
                   }
@@ -457,16 +410,15 @@ export default function SalihubScreen() {
             })}
           </View>
 
-          {/* Future tier preview — if more slots will open at higher
-              tiers, show a tiny row of ghost chips so the writer
-              knows how far this wheel can grow. */}
+          {/* Future slot preview — not "locked" games, just empty
+              slot boxes waiting for a higher tier to open them. */}
           {picksApi.slotCount < SALIHUB_GAMES.length ? (
             <View style={styles.futureRow}>
               {Array.from({
                 length: SALIHUB_GAMES.length - picksApi.slotCount,
               }).map((_, i) => (
                 <View key={`ghost-${i}`} style={styles.futureGhost}>
-                  <Feather name="lock" size={10} color={colors.muted} />
+                  <Feather name="plus" size={10} color={colors.muted} />
                 </View>
               ))}
               <Text style={styles.futureHint}>
@@ -476,10 +428,10 @@ export default function SalihubScreen() {
           ) : null}
         </View>
 
-        {/* Legend / tier chips row */}
+        {/* Legend chips — every doodle is pickable; the chip just
+            highlights which ones are already locked into a slot. */}
         <View style={styles.legend} testID="salihub-legend">
           {SALIHUB_GAMES.map((g) => {
-            const unlocked = isUnlocked(g);
             const picked = picksApi.isPicked(g.slug);
             return (
               <View
@@ -487,7 +439,7 @@ export default function SalihubScreen() {
                 style={[
                   styles.legendChip,
                   {
-                    borderColor: unlocked ? g.accent : colors.border,
+                    borderColor: g.accent,
                     backgroundColor: picked ? g.accentSoft : colors.surface,
                   },
                 ]}
@@ -495,39 +447,26 @@ export default function SalihubScreen() {
                 <View
                   style={[
                     styles.legendDot,
-                    {
-                      backgroundColor: unlocked ? g.accent : colors.border,
-                    },
+                    { backgroundColor: g.accent },
                   ]}
                 />
                 <Text
-                  style={[
-                    styles.legendLetter,
-                    { color: unlocked ? g.accent : colors.muted },
-                  ]}
+                  style={[styles.legendLetter, { color: g.accent }]}
                 >
                   {g.letter}
                 </Text>
                 <Text
                   style={[
                     styles.legendTitle,
-                    {
-                      color: picked
-                        ? g.accent
-                        : unlocked
-                          ? colors.onSurface
-                          : colors.muted,
-                    },
+                    { color: picked ? g.accent : colors.onSurface },
                   ]}
                   numberOfLines={1}
                 >
                   {g.title}
                 </Text>
-                <Feather
-                  name={picked ? "check-circle" : unlocked ? "unlock" : "lock"}
-                  size={10}
-                  color={picked ? g.accent : unlocked ? g.accent : colors.muted}
-                />
+                {picked ? (
+                  <Feather name="check-circle" size={10} color={g.accent} />
+                ) : null}
               </View>
             );
           })}
@@ -535,9 +474,10 @@ export default function SalihubScreen() {
 
         <View style={styles.footerCopy}>
           <Text style={styles.footerText}>
-            Picks are permanent. Pick carefully — each locked slot
-            stays yours for the life of the app. Upgrading your tier
-            opens a brand-new slot on top of the ones you already own.
+            Every doodle is pickable at every tier — pick the ones
+            whose descriptions speak to you. Picks are permanent;
+            each paid tier opens one more slot on top of the ones
+            you&apos;ve already locked in.
           </Text>
         </View>
       </ScrollView>
@@ -551,44 +491,41 @@ export default function SalihubScreen() {
 // -----------------------------------------------------------------
 type DescriptorCardProps = {
   game: SaliGame;
-  unlocked: boolean;
   picked: boolean;
   canPick: boolean;
+  slotsFull: boolean;
   pieSize: number;
   onClose: () => void;
   onOpen: () => void;
   onLockIn: () => void;
-  onViewVersions: () => void;
 };
 
 function DescriptorCard({
   game,
-  unlocked,
   picked,
   canPick,
+  slotsFull,
   pieSize,
   onClose,
   onOpen,
   onLockIn,
-  onViewVersions,
 }: DescriptorCardProps) {
   // Card width tuned to feel attached to the wheel without
   // overflowing it horizontally. On small phones the pie itself
   // is ~260pt wide so we cap the card at 180pt.
   const cardWidth = Math.min(200, Math.max(160, pieSize * 0.55));
 
-  // Pick the right CTA for the current state — one button only to
-  // keep the compact card from looking crowded.
+  // Pick the right CTA for the current state. SALIHUB is tier
+  // agnostic — the "unlock" idea doesn't exist anymore; every game
+  // is pickable. The only reason there wouldn't be a CTA is that
+  // the writer's slot allowance is already full and this slice
+  // isn't one of their picks.
   let cta: { label: string; onPress: () => void; icon: string } | null = null;
-  if (!unlocked) {
-    cta = { label: `Unlock ${tierLabel(game.tier)}`, onPress: onViewVersions, icon: "lock" };
-  } else if (picked) {
+  if (picked) {
     cta = { label: "Play", onPress: onOpen, icon: "play" };
   } else if (canPick) {
     cta = { label: "Lock into a slot", onPress: onLockIn, icon: "bookmark" };
   }
-  // If writer's slots are full but this unlocked slice isn't
-  // picked, no CTA — card is informational only.
 
   return (
     <View
@@ -622,21 +559,16 @@ function DescriptorCard({
         </View>
 
         <View style={styles.descriptorBody}>
-          <View style={styles.descriptorMetaRow}>
-            <View style={[styles.descriptorTierChip, { borderColor: game.accent }]}>
-              <Text style={[styles.descriptorTierText, { color: game.accent }]}>
-                {tierLabel(game.tier)}
-              </Text>
-            </View>
-            {picked ? (
+          {picked ? (
+            <View style={styles.descriptorMetaRow}>
               <View style={styles.descriptorPickedChip}>
                 <Feather name="check-circle" size={10} color={colors.success} />
                 <Text style={styles.descriptorPickedText}>Picked</Text>
               </View>
-            ) : null}
-          </View>
+            </View>
+          ) : null}
 
-          <Text style={styles.descriptorHero} numberOfLines={5}>
+          <Text style={styles.descriptorHero} numberOfLines={6}>
             {game.hero}
           </Text>
 
@@ -652,11 +584,11 @@ function DescriptorCard({
               <Feather name={cta.icon as any} size={12} color="#fff" />
               <Text style={styles.descriptorCtaText}>{cta.label}</Text>
             </Pressable>
-          ) : (
+          ) : slotsFull ? (
             <Text style={styles.descriptorInfoLine}>
               All your pick slots are full.
             </Text>
-          )}
+          ) : null}
         </View>
       </View>
     </View>
