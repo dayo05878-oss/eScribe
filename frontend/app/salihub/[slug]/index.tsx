@@ -18,6 +18,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { gameBySlug, SaliGame } from "@/src/games/registry";
+import ShipHero from "@/src/games/space/ship-hero";
 import { useEntitlements } from "@/src/lib/entitlements";
 import type { Tier } from "@/src/lib/tier";
 import { tierMeets } from "@/src/lib/tier";
@@ -95,7 +96,13 @@ export default function SalihubGameScreen() {
           <View style={[styles.letterBadge, { backgroundColor: game.accent }]}>
             <Text style={styles.letterBadgeText}>{game.letter}</Text>
           </View>
-          <Text style={[styles.glyph, { color: game.accent }]}>{game.glyph}</Text>
+          {game.slug === "space" ? (
+            <View style={styles.shipHero}>
+              <ShipHero width={260} height={150} glow />
+            </View>
+          ) : (
+            <Text style={[styles.glyph, { color: game.accent }]}>{game.glyph}</Text>
+          )}
           <Text style={[styles.title, { color: game.accent }]}>
             {game.title}
           </Text>
@@ -232,6 +239,11 @@ const styles = StyleSheet.create({
     fontSize: 54,
     fontWeight: "700",
     marginTop: 6,
+  },
+  shipHero: {
+    marginTop: 10,
+    alignItems: "center",
+    justifyContent: "center",
   },
   title: {
     fontSize: 28,

@@ -52,7 +52,8 @@
         {
           "photosPermission": "Pick a logo to add to your covers"
         }
-      ]
+      ],
+      "expo-audio"
     ],
     "experiments": {
       "typedRoutes": true

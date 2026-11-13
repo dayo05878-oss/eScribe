@@ -1999,3 +1999,44 @@ previews, no current-family highlight.
 - `@shopify/react-native-skia` stays installed for later SALIHUB
   games that may want it on native; the WASM / `WithSkiaWeb` plumbing
   is gone from the Space path.
+
+### SALIHUB Space — Round 1 cockpit + level scaffolding
+- **Exterior ship art** `src/games/space/ship-hero.tsx`: "MEE-1 Pelerin"
+  single-seat recon vessel, pure SVG. Rendered on the Space start
+  screen in place of the generic glyph.
+- **Interior cockpit** `src/games/space/cockpit.tsx`: first-person
+  canopy frame + dashboard overlay (pointerEvents none so MGC
+  sliders still catch gestures). Includes two gauges (ALT + O₂),
+  centered throttle lamp bar + MEE-1 nameplate, personal touches
+  (polaroid, "FLY SAFE — Sal ♥" sticky note, coffee-mug ring), and
+  the earth-headed bobblehead that sways on an Animated loop. O₂
+  lamp pulses red when `oxygenAlarm > 0`.
+- **View toggle**: exterior hero on `/salihub/space`, interior
+  cockpit the whole time on `/salihub/space/play`.
+- **9-level script** `src/games/space/levels.ts`:
+  - L1 Launch, L2 Orbit, L3 Asteroid Field, L4 Satellites,
+    L5 Hitchhiker, L6 Twin Tagons, L7 Quasar Pass, L8 Wreckage,
+    L9 Event Horizon.
+  - Each level carries `startThrottle`, `scoreRate`, sky colours,
+    sprite budgets (asteroidLarge / asteroidSmall / satellite /
+    debris / inkwell), and an intro blurb.
+  - Round 1 ships: countdown/launch art, themed backgrounds
+    (earth crescent, quasar radial, black hole + accretion ring),
+    sprite spawner for all five kinds, per-level score rate, and
+    auto-advance every ~22s so progression is testable.
+  - Round 2 will land: L2 coord-lock challenge (5s timer, fatal
+    error flag), L5/L6 creature drill + oxygen leak mechanic,
+    L7 random quasar bursts, L9 gravity pull.
+- **Throttle floor** `throttleFloor(n)` = previous level's
+  `startThrottle`; every tick the game clamps raw MGC throttle to
+  this floor. Below-floor attempts fire `beep-alert` + flash a
+  "THROTTLE FLOOR" lamp in the cockpit (at most once every 0.9s).
+- **Audio** `src/games/space/beeps.ts`: 4 tiny WAV beeps bundled
+  at `assets/sounds/beep-*.wav` played through `expo-audio`:
+  alert (throttle floor), warn (life lost), chime (score / coord
+  lock / level up), launch (lift-off).
+- **MGC HUD sync**: MGCGameRef now exposes `setLevel(n)` so
+  per-game progression stories can override the top strip; Space
+  pushes its current level every time it advances.
+- **Debug jump**: long-press `DBG ▸ Lx` / `DBG ◂ Lx` to step
+  between levels while balancing art and sprite density.

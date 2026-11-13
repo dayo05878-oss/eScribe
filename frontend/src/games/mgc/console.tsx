@@ -74,6 +74,8 @@ export type Handedness = "right" | "left";
 export type MGCGameRef = {
   /** Called by the game to publish score / lives into the top HUD. */
   setHud: (hud: { score?: number; lives?: number }) => void;
+  /** Called by the game to set the current level shown in the HUD. */
+  setLevel: (level: number) => void;
 };
 
 export type MGCConsoleProps = {
@@ -104,6 +106,8 @@ export type MGCConsoleProps = {
 type MGCContextValue = MGCControlState & {
   /** Called by the game to update HUD stats without re-renders. */
   setHud: (hud: { score?: number; lives?: number }) => void;
+  /** Called by the game to update the current level shown in the HUD. */
+  setLevel: (level: number) => void;
 };
 
 const MGCContext = createContext<MGCContextValue | null>(null);
@@ -343,15 +347,16 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
   const flashAnim = useRef(new Animated.Value(0)).current;
   const [flashVisible, setFlashVisible] = useState(false);
 
-  // Expose setHud to game via ref (imperative, zero re-renders of
-  // game surface).
+  // Expose setHud + setLevel to game via ref (imperative, zero
+  // re-renders of game surface).
   useImperativeHandle(
     ref,
     () => ({
       setHud: (partial) =>
         setHud((prev) => ({ ...prev, ...partial })),
+      setLevel: (n) => setLevel(Math.max(1, Math.min(maxLevel, Math.floor(n)))),
     }),
-    [],
+    [maxLevel],
   );
 
   // Lock the screen to landscape while the console is mounted.
@@ -476,8 +481,10 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
       level,
       handedness,
       setHud: (p) => setHud((prev) => ({ ...prev, ...p })),
+      setLevel: (n) =>
+        setLevel(Math.max(1, Math.min(maxLevel, Math.floor(n)))),
     }),
-    [pitch, bank, throttle, direction, level, handedness],
+    [pitch, bank, throttle, direction, level, handedness, maxLevel],
   );
 
   // Build the two clusters, then swap them on left-handed mode.
