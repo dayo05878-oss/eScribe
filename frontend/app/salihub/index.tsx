@@ -39,10 +39,17 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, Defs, G, Path, Text as SvgText } from "react-native-svg";
 
+import ForgivenessToggle from "@/src/components/forgiveness-toggle";
 import { SALIHUB_GAMES, SaliGame } from "@/src/games/registry";
 import { useEntitlements } from "@/src/lib/entitlements";
+import { useGlobalForgiveness } from "@/src/lib/forgiveness";
 import { useSalihubPicks } from "@/src/lib/salihub-picks";
 import { colors } from "@/src/theme";
+
+// All seven SALIHUB slugs — the global forgiveness toggle writes
+// across this list so every game stays in sync when the writer
+// flips the hub-level switch.
+const ALL_SLUGS: readonly string[] = SALIHUB_GAMES.map((g) => g.slug);
 
 // SALIHUB is tier-agnostic: any writer can pick any of the seven
 // doodles. Tier only controls *how many* picks a writer gets
@@ -92,6 +99,7 @@ export default function SalihubScreen() {
   const ent = useEntitlements();
   const { width } = useWindowDimensions();
   const picksApi = useSalihubPicks(ent.effectiveTier);
+  const forgivenessApi = useGlobalForgiveness(ALL_SLUGS);
 
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
 
@@ -426,6 +434,26 @@ export default function SalihubScreen() {
               </Text>
             </View>
           ) : null}
+        </View>
+
+        {/* Global forgiveness — one dial that fans out to every
+            SALIHUB game. Per-game overrides live on each game's
+            own start screen; flipping this re-syncs them all. */}
+        <View style={styles.forgivenessBlock} testID="salihub-forgiveness">
+          <View style={styles.forgivenessHeaderRow}>
+            <Feather name="heart" size={12} color={colors.brandPrimary} />
+            <Text style={styles.forgivenessHeader}>
+              Forgiveness · every game
+            </Text>
+          </View>
+          <ForgivenessToggle
+            mode={forgivenessApi.mode}
+            onChange={(m) => {
+              void forgivenessApi.setAll(m);
+            }}
+            hint="High gives 3 lives with a brief grace window after each crash. Low is one life; a crash ends the run. Flip a single game from its start screen if you want it to stand out."
+            testID="salihub-forgiveness-toggle"
+          />
         </View>
 
         {/* Legend chips — every doodle is pickable; the chip just
@@ -927,6 +955,32 @@ const styles = StyleSheet.create({
     color: colors.muted,
     fontSize: 10,
     fontStyle: "italic",
+  },
+
+  // Global forgiveness block — sits between the picks row and the
+  // legend; borrows the brandPrimary accent so it reads as a
+  // cross-game "app-level" setting rather than a per-tile toggle.
+  forgivenessBlock: {
+    marginHorizontal: 16,
+    marginTop: 14,
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 10,
+  },
+  forgivenessHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  forgivenessHeader: {
+    color: colors.onSurface,
+    fontSize: 12,
+    fontWeight: "900",
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
   },
 
   // Legend.

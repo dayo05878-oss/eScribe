@@ -2211,3 +2211,46 @@ previews, no current-family highlight.
 - **Hub centre shows pick progress** ("N/M PICKED") to mirror the
   slots-row counter above the pie.
 
+
+### SALIHUB — High Seas Phase A visuals + global Forgiveness (Jun 2026)
+
+- **BoatHero** (`/app/frontend/src/games/high-seas/boat-hero.tsx`) —
+  static SVG hero of a cigar-hulled offshore racer with four
+  outboard motors on the transom, bow spray, trailing wake,
+  windshield silhouette with goggled driver, accent-coloured
+  racing stripe, and an "H / 07" sponsor badge. Signature
+  dashboard trinket (ship-in-a-bottle) lives in the cockpit view.
+- **CockpitView** (`/app/frontend/src/games/high-seas/cockpit-view.tsx`) —
+  driver's POV for the game loop. Three-spoke wheel rotates with
+  bank, two gauges (knots + throttle), four engine tell-tales
+  (M1-M4) mirror the outboards, horizon rocks with bank, and a
+  4-mast ship-in-a-bottle centres the dashboard. Bottle tilts at
+  half the bank gain and masts bob with pitch so it reads as a
+  weighted souvenir. HUD surfaces lives as heart pips (only when
+  `maxLives > 1`, i.e. High forgiveness).
+- **Forgiveness dial (global)** — new `useForgiveness(slug)` and
+  `useGlobalForgiveness(slugs)` hooks in
+  `/app/frontend/src/lib/forgiveness.ts`. Per-slug modes persist
+  under AsyncStorage key `salihub.forgiveness.v1`; default is
+  `"high"` (3 lives with crash forgiveness). `"low"` → 1 life /
+  instant game-over. A tiny pub/sub store keeps the hub toggle and
+  every per-game screen in sync in the same tick.
+- **UI surface**: shared `<ForgivenessToggle />` component in
+  `/app/frontend/src/components/forgiveness-toggle.tsx`, used in
+  two places per the user's spec:
+  1. SALIHUB hub (`/app/frontend/app/salihub/index.tsx`) — a
+     "FORGIVENESS · EVERY GAME" block beneath the pick-slots row.
+     Flipping it writes the same mode to every one of the seven
+     slugs; if per-game overrides diverge the block paints a
+     "Mixed — tap a side to set every game" chip.
+  2. Each game start screen (`/app/frontend/app/salihub/[slug]/index.tsx`)
+     — a per-game override card above the Play button so writers
+     can tune one doodle harder or softer than the global default.
+- **Games consume the setting at run start** via
+  `readForgivenessFor(slug)` + `livesForMode(mode)`; wiring into
+  each game's game-loop lives in Phase B of each game.
+- **Hero wiring**: the `/salihub/high-seas` start screen now
+  renders `BoatHero` (previously showed a plain emoji glyph) with
+  the game's teal accent, matching the shipped Land / Air /
+  Innards heroes.
+

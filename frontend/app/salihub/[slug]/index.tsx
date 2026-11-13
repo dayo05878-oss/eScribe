@@ -23,6 +23,7 @@ import ShipLaunchpad from "@/src/games/space/ship-launchpad";
 import JetHero from "@/src/games/air/jet-hero";
 import RacecarHero from "@/src/games/land/racecar-hero";
 import SubmersibleHero from "@/src/games/innards/submersible-hero";
+import BoatHero from "@/src/games/high-seas/boat-hero";
 import { getRuns, type SpaceRun } from "@/src/games/space/highscores";
 import { getRuns as getAirRuns, type AirRun } from "@/src/games/air/highscores";
 import { getRuns as getLandRuns, type LandRun } from "@/src/games/land/highscores";
@@ -30,7 +31,9 @@ import {
   getRuns as getInnardsRuns,
   type InnardsRun,
 } from "@/src/games/innards/highscores";
+import ForgivenessToggle from "@/src/components/forgiveness-toggle";
 import { useEntitlements } from "@/src/lib/entitlements";
+import { useForgiveness } from "@/src/lib/forgiveness";
 import type { Tier } from "@/src/lib/tier";
 import { tierMeets } from "@/src/lib/tier";
 import { colors } from "@/src/theme";
@@ -74,6 +77,11 @@ export default function SalihubGameScreen() {
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const ent = useEntitlements();
   const game = gameBySlug(String(slug ?? ""));
+
+  // Per-game forgiveness setting. Writers can nudge an individual
+  // game harder than the global default (or softer). Always safe
+  // to call before `game` is resolved — the hook is slug-indexed.
+  const forgiveness = useForgiveness(String(slug ?? ""));
 
   // Space + Air persist runs. We fetch the right list so the hero
   // can show a tiny Top-3 leaderboard above the Play button (and an
@@ -180,6 +188,10 @@ export default function SalihubGameScreen() {
             <View style={styles.shipHero}>
               <SubmersibleHero width={280} height={160} accent={game.accent} />
             </View>
+          ) : game.slug === "high-seas" ? (
+            <View style={styles.shipHero}>
+              <BoatHero width={280} height={160} accent={game.accent} />
+            </View>
           ) : (
             <Text style={[styles.glyph, { color: game.accent }]}>{game.glyph}</Text>
           )}
@@ -263,6 +275,28 @@ export default function SalihubGameScreen() {
 
         {/* Play / status row */}
         <View style={styles.actionBlock}>
+          {/* Per-game forgiveness toggle — mirrors the hub-level
+              dial but lets the writer tune this one game harder
+              or softer. Always visible (even on "Coming soon" so
+              writers can pre-set a preference). */}
+          <View style={styles.forgivenessRow} testID="game-forgiveness-row">
+            <View style={styles.forgivenessHeaderInline}>
+              <Feather name="heart" size={11} color={game.accent} />
+              <Text style={[styles.forgivenessInlineLabel, { color: game.accent }]}>
+                Forgiveness for {game.title}
+              </Text>
+            </View>
+            <ForgivenessToggle
+              mode={forgiveness.mode}
+              onChange={(m) => {
+                void forgiveness.setMode(m);
+              }}
+              accent={game.accent}
+              compact
+              testID={`game-forgiveness-${game.slug}`}
+            />
+          </View>
+
           {playable ? (
             <TouchableOpacity
               style={[styles.playBtn, { backgroundColor: game.accent }]}
@@ -482,6 +516,27 @@ const styles = StyleSheet.create({
   actionBlock: {
     paddingHorizontal: 22,
     paddingTop: 22,
+    gap: 14,
+  },
+  forgivenessRow: {
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  forgivenessHeaderInline: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  forgivenessInlineLabel: {
+    fontSize: 11,
+    fontWeight: "900",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
   },
   playBtn: {
     flexDirection: "row",
