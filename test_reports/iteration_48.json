@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only retest of Underwater (Game 6) iteration_47 fixes, 844x390, public preview, 5 browser runs, 0 page errors. PASS: HIGH-FIX 1 (partial, auto-flows L1->L2->L3 with zero input, but L2->L3 took 40.8s not ~30s), HIGH-FIX 2 no-burn part (beat frozen at 17/21 on L9 for the whole run, no auto-victory), HIGH-FIX 3b (each cell cut drops pull ~5-6%: 22->16, 26->21, 34->29, 47->42), debrief header 'L9 · The Drift Net', BURN 96x44 and LOCK 90x44 touch targets, cradle T-n readable in dark rgba(15,23,42,0.72) pill with #FEF3C7 digits. FAIL: (1) NEW HIGH: L9 victory fires after only 12 BURN taps / 4 cells cut (4 cells still left) because each cell cut adds +1 beat and L8 endLap 17 + 4 = TOTAL_BEATS 21, so the dive-complete check wins early. 24-tap / 8-cell victory is unreachable. (2) MEDIUM: an un-beaconed no-burn L9 is lost at t+14.2s, not the requested ~35-50s (pull 3%/s, then quadratic). No deprecated Expo packages or SafeAreaView issues in the touched files.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "L9 Drift Net victory gate", "issue": "Victory ('Breakthrough! You cleared the drift net just in time.', BEATS 21/21) triggers when the 4th cell is cut. TORCH-ARM still shows 4 CELLS. Reproduced twice: in a beacon run the 12th tap ended the game at 4 cells; in a no-beacon run the 12th tap at L9 t+11.5s showed the debrief. RCA: in onTorch (underwater-canvas.tsx:347) beatAccumRef += 1 per cell. L9 starts at beat 17 (L8 endLap) and TOTAL_BEATS = L9.endLap = 21 (levels.ts:170,191), so the tickGame dive-complete check at underwater-canvas.tsx:505 (beatRef >= TOTAL_BEATS) fires after 4 cells. The 'cells to 0' branch at :357 is never reached.", "testID": "uw-torch-btn", "priority": "HIGH"},
+      {"component": "L9 net-pull timing", "issue": "Un-beaconed, no-burn L9 run ends with the loss 'No beacon, no luck. Pulled into the hold.' (correct message) at t+14.2s. The spec asks for ~35-50s. Measured pull: 3%/s for 6s (to 17%), then 21/26/33/41/51/62/74/88/100%. Formula (0.028 + enfDt*0.014) at underwater-canvas.tsx:637: the 0.014 quadratic term dominates. Estimated beacon-locked no-burn timeout is about 18s.", "testID": "uw-torch-wrap", "priority": "MEDIUM"},
+      {"component": "L2 idle pacing", "issue": "With zero input, L1 releases at 10.1s (L2, beat 1/21) and L3 is reached at 50.9s, which is 40.8s on L2 (expected within ~30s). At floor 0.2, BASE_BEAT_SEC=8 gives 0.025 beats/s, so 1 beat takes 40s. L3 also has a 0.2 floor and needs 2 beats, so about 80s more idle.", "testID": "mgc-throttle", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/underwater_l9_burn_gate_playwright.py", "/app/tests/underwater_l9_playwright.py"],
+  "action_items": [
+    "HIGH: Gate the L9 win on cells only. Options: skip the dive-complete branch when n === 9 (underwater-canvas.tsx:505, e.g. `n < 9 && beatRef.current >= TOTAL_BEATS`); or change L9 endLap to 25 (17 + 8 cells) so TOTAL_BEATS matches the cell count; or add 0.5 beat per cell. Then re-verify that the 24th tap shows the victory card at 0 cells.",
+    "MEDIUM: Retune the L9 pull so no-burn/no-beacon lasts ~35-50s. Example: pullRate = (0.012 + enfDt*0.0012) * beaconScale gives about 37s un-beaconed and about 45s+ beacon-locked. Check the burn path is still winnable: 24 taps at ~2/s with -0.06 per cell.",
+    "LOW: If an idle L2->L3 of ~30s is required, raise the L2/L3 floor (e.g. L1/L2 startThrottle 0.27) or lower BASE_BEAT_SEC for L2."
+  ],
+  "critical_code_review_comments": [
+    "The comment at underwater-canvas.tsx:354-356 says 'the beat loop would also fire it on the next tick'. In fact the beat loop fires victory at cell 4, long before the final cell.",
+    "TOTAL_BEATS (21) is derived from L9.endLap and does not match the 4 L9 beats available versus 8 cells. Keep these constants coupled (endLap = L8.endLap + NET_CELLS)."
+  ],
+  "updated_files": ["/app/tests/underwater_l9_burn_gate_playwright.py (new test harness only, no app code changed)"],
+  "success_rate": {"backend": "N/A", "frontend": "4/7 verification items fully pass (FIX1 partial, FIX2 partial, FIX3a timing fail, FIX3b pass, victory path FAIL (wins at 4 cells), header pass, touch targets pass, countdown pass)"},
+  "seed_data_creation": "None. Debrief runs wrote local AsyncStorage high scores (mee.underwater.scores.v1) in the test browser only.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use 844x390 and {EXPO_PACKAGER_PROXY_URL}/salihub/underwater/play via the Play button. Full throttle reaches L9 at about 140s. Use /app/tests/underwater_l9_burn_gate_playwright.py, which patches hitPlayer in-browser. Check uw-replay BEFORE clicking uw-torch-btn: the torch button stays 'visible' under the debrief overlay, and force-clicks then hit the overlay, which looks like a soft-lock at 4 cells. Read cells via the /(\\d+) CELLS/ regex on uw-torch-wrap innerText, separately from the bar % widths.",
+  "rca_of_issue": "Early L9 win: onTorch adds 1 beat per cell. With 8 cells and only 4 beats of headroom (17 to 21), the TOTAL_BEATS dive-complete check in tickGame wins after cell 4. Repro: reach L9 and tap BURN 12 times; the debrief shows 'Breakthrough!' with 4 CELLS still left. Fast pull: the quadratic enforcement term 0.014*enfDt fills the pull within about 9s after enforcement starts at 6s."
+}

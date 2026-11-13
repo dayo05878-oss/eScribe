@@ -143,7 +143,13 @@ export const SALIHUB_GAMES: readonly SaliGame[] = [
     accent: "#0F766E",
     accentSoft: "#CCFBF1",
     glyph: "⛵",
-    status: "reserved",
+    // Shipped as the fifth SALIHUB doodle. Cigar-boat racing on a
+    // watercolour sea with four outboards, aggressive AI rivals,
+    // buoy obstacles, 9 scripted levels and 21 laps — plus the
+    // signature dashboard ship-in-a-bottle that unfurls its sails
+    // when the writer holds top speed on the straights. See
+    // `/src/games/high-seas/`.
+    status: "ready",
   },
   {
     letter: "U",
@@ -156,7 +162,14 @@ export const SALIHUB_GAMES: readonly SaliGame[] = [
     accent: "#1D4ED8",
     accentSoft: "#DBEAFE",
     glyph: "◐",
-    status: "reserved",
+    // Shipped as the sixth SALIHUB doodle. Single-seat deep-sea
+    // submersible with a 9-level scripted descent (launch, surface
+    // shakedown + beacon lock, shallow valleys, shadowed canyon,
+    // squid pin, deep chase with rearview mirror, pike siege,
+    // emergency ascent, and the L9 drift-net escape with a tiny
+    // torch arm). Thruster-floor rule mirrors Land/Air/High Seas.
+    // See `/src/games/underwater/`.
+    status: "ready",
   },
   {
     letter: "B",

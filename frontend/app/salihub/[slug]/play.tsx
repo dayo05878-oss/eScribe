@@ -23,6 +23,8 @@ import SpaceGame from "@/src/games/space/space";
 import AirGame from "@/src/games/air/air";
 import LandGame from "@/src/games/land/land";
 import InnardsGame from "@/src/games/innards/innards";
+import HighSeasGame from "@/src/games/high-seas/high-seas";
+import UnderwaterGame from "@/src/games/underwater/underwater";
 import { useEntitlements } from "@/src/lib/entitlements";
 import type { Tier } from "@/src/lib/tier";
 import { tierMeets } from "@/src/lib/tier";
@@ -33,6 +35,10 @@ const SHIPPING_TIERS: ReadonlySet<string> = new Set([
   "author",
   "studio",
   "carpet",
+  // v5 "extant" doesn't yet exist in Tier[], so tierMeets casts to
+  // Tier and tierRank("extant") = -1 — meaning every writer passes
+  // the gate during preview. Flip this out once the v5 product ships.
+  "extant",
 ]);
 
 export default function SaliPlayScreen() {
@@ -97,6 +103,18 @@ export default function SaliPlayScreen() {
           // Fourth shipped doodle. Pill-cam submersible expedition
           // through the human body — hand-drawn SVG throughout.
           <InnardsGame state={ctrl} />
+        ) : game.slug === "high-seas" ? (
+          // Fifth shipped doodle. Cigar-boat racing on a watercolour
+          // sea — quad outboards, buoys, aggressive rivals, 9 levels
+          // and 21 laps with the throttle-floor race rule.
+          <HighSeasGame state={ctrl} />
+        ) : game.slug === "underwater" ? (
+          // Sixth shipped doodle. Single-seat deep-sea submersible
+          // with a 9-level scripted descent (launch → beacon lock →
+          // shallow valleys → shadowed canyon → squid pin → deep
+          // chase with rearview mirror → pike siege → emergency
+          // ascent → drift-net escape with the torch arm).
+          <UnderwaterGame state={ctrl} />
         ) : (
           <DebugSurface game={game} state={ctrl} />
         )}

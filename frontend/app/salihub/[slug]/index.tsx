@@ -24,6 +24,7 @@ import JetHero from "@/src/games/air/jet-hero";
 import RacecarHero from "@/src/games/land/racecar-hero";
 import SubmersibleHero from "@/src/games/innards/submersible-hero";
 import BoatHero from "@/src/games/high-seas/boat-hero";
+import SubHeroExterior from "@/src/games/underwater/sub-hero-exterior";
 import { getRuns, type SpaceRun } from "@/src/games/space/highscores";
 import { getRuns as getAirRuns, type AirRun } from "@/src/games/air/highscores";
 import { getRuns as getLandRuns, type LandRun } from "@/src/games/land/highscores";
@@ -31,6 +32,14 @@ import {
   getRuns as getInnardsRuns,
   type InnardsRun,
 } from "@/src/games/innards/highscores";
+import {
+  getRuns as getHighSeasRuns,
+  type SeaRun as HighSeasRun,
+} from "@/src/games/high-seas/highscores";
+import {
+  getRuns as getUnderwaterRuns,
+  type UWRun,
+} from "@/src/games/underwater/highscores";
 import ForgivenessToggle from "@/src/components/forgiveness-toggle";
 import { useEntitlements } from "@/src/lib/entitlements";
 import { useForgiveness } from "@/src/lib/forgiveness";
@@ -43,6 +52,8 @@ const SHIPPING_TIERS: ReadonlySet<string> = new Set([
   "author",
   "studio",
   "carpet",
+  // v5 "extant" — see note in /app/salihub/[slug]/play.tsx.
+  "extant",
 ]);
 
 function tierLabel(t: SaliGame["tier"]): string {
@@ -95,7 +106,9 @@ export default function SalihubGameScreen() {
     game?.slug === "space" ||
     game?.slug === "air" ||
     game?.slug === "land" ||
-    game?.slug === "innards";
+    game?.slug === "innards" ||
+    game?.slug === "high-seas" ||
+    game?.slug === "underwater";
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
@@ -113,6 +126,14 @@ export default function SalihubGameScreen() {
         });
       } else if (game?.slug === "innards") {
         getInnardsRuns().then((r) => {
+          if (!cancelled) setRuns(r);
+        });
+      } else if (game?.slug === "high-seas") {
+        getHighSeasRuns().then((r) => {
+          if (!cancelled) setRuns(r);
+        });
+      } else if (game?.slug === "underwater") {
+        getUnderwaterRuns().then((r) => {
           if (!cancelled) setRuns(r);
         });
       } else {
@@ -191,6 +212,10 @@ export default function SalihubGameScreen() {
           ) : game.slug === "high-seas" ? (
             <View style={styles.shipHero}>
               <BoatHero width={280} height={160} accent={game.accent} />
+            </View>
+          ) : game.slug === "underwater" ? (
+            <View style={styles.shipHero}>
+              <SubHeroExterior width={280} height={160} accent={game.accent} />
             </View>
           ) : (
             <Text style={[styles.glyph, { color: game.accent }]}>{game.glyph}</Text>

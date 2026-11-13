@@ -1,0 +1,28 @@
+{
+  "summary": "Frontend-only retest of the 2 Underwater L9 fixes from iteration_48. Viewport 844x390, public preview, 3 parallel browser runs at full throttle with no beacon. hitPlayer was patched in-browser (PATCH_COUNT 1, no repo change). 0 page errors. ALL REQUESTED ITEMS PASS. (1) VICTORY GATE: after 12 taps (4 cells cut, at L9 t+4.1s) the HUD went to 21/21 beats with 4 CELLS left. The sub then sat for ~31s with no auto-victory, and the run ended in the loss card 'No beacon, no luck. Pulled into the hold.' at L9 t+35.0s. (2) PULL SLOWDOWN: with no beacon and no BURN taps, the loss came at L9 t+34.3s (was 14.2s). Pull samples: 4/8/13/20/28/38/49/62/77/93/100% at about 3.3s intervals. (3) FULL BURN: 24 taps cut 8 cells -> 0 and showed the victory card 'Breakthrough! You cleared the drift net just in time.' at L9 t+8.6s. (4) REGRESSION unchanged in all 3 runs: L1 releases at 10.0s, the L2 beacon prompt appears at 11.2s and expires after 4.9s, and levels auto-chain L1->L9 (L9 reached at 140.7s). Only LOW cosmetic items remain (see ui_bugs). No deprecated Expo packages or SafeAreaView issues in the touched files.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "L9 beat HUD / debrief", "issue": "The beat counter reads 21/21 once 4 cells are cut, while 4 cells are still left. In the partial run the loss debrief shows 'BEATS 21 / 21' next to 'Pulled into the hold', which reads as if the dive was complete. The L9 per-level multiplier also caps at '4×' after a full 8-cell burn. RCA: onTorch adds +1 beat per cell (underwater-canvas.tsx:347), but the while loop at :469 stops at TOTAL_BEATS=21, which is 17 + 4. Suggest 0.5 beat per cell, or L9 endLap = 25.", "testID": "uw-torch-wrap", "priority": "LOW"},
+      {"component": "HUD score on L9 win", "issue": "On the full-burn win, the HUD score reads 2315 but the debrief FINAL SCORE reads 2,435. The difference is the +120 for the final cell: onTorch calls triggerGameOver (underwater-canvas.tsx:357) without a final mgc.setHud.", "testID": "mgc-hud", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/underwater_l9_gate_pull_playwright.py", "/app/tests/underwater_l9_burn_gate_playwright.py"],
+  "action_items": [
+    "LOW (optional): Keep the L9 beat HUD consistent with cells. Use +0.5 beat per cell, or set L9 endLap to L8.endLap + L9_NET_CELLS (25), so 21/21 is not shown with net still intact. TOTAL_BEATS is then derived from that value.",
+    "LOW (optional): Call mgc.setHud with the final score before triggerGameOver in onTorch, so the HUD and the debrief score match."
+  ],
+  "critical_code_review_comments": [
+    "The comment at underwater-canvas.tsx:354-356 ('the beat loop would also fire it on the next tick') is now accurate only after the final cell. Consider rewording it.",
+    "The un-beaconed pull timing matches the analytic value: 0.072 in the first 6s, then 0.012t + 0.00075t^2 gives ~34s. The beacon-locked run (x0.65) works out analytically to ~43s. This was NOT measured in-browser in this pass."
+  ],
+  "updated_files": ["/app/tests/underwater_l9_gate_pull_playwright.py (new harness with MODE none/partial/full; regex hitPlayer patch; no app code changed)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% (4/4 requested items pass: victory gate, pull slowdown 34.3s, full burn victory, L1/L2/auto-chain regression)"},
+  "seed_data_creation": "None. Debriefs wrote local AsyncStorage high scores (mee.underwater.scores.v1) in the test browser only.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Paste /app/tests/underwater_l9_gate_pull_playwright.py into browser_automation and set MODE ('none', 'partial' or 'full'). The three modes can run in parallel. Each run takes ~150-180s: L9 is reached at ~140.7s at full throttle. The hitPlayer patch now uses a whitespace-tolerant regex; check PATCH_COUNT 1. Check uw-replay before tapping uw-torch-btn."
+}

@@ -2254,3 +2254,18 @@ previews, no current-family highlight.
   the game's teal accent, matching the shipped Land / Air /
   Innards heroes.
 
+## Innards refactor — Esophagus scene extracted (Nov 2026)
+- Split `innards-canvas.tsx` into smaller files as part of the P2
+  maintainability pass. Latest cut extracts the L2 tunnel visual:
+  - **New:** `/app/frontend/src/games/innards/esophagus-scene.tsx`
+    (259 lines) — self-contained SVG scene (concentric peristaltic
+    rings, mucus droplets, uvula fade, water-surge cascade).
+  - **Trimmed:** `innards-canvas.tsx` from **1438 → 1204 lines**
+    (−234 lines). Dead `react-native-svg` imports removed; no new
+    lint or bundler errors. Game loop & level progression verified
+    unchanged (L1 → L2 transition still fires the water-surge banner
+    at the correct beat).
+- Next candidates for extraction (future passes): any remaining
+  inline sub-renderers inside `innards-canvas.tsx`; most per-level
+  scenes have already been split out to their own files.
+

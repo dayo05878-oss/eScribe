@@ -61,6 +61,11 @@ type Props = {
   // cockpit paints that count as heart pips above the wheel.
   lives: number;
   maxLives: number;
+  // 0..1 — how fully unfurled the ship-in-a-bottle's sails are.
+  // 0 = furled bundles (resting state), 1 = full canvas billowing.
+  // The game-loop raises this when the writer holds top speed on a
+  // clear stretch and lowers it when they drop off.
+  sailFurl?: number;
 };
 
 export default function CockpitView({
@@ -76,6 +81,7 @@ export default function CockpitView({
   engines,
   lives,
   maxLives,
+  sailFurl = 0,
 }: Props) {
   const speedAngle = -135 + Math.max(0, Math.min(1, speed)) * 270;
   const rpmAngle = -135 + Math.max(0, Math.min(1, rpm)) * 270;
@@ -313,23 +319,74 @@ export default function CockpitView({
             {/* Bowsprit */}
             <Line x1={22} y1={-1} x2={30} y2={-5} stroke="#431407" strokeWidth={0.8} />
 
-            {/* Four masts */}
-            {[-14, -4, 6, 16].map((mx, i) => (
-              <G key={`mast-${i}`}>
-                <Line x1={mx} y1={-2} x2={mx} y2={-18} stroke="#431407" strokeWidth={1} />
-                {/* Furled sail bundle */}
-                <Rect x={mx - 3} y={-16} width={6} height={10} rx={1} fill="#F8FAFC" stroke="#334155" strokeWidth={0.3} />
-                {/* Crow's-nest ring on the tallest (mast 2) */}
-                {i === 1 ? (
-                  <Circle cx={mx} cy={-18} r={1.2} fill="#431407" />
-                ) : null}
-                {/* Pennant on tip */}
-                <Path
-                  d={`M ${mx} -19 L ${mx + 3} -19.5 L ${mx} -20 Z`}
-                  fill="#DC2626"
-                />
-              </G>
-            ))}
+            {/* Four masts — sails furl → full canvas as `sailFurl`
+                rises. At 0 each mast shows a tight bundle. At 1 a
+                billowing white sail inflates above the yard. */}
+            {[-14, -4, 6, 16].map((mx, i) => {
+              // Sail height grows with furl; width swells a little
+              // to read as "filled with wind".
+              const sailH = 10 + sailFurl * 4;
+              const sailW = 6 + sailFurl * 2;
+              // Billow offset — each mast's sail curves slightly in
+              // a staggered phase so the quartet reads as moving.
+              const billow = sailFurl * 1.2 * (i % 2 === 0 ? 1 : -1);
+              const yardY = -16;
+              // Furled bundle (fades out as sails inflate)
+              const bundleOpacity = Math.max(0, 1 - sailFurl * 1.5);
+              return (
+                <G key={`mast-${i}`}>
+                  <Line x1={mx} y1={-2} x2={mx} y2={-18} stroke="#431407" strokeWidth={1} />
+                  {/* Yard — stays visible under the sail */}
+                  <Line
+                    x1={mx - 4}
+                    y1={yardY}
+                    x2={mx + 4}
+                    y2={yardY}
+                    stroke="#431407"
+                    strokeWidth={0.6}
+                  />
+                  {/* Furled bundle */}
+                  {bundleOpacity > 0.01 ? (
+                    <Rect
+                      x={mx - 3}
+                      y={yardY}
+                      width={6}
+                      height={10}
+                      rx={1}
+                      fill="#F8FAFC"
+                      stroke="#334155"
+                      strokeWidth={0.3}
+                      opacity={bundleOpacity}
+                    />
+                  ) : null}
+                  {/* Full canvas sail — curved square sail billowing
+                      with the wind. Rendered proportionally to
+                      `sailFurl`. */}
+                  {sailFurl > 0.02 ? (
+                    <Path
+                      d={`M ${mx - sailW / 2} ${yardY}
+                         Q ${mx + billow} ${yardY + sailH / 2} ${mx - sailW / 2} ${yardY + sailH}
+                         L ${mx + sailW / 2} ${yardY + sailH}
+                         Q ${mx + sailW / 2 + billow} ${yardY + sailH / 2} ${mx + sailW / 2} ${yardY}
+                         Z`}
+                      fill="#F8FAFC"
+                      stroke="#334155"
+                      strokeWidth={0.3}
+                      opacity={Math.min(1, sailFurl * 1.3)}
+                    />
+                  ) : null}
+                  {/* Crow's-nest ring on the tallest (mast 2) */}
+                  {i === 1 ? (
+                    <Circle cx={mx} cy={-18} r={1.2} fill="#431407" />
+                  ) : null}
+                  {/* Pennant on tip */}
+                  <Path
+                    d={`M ${mx} -19 L ${mx + 3} -19.5 L ${mx} -20 Z`}
+                    fill="#DC2626"
+                  />
+                </G>
+              );
+            })}
 
             {/* Rigging — a few diagonal lines so the ship reads as
                 "rigged" even at this scale */}

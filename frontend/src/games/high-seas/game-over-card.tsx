@@ -1,0 +1,318 @@
+// High Seas — Race Debrief card.
+// -----------------------------------------------------------------
+// Simplified port of the Land debrief: shows final score, laps,
+// best lap, race time, and per-level breakdown. REPLAY wipes the
+// hull and relaunches from Harbor Burble.
+
+import {
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
+
+import { SEA_LEVELS } from "./levels";
+
+export type SeaLevelStat = {
+  level: number;
+  score: number;
+  lapsInLevel: number;
+  bestLapMs: number | null;
+  reached: string;
+};
+
+export type SeaLocalRank = {
+  slot: number | null;
+  isNewRecord: boolean;
+  previousBest: number | null;
+};
+
+export type SeaRecap = {
+  stats: SeaLevelStat[];
+  finalScore: number;
+  maxLevel: number;
+  lapsCompleted: number;
+  totalRaceMs: number;
+  bestLapMs: number | null;
+  rank: SeaLocalRank | null;
+};
+
+type Props = {
+  reason: string | null;
+  recap: SeaRecap | null;
+  fallbackLevel: number;
+  fallbackLevelName: string;
+  fallbackScore: number;
+  viewportH: number;
+  onReplay: () => void;
+  onExit?: () => void;
+};
+
+export function fmtLap(ms: number | null): string {
+  if (ms === null || !Number.isFinite(ms)) return "—";
+  const m = Math.floor(ms / 60_000);
+  const s = Math.floor((ms % 60_000) / 1000);
+  const t = Math.floor((ms % 1000) / 100);
+  return `${m}:${String(s).padStart(2, "0")}.${t}`;
+}
+
+function fmtRace(ms: number): string {
+  if (!Number.isFinite(ms) || ms <= 0) return "—";
+  const m = Math.floor(ms / 60_000);
+  const s = Math.floor((ms % 60_000) / 1000);
+  return `${m}m ${String(s).padStart(2, "0")}s`;
+}
+
+export default function SeaGameOverCard({
+  reason,
+  recap,
+  fallbackLevel,
+  fallbackLevelName,
+  fallbackScore,
+  viewportH,
+  onReplay,
+  onExit,
+}: Props) {
+  if (!reason) return null;
+  const maxCardH = Math.min(viewportH * 0.86, 520);
+  return (
+    <View style={styles.backdrop} pointerEvents="auto" testID="hs-gameover">
+      <View style={[styles.card, { maxHeight: maxCardH }]}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollInner}
+          showsVerticalScrollIndicator={false}
+        >
+          <Text style={styles.title}>Race Debrief</Text>
+          <Text style={styles.reason}>{reason}</Text>
+
+          <View style={styles.topRow}>
+            <Stat label="SCORE" value={String(recap?.finalScore ?? fallbackScore)} />
+            <Stat
+              label="LAPS"
+              value={`${recap?.lapsCompleted ?? 0}/${SEA_LEVELS[SEA_LEVELS.length - 1].endLap}`}
+            />
+            <Stat
+              label="LEVEL"
+              value={`L${recap?.maxLevel ?? fallbackLevel}`}
+              sub={recap ? SEA_LEVELS[recap.maxLevel - 1]?.name : fallbackLevelName}
+            />
+          </View>
+
+          <View style={styles.topRow}>
+            <Stat label="BEST LAP" value={fmtLap(recap?.bestLapMs ?? null)} />
+            <Stat label="RACE TIME" value={fmtRace(recap?.totalRaceMs ?? 0)} />
+          </View>
+
+          {recap?.rank?.isNewRecord ? (
+            <View style={styles.record}>
+              <Text style={styles.recordText}>🏆 NEW LOCAL RECORD</Text>
+            </View>
+          ) : recap?.rank?.slot ? (
+            <Text style={styles.rank}>Local slot #{recap.rank.slot}</Text>
+          ) : null}
+
+          {(recap?.stats.length ?? 0) > 0 ? (
+            <>
+              <Text style={styles.section}>Per-level breakdown</Text>
+              {recap!.stats.map((s) => (
+                <View key={`lv-${s.level}`} style={styles.statRow}>
+                  <Text style={styles.statRowLevel}>L{s.level}</Text>
+                  <Text style={styles.statRowName}>{s.reached}</Text>
+                  <Text style={styles.statRowScore}>
+                    {s.score > 0 ? `+${s.score}` : s.score}
+                  </Text>
+                </View>
+              ))}
+            </>
+          ) : null}
+        </ScrollView>
+
+        <View style={styles.footer}>
+          <TouchableOpacity
+            style={[styles.btn, styles.btnPrimary]}
+            onPress={onReplay}
+            testID="hs-replay"
+          >
+            <Text style={styles.btnPrimaryText}>REPLAY</Text>
+          </TouchableOpacity>
+          {onExit ? (
+            <TouchableOpacity
+              style={[styles.btn, styles.btnGhost]}
+              onPress={onExit}
+              testID="hs-exit"
+            >
+              <Text style={styles.btnGhostText}>EXIT</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  sub,
+}: {
+  label: string;
+  value: string;
+  sub?: string;
+}) {
+  return (
+    <View style={styles.statBox}>
+      <Text style={styles.statLabel}>{label}</Text>
+      <Text style={styles.statValue}>{value}</Text>
+      {sub ? <Text style={styles.statSub}>{sub}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  backdrop: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "rgba(2,6,23,0.72)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 16,
+    zIndex: 90,
+  },
+  card: {
+    width: "100%",
+    maxWidth: 520,
+    borderRadius: 16,
+    backgroundColor: "#F8FAFC",
+    borderWidth: 2,
+    borderColor: "#0F766E",
+    overflow: "hidden",
+  },
+  scroll: { flexShrink: 1 },
+  scrollInner: { padding: 18, gap: 10 },
+  title: {
+    fontSize: 20,
+    fontWeight: "900",
+    color: "#0F172A",
+    letterSpacing: -0.4,
+  },
+  reason: {
+    fontSize: 12,
+    color: "#334155",
+    lineHeight: 16,
+    marginBottom: 6,
+  },
+  topRow: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
+  statBox: {
+    flex: 1,
+    minWidth: 92,
+    padding: 10,
+    borderRadius: 10,
+    backgroundColor: "#CCFBF1",
+    borderWidth: 1,
+    borderColor: "#0F766E",
+  },
+  statLabel: {
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 1.1,
+    color: "#0F766E",
+  },
+  statValue: {
+    fontSize: 16,
+    fontWeight: "900",
+    color: "#0F172A",
+    marginTop: 2,
+  },
+  statSub: {
+    fontSize: 10,
+    color: "#334155",
+    marginTop: 2,
+  },
+  record: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: "#FBBF24",
+    borderRadius: 999,
+    alignSelf: "flex-start",
+  },
+  recordText: {
+    color: "#78350F",
+    fontWeight: "900",
+    letterSpacing: 1,
+    fontSize: 11,
+  },
+  rank: {
+    fontSize: 11,
+    color: "#64748B",
+    fontWeight: "800",
+  },
+  section: {
+    marginTop: 6,
+    fontSize: 11,
+    fontWeight: "900",
+    letterSpacing: 1,
+    color: "#0F766E",
+  },
+  statRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 4,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "#CBD5E1",
+  },
+  statRowLevel: {
+    width: 26,
+    fontSize: 11,
+    fontWeight: "900",
+    color: "#0F766E",
+  },
+  statRowName: {
+    flex: 1,
+    fontSize: 11,
+    color: "#334155",
+    fontWeight: "700",
+  },
+  statRowScore: {
+    fontSize: 11,
+    fontWeight: "900",
+    color: "#0F172A",
+  },
+  footer: {
+    flexDirection: "row",
+    gap: 10,
+    padding: 12,
+    backgroundColor: "#E2E8F0",
+  },
+  btn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 10,
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 44,
+  },
+  btnPrimary: { backgroundColor: "#0F766E" },
+  btnPrimaryText: {
+    color: "#F0FDFA",
+    fontWeight: "900",
+    letterSpacing: 1.3,
+    fontSize: 12,
+  },
+  btnGhost: {
+    backgroundColor: "transparent",
+    borderWidth: 1.5,
+    borderColor: "#0F766E",
+  },
+  btnGhostText: {
+    color: "#0F766E",
+    fontWeight: "900",
+    letterSpacing: 1.3,
+    fontSize: 12,
+  },
+});
