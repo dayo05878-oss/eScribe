@@ -13,6 +13,7 @@ import {
 } from "react-native";
 
 import { BBG_LEVELS } from "./levels";
+import { MILESTONES, type MilestoneKey } from "./milestones";
 
 export type BBGLocalRank = {
   slot: number | null;
@@ -35,6 +36,7 @@ export type BBGRecap = {
   maxCombo: number;
   totalRunMs: number;
   rank: BBGLocalRank | null;
+  milestones: MilestoneKey[];        // which trophy badges were earned
 };
 
 type Props = {
@@ -94,6 +96,51 @@ export default function BBGGameOverCard({
           <View style={styles.topRow}>
             <Stat label="PEAK COMBO" value={`x${recap?.maxCombo ?? 1}`} />
             <Stat label="RUN TIME" value={fmtRun(recap?.totalRunMs ?? 0)} />
+          </View>
+
+          {/* Trophy row — Bronze / Gold / Platinum badges earned */}
+          <Text style={styles.section}>Trophies</Text>
+          <View style={styles.trophyRow}>
+            {MILESTONES.map((m) => {
+              const earned = recap?.milestones?.includes(m.key) ?? false;
+              return (
+                <View
+                  key={m.key}
+                  style={[
+                    styles.trophyPill,
+                    earned
+                      ? { borderColor: m.color, backgroundColor: m.color }
+                      : null,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.trophyEmoji,
+                      earned ? null : styles.trophyEmojiOff,
+                    ]}
+                  >
+                    {m.emoji}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.trophyLabel,
+                      earned ? { color: "#0F172A" } : null,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {m.label}
+                  </Text>
+                  <Text
+                    style={[
+                      styles.trophyBonus,
+                      earned ? { color: "#0F172A" } : null,
+                    ]}
+                  >
+                    x{m.threshold} · +{m.bonus}
+                  </Text>
+                </View>
+              );
+            })}
           </View>
 
           {recap?.rank?.isNewRecord ? (
@@ -323,5 +370,40 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "900",
     letterSpacing: 1.4,
+  },
+  trophyRow: {
+    flexDirection: "row",
+    gap: 6,
+    flexWrap: "wrap",
+  },
+  trophyPill: {
+    flex: 1,
+    minWidth: 92,
+    paddingVertical: 8,
+    paddingHorizontal: 8,
+    borderRadius: 12,
+    borderWidth: 1.5,
+    borderColor: "rgba(124,58,237,0.35)",
+    backgroundColor: "#F1F5F9",
+    alignItems: "center",
+    gap: 2,
+  },
+  trophyEmoji: {
+    fontSize: 20,
+  },
+  trophyEmojiOff: {
+    opacity: 0.3,
+  },
+  trophyLabel: {
+    color: "#475569",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 0.3,
+    textAlign: "center",
+  },
+  trophyBonus: {
+    color: "#64748B",
+    fontSize: 9,
+    letterSpacing: 0.4,
   },
 });

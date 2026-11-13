@@ -21,6 +21,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { router } from "expo-router";
 import {
+  Animated,
+  Easing,
   LayoutChangeEvent,
   StyleSheet,
   Text,
@@ -51,6 +53,7 @@ import ToyboxShop, {
   type UpgradeKey,
   type UpgradeState,
 } from "./toybox-shop";
+import { MILESTONES, type MilestoneKey } from "./milestones";
 import { readForgivenessFor, livesForMode } from "@/src/lib/forgiveness";
 
 // ----------------------------------------------------------------- //
@@ -112,43 +115,8 @@ const SHOCKWAVE_LIFETIME_SEC = 0.55;
 const SHOCKWAVE_MAX_RADIUS = 72;
 
 // Combo milestones — climb the rattle-to-sippy-cup reward ladder.
-// Each milestone fires exactly once per run and awards a bonus
-// score chunk, plus lights up the matching HUD pip so writers can
-// see their progression at a glance.
-type MilestoneKey = "bronze" | "gold" | "platinum";
-const MILESTONES: {
-  key: MilestoneKey;
-  threshold: number;
-  label: string;
-  emoji: string;
-  bonus: number;
-  color: string;
-}[] = [
-  {
-    key: "bronze",
-    threshold: 5,
-    label: "Bronze Pacifier",
-    emoji: "🏅",
-    bonus: 200,
-    color: "#CA8A04",
-  },
-  {
-    key: "gold",
-    threshold: 8,
-    label: "Gold Rattle",
-    emoji: "🥇",
-    bonus: 500,
-    color: "#F59E0B",
-  },
-  {
-    key: "platinum",
-    threshold: 10,
-    label: "Platinum Sippy Cup",
-    emoji: "🏆",
-    bonus: 1200,
-    color: "#E0E7FF",
-  },
-];
+// Full definitions live in ./milestones.ts so the debrief can share
+// the same thresholds, emojis, labels and medal colours.
 
 // Upgrade effects — derived from the current UpgradeState tier.
 function bashDamage(tier: number): number {
@@ -303,6 +271,34 @@ export default function BBGCanvas({ state }: Props) {
   // Combo-milestone claims — each fires once per run.
   const milestonesHitRef = useRef<Set<MilestoneKey>>(new Set());
 
+  // Pulse animation for the Rush meter hint — kept running on a
+  // continuous loop; the pulse View is only mounted when the meter
+  // is ≥75% charged and the Rush isn't already active, so the
+  // Animated.Value cost stays tiny when nothing is happening.
+  const rushPulse = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(rushPulse, {
+          toValue: 1,
+          duration: 700,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+        Animated.timing(rushPulse, {
+          toValue: 0,
+          duration: 700,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => {
+      loop.stop();
+    };
+  }, [rushPulse]);
+
   // --- Pre-launch brief gate ------------------------------------- //
   const briefingPendingRef = useRef(true);
   const [briefingPending, setBriefingPending] = useState(true);
@@ -438,6 +434,7 @@ export default function BBGCanvas({ state }: Props) {
       const stats = Array.from(statsRef.current.values()).sort(
         (a, b) => a.level - b.level,
       );
+      const milestones = Array.from(milestonesHitRef.current);
       beeps.play("alert");
       try {
         const rankResp = await recordRun({
@@ -463,6 +460,7 @@ export default function BBGCanvas({ state }: Props) {
           maxCombo: maxComboRef.current,
           totalRunMs: totalMs,
           rank,
+          milestones,
         });
       } catch {
         setRecap({
@@ -473,6 +471,7 @@ export default function BBGCanvas({ state }: Props) {
           maxCombo: maxComboRef.current,
           totalRunMs: totalMs,
           rank: null,
+          milestones,
         });
       }
     },
@@ -1588,6 +1587,32 @@ export default function BBGCanvas({ state }: Props) {
         </Text>
       </View>
 
+      {/* Imminent-nap glow pulse — only when ≥75% charged and we're
+          not already in a Rush. Pure cosmetic hint for the writer. */}
+      {!rushActiveRef.current &&
+      rushChargeRef.current >= RUSH_CHARGE_FULL * 0.75 ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.rushPulse,
+            {
+              opacity: rushPulse.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0.25, 0.85],
+              }),
+              transform: [
+                {
+                  scale: rushPulse.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [1, 1.18],
+                  }),
+                },
+              ],
+            },
+          ]}
+        />
+      ) : null}
+
       {/* Brief banner */}
       {brief ? (
         <View style={styles.brief} pointerEvents="none">
@@ -1859,6 +1884,24 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     alignItems: "center",
     zIndex: 11,
+  },
+  rushPulse: {
+    position: "absolute",
+    top: 54,
+    left: -2,
+    bottom: 34,
+    width: 22,
+    borderRadius: 11,
+    backgroundColor: "transparent",
+    borderWidth: 2,
+    borderColor: "#FBBF24",
+    // Soft outer halo on iOS; Android uses elevation.
+    shadowColor: "#FBBF24",
+    shadowOpacity: 0.9,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 6,
+    zIndex: 10,
   },
   rushFill: {
     width: "100%",

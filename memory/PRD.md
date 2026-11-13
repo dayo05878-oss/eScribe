@@ -2434,3 +2434,33 @@ previews, no current-family highlight.
   from every place the combo bumps (standard bash + boss hit), so
   the rewards fire the instant the combo threshold is crossed.
 
+## Baby Basha Germ — Trophies in debrief + Rush charge hint
+### Shared milestone module
+- Extracted the Bronze / Gold / Platinum milestone definitions out
+  of `bonus-canvas.tsx` into a new `/app/frontend/src/games/bonus/
+  milestones.ts` module so the game-over card can reuse the same
+  thresholds, emojis, medal colours and bonus amounts the gameplay
+  loop awards.
+- `BBGRecap.milestones: MilestoneKey[]` carries the earned badges
+  from `endRun()` into the debrief. The canvas populates this from
+  `milestonesHitRef.current` at game-over time.
+
+### Trophy row in debrief
+- New "Trophies" section in `game-over-card.tsx` with three pills
+  side-by-side. Earned trophies render in their medal colour with
+  the emoji at full opacity; unearned pills show a desaturated
+  emoji and the threshold is listed anyway so writers see what
+  they missed and what it would have paid out.
+- Each pill shows `label` / `x{threshold} · +{bonus}` on two lines.
+
+### Rush charge hint (imminent-nap pulse)
+- Added an `Animated.View` ring behind the 💤 meter that pulses
+  between `scale: 1 → 1.18` and `opacity: 0.25 → 0.85` on a 700ms
+  sinusoidal loop (RN `Animated` with `useNativeDriver: true`, no
+  Reanimated dep).
+- The View is only mounted when `rushChargeRef.current >=
+  RUSH_CHARGE_FULL * 0.75` AND `!rushActiveRef.current`, so the
+  animation cost is zero outside of the imminent-nap window and
+  disappears entirely once Rush fires. Gold border + outer glow
+  halo via `shadowColor` on iOS and `elevation: 6` on Android.
+
