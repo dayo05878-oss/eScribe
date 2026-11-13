@@ -53,6 +53,7 @@ type Props = {
   fallbackScore: number;
   viewportH: number;
   onReplay: () => void;
+  onInstantRematch?: () => void;
   onExit?: () => void;
 };
 
@@ -72,16 +73,23 @@ export default function LandGameOverCard({
   fallbackScore,
   viewportH,
   onReplay,
+  onInstantRematch,
   onExit,
 }: Props) {
   if (!reason) return null;
-  const maxH = Math.max(220, Math.floor(viewportH * 0.9));
+  // Cap the card height so the sticky footer (INSTANT REMATCH / REPLAY /
+  // EXIT) is always visible in landscape (844x390) without scrolling.
+  const maxH = Math.max(220, Math.floor(viewportH * 0.92));
   const rank = recap?.rank ?? null;
+  const rematch = onInstantRematch ?? onReplay;
 
   return (
     <View style={styles.overlay} pointerEvents="box-none">
       <View style={[styles.card, { maxHeight: maxH }]} testID="land-gameover-card">
-        <ScrollView contentContainerStyle={styles.cardBody} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={styles.cardBody}
+          showsVerticalScrollIndicator={false}
+        >
           <Text style={styles.cardKicker}>RACE DEBRIEF</Text>
           <Text style={styles.cardTitle}>{reason}</Text>
 
@@ -166,18 +174,42 @@ export default function LandGameOverCard({
               ))}
             </View>
           ) : null}
+        </ScrollView>
 
-          <View style={styles.btnRow}>
-            <TouchableOpacity style={styles.replayBtn} onPress={onReplay} testID="land-gameover-replay">
-              <Text style={styles.replayBtnText}>REPLAY</Text>
+        {/* Sticky footer — always visible, no scroll required. */}
+        <View style={styles.footer}>
+          <TouchableOpacity
+            style={styles.rematchBtn}
+            onPress={rematch}
+            testID="land-gameover-rematch"
+            accessibilityLabel="Instant rematch"
+          >
+            <Text style={styles.rematchBtnText}>⟳ INSTANT REMATCH</Text>
+            <Text style={styles.rematchBtnMeta}>
+              {recap?.bestLapMs
+                ? `Beat your best lap · ${fmtLap(recap.bestLapMs)}`
+                : "Same track · fresh race"}
+            </Text>
+          </TouchableOpacity>
+          <View style={styles.footerRow}>
+            <TouchableOpacity
+              style={styles.secondaryBtn}
+              onPress={onReplay}
+              testID="land-gameover-replay"
+            >
+              <Text style={styles.secondaryBtnText}>REPLAY</Text>
             </TouchableOpacity>
             {onExit ? (
-              <TouchableOpacity style={styles.exitBtn} onPress={onExit} testID="land-gameover-exit">
-                <Text style={styles.exitBtnText}>EXIT</Text>
+              <TouchableOpacity
+                style={styles.secondaryBtn}
+                onPress={onExit}
+                testID="land-gameover-exit"
+              >
+                <Text style={styles.secondaryBtnText}>EXIT</Text>
               </TouchableOpacity>
             ) : null}
           </View>
-        </ScrollView>
+        </View>
       </View>
     </View>
   );
@@ -200,6 +232,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: "#1E293B",
     overflow: "hidden",
+    flexShrink: 1,
   },
   cardBody: { padding: 18, gap: 10 },
   cardKicker: {
@@ -300,6 +333,53 @@ const styles = StyleSheet.create({
     fontWeight: "700",
   },
   btnRow: { flexDirection: "row", gap: 10, marginTop: 10 },
+  footer: {
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 12,
+    gap: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderColor: "#1E293B",
+    backgroundColor: "#0B1220",
+  },
+  rematchBtn: {
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    backgroundColor: "#15803D",
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 48,
+  },
+  rematchBtnText: {
+    color: "#F0FDF4",
+    fontWeight: "900",
+    letterSpacing: 1.1,
+    fontSize: 14,
+  },
+  rematchBtnMeta: {
+    color: "#BBF7D0",
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.8,
+    marginTop: 2,
+  },
+  footerRow: { flexDirection: "row", gap: 10 },
+  secondaryBtn: {
+    flex: 1,
+    paddingVertical: 11,
+    borderRadius: 999,
+    backgroundColor: "#1E293B",
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 44,
+  },
+  secondaryBtnText: {
+    color: "#CBD5E1",
+    fontWeight: "900",
+    letterSpacing: 1.2,
+    fontSize: 12,
+  },
   replayBtn: {
     flex: 1,
     paddingVertical: 14,

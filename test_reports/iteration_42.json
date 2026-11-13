@@ -1,0 +1,43 @@
+{
+  "summary": "Frontend-only regression of Land after the Ghost Lap and Instant Rematch changes, at 844x390. /app/tests/land_e2e_flow.py was run as written (plus a few read-only checks) and passed every step: entry, then salihub-play-land to /salihub/land/play, L1 prep 8s, L2 lights red/yellow/green at 8-11.5s, L3 at 12s, the throttle floor warning showed (True), the view toggle switched to COCKPIT, the game-over card appeared, and REPLAY reset the HUD to L=1 S=0 lives=3 and closed the card. Back on the landing screen, HIGH SCORES showed 'BEST · L3 ★ 54 · just now'. The sticky footer works: the card is 279px tall at y=80, and the rematch (y241 h53), replay (y302 h44) and exit (y302 h44) buttons are all inside the 390px viewport with no scrolling. Instant Rematch (land-gameover-rematch) re-entered the race with LEVEL 1/9, SCORE 0, LIVES 3 and the card gone. The ghost recording loop does not slow the game: across 3 full bot runs requestAnimationFrame held at 61fps from L1 to L8. The ghost car showed from lap 3 onward (3289 and 3865 frames seen), the best lap (about 10.16s, 121-122 samples) saved to localStorage key mee.land.ghost.v1, there were 0 console or page errors, and there was no hang. Each run ended on its own with the game-over card. The 21-lap chequered flag was NOT reached in 3 bot runs (lap 17 at L7, lap 19 at L8, lap 16 at L7). Every run ended in a rival collision, the same variance seen in iteration 41. So the chequered-flag path and the bestRace ghost save (bestRace stayed null) are still unverified. New minor bug: the HUD SCORE and LIVES are stale after game over. Deprecated packages detected: none (no new imports).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "HUD at game-over", "issue": "The HUD freezes one frame too early. When the last life is lost it still shows LIVES 1 (seen in all 4 runs) and an old SCORE (run 1: HUD 2180 vs card 2361). Cause: tickGame returns early at land-canvas.tsx:499 (collision death) and :514 (chequered flag), so mgc.setHud at :517 is skipped. Fix: call mgc.setHud({score, lives}) before both returns, or inside triggerGameOver.", "testID": "land-hud-strip", "priority": "LOW"},
+      {"component": "Replay / Instant Rematch reset", "issue": "resetRun (land-canvas.tsx:234-281) does not reset lapAccumRef (:523). Part of the previous run's lap progress carries over, so the first lap after REPLAY or REMATCH can end early. lastTimeRef is not reset either, but dt is capped at 64ms so that one is harmless.", "testID": "land-gameover-rematch", "priority": "LOW"},
+      {"component": "Debrief BEST MOMENTS", "issue": "'New best lap' is added on sub-millisecond improvements ('Lap 2 · 0:10.1' then 'Lap 3 · 0:10.1'), and 'Caught air on the straight' appears twice. Only the first 3 moments are shown, so these repeats crowd out useful ones. Add a minimum improvement (for example 100ms) and remove duplicates. Reference: land-canvas.tsx:530-535, 352.", "testID": "land-gameover-card", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "21-lap chequered flag + bestRace ghost save", "issue": "The bot did not finish the race in 3 runs (best was 19/21). The 'Chequered flag' branch of triggerGameOver and maybeSaveBestRace were never reached, so the full-race ghost save is unverified. The game loop itself is healthy (61fps, no hang), so this looks like bot variance and not a Ghost regression.", "affected_testIDs": ["land-gameover-card"]}
+    ],
+    "design_issues": [
+      {"screen": "Land play 844x390 (L1 brief after rematch)", "issues": ["The land-brief-banner text ('...Roll to the grid.') sits under the EXTERIOR land-view-toggle button at the top right, so the last words are hidden.", "In cockpit view the 'LAP x/21 · BEST' pill partly covers the left mini-mirror."]},
+      {"screen": "Game-over card 844x390", "issues": ["The sticky footer takes about 45% of the 279px card, so only the first stat row shows above it. LAPS, BEST LAP and the rank badge need scrolling. Consider a 2-column footer (REMATCH | REPLAY | EXIT in one row) in landscape."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/land_e2e_flow.py", "/app/tests/land_full_race_bot.py"],
+  "action_items": [
+    "LOW: In tickGame (land-canvas.tsx:499 and :513), push the final mgc.setHud({score, lives}) before returning on game over, so the HUD matches the debrief.",
+    "LOW: Reset lapAccumRef.current = 0 (and lastTimeRef.current = 0) in resetRun.",
+    "LOW: Run ghost.ts maybeSaveBestLap and maybeSaveBestRace one after another (a module-level promise chain). Both currently load, modify and save the whole object, so if they overlap on the final lap one write can wipe out the other's bestLap or bestRace.",
+    "LOW: Add a minimum improvement before logging 'New best lap', and remove duplicate moments.",
+    "LOW: Move the brief banner, or shrink the view-toggle area, so they do not overlap at 844x390.",
+    "OPTIONAL: Ghost samples only start after lap 1 ends (land-canvas.tsx:462 is gated on lapStartMsRef>0), while race totalMs counts from raceStartMs. The future race-long ghost will be offset by the warm-up. Also, the ghost is hidden in EXTERIOR view (:1135); confirm that is intended.",
+    "OPTIONAL: The 'Beat your best lap' text on the rematch button uses this run's best lap, not the stored ghost best (ghostRef.current.bestLap.timeMs).",
+    "Code health: land-canvas.tsx is 1459 lines. Split the simulation (tickGame and level logic), the ghost renderer and the HUD into modules."
+  ],
+  "critical_code_review_comments": [
+    "Ghost recording costs very little: one array push every 80ms inside the existing requestAnimationFrame tick, with no extra rAF loop. Each lap reads AsyncStorage once, and writes only when the lap is a new best. FPS held at 61.",
+    "ghost.ts read-modify-write race: maybeSaveBestLap and maybeSaveBestRace both run loadGhost() and then save({...current, X}). On the final lap both are started in the same tick. Today recordRun is awaited first, which hides the race, but it is fragile.",
+    "REPLAY and INSTANT REMATCH both call resetRun (land-canvas.tsx:1299-1300), so they do exactly the same thing.",
+    "The ghost uses the same 36x14 rect size as the player nose, so DOM-based test bots pick up the wrong element. The bot selector was fixed to use fill #15803D (player) vs #86EFAC (ghost). A testID on the player nose rect would be more robust."
+  ],
+  "updated_files": ["/app/tests/land_full_race_bot.py (selector now excludes the ghost rect; added ghost/fps/ghost-store telemetry)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% of the requested regression checks passed (E2E flow, rematch, sticky footer, HIGH SCORES, no game-loop slowdown). The 21-lap finish was not reproduced in 3/3 bot runs (inconclusive)."},
+  "seed_data_creation": "None. Only per-browser-context localStorage (high scores and ghost) from the test runs.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Land E2E: run /app/tests/land_e2e_flow.py (about 60s at 844x390 on localhost). Full race: run /app/tests/land_full_race_bot.py. Set BASE to http://localhost:3000 for faster reactions; it takes 3-4.5 min and prints fps, ghost frames and the ghost store. The ghost rect is fill #86EFAC 36x14 and only shows in cockpit view from lap 3 onward, after a best lap is stored. Each browser_automation call is a fresh context, so localStorage (ghost and high scores) starts empty. Bot results so far: lap 17/L7, 19/L8, 16/L7 (all rival collisions); iteration 41 got 16-17 and iteration 40 had one 21-lap finish.",
+  "rca_of_issue": "Stale HUD at game over: checkCollisions -> livesRef -= 1 -> triggerGameOver sets gameOverReasonRef, then tickGame returns at :499 before mgc.setHud (:517). The game-loop effect then restarts with gameOverReason set and never calls tickGame again, so the HUD keeps the previous frame's lives and score."
+}

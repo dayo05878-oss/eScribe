@@ -48,6 +48,14 @@ import { useMGC, type MGCControlState } from "@/src/games/mgc/console";
 import { useBeeps } from "@/src/games/space/beeps";
 import { LAND_LEVELS, landLevel, landThrottleFloor, TOTAL_LAPS } from "./levels";
 import { recordRun } from "./highscores";
+import {
+  ghostXAt,
+  loadGhost,
+  maybeSaveBestLap,
+  maybeSaveBestRace,
+  type GhostData,
+  type GhostSample,
+} from "./ghost";
 import LandGameOverCard, {
   fmtLap,
   type LandBestMoment,
@@ -141,6 +149,17 @@ export default function LandCanvas({ state }: Props) {
   const lapTimesRef = useRef<number[]>([]);
   const bestLapMsRef = useRef<number | null>(null);
   const raceStartMsRef = useRef<number | null>(null);
+
+  // Ghost playback — a translucent silhouette of the writer's best
+  // lap (and, longer term, best full race). Loaded from AsyncStorage
+  // on mount. `lapSamplesRef` is the active lap's rolling buffer;
+  // `raceSamplesRef` is the full-race buffer. `lastSampleMsRef` makes
+  // sure we only push ~12.5 samples/sec.
+  const ghostRef = useRef<GhostData>({ bestLap: null, bestRace: null });
+  const [, setGhostTick] = useState(0);
+  const lapSamplesRef = useRef<GhostSample[]>([]);
+  const raceSamplesRef = useRef<GhostSample[]>([]);
+  const lastSampleMsRef = useRef<number>(0);
 
   // Rivals
   const rivalsRef = useRef<Rival[]>([]);
@@ -244,6 +263,12 @@ export default function LandCanvas({ state }: Props) {
     statsRef.current = new Map();
     momentsRef.current = [];
     levelScoreStartRef.current = new Map();
+    // Ghost recorders — clear buffers but KEEP the loaded ghost so a
+    // fresh run can race against it.
+    lapSamplesRef.current = [];
+    raceSamplesRef.current = [];
+    lastSampleMsRef.current = 0;
+    lapAccumRef.current = 0;
     setFloorStuck(false);
     setBrief(landLevel(1).intro);
     setWarning(null);
@@ -261,6 +286,19 @@ export default function LandCanvas({ state }: Props) {
     const t = setTimeout(() => setBrief(null), 3500);
     return () => clearTimeout(t);
   }, [resetRun]);
+
+  // Load the ghost once on mount so the first lap can race against it.
+  useEffect(() => {
+    let alive = true;
+    loadGhost().then((d) => {
+      if (!alive) return;
+      ghostRef.current = d;
+      setGhostTick((n) => n + 1);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!warning) return;
@@ -320,6 +358,22 @@ export default function LandCanvas({ state }: Props) {
         bestLapMs: bestLapMsRef.current,
         rank,
       });
+      // Ghost: on a clean chequered-flag finish, persist the full
+      // race path if it beats the stored best. Any other ending (DNF,
+      // crash, timeout) is a partial run and does not count.
+      if (
+        reason.startsWith("Chequered flag") &&
+        raceSamplesRef.current.length > 1 &&
+        totalMs > 0
+      ) {
+        const raceBuf = raceSamplesRef.current.slice();
+        const laps = lapTimesRef.current.slice();
+        void maybeSaveBestRace(raceBuf, totalMs, laps).then((saved) => {
+          if (saved) {
+            ghostRef.current = { ...ghostRef.current, bestRace: saved };
+          }
+        });
+      }
     },
     [gameOverReason],
   );
@@ -403,6 +457,24 @@ export default function LandCanvas({ state }: Props) {
       }
     }
 
+    // Ghost recording — grab a sample every ~80ms during live racing
+    // (not prep, not lights, not gameover). Separate buffers for the
+    // active lap and the full race so both ghosts can be saved.
+    if (!inPrep && !inLights && !gameOverReasonRef.current && lapStartMsRef.current > 0) {
+      const now = ts();
+      if (now - lastSampleMsRef.current >= 80) {
+        lastSampleMsRef.current = now;
+        const lapT = now - lapStartMsRef.current;
+        lapSamplesRef.current.push({ t: lapT, x: carXRef.current });
+        if (raceStartMsRef.current !== null) {
+          raceSamplesRef.current.push({
+            t: now - raceStartMsRef.current,
+            x: carXRef.current,
+          });
+        }
+      }
+    }
+
     // Per-tick base score
     const baseline = levelScoreStartRef.current.get(n) ?? 0;
     scoreRef.current += spec.scoreRate * speedRef.current * dt;
@@ -424,8 +496,15 @@ export default function LandCanvas({ state }: Props) {
 
     // If the collision just killed the player, stop advancing this
     // tick — otherwise the level can tick over behind the game-over
-    // card (iter 41 minor).
-    if (gameOverReasonRef.current) return;
+    // card (iter 41 minor). Push a final HUD sync first so the overlay
+    // reflects the true SCORE/LIVES at the moment of death (iter 42).
+    if (gameOverReasonRef.current) {
+      mgc.setHud({
+        score: Math.max(0, Math.round(scoreRef.current)),
+        lives: livesRef.current,
+      });
+      return;
+    }
 
     // Advance to next level when this level's finish-lap is reached.
     // L1 auto-advances on PREP_SEC; L2 on green + a short settling.
@@ -439,6 +518,10 @@ export default function LandCanvas({ state }: Props) {
 
     // Finish line — race complete when lap reaches TOTAL_LAPS
     if (lapRef.current >= TOTAL_LAPS && !gameOverReason) {
+      mgc.setHud({
+        score: Math.max(0, Math.round(scoreRef.current)),
+        lives: livesRef.current,
+      });
       void triggerGameOver("Chequered flag. You finished the race.");
       return;
     }
@@ -463,6 +546,15 @@ export default function LandCanvas({ state }: Props) {
           detail: `Lap ${lapRef.current + 1} · ${fmtLap(lapMs)}`,
         });
       }
+      // Ghost: persist the lap buffer if it beats the stored best
+      // (or if there is no stored best yet). The returned record is
+      // the live ghost for the rest of this run.
+      const lapBuf = lapSamplesRef.current.slice();
+      void maybeSaveBestLap(lapBuf, lapMs).then((saved) => {
+        if (saved) {
+          ghostRef.current = { ...ghostRef.current, bestLap: saved };
+        }
+      });
     } else {
       // First lap starts now — racing has really begun. Only set the
       // race clock if the lights hadn't already armed it.
@@ -472,6 +564,7 @@ export default function LandCanvas({ state }: Props) {
     }
     lapStartMsRef.current = nowMs;
     lapRef.current += 1;
+    lapSamplesRef.current = [];
     touchStat(n, (st) => {
       st.lapsInLevel += 1;
     });
@@ -1040,6 +1133,49 @@ export default function LandCanvas({ state }: Props) {
           </G>
         ) : null}
 
+        {/* Ghost — faint silhouette of the writer's best lap. Loops
+            each lap so the current run always has something to race
+            against once a single clean lap has been stored. */}
+        {(() => {
+          const g = ghostRef.current.bestLap;
+          const inPrepNow = levelRef.current === 1;
+          const inLightsNow = levelRef.current === 2 && lightsStageRef.current !== 3;
+          if (
+            !g ||
+            g.samples.length < 2 ||
+            inPrepNow ||
+            inLightsNow ||
+            exteriorView ||
+            lapStartMsRef.current <= 0 ||
+            gameOverReason
+          ) {
+            return null;
+          }
+          const tLap = ts() - lapStartMsRef.current;
+          const loopedT = g.timeMs > 0 ? tLap % g.timeMs : tLap;
+          const gx = ghostXAt(g.samples, loopedT);
+          const dx = gx * box.w - 18;
+          const dy = box.h * 0.66 - airLift;
+          return (
+            <G
+              transform={`translate(${dx} ${dy})`}
+              opacity={0.32}
+              testID="land-ghost-car"
+            >
+              <Rect
+                x={0}
+                y={0}
+                width={36}
+                height={14}
+                rx={4}
+                fill="#86EFAC"
+                stroke="#15803D"
+                strokeWidth={2}
+              />
+            </G>
+          );
+        })()}
+
         {/* Player car (exterior view) */}
         {exteriorView ? null : (
           /* In cockpit view we still show a tiny silhouette of the
@@ -1173,6 +1309,7 @@ export default function LandCanvas({ state }: Props) {
         fallbackScore={Math.round(scoreRef.current)}
         viewportH={box.h}
         onReplay={resetRun}
+        onInstantRematch={resetRun}
         onExit={() => {
           // If launched via deep-link/refresh, there is no history —
           // fall back to the start screen instead of a hard crash.
