@@ -25,6 +25,7 @@ import RacecarHero from "@/src/games/land/racecar-hero";
 import SubmersibleHero from "@/src/games/innards/submersible-hero";
 import BoatHero from "@/src/games/high-seas/boat-hero";
 import SubHeroExterior from "@/src/games/underwater/sub-hero-exterior";
+import BabyHero from "@/src/games/bonus/baby-hero";
 import { getRuns, type SpaceRun } from "@/src/games/space/highscores";
 import { getRuns as getAirRuns, type AirRun } from "@/src/games/air/highscores";
 import { getRuns as getLandRuns, type LandRun } from "@/src/games/land/highscores";
@@ -227,6 +228,10 @@ export default function SalihubGameScreen() {
           ) : game.slug === "underwater" ? (
             <View style={styles.shipHero}>
               <SubHeroExterior width={280} height={160} accent={game.accent} />
+            </View>
+          ) : game.slug === "bonus" ? (
+            <View style={styles.shipHero}>
+              <BabyHero width={280} height={160} accent={game.accent} />
             </View>
           ) : (
             <Text style={[styles.glyph, { color: game.accent }]}>{game.glyph}</Text>

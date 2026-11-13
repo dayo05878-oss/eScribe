@@ -360,21 +360,9 @@ export default function SalihubScreen() {
                 })
               : null}
 
-            {/* Top-right descriptor popup — anchored inside the
-                wheel bounds so it visually rides the pie's corner.
-                We cap its width so it never overflows the wheel. */}
-            {selectedGame ? (
-              <DescriptorCard
-                game={selectedGame}
-                picked={picksApi.isPicked(selectedGame.slug)}
-                canPick={picksApi.canPick(selectedGame.slug)}
-                slotsFull={picksApi.picks.length >= picksApi.slotCount}
-                pieSize={pieSize}
-                onClose={handleCloseDescriptor}
-                onOpen={() => openPickedGame(selectedGame.slug)}
-                onLockIn={() => confirmLockIn(selectedGame)}
-              />
-            ) : null}
+            {/* Descriptor rendered at page top-right now (see
+                outside ScrollView, below) so it never obscures the
+                wheel on open. */}
           </View>
         </View>
 
@@ -509,6 +497,27 @@ export default function SalihubScreen() {
           </Text>
         </View>
       </ScrollView>
+
+      {/* Global top-right descriptor overlay — sits outside the
+          ScrollView so it stays pinned to the corner of the screen
+          and never obscures the carousel on open. */}
+      {selectedGame ? (
+        <View
+          pointerEvents="box-none"
+          style={styles.descriptorOverlay}
+        >
+          <DescriptorCard
+            game={selectedGame}
+            picked={picksApi.isPicked(selectedGame.slug)}
+            canPick={picksApi.canPick(selectedGame.slug)}
+            slotsFull={picksApi.picks.length >= picksApi.slotCount}
+            pieSize={pieSize}
+            onClose={handleCloseDescriptor}
+            onOpen={() => openPickedGame(selectedGame.slug)}
+            onLockIn={() => confirmLockIn(selectedGame)}
+          />
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -738,10 +747,15 @@ const styles = StyleSheet.create({
   },
 
   // Descriptor popup — anchored at top-right of the wheel box.
-  descriptorAnchor: {
+  descriptorOverlay: {
     position: "absolute",
-    top: -4,
-    right: -4,
+    top: 8,
+    right: 8,
+    // leave the body tap-through; only the card itself catches taps
+  },
+  descriptorAnchor: {
+    // Width now capped relative to the viewport; see DescriptorCard
+    // consumer which measures via Dimensions on mount.
     zIndex: 10,
   },
   descriptorCard: {

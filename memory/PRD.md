@@ -2464,3 +2464,45 @@ previews, no current-family highlight.
   disappears entirely once Rush fires. Gold border + outer glow
   halo via `shadowColor` on iOS and `elevation: 6` on Android.
 
+## SALIHUB polish — top-right descriptor, Bonus hero, Backyard tier
+### Descriptor overlay moved to screen top-right
+- The pie-slice descriptor card used to anchor to the top-right of
+  the wheel container with `top: -4, right: -4`, which covered the
+  top row of pie slices. Moved the whole card out of the
+  `ScrollView` into a new `styles.descriptorOverlay` absolute View
+  anchored to the SafeAreaView (top:8, right:8), so it rides the
+  screen corner and never obscures the carousel on open.
+- Pie-wheel container no longer renders the descriptor child.
+
+### Baby hero landed for Game 7
+- Added `/app/frontend/src/games/bonus/baby-hero.tsx` matching the
+  other six SALIHUB heroes' flat-vector, 280×160 "doodle on paper"
+  style: a determined toddler in a diaper with the SALIHUB accent
+  stripe, battle-cry "O" mouth, oversized plush rattle raised
+  overhead with a star motif, a scared green germ fleeing to the
+  right, scattered toy blocks on the playmat, dust motes on the
+  wall, and purple motion sparkles trailing the rattle.
+- Wired into `/app/salihub/[slug]/index.tsx` so tapping into the
+  Bonus start screen now shows the hero in line with Space / Air /
+  Land / Innards / High Seas / Underwater (all six were already
+  built; only Bonus was falling through to the plain glyph).
+
+### Backyard zone as locked upgrade tier
+- `BBG_LEVELS` extended to **12 entries** per the original spec:
+  L10 Sandbox Siege, L11 Patio Jungle, L12 Lord Influenza. Each
+  carries a new `locked: true` flag, a Backyard-warm palette, and
+  a bumped throttle floor + clearBonus so the ladder is ready to
+  flip on when the content ships.
+- Canvas `advanceLevel()` now ends the run with
+  *"You cleared every open room. Backyard is locked for now."*
+  when the writer finishes L9 instead of crashing into a missing
+  scene.
+- HUD level counter renamed from the hard-coded `L{level}/9` to
+  `L{level}/{unlockedCount}` (currently 9, auto-updates when
+  rows unlock).
+- `BBGZone` widened to include `"backyard"`.
+- Debrief shows a new **"Upgrade tier · locked"** section after
+  the per-level breakdown with the three Backyard rows dimmed +
+  🔒 badge + "Mutant Fleas, Sneeze Clouds, and Lord Influenza
+  unlock in a future release." footnote.
+

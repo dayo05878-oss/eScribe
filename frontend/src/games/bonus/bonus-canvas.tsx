@@ -481,8 +481,17 @@ export default function BBGCanvas({ state }: Props) {
   // --- Advance level --------------------------------------------- //
   const advanceLevel = useCallback(() => {
     const prev = levelRef.current;
-    if (prev >= BBG_LEVELS.length) {
-      void endRun("You cleaned the whole house. Rattle on.");
+    // Stop at the last *unlocked* level — Backyard zone (L10-L12)
+    // ships as a locked upgrade tier until the content lands.
+    const nextLevel = prev + 1;
+    const nextSpec =
+      nextLevel <= BBG_LEVELS.length ? BBG_LEVELS[nextLevel - 1] : null;
+    if (!nextSpec || nextSpec.locked) {
+      void endRun(
+        prev >= BBG_LEVELS.length
+          ? "You cleaned the whole house. Rattle on."
+          : "You cleared every open room. Backyard is locked for now.",
+      );
       return;
     }
     // Open the Toybox Shop between every level. The game loop pauses
@@ -1515,7 +1524,9 @@ export default function BBGCanvas({ state }: Props) {
       {/* HUD overlay */}
       <View style={styles.hud} pointerEvents="none">
         <View style={styles.hudChip}>
-          <Text style={styles.hudLabel}>L{level}/9</Text>
+          <Text style={styles.hudLabel}>
+            L{level}/{BBG_LEVELS.filter((lv) => !lv.locked).length}
+          </Text>
           <Text style={styles.hudValue}>{spec.name.toUpperCase()}</Text>
         </View>
         <View style={[styles.hudChip, styles.hudCombo]}>

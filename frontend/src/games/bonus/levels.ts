@@ -14,10 +14,10 @@
 // end-game fight. When V5 Extant+ gates open, we can grow this list
 // to 12 and split them back out.
 
-export type BBGZone = "nursery" | "kitchen" | "bathroom";
+export type BBGZone = "nursery" | "kitchen" | "bathroom" | "backyard";
 
 export type BBGLevel = {
-  n: number;                 // 1..9
+  n: number;                 // 1..12
   zone: BBGZone;
   name: string;              // "Playmat", "Crib Climb", etc.
   intro: string;             // Brief banner shown on level start.
@@ -36,6 +36,10 @@ export type BBGLevel = {
   boss?: "dust-bunny-king" | "sir-spills" | "grime-reaper" | "lord-influenza";
   // Clear bonus added to score on a successful finish.
   clearBonus: number;
+  // Locked tier — the level is listed in debriefs and teasers but
+  // gameplay stops at the last unlocked level. Flip to false once
+  // the content lands in a future release.
+  locked?: boolean;
 };
 
 export const BBG_LEVELS: readonly BBGLevel[] = [
@@ -163,6 +167,55 @@ export const BBG_LEVELS: readonly BBGLevel[] = [
     maxDurationSec: 110,
     boss: "grime-reaper",
     clearBonus: 1500,
+  },
+
+  // ---------- Zone 4 : Backyard (LOCKED upgrade tier) ----------
+  // Visible in debriefs + start-screen teaser so writers can see
+  // the full 12-room spec, but gameplay stops at L9 until the pack
+  // ships. Flip `locked: false` on each row when their content
+  // (germs, bosses, scenes) lands.
+  {
+    n: 10,
+    zone: "backyard",
+    name: "Sandbox Siege",
+    intro: "Steep sandcastle mounds crumble under your feet. Mutant Fleas leap in.",
+    throttleFloor: 0.66,
+    paperTop: "#FDE68A",
+    paperBottom: "#FBBF24",
+    accent: "#B45309",
+    germTarget: 24,
+    maxDurationSec: 75,
+    clearBonus: 700,
+    locked: true,
+  },
+  {
+    n: 11,
+    zone: "backyard",
+    name: "Patio Jungle",
+    intro: "Climb chairs, picnic tables, garden hoses. Sneeze Clouds dodge your cursor.",
+    throttleFloor: 0.70,
+    paperTop: "#FBBF24",
+    paperBottom: "#D97706",
+    accent: "#B45309",
+    germTarget: 20,
+    maxDurationSec: 80,
+    clearBonus: 900,
+    locked: true,
+  },
+  {
+    n: 12,
+    zone: "backyard",
+    name: "Lord Influenza",
+    intro: "Multi-eyed swamp king. Trigger Naptime Rush to shatter his armour.",
+    throttleFloor: 0.75,
+    paperTop: "#D97706",
+    paperBottom: "#92400E",
+    accent: "#B45309",
+    germTarget: 0,
+    maxDurationSec: 130,
+    boss: "lord-influenza",
+    clearBonus: 2500,
+    locked: true,
   },
 ] as const;
 

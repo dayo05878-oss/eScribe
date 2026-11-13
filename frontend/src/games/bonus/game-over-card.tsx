@@ -172,6 +172,30 @@ export default function BBGGameOverCard({
               ))}
             </>
           ) : null}
+
+          {/* Locked tier teaser — the Backyard zone is on the ladder
+              but not yet playable. Show the three rows dimmed so
+              writers can see exactly what's coming next. */}
+          {BBG_LEVELS.some((lv) => lv.locked) ? (
+            <>
+              <Text style={styles.section}>Upgrade tier · locked</Text>
+              {BBG_LEVELS.filter((lv) => lv.locked).map((lv) => (
+                <View key={`locked-${lv.n}`} style={[styles.statRow, styles.lockedRow]}>
+                  <Text style={[styles.statRowLevel, styles.lockedText]}>
+                    L{lv.n}
+                  </Text>
+                  <Text style={[styles.statRowName, styles.lockedText]}>
+                    {lv.name}
+                  </Text>
+                  <Text style={styles.lockedBadge}>🔒</Text>
+                </View>
+              ))}
+              <Text style={styles.lockedFoot}>
+                Backyard zone — Mutant Fleas, Sneeze Clouds, and Lord
+                Influenza unlock in a future release.
+              </Text>
+            </>
+          ) : null}
         </ScrollView>
 
         <View style={styles.footer}>
@@ -405,5 +429,22 @@ const styles = StyleSheet.create({
     color: "#64748B",
     fontSize: 9,
     letterSpacing: 0.4,
+  },
+  lockedRow: {
+    opacity: 0.55,
+    borderBottomStyle: "dashed",
+  },
+  lockedText: {
+    color: "#64748B",
+  },
+  lockedBadge: {
+    fontSize: 12,
+  },
+  lockedFoot: {
+    marginTop: 6,
+    color: "#64748B",
+    fontSize: 10,
+    fontStyle: "italic",
+    letterSpacing: 0.2,
   },
 });
