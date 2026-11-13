@@ -32,7 +32,7 @@ try:
     await page.wait_for_timeout(500)
     print("toggle ->", await page.locator('[data-testid="land-view-toggle"]').inner_text())
     await page.click('[data-testid="land-view-toggle"]', force=True)
-    for i in range(90):
+    for i in range(180):  # zero-throttle runs can last ~2 min of race time
         await page.wait_for_timeout(1000)
         if await page.locator('[data-testid="land-gameover-card"]').count():
             print("GAME OVER", await hud()); break

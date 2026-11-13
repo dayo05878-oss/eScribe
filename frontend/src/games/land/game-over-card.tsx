@@ -80,18 +80,34 @@ export default function LandGameOverCard({
   // Cap the card height so the sticky footer (INSTANT REMATCH / REPLAY /
   // EXIT) is always visible in landscape (844x390) without scrolling.
   const maxH = Math.max(220, Math.floor(viewportH * 0.92));
+  // Short-screen mode: on landscape phones (viewport height ~390) the
+  // full level-breakdown table + rank badge + moments won't fit even
+  // after scrolling without pushing the sticky footer out. Below 440
+  // px of viewport, trim to the hero stats and top moments and let
+  // the per-level breakdown collapse (iter 42).
+  const compact = viewportH < 440;
   const rank = recap?.rank ?? null;
   const rematch = onInstantRematch ?? onReplay;
+  const trimmedMoments = compact
+    ? (recap?.moments ?? []).slice(0, 2)
+    : (recap?.moments ?? []);
 
   return (
     <View style={styles.overlay} pointerEvents="box-none">
       <View style={[styles.card, { maxHeight: maxH }]} testID="land-gameover-card">
         <ScrollView
-          contentContainerStyle={styles.cardBody}
+          contentContainerStyle={[
+            styles.cardBody,
+            compact ? styles.cardBodyCompact : null,
+          ]}
           showsVerticalScrollIndicator={false}
         >
-          <Text style={styles.cardKicker}>RACE DEBRIEF</Text>
-          <Text style={styles.cardTitle}>{reason}</Text>
+          {compact ? null : (
+            <Text style={styles.cardKicker}>RACE DEBRIEF</Text>
+          )}
+          <Text style={[styles.cardTitle, compact ? styles.cardTitleCompact : null]}>
+            {reason}
+          </Text>
 
           <View style={styles.statRow}>
             <View style={styles.statCell}>
@@ -141,10 +157,10 @@ export default function LandGameOverCard({
             </View>
           ) : null}
 
-          {recap && recap.moments.length > 0 ? (
+          {recap && trimmedMoments.length > 0 && !compact ? (
             <View style={styles.momentsBlock}>
               <Text style={styles.sectionLabel}>BEST MOMENTS</Text>
-              {recap.moments.map((m, i) => (
+              {trimmedMoments.map((m, i) => (
                 <View key={`m-${i}`} style={styles.momentRow}>
                   <Text style={styles.momentLabel}>{m.label}</Text>
                   <Text style={styles.momentDetail}>{m.detail}</Text>
@@ -153,7 +169,19 @@ export default function LandGameOverCard({
             </View>
           ) : null}
 
-          {recap && recap.stats.length > 0 ? (
+          {/* Compact mode: inline a one-line summary of the top moment
+              so the writer still sees a highlight without pushing
+              the rank badge or footer out of view (iter 42). */}
+          {recap && trimmedMoments.length > 0 && compact ? (
+            <View style={styles.momentStrip}>
+              <Text style={styles.momentStripLabel}>★</Text>
+              <Text style={styles.momentStripText} numberOfLines={1}>
+                {trimmedMoments[0].label} · {trimmedMoments[0].detail}
+              </Text>
+            </View>
+          ) : null}
+
+          {recap && recap.stats.length > 0 && !compact ? (
             <View style={styles.tableBlock}>
               <Text style={styles.sectionLabel}>LEVEL BREAKDOWN</Text>
               <View style={styles.tableHeadRow}>
@@ -176,7 +204,9 @@ export default function LandGameOverCard({
           ) : null}
         </ScrollView>
 
-        {/* Sticky footer — always visible, no scroll required. */}
+        {/* Sticky footer — always visible, no scroll required.
+            A single row keeps vertical real estate for stats + moments
+            on short landscape viewports (iter 42). */}
         <View style={styles.footer}>
           <TouchableOpacity
             style={styles.rematchBtn}
@@ -184,31 +214,26 @@ export default function LandGameOverCard({
             testID="land-gameover-rematch"
             accessibilityLabel="Instant rematch"
           >
-            <Text style={styles.rematchBtnText}>⟳ INSTANT REMATCH</Text>
-            <Text style={styles.rematchBtnMeta}>
-              {recap?.bestLapMs
-                ? `Beat your best lap · ${fmtLap(recap.bestLapMs)}`
-                : "Same track · fresh race"}
-            </Text>
+            <Text style={styles.rematchBtnText}>⟳ REMATCH</Text>
           </TouchableOpacity>
-          <View style={styles.footerRow}>
+          <TouchableOpacity
+            style={styles.secondaryBtn}
+            onPress={onReplay}
+            testID="land-gameover-replay"
+            accessibilityLabel="Replay"
+          >
+            <Text style={styles.secondaryBtnText}>REPLAY</Text>
+          </TouchableOpacity>
+          {onExit ? (
             <TouchableOpacity
               style={styles.secondaryBtn}
-              onPress={onReplay}
-              testID="land-gameover-replay"
+              onPress={onExit}
+              testID="land-gameover-exit"
+              accessibilityLabel="Exit race"
             >
-              <Text style={styles.secondaryBtnText}>REPLAY</Text>
+              <Text style={styles.secondaryBtnText}>EXIT</Text>
             </TouchableOpacity>
-            {onExit ? (
-              <TouchableOpacity
-                style={styles.secondaryBtn}
-                onPress={onExit}
-                testID="land-gameover-exit"
-              >
-                <Text style={styles.secondaryBtnText}>EXIT</Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
+          ) : null}
         </View>
       </View>
     </View>
@@ -234,7 +259,8 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     flexShrink: 1,
   },
-  cardBody: { padding: 18, gap: 10 },
+  cardBody: { padding: 16, paddingBottom: 12, gap: 8 },
+  cardBodyCompact: { padding: 12, paddingBottom: 8, gap: 6 },
   cardKicker: {
     color: "#15803D",
     fontSize: 10,
@@ -246,6 +272,31 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "900",
     letterSpacing: -0.4,
+  },
+  cardTitleCompact: {
+    fontSize: 15,
+    letterSpacing: -0.3,
+  },
+  momentStrip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+    backgroundColor: "#1E293B",
+    borderRadius: 8,
+    marginTop: 2,
+  },
+  momentStripLabel: {
+    color: "#FDE68A",
+    fontSize: 11,
+    fontWeight: "900",
+  },
+  momentStripText: {
+    color: "#F9FAFB",
+    fontSize: 11,
+    fontWeight: "700",
+    flexShrink: 1,
   },
   statRow: { flexDirection: "row", gap: 10, marginTop: 6 },
   statCell: {
@@ -332,42 +383,37 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "700",
   },
-  btnRow: { flexDirection: "row", gap: 10, marginTop: 10 },
   footer: {
-    paddingHorizontal: 14,
-    paddingTop: 10,
-    paddingBottom: 12,
+    flexDirection: "row",
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: 10,
     gap: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: "#1E293B",
     backgroundColor: "#0B1220",
+    alignItems: "stretch",
   },
   rematchBtn: {
-    paddingVertical: 12,
-    paddingHorizontal: 14,
+    flex: 1.4,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     borderRadius: 999,
     backgroundColor: "#15803D",
     alignItems: "center",
     justifyContent: "center",
-    minHeight: 48,
+    minHeight: 44,
   },
   rematchBtnText: {
     color: "#F0FDF4",
     fontWeight: "900",
     letterSpacing: 1.1,
-    fontSize: 14,
+    fontSize: 13,
   },
-  rematchBtnMeta: {
-    color: "#BBF7D0",
-    fontSize: 10,
-    fontWeight: "700",
-    letterSpacing: 0.8,
-    marginTop: 2,
-  },
-  footerRow: { flexDirection: "row", gap: 10 },
+  footerRow: { flexDirection: "row", gap: 8 },
   secondaryBtn: {
     flex: 1,
-    paddingVertical: 11,
+    paddingVertical: 10,
     borderRadius: 999,
     backgroundColor: "#1E293B",
     alignItems: "center",
@@ -379,33 +425,5 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 1.2,
     fontSize: 12,
-  },
-  replayBtn: {
-    flex: 1,
-    paddingVertical: 14,
-    borderRadius: 999,
-    backgroundColor: "#15803D",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  replayBtnText: {
-    color: "#fff",
-    fontWeight: "900",
-    letterSpacing: 1.2,
-    fontSize: 13,
-  },
-  exitBtn: {
-    paddingVertical: 14,
-    paddingHorizontal: 20,
-    borderRadius: 999,
-    backgroundColor: "#1E293B",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  exitBtnText: {
-    color: "#CBD5E1",
-    fontWeight: "900",
-    letterSpacing: 1.2,
-    fontSize: 13,
   },
 });

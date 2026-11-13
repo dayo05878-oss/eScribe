@@ -252,6 +252,8 @@ export default function LandCanvas({ state }: Props) {
     dodgeRef.current = null;
     lightsStartedAtRef.current = null;
     l6PushFiredRef.current = new Set();
+    l4AirMomentLoggedRef.current = false;
+    airWasAirborneRef.current = false;
     l6ExplosionShownRef.current = false;
     l7BoxAttemptsRef.current = new Set();
     l7CrashShownRef.current = false;
@@ -540,11 +542,19 @@ export default function LandCanvas({ state }: Props) {
       const lapMs = nowMs - lapStartMsRef.current;
       lapTimesRef.current.push(lapMs);
       if (bestLapMsRef.current === null || lapMs < bestLapMsRef.current) {
+        // Only log a "new best lap" moment when the improvement is
+        // meaningful (>= 10ms); sub-10ms churn would otherwise crowd
+        // out more interesting moments in the 3-slot debrief (iter
+        // 42).
+        const prev = bestLapMsRef.current;
+        const meaningful = prev === null || prev - lapMs >= 10;
         bestLapMsRef.current = lapMs;
-        momentsRef.current.push({
-          label: "New best lap",
-          detail: `Lap ${lapRef.current + 1} · ${fmtLap(lapMs)}`,
-        });
+        if (meaningful) {
+          momentsRef.current.push({
+            label: "New best lap",
+            detail: `Lap ${lapRef.current + 1} · ${fmtLap(lapMs)}`,
+          });
+        }
       }
       // Ghost: persist the lap buffer if it beats the stored best
       // (or if there is no stored best yet). The returned record is
@@ -627,10 +637,16 @@ export default function LandCanvas({ state }: Props) {
           airWasAirborneRef.current = true;
           beeps.play("chime");
           scoreRef.current += 30;
-          momentsRef.current.push({
-            label: "Caught air on the straight",
-            detail: "L4 water-spot jump",
-          });
+          // Log the "caught air" moment at most ONCE per run — the
+          // water band can trigger many times across 21 laps, which
+          // was crowding out the three-slot debrief (iter 42).
+          if (!l4AirMomentLoggedRef.current) {
+            l4AirMomentLoggedRef.current = true;
+            momentsRef.current.push({
+              label: "Caught air on the straight",
+              detail: "L4 water-spot jump",
+            });
+          }
           setTimeout(() => { airWasAirborneRef.current = false; }, 2000);
         }
         break;
@@ -828,6 +844,7 @@ export default function LandCanvas({ state }: Props) {
   // ---- Rival spawning ----
   const spawnTimerRef = useRef(0);
   const airWasAirborneRef = useRef(false);
+  const l4AirMomentLoggedRef = useRef(false);
   const maybeSpawnRival = (rate: number, color: string, aggressive: boolean, dt: number) => {
     if (rate <= 0) return;
     spawnTimerRef.current += dt;
@@ -1135,7 +1152,10 @@ export default function LandCanvas({ state }: Props) {
 
         {/* Ghost — faint silhouette of the writer's best lap. Loops
             each lap so the current run always has something to race
-            against once a single clean lap has been stored. */}
+            against once a single clean lap has been stored. Rendered
+            in BOTH cockpit and exterior views (the chase-cam hero
+            sits above the track, so the ghost reads as another car
+            on the road). */}
         {(() => {
           const g = ghostRef.current.bestLap;
           const inPrepNow = levelRef.current === 1;
@@ -1145,7 +1165,6 @@ export default function LandCanvas({ state }: Props) {
             g.samples.length < 2 ||
             inPrepNow ||
             inLightsNow ||
-            exteriorView ||
             lapStartMsRef.current <= 0 ||
             gameOverReason
           ) {
@@ -1159,7 +1178,7 @@ export default function LandCanvas({ state }: Props) {
           return (
             <G
               transform={`translate(${dx} ${dy})`}
-              opacity={0.32}
+              opacity={exteriorView ? 0.42 : 0.32}
               testID="land-ghost-car"
             >
               <Rect

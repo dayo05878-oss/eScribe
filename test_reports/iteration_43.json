@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only regression of Land at 844x390 (localhost) after the iter-42 polish. The E2E flow (/app/tests/land_e2e_flow.py) passed: L1 prep 8s, L2 lights red/yellow at 8-11.5s, L3 at 12s, the throttle floor warning showed (True), the view toggle went COCKPIT and back to EXTERIOR, the game-over card appeared ('Collided with a rival at lap 4'), REPLAY reset the HUD to L=1 S=0 lives=3 and closed the card, and HIGH SCORES showed 'BEST · L4 ★ 242 · just now'. There were 0 console or page errors and no hang. One note: with zero throttle the run took about 115s, longer than the script's 90s game-over loop, so I raised the loop to 180s. In a separate bot run (/app/tests/land_polish_iter43.py, best-lap ghost seeded in localStorage), the ghost showed in EXTERIOR view: land-ghost-car was in the DOM in 872 of 872 EXTERIOR frames and 3090 COCKPIT frames. Caught air: that run reached L8 at lap 17 through L4, and 'Caught air on the straight' appeared once. 'New best lap' also appeared once (Lap 2 · 0:10.1), with no sub-10ms repeats. Instant Rematch: the HUD went to L=1 S=0 lives=3 WARM-UP, and after it L3 came at 11.5s, LAP 1 at 21.7s and LAP 2 at 32.1s. That matches the first run (10.9 / 21.2 / 31.3s), so the lap does not advance early. The iter-42 stale-HUD bug is also fixed: at game over the HUD shows LIVES 0 and a SCORE equal to the card's. Card layout: rematch, replay and exit are all visible in one row (y304-348, inside the card bottom of 359), and LAPS and BEST LAP (y227-237) are visible. The LEVEL BREAKDOWN is hidden as intended. But the rank badge is only partly visible: it spans y279-306 and the footer starts at y295, so its bottom 11px are clipped. BEST MOMENTS (y318) is fully hidden and needs scrolling. Deprecated packages detected: none.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Game-over card compact mode (844x390)", "issue": "The rank badge ('★ NEW PERSONAL BEST', y279-306) is partly hidden under the sticky footer (top y295), so about 11px of the pill is clipped. BEST MOMENTS (label at y318) cannot be seen without scrolling, so the 2 trimmed moments are still not visible. Cause: the card's maxHeight is 0.92 * box.h, where box.h is the play-surface height (about 303px), not the 390px window. That gives a 279px card with a 64px footer and roughly 215px for the body. The body uses: padding 16, the kicker, a 20px title, two stat rows with marginTop 6 and 10px cell padding, and gap 8. In compact mode, either (a) put FINAL SCORE / REACHED / LAPS / BEST LAP / TOTAL in a single row of 5 cells, or (b) drop the kicker and shrink the title to about 16px and the stat cell padding to about 6px. Also consider putting the rank badge inline with the title. Reference: game-over-card.tsx:82-88, 243-275.", "testID": "land-gameover-card", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Game-over card 844x390", "issues": ["In compact mode the BEST MOMENTS list is trimmed to 2 entries but is still entirely below the fold, so the trim has no visible effect without scrolling."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/land_e2e_flow.py", "/app/tests/land_polish_iter43.py", "/app/tests/land_full_race_bot.py"],
+  "action_items": [
+    "LOW: Fit the rank badge (and ideally BEST MOMENTS) above the sticky footer in compact mode (viewportH < 440). Options: merge the two stat rows into one row of 5 cells, drop the kicker and shrink the title, or move the rank badge next to the title. Reference: game-over-card.tsx:82-151.",
+    "OPTIONAL: Consider passing the window height (not the play-surface box.h) to viewportH, or raise the maxH ratio. The card currently uses only 279px of the 390px viewport."
+  ],
+  "critical_code_review_comments": [
+    "The Caught-air de-dupe is correct: l4AirMomentLoggedRef is guarded at land-canvas.tsx:643 and reset in resetRun at :255.",
+    "The best-lap 10ms threshold is correct (:549-557). bestLapMsRef still updates on sub-10ms gains; only the moment is skipped.",
+    "lapAccumRef is now reset in resetRun (:273), and the stale HUD at game over is fixed (lives=0 confirmed).",
+    "game-over-card.tsx keeps unused styles: btnRow, footerRow, rematchBtnMeta, replayBtn(Text) and exitBtn(Text) are dead code after the footer redesign."
+  ],
+  "updated_files": ["/app/tests/land_e2e_flow.py (game-over wait loop raised from 90 to 180 seconds)", "/app/tests/land_polish_iter43.py (new: ghost-in-both-views, moments, card layout and rematch checks)"],
+  "success_rate": {"backend": "N/A", "frontend": "About 95%. All 5 requested checks pass, except the rank badge, which is only partly visible (clipped 11px) at 844x390."},
+  "seed_data_creation": "None in a database. A best-lap ghost was seeded into localStorage 'mee.land.ghost.v1' inside the throwaway browser context only.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run /app/tests/land_polish_iter43.py (about 4 min) to seed a ghost, play a bot run, toggle EXTERIOR every 12s and count land-ghost-car frames per view, print card element positions (CARDPOS), then Rematch and check lap timing. The view-toggle button text shows the view you would switch TO: 'COCKPIT' means you are currently in EXTERIOR. The compact card only shows 2 moments, so a full-list de-dupe check needs a viewport taller than 440px for the play surface (a portrait viewport collapses the surface)."
+}
