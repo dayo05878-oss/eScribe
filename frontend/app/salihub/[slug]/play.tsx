@@ -21,6 +21,7 @@ import { gameBySlug, SaliGame } from "@/src/games/registry";
 import { MGCConsole, type MGCControlState, type MGCGameRef } from "@/src/games/mgc/console";
 import SpaceGame from "@/src/games/space/space";
 import AirGame from "@/src/games/air/air";
+import LandGame from "@/src/games/land/land";
 import { useEntitlements } from "@/src/lib/entitlements";
 import type { Tier } from "@/src/lib/tier";
 import { tierMeets } from "@/src/lib/tier";
@@ -45,14 +46,14 @@ export default function SaliPlayScreen() {
   // own this game. Reserved-but-tier-owned games are allowed in so
   // writers can play with the MGC debug surface.
   useEffect(() => {
-    if (!game) return;
+    if (!game || ent.loading) return;
     const unlocked =
       SHIPPING_TIERS.has(game.tier) &&
       tierMeets(ent.effectiveTier, game.tier as Tier);
     if (!unlocked) {
       router.replace(`/salihub/${game.slug}` as any);
     }
-  }, [game, ent.effectiveTier]);
+  }, [game, ent.effectiveTier, ent.loading]);
 
   if (!game) {
     return (
@@ -88,6 +89,9 @@ export default function SaliPlayScreen() {
         ) : game.slug === "air" ? (
           // Second shipped doodle. Cockpit-first flight sim.
           <AirGame state={ctrl} />
+        ) : game.slug === "land" ? (
+          // Third shipped doodle. Graph-paper landspeed F1.
+          <LandGame state={ctrl} />
         ) : (
           <DebugSurface game={game} state={ctrl} />
         )}

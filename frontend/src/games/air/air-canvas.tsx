@@ -49,6 +49,7 @@ import AirGameOverCard, {
 } from "./game-over-card";
 import CockpitView from "./cockpit-view";
 import JetHero from "./jet-hero";
+import { useAirVoice } from "./voice";
 
 // ----------------------------------------------------------------- //
 // Tunables                                                          //
@@ -111,6 +112,15 @@ type Props = {
 export default function AirCanvas({ state }: Props) {
   const mgc = useMGC();
   const beeps = useBeeps();
+  const voice = useAirVoice();
+  // QA fix: mgc + voice context values get a new identity on every
+  // level/throttle/bank change. Keep them in refs so resetRun stays
+  // stable — otherwise the mount effect retriggers on every tick and
+  // the run keeps resetting to L1.
+  const mgcRef = useRef(mgc);
+  mgcRef.current = mgc;
+  const voiceRef = useRef(voice);
+  voiceRef.current = voice;
 
   // Measure the play surface so we can map normalized positions
   // into pixels regardless of handedness / portrait.
@@ -148,6 +158,7 @@ export default function AirCanvas({ state }: Props) {
   const swarmTimeRef = useRef(0);
   const l9ElapsedRef = useRef(0);
   const maydayShownRef = useRef(false);
+  const rotateCueFiredRef = useRef(false);
 
   // Per-level accumulators for the recap
   const statsRef = useRef<Map<number, AirLevelStat>>(new Map());
@@ -155,7 +166,7 @@ export default function AirCanvas({ state }: Props) {
 
   // Visual / UI state (re-rendered)
   const [, setTick] = useState(0);        // forces re-render for SVG
-  const [floorStuck, setFloorStuck] = useState(false);
+  const [, setFloorStuck] = useState(false);
   const [exteriorView, setExteriorView] = useState(false);
   const [brief, setBrief] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
@@ -163,6 +174,20 @@ export default function AirCanvas({ state }: Props) {
   const [showCoordPrompt, setShowCoordPrompt] = useState(false);
   const [gameOverReason, setGameOverReason] = useState<string | null>(null);
   const [recap, setRecap] = useState<AirRecap | null>(null);
+
+  // Mirror UI state to refs so the per-frame game loop sees the latest
+  // value — reading state directly in tickGame is stale (captured at
+  // mount) and re-fires every frame. Flagged by testing agent iter 40.
+  const floorStuckRef = useRef(false);
+  const showCoordPromptRef = useRef(false);
+  const setFloorStuckSafe = useCallback((v: boolean) => {
+    floorStuckRef.current = v;
+    setFloorStuck(v);
+  }, []);
+  const setShowCoordPromptSafe = useCallback((v: boolean) => {
+    showCoordPromptRef.current = v;
+    setShowCoordPrompt(v);
+  }, []);
 
   // Keep latest external MGC state in a ref (for the loop)
   const stateRef = useRef<MGCControlState | null>(state);
@@ -192,8 +217,11 @@ export default function AirCanvas({ state }: Props) {
     swarmTimeRef.current = 0;
     l9ElapsedRef.current = 0;
     maydayShownRef.current = false;
+    rotateCueFiredRef.current = false;
     statsRef.current = new Map();
     momentsRef.current = [];
+    floorStuckRef.current = false;
+    showCoordPromptRef.current = false;
     setFloorStuck(false);
     setBrief(airLevel(1).intro);
     setWarning(null);
@@ -201,9 +229,14 @@ export default function AirCanvas({ state }: Props) {
     setShowCoordPrompt(false);
     setGameOverReason(null);
     setRecap(null);
-    mgc.setHud({ score: 0, lives: 3 });
-    mgc.setLevel(1);
-  }, [mgc]);
+    mgcRef.current.setHud({ score: 0, lives: 3 });
+    mgcRef.current.setLevel(1);
+    // Reset voice "once" tracker so a replayed run can hear
+    // scripted lines again, and interrupt any trailing audio.
+    voiceRef.current.stopAll();
+    voiceRef.current.resetOnce();
+    voiceRef.current.say("l1_cleared", { once: true });
+  }, []);
 
   useEffect(() => {
     resetRun();
@@ -310,13 +343,20 @@ export default function AirCanvas({ state }: Props) {
     let effectiveThrottle = s.throttle;
     if (!inTakeoff && effectiveThrottle < floor) {
       effectiveThrottle = floor;
-      if (!floorStuck) {
-        setFloorStuck(true);
+      if (!floorStuckRef.current) {
+        setFloorStuckSafe(true);
         setWarning("THROTTLE FLOOR · STUCK AT LEVEL MINIMUM");
         beeps.play("alert");
+        voiceRef.current.say("throttle_stuck", { once: true });
       }
-    } else if (floorStuck && s.throttle >= floor) {
-      setFloorStuck(false);
+    } else if (floorStuckRef.current && s.throttle >= floor) {
+      setFloorStuckSafe(false);
+    }
+
+    // L1 "rotate" cue — fires once as the takeoff roll ends.
+    if (n === 1 && !rotateCueFiredRef.current && levelElapsedRef.current >= TAKEOFF_SEC - 0.5) {
+      rotateCueFiredRef.current = true;
+      voice.say("l1_rotate", { once: true });
     }
 
     // Airspeed & altitude integration
@@ -359,7 +399,7 @@ export default function AirCanvas({ state }: Props) {
 
     // Advance level if time expired (and we're not in an open scripted gate)
     const gateOpen =
-      (n === 2 && showCoordPrompt) ||
+      (n === 2 && showCoordPromptRef.current) ||
       (n === 5 && jammerActiveRef.current);
     if (levelElapsedRef.current >= LEVEL_DURATION && !gateOpen) {
       advanceLevel();
@@ -386,6 +426,7 @@ export default function AirCanvas({ state }: Props) {
     const next = Math.min(AIR_LEVELS.length, prev + 1);
     if (next === prev) {
       // Beat level 9 — survival bonus already banked. Mission "done".
+      voice.say("debrief_win");
       void triggerGameOver("Debrief: You outflew the swarm.");
       return;
     }
@@ -397,11 +438,31 @@ export default function AirCanvas({ state }: Props) {
     mgc.setLevel(next);
     setBrief(spec.intro);
     beeps.play("chime");
+    // Pilot/ATC callout for the new phase.
+    voice.say("level_clear");
+    // Then — after a short beat — the phase-specific line. We
+    // stagger with a timeout so the two lines don't crush into
+    // one another.
+    const phaseLine: Record<number, Parameters<typeof voice.say>[0] | null> = {
+      1: null,
+      2: "l2_lock_coords",
+      3: "l3_valley",
+      4: "l4_canyon",
+      5: null,                 // L5 fires on the actual jammer latch
+      6: null,                 // L6 fires on the actual bird strike
+      7: "l7_bandit",
+      8: null,                 // L8 fires mayday on its own trigger
+      9: "l9_swarm",
+    };
+    const line = phaseLine[next];
+    if (line) {
+      setTimeout(() => voice.say(line, { once: true }), 1800);
+    }
     birdStrikeFiredRef.current = false;
     jammerActiveRef.current = false;
     jammerShakeRef.current = 0;
     setTimeout(() => setBrief(null), 3200);
-  }, [mgc, beeps, triggerGameOver]);
+  }, [mgc, beeps, voice, triggerGameOver]);
 
   // ---- Level-specific scripted events --------------------------- //
   const runLevelLogic = (
@@ -413,24 +474,30 @@ export default function AirCanvas({ state }: Props) {
     switch (n) {
       case 2: {
         // Prompt once at ~3s in; auto-fail (set to false) if ignored
-        // for COORD_WINDOW_SEC seconds.
-        if (coordLockedRef.current === null && levelElapsedRef.current > 3) {
-          setShowCoordPrompt(true);
+        // for COORD_WINDOW_SEC seconds. Use coordPromptStartRef === null
+        // as the one-shot guard; coordLockedRef stays null until the
+        // player answers (or we auto-fail below).
+        if (
+          coordLockedRef.current === null &&
+          coordPromptStartRef.current === null &&
+          levelElapsedRef.current > 3
+        ) {
+          setShowCoordPromptSafe(true);
           setAtcPrompt("Lock airfield coordinates? Tap YES within 5s.");
           coordPromptStartRef.current = levelElapsedRef.current;
-          coordLockedRef.current = null;
         }
         if (
-          showCoordPrompt &&
+          showCoordPromptRef.current &&
           coordPromptStartRef.current !== null &&
           levelElapsedRef.current - coordPromptStartRef.current > COORD_WINDOW_SEC
         ) {
           // Ignored — arm the fatal at L8
           coordLockedRef.current = false;
-          setShowCoordPrompt(false);
+          setShowCoordPromptSafe(false);
           setAtcPrompt(null);
           setWarning("NAV FAULT — COORDS UNSET");
           beeps.play("warn");
+          voiceRef.current.say("l2_nav_fault", { once: true });
         }
         break;
       }
@@ -473,6 +540,7 @@ export default function AirCanvas({ state }: Props) {
           jammerActiveRef.current = true;
           setWarning("eWAR · JAMMING DETECTED — SHAKE LOOSE");
           beeps.play("warn");
+          voice.say("l5_jammer_on", { once: true });
         }
         if (jammerActiveRef.current) {
           const shake = Math.abs(s.pitch - prevPitchRef.current) + Math.abs(s.bank - prevBankRef.current);
@@ -485,6 +553,7 @@ export default function AirCanvas({ state }: Props) {
             jammerShakeRef.current = 0;
             setWarning("JAMMER OFF — AVIONICS CLEAR");
             beeps.play("chime");
+            voice.say("l5_jammer_off");
             scoreRef.current += 60;
             momentsRef.current.push({
               label: "Shook the jammer loose",
@@ -500,6 +569,7 @@ export default function AirCanvas({ state }: Props) {
           engineHealthRef.current = 0.55;
           setWarning("BIRD STRIKE — ENGINE DEGRADED");
           beeps.play("alert");
+          voice.say("l6_bird_strike", { once: true });
           // Spawn a burst of birds
           for (let i = 0; i < 6; i++) spawnBird();
         }
@@ -517,6 +587,7 @@ export default function AirCanvas({ state }: Props) {
         if (!maydayShownRef.current && levelElapsedRef.current > 2) {
           maydayShownRef.current = true;
           setAtcPrompt("MAYDAY recommended. Return to base?");
+          voice.say("l8_mayday", { once: true });
           setTimeout(() => setAtcPrompt(null), 4000);
         }
         // Coord fatal — if coord-lock was ignored at L2
@@ -716,9 +787,10 @@ export default function AirCanvas({ state }: Props) {
   // ---------------------------------------------------------------- //
   const onCoordYes = () => {
     coordLockedRef.current = true;
-    setShowCoordPrompt(false);
+    setShowCoordPromptSafe(false);
     setAtcPrompt(null);
     beeps.play("chime");
+    voice.say("l2_coords_locked");
     setWarning("COORDS LOCKED");
     scoreRef.current += 40;
     momentsRef.current.push({
@@ -728,10 +800,11 @@ export default function AirCanvas({ state }: Props) {
   };
   const onCoordNo = () => {
     coordLockedRef.current = false;
-    setShowCoordPrompt(false);
+    setShowCoordPromptSafe(false);
     setAtcPrompt(null);
     setWarning("COORDS SKIPPED — NAV FAULT ARMED");
     beeps.play("warn");
+    voice.say("l2_nav_fault");
   };
 
   // ---------------------------------------------------------------- //
@@ -870,13 +943,13 @@ export default function AirCanvas({ state }: Props) {
 
       {/* ATC prompt for L2 coord lock + L8 mayday */}
       {showCoordPrompt ? (
-        <View style={styles.coordPrompt}>
+        <View style={styles.coordPrompt} testID="air-coord-prompt">
           <Text style={styles.coordPromptText}>{atcPrompt ?? ""}</Text>
           <View style={styles.coordBtnRow}>
-            <TouchableOpacity style={styles.coordYes} onPress={onCoordYes}>
+            <TouchableOpacity style={styles.coordYes} onPress={onCoordYes} testID="air-coord-yes">
               <Text style={styles.coordBtnText}>YES</Text>
             </TouchableOpacity>
-            <TouchableOpacity style={styles.coordNo} onPress={onCoordNo}>
+            <TouchableOpacity style={styles.coordNo} onPress={onCoordNo} testID="air-coord-no">
               <Text style={styles.coordBtnText}>NO</Text>
             </TouchableOpacity>
           </View>
@@ -892,6 +965,7 @@ export default function AirCanvas({ state }: Props) {
         style={styles.viewToggle}
         onPress={() => setExteriorView((v) => !v)}
         hitSlop={8}
+        testID="air-view-toggle"
       >
         <Text style={styles.viewToggleText}>
           {exteriorView ? "COCKPIT" : "EXTERIOR"}

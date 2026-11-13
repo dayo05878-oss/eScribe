@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only retest of the 4 bugs from iteration 40, at 844x390 on the public URL. All 4 are FIXED. AIR #1: below the throttle floor in L2 there were exactly 2 HTMLMediaElement.play() calls in 2s (beep-alert.wav and throttle_stuck.mp3), down from 240 before, and 0 in the next 2s; the warning clears when throttle goes back up. AIR #2: the coords prompt appeared at L2 (t=24.3s) and closed by itself 5.0s later (t=29.3s), showing 'NAV FAULT — COORDS UNSET'. It was gone for all of L3 (checked 46-62s). AIR YES regression passes: the prompt closes, 'COORDS LOCKED' shows, score goes 5 to 45 (+40), beep-chime and l2_coords_locked play, and the prompt does not come back. AIR SPD regression passes: SPD stays around 294 through throttle changes and L1 to L3, never resets to 12, and the 'Alpha-One' tower text only shows at 0-3s. LAND #3: a direct link to /salihub/land/play, then game over, then EXIT goes to /salihub/land with no GO_BACK log. LAND #4: rivals are cleared on advance (L4 to L5 went from 1 rival to 0). Across 4 runs no death came from a carry-over rival inside the invulnerability window. Every post-advance death was at least 3.3s later, from new spawns. LAND 21-lap bot: it did NOT finish in 3 tries (L7 lap 16, L7/8 lap 17, L8 lap 17). Last iteration it finished once in 1 try. This looks like bot variance, not a regression, because the code change only removes rivals. It is reported as inconclusive. NEW MINOR BUG: if the last life is lost on the same frame the level advances, the game-over card says 'REACHED L7' while the header says LEVEL 8/9. No console errors or page errors in any run. No deprecated Expo packages were checked as new; no new imports.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Land tick ordering on final death", "issue": "tickGame runs checkCollisions(), and the last-life hitPlayer() calls triggerGameOver(). The same frame then still runs advanceLevel() (lines 416-428) because nothing returns early. Result: HUD shows 'LEVEL 8 / 9' while the debrief card shows 'REACHED L7 · Boxed In', and the chime and brief for the next level fire behind the card. Seen in bot run 2 (death at the exact L7 to L8 advance). Reference: /app/frontend/src/games/land/land-canvas.tsx:416-428", "testID": "land-gameover-card", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Air L2 coord prompt", "issues": ["air-coord-yes and air-coord-no buttons are 63x30px, below the 44px minimum touch target height"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/land_full_race_bot.py", "/app/tests/land_e2e_flow.py"],
+  "action_items": [
+    "LOW: In land-canvas.tsx tickGame, stop processing after a fatal hit (for example, return when livesRef.current <= 0 after checkCollisions) so advanceLevel does not run on the game-over frame.",
+    "LOW: Raise the height of air-coord-yes and air-coord-no to at least 44px.",
+    "OPTIONAL: Land L6 to L8 (Velodrome, Boxed In, Bumper Cars) look hard for the dodge bot. 0 of 3 natural finishes this run versus 1 of 1 last iteration. Check that the late-race difficulty is what you intend."
+  ],
+  "critical_code_review_comments": [
+    "Air fixes are correct. floorStuckRef and showCoordPromptRef mirror the state through safe setters. The L2 one-shot guard uses coordPromptStartRef === null. The timeout branch reads the ref. The gateOpen check (line 402) now reads the ref.",
+    "Land advanceLevel clears rivalsRef and uses mgcRef. EXIT uses canGoBack() ? back() : replace('/salihub/land').",
+    "Running `npx eslint` directly on both canvas files reports 60 react-hooks/refs errors (ref access during render, for example in the onExit closure). These may come from a stricter config than the project lint script."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "7/8 checks pass (the 21-lap bot finish is inconclusive)"},
+  "seed_data_creation": "None. Runs set new local personal-best high scores for Land (on-device storage only).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Air play: /salihub/air, then tap salihub-play-air. The throttle bar is mgc-throttle (38x180): click y+0.3h for high and y+h-2 for below the floor. L2 starts at about 22s and the prompt shows at about 24s. Count audio by wrapping HTMLMediaElement.prototype.play in add_init_script. Land bot: /app/tests/land_full_race_bot.py (about 3-4.5 min). Note that it records lives after the game-over check, so it misses the final death."
+}

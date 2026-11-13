@@ -256,12 +256,159 @@ metadata:
 
 test_plan:
   current_focus:
-    - "Space game — GameOverCard refactor"
-    - "Space game — L9 physics tuning pass"
-    - "Space game — L2 mechanic banner polish"
+    - "Land game — 9-level E2E gameplay"
+    - "Land game — High-score persistence (@mee:land:highscores)"
+    - "Air game — Voice cues fire per level"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
+
+frontend_land:
+  - task: "Land game — 9-level E2E gameplay"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/games/land/land-canvas.tsx, /app/frontend/src/games/land/levels.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: |
+            Fleshed out the full 9-level SALIHUB Land spec in `land-canvas.tsx` (1213 lines).
+            Features: chicane trio (L3), water + airborne straights (L4), aggressive rivals
+            with mirror visibility (L5), banked velodrome with push-off dodge events on laps
+            12-13 and midair explosion on lap 14 (L6), box-in dodge events + mirror loss at
+            lap 15 (L7), bumper-cars + both mirrors gone by lap 20 (L8), and all-out L9.
+            Throttle floor matches Air pattern — stuck + "THROTTLE FLOOR · STUCK AT LEVEL
+            MINIMUM" warning + audible beep when dragged below the previous level's start.
+            Dodge events render a shrinking-bar pill (testID surfaced via visible label
+            "DODGE NOW!") and succeed when bank or throttle delta > 0.25 within DODGE_SEC
+            (1.6s). Airborne banner flashes when car lifts > 0.6. 21-lap race ends with
+            chequered-flag triggerGameOver.
+            Mock IAP tier default is temporarily "author" so the Land gate opens for tests.
+            To test: open /salihub/land then tap salihub-play-land. The game surface
+            auto-advances L1→L2 (prep roll-up ~8s, lights sequence ~3.5s). Move the MGC
+            right cluster to 1.0 throttle so the lap counter advances. Verify no crashes.
+  - task: "Land game — High-score persistence"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/games/land/highscores.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: |
+            AsyncStorage key `mee.land.scores.v1` (surfaced on the Land start screen as
+            the local leaderboard). `recordRun` returns {slot, isNewRecord, previousBest}
+            which the recap card consumes. Needs smoke test: play one short run, verify
+            the score appears on the Land start screen after game-over.
+  - task: "Air game — Voice cues fire per level"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/games/air/voice.ts, /app/frontend/src/games/air/air-canvas.tsx"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: |
+            16 pre-generated MP3 callouts bundled in `assets/sounds/air/`. `useAirVoice`
+            allocates one expo-audio player per cue, only one plays at a time, and
+            `once: true` guards against repeats. Verified assets exist. Needs E2E check
+            that `l1_cleared`, `l1_rotate`, `l2_lock_coords`, `throttle_stuck` and
+            `level_clear` actually fire during Air gameplay (no console errors, audio
+            objects live). Expo Go / web audio may silently fail — surface any errors
+            seen in the dev console.
+
+agent_communication:
+    - agent: "main"
+      message: |
+        June 2026 — SECOND E2E pass on SALIHUB Land + Air after applying fixes from iteration_39.
+
+        FIXES APPLIED SINCE iteration_39 (all per the previous testing agent's RCA):
+          • Land `resetRun` stale-closure fix via `mgcRef` in `land-canvas.tsx` (lines 109-111).
+          • Air `resetRun` stale-closure fix via `mgcRef` + `voiceRef` in `air-canvas.tsx`
+            (lines 120-123) — this was the outstanding P0 noted in iteration_39.
+          • `boxRef` in `land-canvas.tsx` (lines 119-123) so `checkCollisions` reads the
+            actual measured surface (fixes P1 oversized hitboxes).
+          • `runLevelLogic` case 4 now uses `_spec` for the L4 water-jump airborne +30 bonus.
+          • `raceStartMsRef.current = ts()` set at the green-light frame (line ~500) so the
+            Game Over TOTAL timer is non-zero even if the player dies before lap 1 (P3).
+          • `triggerGameOver` records race time without lap completion.
+          • Difficulty rebalance: softer rival spawn rates, L1 rivals cleared on advance,
+            less aggressive lane-seeking so a natural 21-lap finish is reachable.
+          • UI polish: view toggle enlarged (>=44px), hidden on game over, moved above
+            the debrief card; warning banner lifted out of cockpit so it also renders in
+            EXTERIOR view; `onExit` wired on `LandGameOverCard`.
+
+        WHAT TO VERIFY (please re-run `/app/tests/land_e2e_flow.py` and add Air checks):
+          1. Land: play.tsx tier gate still works (no bounce back to start — tier mock is
+             forced to "author" in `src/lib/iap.mock.ts`).
+          2. Land: L1 → L2 auto-advances at ~8s, red/yellow/green at ~3.5s, L3 at ~12s
+             WITHOUT the run resetting to L1 (regression of the mgcRef fix).
+          3. Land: throttle slider at the bottom → floor warning fires.
+          4. Land: EXTERIOR view also renders warning + lap HUD.
+          5. Land: a natural 21-lap finish is now reachable with full throttle + basic
+             steering (iteration_39 reported 0 laps completed — this is the big one).
+          6. Land: Game Over card renders with per-level table, REPLAY, EXIT; REPLAY
+             restarts a fresh run from L1.
+          7. Land: high score persists on the start screen after a run.
+          8. Air: moving throttle or level does NOT reset SPD back to 12 or re-fire
+             "Tower clears Alpha-One" (regression of the Air mgcRef/voiceRef fix).
+          9. Air: `l1_cleared`, `l1_rotate`, `l2_lock_coords`, `throttle_stuck`,
+             `level_clear` audio cues fire without console errors (OK if web audio is
+             silent — surface any JS errors).
+
+        VIEWPORT: 844x390 landscape (portrait collapses MGC to ~2px).
+        IAP MOCK: `DEV_DEFAULT_TIER` in `src/lib/iap.mock.ts` is currently "author" — keep
+        this intact until testing passes.
+        PREVIEW: http://localhost:3000. Preview URL:
+        https://mee-preview.preview.emergentagent.com.
+
+    - agent: "main"
+      message: |
+        Prior session context (kept for continuity):
+
+        CONTEXT
+          • Full 9-level Land logic is now implemented (chicanes, airborne, banking,
+            dodge events, mirror loss, bumper cars, final lap, 21-lap total). Code is
+            at `/app/frontend/src/games/land/land-canvas.tsx` (1213 lines). Supporting
+            spec: `/app/memory/land_game_spec.md`.
+          • Mock IAP (`/app/frontend/src/lib/iap.mock.ts`) was temporarily patched to
+            default to the "author" tier so the Land game gate opens on a fresh
+            preview. This is marked with a comment and will be reverted at the end of
+            the session.
+          • SALIHUB wheel: tap the green "L" slice (testID `salihub-slice-tap-land`)
+            then press the play button (`salihub-play-land`) to enter the game.
+          • Game surface renders inside the MGC. Right vertical slider = throttle;
+            left + right bank bars steer. Full-throttle (right slider = 1.0) is
+            needed to progress through laps at a reasonable pace.
+
+        WHAT TO TEST
+          1. /salihub screen renders, 3 of 7 unlocked (S, A, L), tapping the Land
+             slice navigates to /salihub/land with the hero F1 car visible.
+          2. Tapping Play lands on /salihub/land/play with the MGC console around
+             a graph-paper track. No crashes, no "WebView not supported" text.
+          3. Prep (L1) rolls into Lights (L2) on its own after ~8s. Red → Yellow →
+             Green lights visible mid-screen. On green the car starts rolling.
+          4. Dragging the throttle below the level floor should surface
+             "THROTTLE FLOOR · STUCK AT LEVEL MINIMUM" with an audible beep.
+          5. Flip the EXTERIOR / COCKPIT toggle (top-right corner). Both views
+             should render without error.
+          6. Air game regression: open /salihub/air then press Play. Smoke-check
+             that no audio-related JS errors spam the console.
+          7. Game-over recap: trigger a crash (set throttle 0 for a long time,
+             then let rivals hit you) or let the race finish, and verify the
+             LandGameOverCard renders with the per-level stat table.
+
+        KNOWN ISSUES / GAPS
+          • None reported — this is the first full E2E run of the Land game.
+          • The frontend is served on http://localhost:3000. Preview URL is
+            https://mee-preview.preview.emergentagent.com.
 
 frontend_latest:
   - task: "Space game — GameOverCard refactor"

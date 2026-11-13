@@ -1,0 +1,52 @@
+{
+  "summary": "Frontend-only E2E of the SALIHUB Land game plus an Air smoke test. Gameplay was run at 844x390 landscape because at 390x844 portrait the MGC play surface is only 2px wide. Before my fixes I found two P0 blockers: (1) the Play button bounced straight back to /salihub/land, and (2) the run reset to L1 at about 8s, so the game looped in prep forever. I applied minimal fixes for both, then everything requested passed: the wheel (3/7 unlocked, Land routes), the Land start screen (hero car + Play), the play surface (graph-paper SVG track, scrolling dashes, cockpit chrome, intro banner), L1 to L2 at 8.0s, the red/yellow/green lights (green at +3.5s, L3 at about 12s), the throttle floor warning, the EXTERIOR/COCKPIT toggle, the game-over card with per-level table, REPLAY, and the high score showing on the start screen after going back. Air mounts with the cockpit rendered and no expo-audio or JS errors in the console. However, Air has the SAME run-reset bug: moving the throttle restarts the run (SPD went 187 to 12 and the tower brief came back). Land is close to unplayable: in 3 runs the player lost all 3 lives in L3 within about 5-30s, so a 21-lap finish was never reached. The water jump in L4 can never trigger because of a stale closure (found in code, not seen in play). No deprecated Expo packages: expo-audio is used, and SafeAreaView comes from react-native-safe-area-context.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "play.tsx tier gate", "issue": "P0 (FIXED BY T1). The Play button never opened /salihub/land/play. useEntitlements starts at tier 'blueprint' with loading=true. The useEffect in app/salihub/[slug]/play.tsx:48-56 ran router.replace back to the start screen before the stored 'author' tier had loaded. Any game gated above blueprint is affected, and so would real paid users. Fix applied: `if (!game || ent.loading) return;` and ent.loading added to the deps.", "testID": "salihub-play-land", "priority": "P0"},
+      {"component": "LandCanvas resetRun", "issue": "P0 (FIXED BY T1). The run resets to L1 at the L1 to L2 transition (about 8s), so the game loops in prep forever. Any throttle, bank or pitch change also resets it. Cause: resetRun was useCallback(..., [mgc, setLightsStage]), and the effect at land-canvas.tsx:244-248 re-runs on every resetRun change. mgc is the MGC context value, which is memoised on [pitch, bank, throttle, direction, level, ...] (mgc/console.tsx:475-488). So advanceLevel calling mgc.setLevel(2) creates a new mgc, which re-creates resetRun, which resets the run. Fix applied: mgcRef (land-canvas.tsx:109-110) and resetRun deps [setLightsStage].", "testID": "mgc-play-surface", "priority": "P0"},
+      {"component": "AirCanvas resetRun", "issue": "P0 (NOT FIXED). Same bug as Land in air-canvas.tsx:175-222: resetRun deps are [mgc, voice] and the mount effect depends on [resetRun]. Repro: /salihub/air, Play, wait 5s (SPD 187 kt, tower brief gone), tap the top of mgc-throttle. SPD drops to 12, the 'Tower clears Alpha-One for takeoff' brief comes back and the score stays 0. Every control change restarts the run, and so will every mgc.setLevel. Fix: the same mgcRef pattern (voice must also be stable or go in a ref).", "testID": "mgc-throttle", "priority": "P0"},
+      {"component": "LandCanvas difficulty / collisions", "issue": "P1. Land is close to unplayable. In 3 runs with 0 throttle, full throttle, and full throttle with steering, all 3 lives were gone in L3 within about 5-30s, with 0 laps completed. Causes: (a) checkCollisions (land-canvas.tsx:768-782) reads `box` from the mount render closure. The loop effect only re-subscribes on gameOverReason, so it uses the default {w:320,h:180} instead of the measured 444x321, and hitboxes don't match the visuals. (b) Rivals move toward the player at vy + speed*0.25 (stepRivals:726), so they act like oncoming traffic. Rivals spawned in L1 carry over. CAR_RADIUS*1.6 = 32px on a 320px world covers about 10% of the track width. INVULN is only 0.8s. Spec item 8, a natural finish, could not be reached.", "testID": "mgc-play-surface", "priority": "P1"},
+      {"component": "LandCanvas L4 water jump", "issue": "P1 (from code review). In runLevelLogic case 4 (land-canvas.tsx:~500), `spec.sprites?.waterSpot` reads the render-scope `spec` (line ~816) from the mount closure, which is L1 and has no waterSpot. The function's own `_spec` argument is ignored, so AIRBORNE and the +30 bonus can never trigger. Use `_spec` instead.", "testID": "n/a", "priority": "P1"},
+      {"component": "Throttle floor latch", "issue": "P2. The floor warning fires on the L1 to L2 transition frame, during the red light. On the tick where levelElapsed >= PREP_SEC, inPrep is already false but n is still 1 (land-canvas.tsx:341-357). floorStuckRef then stays latched. A player who never raised the throttle above the floor gets no warning when they drag to 0 after green. It only fires again after going above the floor and back down (verified).", "testID": "land-hud-warning", "priority": "P2"},
+      {"component": "Throttle slider not pinned", "issue": "P2. When the floor is enforced, only the internal effectiveThrottle is clamped. The MGC throttle thumb still drops visually to 0 (style top 98.9%). The spec says the slider should stick at the floor.", "testID": "mgc-throttle", "priority": "P2"},
+      {"component": "Exterior view HUD", "issue": "P2. Warnings (THROTTLE FLOOR, CRASH, BULLY PUSHING, MIRROR LOST, BOX-IN) and the LAP / BEST LAP read-outs are only rendered inside CockpitView (cockpit-view.tsx:193). In EXTERIOR view, land-hud-warning count was 0 while a warning was active.", "testID": "land-view-toggle", "priority": "P2"},
+      {"component": "Lap labelling", "issue": "P3. The HUD shows LAP 1/21 (Math.max(1, lap)) while crash messages say 'at lap 0'. The game-over TOTAL is 0:00.0 when the player dies before the first lap completes, because raceStartMsRef is only set on the first onLapComplete and not at green.", "testID": "land-gameover-card", "priority": "P3"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Land/Air play (portrait web 390x844)", "issues": ["The MGC play surface is 2px wide (each cluster plus the 180px BANK bars use the full width). Stack `orientation: 'landscape'` has no effect on web and app.json orientation is 'default'. The game is invisible in portrait."]},
+      {"screen": "Land game-over card (844x390)", "issues": ["The REPLAY button is at y=448, below the 390px viewport, so the user has to scroll the card to reach it (card maxHeight = 0.9*box.h).", "The EXTERIOR/COCKPIT toggle draws over the top-right corner of the debrief card.", "No EXIT button: LandCanvas never passes onExit to LandGameOverCard."]},
+      {"screen": "Land play", "issues": ["The view toggle touch target is 82x21 (37px tall with hitSlop 8), below the 44px minimum.", "Red light shows for 1s and yellow for 2.5s. The stage formula `t<1?1:t<2?2:t<LIGHTS_SEC?2:3` has a redundant branch."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/land_e2e_flow.py"],
+  "action_items": [
+    "P0: Apply the mgcRef fix to air-canvas.tsx resetRun (lines 175-222) so throttle and level changes stop restarting the Air run. Also check space-canvas for the same pattern.",
+    "P0: Keep the T1 fixes in play.tsx (ent.loading guard) and land-canvas.tsx (mgcRef). Review them and keep or refine.",
+    "P1: Fix the stale closures in the Land game loop. Use _spec in runLevelLogic case 4, and keep box in a ref for checkCollisions. Or have the rAF loop call a ref to the latest tickGame.",
+    "P1: Rebalance Land collisions (rival direction/speed, hitbox, invuln, clearing L1 rivals) so a 21-lap race can be finished. Then re-test the natural finish and the L4-L9 scripted events.",
+    "P2: Clear the floor latch on level transitions, or start floor enforcement only on the frame after advance. Pin the MGC throttle thumb visually at the floor.",
+    "P2: Render the warning and lap HUD in EXTERIOR view as well.",
+    "P2: Make REPLAY visible without scrolling in landscape, add an EXIT button, and raise the view toggle above the card or hide it during game over. Make the toggle at least 44px tall.",
+    "P3: Make lap labels consistent and set raceStartMs at green."
+  ],
+  "critical_code_review_comments": [
+    "land-canvas.tsx is 1214 lines and air-canvas.tsx is 1072 lines. Split level logic, rendering and the loop into modules.",
+    "The rAF loop effect captures tickGame from the mount render. Any render-scope value it reads (box, spec, gameOverReason) is stale. Use a ref to the latest tickGame.",
+    "triggerGameOver reads a stale gameOverReason (null) inside the loop, so the double-call guard doesn't work. In practice one run recorded exactly one high score."
+  ],
+  "updated_files": [
+    "/app/frontend/app/salihub/[slug]/play.tsx (ent.loading guard)",
+    "/app/frontend/src/games/land/land-canvas.tsx (mgcRef fix, testIDs land-view-toggle and land-brief-banner)",
+    "/app/frontend/src/games/land/game-over-card.tsx (testIDs land-gameover-card, land-gameover-replay, land-gameover-exit)",
+    "/app/frontend/src/games/land/cockpit-view.tsx (testID land-hud-warning)"
+  ],
+  "success_rate": {"backend": "N/A", "frontend": "9 requested checks: 8 pass after T1 fixes (2 needed P0 fixes), 1 partial (a natural 21-lap finish was not reachable). Air smoke passes, but Air has a P0 run-reset bug."},
+  "seed_data_creation": "None. Land high-score runs were written to the browser's localStorage (mee.land.scores.v1) in the test browser only.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use an 844x390 viewport. Run /app/tests/land_e2e_flow.py. Throttle: click the top or bottom 3px of mgc-throttle (clicking the track sets the value directly; dragging lands on the thumb and gives wrong locationY). L2 starts at 8.0s and green comes about 3.5s later; L3 at about 12s. Lights are circle[r='9']. IAP mock defaults to 'author'.",
+  "rca_of_issue": "Bug 1: entitlements loading race in play.tsx (fixed). Bug 2: resetRun's identity depended on the MGC context value, which changes on every level or control change, so the mount useEffect re-ran resetRun (fixed in Land; still present in Air). Remaining: the rAF stale closure (box/spec) and collision balance."
+}

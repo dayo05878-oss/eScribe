@@ -102,14 +102,17 @@ export const SALIHUB_GAMES: readonly SaliGame[] = [
     letter: "L",
     slug: "land",
     title: "Land",
-    tagline: "Pen-sketch racecar",
+    tagline: "Pen-sketch landspeed F1",
     hero:
-      "A sketchy racecar barrels down a graph-paper road. Swerve around ink blots, draft behind faster cars, bank the curves. Two finger-taps steer; no pedal.",
+      "A seriously souped-up F1 landspeed car on graph paper — extra exhausts, scaled trims, three mirrors. 21 laps across 9 scripted levels: prep lane, start lights, chicanes, a water jump, banked bullies, a box-in attack, bumper-cars at speed, and an all-out last lap. Throttle only ever climbs — try to drag below the floor and it sticks with an alert. Drive it from the cockpit, or flip to a chase cam.",
     tier: "author",
     accent: "#15803D",
     accentSoft: "#DCFCE7",
     glyph: "🏁",
-    status: "reserved",
+    // Shipped as the third SALIHUB doodle. Pen-sketch landspeed F1
+    // on graph paper with 9 scripted levels and 21 laps. See
+    // `/src/games/land/`.
+    status: "ready",
   },
   {
     letter: "I",

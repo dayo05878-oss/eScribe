@@ -21,8 +21,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { gameBySlug, SaliGame } from "@/src/games/registry";
 import ShipLaunchpad from "@/src/games/space/ship-launchpad";
 import JetHero from "@/src/games/air/jet-hero";
+import RacecarHero from "@/src/games/land/racecar-hero";
 import { getRuns, type SpaceRun } from "@/src/games/space/highscores";
 import { getRuns as getAirRuns, type AirRun } from "@/src/games/air/highscores";
+import { getRuns as getLandRuns, type LandRun } from "@/src/games/land/highscores";
 import { useEntitlements } from "@/src/lib/entitlements";
 import type { Tier } from "@/src/lib/tier";
 import { tierMeets } from "@/src/lib/tier";
@@ -76,7 +78,8 @@ export default function SalihubGameScreen() {
   type Run = { score: number; maxLevel: number; endedAt: string; reason: string };
   const [runs, setRuns] = useState<Run[] | null>(null);
   const bestRun = runs && runs.length > 0 ? runs[0] : null;
-  const showScores = game?.slug === "space" || game?.slug === "air";
+  const showScores =
+    game?.slug === "space" || game?.slug === "air" || game?.slug === "land";
   useFocusEffect(
     useCallback(() => {
       let cancelled = false;
@@ -86,6 +89,10 @@ export default function SalihubGameScreen() {
         });
       } else if (game?.slug === "air") {
         getAirRuns().then((r) => {
+          if (!cancelled) setRuns(r);
+        });
+      } else if (game?.slug === "land") {
+        getLandRuns().then((r) => {
           if (!cancelled) setRuns(r);
         });
       } else {
@@ -152,6 +159,10 @@ export default function SalihubGameScreen() {
           ) : game.slug === "air" ? (
             <View style={styles.shipHero}>
               <JetHero width={280} height={180} accent={game.accent} />
+            </View>
+          ) : game.slug === "land" ? (
+            <View style={styles.shipHero}>
+              <RacecarHero width={280} height={160} accent={game.accent} />
             </View>
           ) : (
             <Text style={[styles.glyph, { color: game.accent }]}>{game.glyph}</Text>
