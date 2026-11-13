@@ -2040,3 +2040,42 @@ previews, no current-family highlight.
   pushes its current level every time it advances.
 - **Debug jump**: long-press `DBG ▸ Lx` / `DBG ◂ Lx` to step
   between levels while balancing art and sprite density.
+
+### SALIHUB Space — Round 2 scripted mechanics
+- **Launch rumble** `space-canvas.tsx`: the whole cockpit frame
+  (SVG + overlay) shakes for the first ~2s of ignition (full
+  amplitude), then decays over the remaining tail. On native,
+  `hapticSelection()` fires ~8×/s during the rumble window so the
+  phone actually trembles.
+- **L2 coord-lock challenge**: MEE AI modal ("Lock Earth
+  coordinates?") opens on arrival at L2 with a 5s countdown and
+  two buttons (DISMISS / LOCK IT). Dismissing arms a fatal
+  navigation error that detonates on arrival at L8 (mission end:
+  "Navigation lost — Earth coordinates unset."). Locking it pays a
+  +12 score bonus.
+- **L5 / L6 creature drill + oxygen leak**: One tagon on L5
+  (threshold 1.0), two tagons on L6 (threshold 1.6, after a ~6s
+  debris window). While creatures are on the hull, O₂ leaks at
+  ~5.5%/s per creature; refills automatically once shaken loose.
+  Shake-energy builds from |Δpitch| + |Δbank| with a decay, hits
+  threshold → creatures fly off, player gets a +20 score bump.
+  Oxygen reaching 0 ends the mission. Auto-advance is held until
+  creatures are gone so the drill plays out in full.
+- **L7 quasar bursts**: Every ~3.5s a cluster of 3 energy
+  projectiles fires from the upper-right quasar, each triggers a
+  short visual rumble (~3px for 0.4s). Hits cost a life and grant
+  invulnerability for 1.2s.
+- **L9 gravity pull**: Ship X is dragged toward the black hole at
+  `(0.72, 0.5)`; throttle fights the pull. Each surviving tick
+  pays `L9_BONUS_PER_SEC × throttle`. Crossing `x < 0.15` ends the
+  mission ("Crossed the event horizon.").
+- **Mechanic banner**: Centered orange chip that flashes for 1.6s
+  when a new mechanic kicks in — "COORD LOCK" (L2), "OXYGEN LEAK"
+  (L5), "TWIN HITCHHIKERS" (L6 after the 6s delay), "QUASAR"
+  (L7), "GRAVITY PULL" (L9). Sits above all overlays via
+  zIndex/elevation.
+- **Haptics** `src/games/space/haptics.ts`: new helper that pipes
+  beep calls to `expo-haptics` on native (light/medium/heavy +
+  warn/error/success + selection). Web is a no-op. Every existing
+  `beeps.play(...)` call site now fires an appropriate haptic
+  pulse automatically.

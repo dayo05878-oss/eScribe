@@ -12,9 +12,13 @@
 //
 // On web + native, `expo-audio` handles playback. We silently
 // swallow any errors — missing sound should never block gameplay.
+// Each beep also triggers a haptic pulse on native devices so the
+// cockpit feels tactile; haptics are a no-op on web.
 
 import { useAudioPlayer } from "expo-audio";
 import { useCallback, useMemo } from "react";
+
+import { haptic } from "./haptics";
 
 const alertSrc = require("../../../assets/sounds/beep-alert.wav");
 const warnSrc = require("../../../assets/sounds/beep-warn.wav");
@@ -39,6 +43,21 @@ export function useBeeps() {
         p.play();
       } catch {
         // audio failures are never fatal
+      }
+      // Pair every beep with an appropriate haptic pulse.
+      switch (name) {
+        case "alert":
+          haptic("medium");
+          break;
+        case "warn":
+          haptic("warn");
+          break;
+        case "chime":
+          haptic("light");
+          break;
+        case "launch":
+          haptic("heavy");
+          break;
       }
     },
     [alert, warn, chime, launch],
