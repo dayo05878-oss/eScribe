@@ -46,6 +46,11 @@ import BBGGameOverCard, {
   type BBGLocalRank,
   type BBGRecap,
 } from "./game-over-card";
+import ToyboxShop, {
+  UPGRADES,
+  type UpgradeKey,
+  type UpgradeState,
+} from "./toybox-shop";
 import { readForgivenessFor, livesForMode } from "@/src/lib/forgiveness";
 
 // ----------------------------------------------------------------- //
@@ -84,6 +89,35 @@ const BOSS_HP_L3 = 6;
 const BOSS_HP_L6 = 8;
 const SPILLS_HEAL_AFTER = 4.0;      // seconds before crumb flies home
 
+// L9 Grime Reaper — hides inside a soap bubble shield. The writer
+// cracks the shield (SHIELD_HP taps), then has a short "exposed"
+// window to bash his crown before the shield reforms.
+const BOSS_HP_L9 = 10;
+const REAPER_SHIELD_HP = 3;
+const REAPER_EXPOSED_SEC = 2.4;
+const REAPER_REFORM_SEC = 1.2;
+
+// Naptime Rush — fills from bashes, triggers invincibility phase.
+// Full meter = 60 germs bashed worth of charge. During Rush every
+// germ on screen is auto-smashed and the writer scores at 3x combo
+// for RUSH_DURATION_SEC seconds. The meter drains completely after.
+const RUSH_CHARGE_PER_BASH = 1.0;        // regular germs
+const RUSH_CHARGE_PER_BOSS_HIT = 3.0;    // boss hits charge faster
+const RUSH_CHARGE_FULL = 60;
+const RUSH_DURATION_SEC = 5.0;
+const RUSH_MULTIPLIER = 3;
+
+// Upgrade effects — derived from the current UpgradeState tier.
+function bashDamage(tier: number): number {
+  return 1 + tier;                   // tier 0 = 1 dmg, tier 3 = 4 dmg
+}
+function bashRadiusBonus(tier: number): number {
+  return tier * 10;                  // +10px per tier
+}
+function comboDecayFor(tier: number): number {
+  return COMBO_DECAY_SEC + tier * 0.8;
+}
+
 // Germ walking speed on L1 (x/sec, normalised 0..1 lateral).
 const DUST_MITE_SPEED = 0.11;
 const DROOL_BLOB_SPEED = 0.16;
@@ -91,6 +125,10 @@ const DROOL_BLOB_SPEED = 0.16;
 const CRUMB_CREEP_SPEED = 0.22;     // bouncy, fast
 const SPILL_SLIME_SPEED = 0.13;     // slow but splits when hit
 const SPILL_MINI_SPEED = 0.26;      // the fragments are fast
+
+// Bathroom zone germ speeds.
+const SOAP_SCUM_SPEED = 0.34;       // very fast skater — lead your aim
+const MOLD_SPORE_SPEED = 0.09;      // slow but armored (3 HP shell)
 
 // L5 spill-slime vertical bob amplitude + period
 const SPILL_BOB_AMP = 14;
@@ -111,7 +149,9 @@ type GermKind =
   | "lint-minion"
   | "crumb-creep"     // L4/L6 bouncing germ
   | "spill-slime"     // L5 splits into 2 mini-slimes on hit
-  | "spill-mini";     // fragment from a spill-slime
+  | "spill-mini"      // fragment from a spill-slime
+  | "soap-scum"       // L7 fast horizontal skater
+  | "mold-spore";     // L8 armored — 3 taps to crack the shell
 
 type Germ = {
   id: number;
@@ -140,11 +180,14 @@ type Germ = {
 type BossState = {
   hp: number;
   // Elapsed in current phase (sec).
-  phase: "roaming" | "inhaling";
+  phase: "roaming" | "inhaling" | "shielded" | "exposed" | "reforming";
   phaseElapsed: number;
   // Boss position (screen px) — bounces across the top of the room.
   x: number;
   vx: number;
+  // L9 Grime Reaper — current shield HP. Null for bosses that
+  // don't use a shield phase.
+  shieldHp?: number;
 };
 
 type Props = { state: MGCControlState | null };
@@ -183,6 +226,22 @@ export default function BBGCanvas({ state }: Props) {
   // Per-level stats for the debrief.
   const statsRef = useRef<Map<number, BBGLevelStat>>(new Map());
   const levelScoreStartRef = useRef<Map<number, number>>(new Map());
+
+  // Upgrades (persist for the run).
+  const upgradesRef = useRef<UpgradeState>({
+    rattle: 0,
+    shockwave: 0,
+    diaper: 0,
+    aura: 0,
+  });
+  const [, setUpgradeTick] = useState(0);
+  const [shopOpen, setShopOpen] = useState(false);
+  const shopPendingLevelRef = useRef<number | null>(null);
+
+  // Naptime Rush meter.
+  const rushChargeRef = useRef(0);          // 0..RUSH_CHARGE_FULL
+  const rushActiveRef = useRef(false);
+  const rushElapsedRef = useRef(0);
 
   // --- Pre-launch brief gate ------------------------------------- //
   const briefingPendingRef = useRef(true);
@@ -249,6 +308,12 @@ export default function BBGCanvas({ state }: Props) {
     toddlerTierRef.current = 0;
     statsRef.current = new Map();
     levelScoreStartRef.current = new Map();
+    upgradesRef.current = { rattle: 0, shockwave: 0, diaper: 0, aura: 0 };
+    setShopOpen(false);
+    shopPendingLevelRef.current = null;
+    rushChargeRef.current = 0;
+    rushActiveRef.current = false;
+    rushElapsedRef.current = 0;
     runStartMsRef.current = null;
     gameOverReasonRef.current = null;
     setGameOverReason(null);
@@ -323,6 +388,15 @@ export default function BBGCanvas({ state }: Props) {
       void endRun("You cleaned the whole house. Rattle on.");
       return;
     }
+    // Open the Toybox Shop between every level. The game loop pauses
+    // naturally because the shop short-circuits runTick (see loop).
+    shopPendingLevelRef.current = prev;
+    setShopOpen(true);
+  }, [endRun]);
+
+  // Advance after the writer taps "Next Room" in the shop.
+  const continueFromShop = useCallback(() => {
+    const prev = shopPendingLevelRef.current ?? levelRef.current;
     const next = prev + 1;
     levelRef.current = next;
     levelElapsedRef.current = 0;
@@ -335,7 +409,26 @@ export default function BBGCanvas({ state }: Props) {
     setBrief(bbgLevel(next).intro);
     setTimeout(() => setBrief(null), 3200);
     levelScoreStartRef.current.set(next, scoreRef.current);
-  }, [endRun]);
+    shopPendingLevelRef.current = null;
+    setShopOpen(false);
+  }, []);
+
+  // Buy an upgrade — deducts cost from running score and bumps tier.
+  const buyUpgrade = useCallback((key: UpgradeKey) => {
+    const def = UPGRADES.find((u) => u.key === key);
+    if (!def) return;
+    const tier = upgradesRef.current[key];
+    if (tier >= def.costs.length) return;
+    const cost = def.costs[tier];
+    if (scoreRef.current < cost) return;
+    scoreRef.current -= cost;
+    upgradesRef.current = {
+      ...upgradesRef.current,
+      [key]: tier + 1,
+    };
+    setUpgradeTick((n) => n + 1);
+    beeps.play("chime");
+  }, [beeps]);
 
   // --- Game loop ------------------------------------------------- //
   useEffect(() => {
@@ -348,6 +441,7 @@ export default function BBGCanvas({ state }: Props) {
       if (
         !gameOverReasonRef.current &&
         !briefingPendingRef.current &&
+        !shopOpen &&
         box.w > 0 &&
         box.h > 0
       ) {
@@ -360,7 +454,7 @@ export default function BBGCanvas({ state }: Props) {
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [box.w, box.h]);
+  }, [box.w, box.h, shopOpen]);
 
   const runTick = (dt: number) => {
     const s = stateRef.current;
@@ -369,8 +463,43 @@ export default function BBGCanvas({ state }: Props) {
     const spec = bbgLevel(n);
     levelElapsedRef.current += dt;
     comboTimerRef.current += dt;
-    if (comboTimerRef.current > COMBO_DECAY_SEC && comboRef.current > 1) {
+    const decayMs = comboDecayFor(upgradesRef.current.aura);
+    if (comboTimerRef.current > decayMs && comboRef.current > 1) {
       comboRef.current = 1;
+    }
+
+    // --- Naptime Rush fever mode --- //
+    if (rushActiveRef.current) {
+      rushElapsedRef.current += dt;
+      // Auto-smash every germ on screen — one per frame is enough
+      // for a mobile room count, and the visual chain reads as a
+      // "cleanse wave" sweeping away everything.
+      if (germsRef.current.length > 0) {
+        germsRef.current = germsRef.current.slice(1);
+        germsBashedRef.current += 1;
+        germsThisLevelRef.current += 1;
+        scoreRef.current += GERM_BASE_SCORE * RUSH_MULTIPLIER;
+        touchStat(n, (st) => {
+          st.score += GERM_BASE_SCORE * RUSH_MULTIPLIER;
+          st.germsBashed += 1;
+        });
+      }
+      if (rushElapsedRef.current >= RUSH_DURATION_SEC) {
+        rushActiveRef.current = false;
+        rushElapsedRef.current = 0;
+        rushChargeRef.current = 0;
+        setBrief("NAPTIME OVER");
+        setTimeout(() => setBrief(null), 1200);
+      }
+    } else if (rushChargeRef.current >= RUSH_CHARGE_FULL) {
+      // Auto-trigger when the meter fills — pure reward phase, no
+      // extra tap needed. Resets any damage window so invuln sticks.
+      rushActiveRef.current = true;
+      rushElapsedRef.current = 0;
+      invulnUntilRef.current = levelElapsedRef.current + RUSH_DURATION_SEC;
+      setBrief("NAPTIME RUSH · x3 · invincible!");
+      setTimeout(() => setBrief(null), 2200);
+      beeps.play("chime");
     }
 
     // --- Throttle floor + bash arming --- //
@@ -499,8 +628,14 @@ export default function BBGCanvas({ state }: Props) {
         kind = Math.random() < 0.35 ? "spill-slime" : "crumb-creep";
       }
     } else {
-      // Bathroom placeholder — same dust-mite logic until L7-L9 ship.
-      kind = "dust-mite";
+      // Bathroom (L7-L9).
+      if (level === 7) {
+        // Pure soap scum skaters — speed-aiming practice.
+        kind = "soap-scum";
+      } else {
+        // L8 — half mold spores (armored, 3 taps) + half fast scum.
+        kind = Math.random() < 0.55 ? "mold-spore" : "soap-scum";
+      }
     }
 
     const speed =
@@ -508,10 +643,15 @@ export default function BBGCanvas({ state }: Props) {
         ? CRUMB_CREEP_SPEED
         : kind === "spill-slime"
         ? SPILL_SLIME_SPEED
+        : kind === "soap-scum"
+        ? SOAP_SCUM_SPEED
+        : kind === "mold-spore"
+        ? MOLD_SPORE_SPEED
         : kind === "drool-blob"
         ? DROOL_BLOB_SPEED
         : DUST_MITE_SPEED;
     const vx = speed * w * (fromLeft ? 1 : -1);
+    const hp = kind === "mold-spore" ? 3 : 1;
     germsRef.current.push({
       id: nextGermIdRef.current++,
       x: fromLeft ? -20 : w + 20,
@@ -519,8 +659,8 @@ export default function BBGCanvas({ state }: Props) {
       vx,
       tier,
       kind,
-      hp: 1,
-      maxHp: 1,
+      hp,
+      maxHp: hp,
       age: 0,
       baseY: y,
     });
@@ -569,6 +709,10 @@ export default function BBGCanvas({ state }: Props) {
     boss.hp -= 1;
     scoreRef.current += 120 * comboRef.current;
     touchStat(spec.n, (st) => (st.score += 120 * comboRef.current));
+    rushChargeRef.current = Math.min(
+      RUSH_CHARGE_FULL,
+      rushChargeRef.current + RUSH_CHARGE_PER_BOSS_HIT,
+    );
     beeps.play("chime");
     if (boss.hp <= 0) {
       scoreRef.current += spec.clearBonus;
@@ -580,9 +724,17 @@ export default function BBGCanvas({ state }: Props) {
   };
 
   const doBash = (s: MGCControlState, spec: ReturnType<typeof bbgLevel>) => {
+    // During Naptime Rush, bashes are automatic from the loop — any
+    // throttle trigger here is cosmetic. Still play the squeaky.
+    if (rushActiveRef.current) {
+      beeps.play("blip");
+      return;
+    }
     // Crosshair is driven by BANK: -1 left, +1 right, mapped to screen.
     const cx = box.w * ((s.bank + 1) / 2);
     const cy = box.h * 0.82; // bash hits at floor height
+    const dmg = bashDamage(upgradesRef.current.rattle);
+    const radius = BASH_RADIUS + bashRadiusBonus(upgradesRef.current.shockwave);
     beeps.play("blip");
     if (spec.boss && bossRef.current) {
       // Boss hit logic
@@ -647,8 +799,32 @@ export default function BBGCanvas({ state }: Props) {
           });
           hitSomething = true;
         }
+      } else if (spec.boss === "grime-reaper") {
+        // Bubble shield ball sits around the reaper. Taps on the ball
+        // crack the shield; once shield HP hits 0 the boss "exposes"
+        // and the crown is damageable for REAPER_EXPOSED_SEC seconds.
+        const dx = boss.x - cx;
+        const bossY = box.h * 0.32;
+        const dy = bossY - cy;
+        const horiz = Math.abs(dx);
+        const vert = Math.max(0, Math.abs(dy) - 60);
+        if (horiz < BASH_RADIUS + 20 && vert < BASH_RADIUS + 20) {
+          if (boss.phase === "exposed") {
+            damageBoss(boss, spec);
+          } else if (boss.phase === "shielded") {
+            // Crack the shield
+            boss.shieldHp = Math.max(0, (boss.shieldHp ?? 0) - 1);
+            beeps.play("blip");
+            if (boss.shieldHp <= 0) {
+              boss.phase = "exposed";
+              boss.phaseElapsed = 0;
+              setBrief("SHIELD CRACKED · crown exposed!");
+              setTimeout(() => setBrief(null), 1600);
+            }
+          }
+          hitSomething = true;
+        }
       } else {
-        // Fallback for bosses not yet authored — treat a near-miss
         // inhale-style tap as a hit so the level is still clearable.
         if (boss.phase === "inhaling") {
           const dx = boss.x - cx;
@@ -675,16 +851,16 @@ export default function BBGCanvas({ state }: Props) {
     // Standard level — look for a germ under the crosshair. Kitchen
     // germs (crumb-creeps, spill-slimes) bob/hop vertically, so the
     // hit test allows ~60px of vertical slack while keeping lateral
-    // aiming precise: horiz < BASH_RADIUS and vert < BASH_RADIUS
-    // beyond the slack band.
+    // aiming precise: horiz < radius and vert < radius beyond the
+    // slack band.
     let hit: Germ | null = null;
-    let bestScore = BASH_RADIUS * BASH_RADIUS + 1;
+    let bestScore = radius * radius + 1;
     for (const g of germsRef.current) {
       const dx = g.x - cx;
       const dy = g.y - cy;
       const horiz = Math.abs(dx);
       const vert = Math.max(0, Math.abs(dy) - 60);
-      if (horiz >= BASH_RADIUS || vert >= BASH_RADIUS) continue;
+      if (horiz >= radius || vert >= radius) continue;
       const score = horiz * horiz + vert * vert;
       if (score < bestScore) {
         bestScore = score;
@@ -693,7 +869,7 @@ export default function BBGCanvas({ state }: Props) {
     }
     if (hit) {
       const target = hit;
-      target.hp -= 1;
+      target.hp -= dmg;
       if (target.hp <= 0) {
         // Spill-slime splits into two mini-slimes BEFORE it's cleared
         // from the field. Minis are themselves 1-hp 1-click kills.
@@ -704,6 +880,10 @@ export default function BBGCanvas({ state }: Props) {
         germsBashedRef.current += 1;
         germsThisLevelRef.current += 1;
         awardGerm(spec.n, 1);
+        rushChargeRef.current = Math.min(
+          RUSH_CHARGE_FULL,
+          rushChargeRef.current + RUSH_CHARGE_PER_BASH,
+        );
       }
       comboRef.current = Math.min(10, comboRef.current + 1);
       maxComboRef.current = Math.max(maxComboRef.current, comboRef.current);
@@ -734,11 +914,14 @@ export default function BBGCanvas({ state }: Props) {
             ? BOSS_HP_L3
             : kind === "sir-spills"
             ? BOSS_HP_L6
+            : kind === "grime-reaper"
+            ? BOSS_HP_L9
             : 10,
-        phase: "roaming",
+        phase: kind === "grime-reaper" ? "shielded" : "roaming",
         phaseElapsed: 0,
         x: box.w * 0.5,
         vx: box.w * (kind === "sir-spills" ? 0.08 : 0.18),
+        shieldHp: kind === "grime-reaper" ? REAPER_SHIELD_HP : undefined,
       };
     }
     const boss = bossRef.current;
@@ -843,8 +1026,47 @@ export default function BBGCanvas({ state }: Props) {
       return;
     }
 
-    // Future bosses (grime-reaper, lord-influenza) — fall back to the
-    // Dust Bunny King's cycle until their own phases are authored.
+    // Grime Reaper (L9) — hides inside a soap bubble. Shield must be
+    // cracked (REAPER_SHIELD_HP taps) to enter the "exposed" window
+    // during which the crown is damageable. After the window the
+    // shield reforms and the writer starts over.
+    if (kind === "grime-reaper") {
+      boss.x += boss.vx * dt;
+      if (boss.x < box.w * 0.18) {
+        boss.x = box.w * 0.18;
+        boss.vx = Math.abs(boss.vx);
+      }
+      if (boss.x > box.w * 0.82) {
+        boss.x = box.w * 0.82;
+        boss.vx = -Math.abs(boss.vx);
+      }
+      if (boss.phase === "exposed") {
+        if (boss.phaseElapsed > REAPER_EXPOSED_SEC) {
+          boss.phase = "reforming";
+          boss.phaseElapsed = 0;
+          boss.shieldHp = REAPER_SHIELD_HP;
+        }
+      } else if (boss.phase === "reforming") {
+        if (boss.phaseElapsed > REAPER_REFORM_SEC) {
+          boss.phase = "shielded";
+          boss.phaseElapsed = 0;
+        }
+      }
+      // Advance soap-scum / mold-spore skaters that may still be on
+      // the field from the shelf climb (we keep them around through
+      // the fight for extra pressure).
+      for (const g of germsRef.current) {
+        g.age += dt;
+        g.x += g.vx * dt;
+      }
+      germsRef.current = germsRef.current.filter(
+        (g) => g.x > -30 && g.x < box.w + 30,
+      );
+      return;
+    }
+
+    // Future bosses — fall back to the Dust Bunny King's cycle until
+    // their own phases are authored.
     if (boss.phase === "roaming") {
       boss.x += boss.vx * dt;
       if (boss.x < box.w * 0.15) {
@@ -997,6 +1219,76 @@ export default function BBGCanvas({ state }: Props) {
                   />
                 ))}
               </G>
+            ) : spec.boss === "grime-reaper" ? (
+              <G>
+                {/* Soap-bubble shield (opacity drops as it cracks) */}
+                {bossSpec.phase !== "exposed" ? (
+                  <Circle
+                    cx={bossSpec.x}
+                    cy={box.h * 0.32}
+                    r={54}
+                    fill="#BAE6FD"
+                    stroke="#0369A1"
+                    strokeWidth={2.4}
+                    opacity={0.35 + ((bossSpec.shieldHp ?? 0) / REAPER_SHIELD_HP) * 0.4}
+                  />
+                ) : null}
+                {/* Sparkle/sheen on the bubble when shielded */}
+                {bossSpec.phase === "shielded" ? (
+                  <Circle
+                    cx={bossSpec.x - 18}
+                    cy={box.h * 0.26}
+                    r={6}
+                    fill="#F0F9FF"
+                    opacity={0.85}
+                  />
+                ) : null}
+                {/* Reaper body — hooded figure */}
+                <Path
+                  d={`M${bossSpec.x - 22} ${box.h * 0.46} Q${bossSpec.x - 26} ${box.h * 0.22} ${bossSpec.x} ${box.h * 0.20} Q${bossSpec.x + 26} ${box.h * 0.22} ${bossSpec.x + 22} ${box.h * 0.46} Z`}
+                  fill="#1E293B"
+                  stroke="#000"
+                  strokeWidth={1.5}
+                />
+                {/* Crown — glows gold when exposed */}
+                <Path
+                  d={`M${bossSpec.x - 16} ${box.h * 0.22} L${bossSpec.x - 10} ${box.h * 0.16} L${bossSpec.x - 4} ${box.h * 0.20} L${bossSpec.x} ${box.h * 0.14} L${bossSpec.x + 4} ${box.h * 0.20} L${bossSpec.x + 10} ${box.h * 0.16} L${bossSpec.x + 16} ${box.h * 0.22} Z`}
+                  fill={bossSpec.phase === "exposed" ? "#FDE68A" : "#64748B"}
+                  stroke={bossSpec.phase === "exposed" ? "#B45309" : "#334155"}
+                  strokeWidth={1.8}
+                />
+                {/* Eyes */}
+                <Circle cx={bossSpec.x - 7} cy={box.h * 0.30} r={3} fill="#F0ABFC" />
+                <Circle cx={bossSpec.x + 7} cy={box.h * 0.30} r={3} fill="#F0ABFC" />
+                {/* HP pips */}
+                {Array.from({ length: BOSS_HP_L9 }).map((_, i) => (
+                  <Circle
+                    key={`hp-${i}`}
+                    cx={bossSpec.x - 54 + i * 12}
+                    cy={box.h * 0.08}
+                    r={4}
+                    fill={i < bossSpec.hp ? "#FBBF24" : "#4B5563"}
+                  />
+                ))}
+                {/* Shield-crack pips (only while not exposed) */}
+                {bossSpec.phase !== "exposed" ? (
+                  <G>
+                    {Array.from({ length: REAPER_SHIELD_HP }).map((_, i) => (
+                      <Rect
+                        key={`sh-${i}`}
+                        x={bossSpec.x - 18 + i * 12}
+                        y={box.h * 0.50}
+                        width={8}
+                        height={4}
+                        rx={1}
+                        fill={i < (bossSpec.shieldHp ?? 0) ? "#BAE6FD" : "#334155"}
+                        stroke="#0369A1"
+                        strokeWidth={0.8}
+                      />
+                    ))}
+                  </G>
+                ) : null}
+              </G>
             ) : (
               <G>
                 <Circle
@@ -1098,6 +1390,28 @@ export default function BBGCanvas({ state }: Props) {
         ) : null}
       </View>
 
+      {/* Naptime Rush meter — left edge, grows gold as it fills */}
+      <View style={styles.rushMeter} pointerEvents="none">
+        <View
+          style={[
+            styles.rushFill,
+            {
+              height: `${Math.round(
+                (rushChargeRef.current / RUSH_CHARGE_FULL) * 100,
+              )}%`,
+              backgroundColor: rushActiveRef.current
+                ? "#F472B6"
+                : rushChargeRef.current >= RUSH_CHARGE_FULL
+                ? "#FBBF24"
+                : "#A78BFA",
+            },
+          ]}
+        />
+        <Text style={styles.rushLabel}>
+          {rushActiveRef.current ? "NAP" : "💤"}
+        </Text>
+      </View>
+
       {/* Brief banner */}
       {brief ? (
         <View style={styles.brief} pointerEvents="none">
@@ -1131,6 +1445,15 @@ export default function BBGCanvas({ state }: Props) {
           }}
         />
       ) : null}
+
+      <ToyboxShop
+        visible={shopOpen}
+        score={Math.max(0, Math.round(scoreRef.current))}
+        levelJustCleared={shopPendingLevelRef.current ?? level}
+        upgrades={upgradesRef.current}
+        onBuy={buyUpgrade}
+        onContinue={continueFromShop}
+      />
     </View>
   );
 }
@@ -1221,6 +1544,69 @@ function GermGlyph({ g }: { g: Germ }) {
       </G>
     );
   }
+  if (g.kind === "soap-scum") {
+    // Fast skater — long oval with speed lines trailing behind.
+    return (
+      <G>
+        <Path
+          d={`M${g.x - 16} ${g.y} Q${g.x - 10} ${g.y - 10} ${g.x} ${g.y - 8} Q${g.x + 14} ${g.y - 8} ${g.x + 16} ${g.y} Q${g.x + 10} ${g.y + 8} ${g.x} ${g.y + 10} Q${g.x - 10} ${g.y + 10} ${g.x - 16} ${g.y} Z`}
+          fill="#E0E7FF"
+          stroke="#3730A3"
+          strokeWidth={1.5}
+        />
+        <Circle cx={g.x - 4} cy={g.y - 1} r={1.6} fill="#0F172A" />
+        <Circle cx={g.x + 4} cy={g.y - 1} r={1.6} fill="#0F172A" />
+        {/* Speed trail opposite travel direction */}
+        <Path
+          d={`M${g.x + (g.vx > 0 ? -22 : 22)} ${g.y - 3} L${g.x + (g.vx > 0 ? -16 : 16)} ${g.y - 3}`}
+          stroke="#A5B4FC"
+          strokeWidth={1.2}
+          opacity={0.7}
+        />
+        <Path
+          d={`M${g.x + (g.vx > 0 ? -22 : 22)} ${g.y + 3} L${g.x + (g.vx > 0 ? -16 : 16)} ${g.y + 3}`}
+          stroke="#A5B4FC"
+          strokeWidth={1.2}
+          opacity={0.7}
+        />
+      </G>
+    );
+  }
+  if (g.kind === "mold-spore") {
+    // Armored shell — shows crack lines as HP drops.
+    const cracks = g.maxHp - g.hp; // 0..2
+    return (
+      <G>
+        <Circle cx={g.x} cy={g.y} r={14} fill="#065F46" stroke="#022C22" strokeWidth={2} />
+        {/* Shell plates */}
+        <Path
+          d={`M${g.x - 10} ${g.y - 2} Q${g.x} ${g.y - 12} ${g.x + 10} ${g.y - 2}`}
+          stroke="#022C22"
+          strokeWidth={1.5}
+          fill="none"
+        />
+        {/* Crack overlay */}
+        {cracks >= 1 ? (
+          <Path
+            d={`M${g.x - 8} ${g.y - 6} L${g.x - 2} ${g.y} L${g.x + 6} ${g.y - 4}`}
+            stroke="#A7F3D0"
+            strokeWidth={1.4}
+            fill="none"
+          />
+        ) : null}
+        {cracks >= 2 ? (
+          <Path
+            d={`M${g.x + 2} ${g.y + 2} L${g.x + 8} ${g.y + 8} M${g.x - 6} ${g.y + 4} L${g.x} ${g.y + 10}`}
+            stroke="#A7F3D0"
+            strokeWidth={1.4}
+            fill="none"
+          />
+        ) : null}
+        <Circle cx={g.x - 4} cy={g.y - 3} r={1.6} fill="#F8FAFC" />
+        <Circle cx={g.x + 4} cy={g.y - 3} r={1.6} fill="#F8FAFC" />
+      </G>
+    );
+  }
   // lint-minion
   return (
     <G>
@@ -1282,5 +1668,31 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 0.5,
     textAlign: "center",
+  },
+  rushMeter: {
+    position: "absolute",
+    top: 60,
+    left: 4,
+    bottom: 40,
+    width: 14,
+    borderRadius: 7,
+    backgroundColor: "rgba(15,23,42,0.6)",
+    borderWidth: 1,
+    borderColor: "#7C3AED",
+    overflow: "hidden",
+    justifyContent: "flex-end",
+    alignItems: "center",
+    zIndex: 11,
+  },
+  rushFill: {
+    width: "100%",
+    backgroundColor: "#A78BFA",
+  },
+  rushLabel: {
+    position: "absolute",
+    top: 2,
+    fontSize: 8,
+    color: "#F8FAFC",
+    fontWeight: "900",
   },
 });

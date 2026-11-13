@@ -153,15 +153,15 @@ export const BBG_LEVELS: readonly BBGLevel[] = [
   {
     n: 9,
     zone: "bathroom",
-    name: "Grime Reaper + Lord Influenza",
-    intro: "Soap-bubble shield, then the swamp king himself. No mercy.",
+    name: "Grime Reaper",
+    intro: "Soap-bubble shield, then the shower-curtain climb. Crack and crown him.",
     throttleFloor: 0.62,
     paperTop: "#67E8F9",
     paperBottom: "#22D3EE",
     accent: "#0369A1",
     germTarget: 0,
     maxDurationSec: 110,
-    boss: "lord-influenza",
+    boss: "grime-reaper",
     clearBonus: 1500,
   },
 ] as const;

@@ -2350,3 +2350,54 @@ previews, no current-family highlight.
   window path (Dust Bunny King) and the always-on path (Sir Spills)
   share the K.O. + clear-bonus + advance side-effects.
 
+## Baby Basha Germ — Bathroom zone + Shop + Naptime Rush
+### Bathroom zone (L7-L9)
+- **L7 Bathmat Rapids** — pure Soap Scum skater lane. New germ
+  kind `soap-scum` has 3× the dust-mite speed with a long-oval
+  glyph and speed trails trailing opposite its travel vector.
+  Pure speed-aiming practice.
+- **L8 Towel Rack Ascent** — armored **Mold Spores** share the
+  room with soap scum skaters (55/45 roll). Mold spores spawn with
+  3 HP; the glyph reveals crack lines as the shell cracks
+  (0 cracks → 1 → 2 → gone), teaching the rapid multi-tap rhythm.
+- **L9 Grime Reaper** — brand-new boss type. Hides inside a **soap-
+  bubble shield** with its own HP bar (`REAPER_SHIELD_HP` = 3).
+  Taps on the bubble crack the shield; cracking it opens a 2.4s
+  "exposed" window where the crown turns gold and damages the
+  Reaper for 1 HP per hit. After the window the shield reforms
+  over 1.2s and the writer starts the crack cycle again. Full
+  K.O. at 10 crown taps across multiple expose windows.
+- `BossState.phase` widened to include `shielded` / `exposed` /
+  `reforming`. New `shieldHp` field on the boss state tracks the
+  bubble HP.
+
+### Toybox Upgrade Shop
+- New component `/app/frontend/src/games/bonus/toybox-shop.tsx` —
+  purple-accented Modal that opens between every cleared level
+  (gates the game loop automatically via `shopOpen` flag).
+- Four upgrades per the owner spec, each with three cost tiers:
+  - **Plush Rattle Weight** (500 / 1500 / 4000) → +1 bash damage
+    per tier. Cracks armored germs in fewer taps.
+  - **Shockwave Radius** (750 / 2000 / 5000) → +10 px bash radius
+    per tier. Lets one swing catch clustered germs.
+  - **Bouncy Diaper** (600 / 1800 / 4500) → bigger hops (placeholder
+    multiplier — kicks in once L2/L4 platform tiering lands).
+  - **Sanitizer Aura** (1000 / 2500 / 6000) → +0.8s combo decay
+    window per tier, extending the Cleanliness Multiplier grace.
+- Score serves as the wallet; buying deducts the next-tier cost
+  from the running score.
+
+### Naptime Rush (fever mode)
+- Vertical meter on the left edge. Fills on every germ (+1) and
+  every boss hit (+3). At `RUSH_CHARGE_FULL` (60) it auto-triggers.
+- 5-second invincible phase: every germ on screen is auto-smashed
+  one-per-frame for a "cleanse wave" visual, each counts at
+  3× multiplier and increments the germ counter so clearing a
+  level IN Rush is possible. Writer is invulnerable to sneeze
+  damage for the whole duration.
+- "NAPTIME RUSH · x3 · invincible!" brief flashes at trigger;
+  "NAPTIME OVER" flashes as the phase ends and the meter resets
+  to zero.
+- Boss hits charge the meter three times faster so it's a real
+  reward during the L3/L6/L9 fights.
+
