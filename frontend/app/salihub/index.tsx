@@ -42,6 +42,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, Defs, G, Path, Text as SvgText } from "react-native-svg";
 
 import ForgivenessToggle from "@/src/components/forgiveness-toggle";
+import ConfettiBurst from "@/src/components/confetti-burst";
 import { useSalihubSounds } from "@/src/games/salihub/sounds";
 import { SALIHUB_GAMES, SaliGame } from "@/src/games/registry";
 import { useEntitlements } from "@/src/lib/entitlements";
@@ -125,6 +126,18 @@ export default function SalihubScreen() {
   // the result card is dismissed without a pick. Surfaced to the
   // result card as a "Lucky streak" chip once > 0.
   const [rejectedCount, setRejectedCount] = useState(0);
+  // Rolling history of the last rejected slugs (most recent last).
+  // The Spin History Ticker under the wheel shows the final three
+  // of these as faded chips so writers can see what they passed on.
+  // Resets alongside `rejectedCount`.
+  const [rejectedHistory, setRejectedHistory] = useState<string[]>([]);
+  // One-shot flag — flips to true the moment a landing is locked
+  // in, drives the ConfettiBurst overlay, then clears itself via
+  // the burst's `onComplete`.
+  const [showConfetti, setShowConfetti] = useState(false);
+  // Which game's accent to use for the burst (captured at lock
+  // time so the colour still matches after state resets).
+  const [confettiAccent, setConfettiAccent] = useState<string | null>(null);
   // Degrees. We never reset mid-flight — the wheel keeps its final
   // orientation after each spin so writers *see* the landed slice
   // sitting under the marker. When they dismiss the result card we
@@ -340,8 +353,20 @@ export default function SalihubScreen() {
 
   const handleSpinAgain = useCallback(() => {
     // Writer rejected the current landing — bump the streak count
-    // so the next result card can show "Rejected N so far".
+    // and record the slug so the ticker under the wheel shows what
+    // they passed on.
     setRejectedCount((n) => n + 1);
+    if (landedSlug) {
+      setRejectedHistory((prev) => {
+        // Avoid duplicates if the same slug lands twice in a row.
+        const next = prev.filter((s) => s !== landedSlug);
+        next.push(landedSlug);
+        // Cap the stored history at 8 — the ticker only shows 3,
+        // but keep a cushion so a short run of repeats doesn't
+        // empty the tail.
+        return next.slice(-8);
+      });
+    }
     setSpinPhase("idle");
     setLandedSlug(null);
     snapWheelHome();
@@ -350,7 +375,7 @@ export default function SalihubScreen() {
     setTimeout(() => {
       startSpin();
     }, 420);
-  }, [snapWheelHome, startSpin]);
+  }, [landedSlug, snapWheelHome, startSpin]);
 
   // Commit the currently-landed slug. If more slots remain we
   // stay on the screen with the result card dismissed; if this
@@ -358,20 +383,30 @@ export default function SalihubScreen() {
   // visit opens clean.
   const handleLockLanded = useCallback(() => {
     if (!landedSlug) return;
+    const lockedGame = SALIHUB_GAMES.find((g) => g.slug === landedSlug);
     void picksApi.lockIn(landedSlug);
     setLandedSlug(null);
     setSpinPhase("idle");
-    // Fresh streak for the next pick cycle.
+    // Fresh streak + history for the next pick cycle.
     setRejectedCount(0);
+    setRejectedHistory([]);
     snapWheelHome();
+    // Fire the confetti burst over the whole screen. The accent
+    // is captured here so the colour still matches even after the
+    // state resets below.
+    if (lockedGame) {
+      setConfettiAccent(lockedGame.accent);
+      setShowConfetti(true);
+    }
   }, [landedSlug, picksApi, snapWheelHome]);
 
   const handleDismissResult = useCallback(() => {
     setSpinPhase("idle");
     setLandedSlug(null);
-    // Writer walked away from the wheel; reset streak so the next
-    // time they come back it doesn't feel stale.
+    // Writer walked away from the wheel; reset streak + history
+    // so the next time they come back it doesn't feel stale.
     setRejectedCount(0);
+    setRejectedHistory([]);
     snapWheelHome();
   }, [snapWheelHome]);
 
@@ -731,6 +766,56 @@ export default function SalihubScreen() {
           </View>
         ) : null}
 
+        {/* Spin History Ticker — the last three rejected landings,
+            rendered as faded chips so writers can see what they
+            just passed on. Only visible when a streak exists. */}
+        {rejectedHistory.length > 0 ? (
+          <View style={styles.tickerBlock} testID="salihub-spin-history">
+            <View style={styles.tickerHeaderRow}>
+              <Feather name="rotate-ccw" size={10} color={colors.muted} />
+              <Text style={styles.tickerHeader}>You passed on</Text>
+            </View>
+            <View style={styles.tickerRow}>
+              {rejectedHistory.slice(-3).map((slug, idx, arr) => {
+                const game = SALIHUB_GAMES.find((g) => g.slug === slug);
+                if (!game) return null;
+                // Oldest-first visual order (reading left → right)
+                // so the most recent reject sits closest to the
+                // spin button where the eye is.
+                const isMostRecent = idx === arr.length - 1;
+                return (
+                  <View
+                    key={`${slug}-${idx}`}
+                    style={[
+                      styles.tickerChip,
+                      {
+                        borderColor: game.accent,
+                        backgroundColor: isMostRecent
+                          ? game.accentSoft
+                          : colors.surface,
+                        opacity: isMostRecent ? 0.95 : 0.55,
+                      },
+                    ]}
+                    testID={`salihub-history-${slug}`}
+                  >
+                    <Text
+                      style={[styles.tickerLetter, { color: game.accent }]}
+                    >
+                      {game.letter}
+                    </Text>
+                    <Text
+                      style={[styles.tickerTitle, { color: game.accent }]}
+                      numberOfLines={1}
+                    >
+                      {game.title}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
+
         {/* Pick slots row — N slots = 2 + tierRank. Filled slots
             open the game on tap; empty slots complete the pick
             flow when a slice is currently selected. */}
@@ -899,6 +984,23 @@ export default function SalihubScreen() {
           onLockIn={handleLockLanded}
           onSpinAgain={handleSpinAgain}
           onDismiss={handleDismissResult}
+        />
+      ) : null}
+
+      {/* Confetti burst — one-shot celebration overlay fired on
+          lock-in. Uses the locked game's accent plus a warm white
+          and a bright gold so the burst pops against any slice
+          colour. Non-interactive. */}
+      {showConfetti && confettiAccent ? (
+        <ConfettiBurst
+          colors={[confettiAccent, "#ffffff", "#f8d35a", "#ff8fb0"]}
+          count={48}
+          duration={1600}
+          onComplete={() => {
+            setShowConfetti(false);
+            setConfettiAccent(null);
+          }}
+          testID="salihub-confetti"
         />
       ) : null}
     </SafeAreaView>
@@ -1916,5 +2018,61 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.3)",
     alignItems: "center",
     justifyContent: "center",
+  },
+
+  // ------------------------------------------------------------
+  // Spin History Ticker — "you passed on" row under the wheel.
+  // ------------------------------------------------------------
+  tickerBlock: {
+    marginHorizontal: 16,
+    marginTop: 4,
+    marginBottom: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 6,
+  },
+  tickerHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 4,
+  },
+  tickerHeader: {
+    color: colors.muted,
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1.2,
+    textTransform: "uppercase",
+  },
+  tickerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    flexWrap: "wrap",
+  },
+  tickerChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+    maxWidth: 110,
+  },
+  tickerLetter: {
+    fontSize: 11,
+    fontWeight: "900",
+    letterSpacing: 0.3,
+  },
+  tickerTitle: {
+    fontSize: 11,
+    fontWeight: "700",
+    maxWidth: 70,
   },
 });
