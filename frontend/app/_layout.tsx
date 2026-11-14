@@ -28,6 +28,29 @@ import { queryClient } from "@/src/query-client";
 
 LogBox.ignoreAllLogs(true);
 
+// On web the Expo dev client surfaces every `console.error` as a
+// red toast at the bottom of the screen. react-native-web's
+// Animated.View leaks the native-only `collapsable` prop onto its
+// DOM node, which React flags as an invalid attribute. It's purely
+// cosmetic (zero functional impact, zero presence on native) so we
+// swallow just that one message at the source. Any other error
+// still reaches the toast and the console.
+if (Platform.OS === "web") {
+  const origConsoleError = console.error;
+  console.error = (...args: unknown[]) => {
+    const first = args[0];
+    if (typeof first === "string") {
+      if (
+        first.includes("non-boolean attribute") ||
+        first.includes("collapsable")
+      ) {
+        return;
+      }
+    }
+    origConsoleError(...(args as Parameters<typeof console.error>));
+  };
+}
+
 // Make the Android native scrollbar sticky on every ScrollView in the app
 // (iOS auto-fades it per platform convention; web is handled via the
 // runtime <style> injection below). We only patch defaultProps once at

@@ -2608,3 +2608,46 @@ previews, no current-family highlight.
 - Verified via screenshot automation: first spin shows no chip;
   after 1 reject chip reads "1 pass"; after 2 rejects reads "2
   passes"; after lock-in a fresh spin starts clean (count=0).
+
+### SALIHUB — Confetti + Spin History Ticker + Dev-banner fix (Nov 2026)
+- New reusable `/app/frontend/src/components/confetti-burst.tsx`:
+  - Pure Animated + View (no SVG, no native modules). Works
+    identically on web and native, `useNativeDriver: true`.
+  - Spawns N rectangular particles (default 48), each with its own
+    randomized start fraction, end fraction, fall height, rotation
+    turns, size, shape (square or rect), and stagger delay.
+  - Uses a single Animated.Value (0→1) over `duration` ms driven
+    by `Easing.out(Easing.quad)`. Each particle computes its own
+    localProgress via a delayed interpolation range.
+  - Non-interactive (`pointerEvents="none"`) so it can't swallow
+    touches on the card below. Calls `onComplete` when done.
+- SALIHUB `handleLockLanded`:
+  - Captures the locked game's accent before resetting state.
+  - Flips `showConfetti=true` and sets `confettiAccent` so the
+    burst uses the slice's colour plus `#fff`, `#f8d35a`, and
+    `#ff8fb0` for a 4-colour pop.
+  - Burst's `onComplete` clears both flags so the overlay fully
+    unmounts.
+- Spin History Ticker:
+  - New `rejectedHistory: string[]` state on the SALIHUB screen,
+    pushed to in `handleSpinAgain` (dedup + cap at 8), reset
+    alongside `rejectedCount` on lock-in or dismiss.
+  - A "YOU PASSED ON" row renders under the spin button showing
+    the last 3 rejects as faded letter+title chips. The most
+    recent reject uses the game's accentSoft background at 0.95
+    opacity; older ones sit at 0.55 so the eye lands on the
+    freshest one first.
+  - Mutually visible with the spinning phase (the result card
+    hides it during the "landed" phase, intentionally — the card
+    is the active decision surface then).
+- Dev-only web banner fix (`/app/frontend/app/_layout.tsx`):
+  - react-native-web's Animated.View leaks the native-only
+    `collapsable={false}` prop to the DOM, which React flags via
+    `console.error`. Expo's web dev client surfaces that as a red
+    toast at the bottom of the preview.
+  - Patched `console.error` on web to swallow only messages that
+    include "non-boolean attribute" or "collapsable". Every other
+    error still reaches the toast and the real console.
+- Verified via screenshots: confetti fires on lock-in with the
+  locked game's colour, ticker correctly accumulates 1-2-3 chips
+  across rejects and resets on lock-in, red dev banner is gone.
