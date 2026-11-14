@@ -40,6 +40,7 @@ import Svg, {
 
 import { useMGC, type MGCControlState } from "@/src/games/mgc/console";
 import { useBeeps } from "@/src/games/space/beeps";
+import { useBBGSounds } from "./sounds";
 import ThrottleFloorBrief from "@/src/games/common/throttle-floor-brief";
 import { BBG_LEVELS, bbgLevel, bbgThrottleFloor } from "./levels";
 import { recordRun } from "./highscores";
@@ -208,6 +209,10 @@ export default function BBGCanvas({ state }: Props) {
   const mgcRef = useRef(mgc);
   mgcRef.current = mgc;
   const beeps = useBeeps();
+  const bbgSfx = useBBGSounds();
+  // Interval accumulator for the giggle chain during Naptime Rush —
+  // kicks off one `hee-hee-hee` burst roughly every 0.9 s of fever.
+  const giggleEveryRef = useRef(0);
 
   const stateRef = useRef<MGCControlState | null>(state);
   stateRef.current = state;
@@ -372,10 +377,10 @@ export default function BBGCanvas({ state }: Props) {
         spawnShockwave(box.w / 2, box.h * 0.82, m.color);
         setBrief(`${m.emoji} ${m.label.toUpperCase()} · +${m.bonus}`);
         setTimeout(() => setBrief(null), 1800);
-        beeps.play("chime");
+        bbgSfx.play("cleanse");
       }
     },
-    [box.w, box.h, beeps, spawnShockwave, touchStat],
+    [box.w, box.h, bbgSfx, spawnShockwave, touchStat],
   );
 
   // --- Reset / replay -------------------------------------------- //
@@ -577,6 +582,12 @@ export default function BBGCanvas({ state }: Props) {
     // --- Naptime Rush fever mode --- //
     if (rushActiveRef.current) {
       rushElapsedRef.current += dt;
+      // Giggle chain — fire a short "hee-hee-hee" every ~0.9s.
+      giggleEveryRef.current -= dt;
+      if (giggleEveryRef.current <= 0) {
+        giggleEveryRef.current = 0.9;
+        bbgSfx.play("giggle");
+      }
       // Auto-smash every germ on screen — one per frame is enough
       // for a mobile room count, and the visual chain reads as a
       // "cleanse wave" sweeping away everything.
@@ -612,7 +623,8 @@ export default function BBGCanvas({ state }: Props) {
       invulnUntilRef.current = levelElapsedRef.current + RUSH_DURATION_SEC;
       setBrief("NAPTIME RUSH · x3 · invincible!");
       setTimeout(() => setBrief(null), 2200);
-      beeps.play("chime");
+      bbgSfx.play("cleanse");
+      giggleEveryRef.current = 0.3;
     }
 
     // --- Shockwave burst decay --- //
@@ -850,7 +862,7 @@ export default function BBGCanvas({ state }: Props) {
     // During Naptime Rush, bashes are automatic from the loop — any
     // throttle trigger here is cosmetic. Still play the squeaky.
     if (rushActiveRef.current) {
-      beeps.play("blip");
+      bbgSfx.play("squeak");
       return;
     }
     // Crosshair is driven by BANK: -1 left, +1 right, mapped to screen.
@@ -858,7 +870,7 @@ export default function BBGCanvas({ state }: Props) {
     const cy = box.h * 0.82; // bash hits at floor height
     const dmg = bashDamage(upgradesRef.current.rattle);
     const radius = BASH_RADIUS + bashRadiusBonus(upgradesRef.current.shockwave);
-    beeps.play("blip");
+    bbgSfx.play("squeak");
     if (spec.boss && bossRef.current) {
       // Boss hit logic
       const boss = bossRef.current;

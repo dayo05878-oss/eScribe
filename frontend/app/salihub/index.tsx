@@ -24,9 +24,11 @@
 
 import Feather from "@react-native-vector-icons/feather";
 import { Stack, router } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
+  Animated,
+  Easing,
   Platform,
   Pressable,
   ScrollView,
@@ -45,6 +47,8 @@ import { useEntitlements } from "@/src/lib/entitlements";
 import { useGlobalForgiveness } from "@/src/lib/forgiveness";
 import { useSalihubPicks } from "@/src/lib/salihub-picks";
 import { colors } from "@/src/theme";
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
 
 // All seven SALIHUB slugs — the global forgiveness toggle writes
 // across this list so every game stays in sync when the writer
@@ -103,6 +107,33 @@ export default function SalihubScreen() {
 
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
 
+  // ------------------------------------------------------------
+  // Spin-to-pick state
+  // ------------------------------------------------------------
+  // "idle"     — normal browse flow; wheel is unrotated.
+  // "spinning" — a spin animation is in flight; manual taps are
+  //              disabled, the marker ticks past pegs.
+  // "landed"   — the wheel settled on a random game; the result
+  //              card is visible and offers "Spin again" or "Done".
+  const [spinPhase, setSpinPhase] = useState<"idle" | "spinning" | "landed">(
+    "idle",
+  );
+  const [landedSlug, setLandedSlug] = useState<string | null>(null);
+  // Degrees. We never reset mid-flight — the wheel keeps its final
+  // orientation after each spin so writers *see* the landed slice
+  // sitting under the marker. When they dismiss the result card we
+  // snap back to 0 for the next spin.
+  const spinRot = useRef(new Animated.Value(0)).current;
+  const spinRotValueRef = useRef(0);
+  useEffect(() => {
+    const id = spinRot.addListener(({ value }) => {
+      spinRotValueRef.current = value;
+    });
+    return () => {
+      spinRot.removeListener(id);
+    };
+  }, [spinRot]);
+
   const pieSize = useMemo(() => {
     return Math.max(260, Math.min(420, width - 48));
   }, [width]);
@@ -121,6 +152,43 @@ export default function SalihubScreen() {
     () => SALIHUB_GAMES.find((g) => g.slug === selectedSlug) ?? null,
     [selectedSlug],
   );
+
+  // Pulse animation for the selected pie slice — gentle "breathe"
+  // so writers see which game their top-right descriptor ties to
+  // even when the descriptor is closed or scrolled past. Driven by
+  // a shared Animated.Value looping on a 1.2s sine. useNativeDriver
+  // is false because we interpolate SVG strokeWidth / fillOpacity.
+  const pulse = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(pulse, {
+          toValue: 1,
+          duration: 600,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: false,
+        }),
+        Animated.timing(pulse, {
+          toValue: 0,
+          duration: 600,
+          easing: Easing.inOut(Easing.sin),
+          useNativeDriver: false,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => {
+      loop.stop();
+    };
+  }, [pulse]);
+  const pulseStrokeWidth = pulse.interpolate({
+    inputRange: [0, 1],
+    outputRange: [4, 8],
+  });
+  const pulseOpacity = pulse.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.35, 0.95],
+  });
 
   // Tapping a slice ALWAYS surfaces its descriptor. All games are
   // pickable at every tier — descriptors are the interest test.
@@ -160,6 +228,109 @@ export default function SalihubScreen() {
     },
     [picksApi],
   );
+
+  // ------------------------------------------------------------
+  // Spin-to-pick: choose a random unpicked game, animate the wheel
+  // through ~12 full turns with a cubic-out slowdown, land its
+  // slice under the top marker, auto lock-in, show result card.
+  // ------------------------------------------------------------
+  const unpickedGames = useMemo(
+    () => SALIHUB_GAMES.filter((g) => !picksApi.isPicked(g.slug)),
+    [picksApi],
+  );
+  const slotsRemaining = picksApi.slotCount - picksApi.picks.length;
+  const canSpin = slotsRemaining > 0 && unpickedGames.length > 0;
+
+  const startSpin = useCallback(() => {
+    if (!canSpin || spinPhase === "spinning") return;
+    // Dismiss any open descriptor so the wheel is free of overlays
+    setSelectedSlug(null);
+    setLandedSlug(null);
+    setSpinPhase("spinning");
+
+    // Pick a random target from the current unpicked pool.
+    const target = unpickedGames[Math.floor(Math.random() * unpickedGames.length)];
+    const targetIndex = SALIHUB_GAMES.findIndex((g) => g.slug === target.slug);
+
+    // Offset to put the target slice center under the top marker.
+    // Slice i's centre lives at `i * perSlice` degrees clockwise
+    // from 12 o'clock. Rotating the wheel by `-i * perSlice` lands
+    // it on top.
+    const targetOffset = ((-targetIndex * perSlice) % 360 + 360) % 360;
+
+    // Compose the final rotation: keep current (which should be 0
+    // outside a spin), add ~12 full turns, then the delta needed to
+    // land the target under the marker.
+    const current = spinRotValueRef.current;
+    const currentMod = ((current % 360) + 360) % 360;
+    let delta = targetOffset - currentMod;
+    if (delta < 0) delta += 360;
+    const totalTurns = 12;
+    const endValue = current + totalTurns * 360 + delta;
+
+    Animated.timing(spinRot, {
+      toValue: endValue,
+      duration: 5600,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (!finished) return;
+      setLandedSlug(target.slug);
+      // IMPORTANT: no auto-lock here. The writer gets to decide —
+      // the result card offers "Lock in" or "Spin again" so an
+      // unloved landing never gets committed by accident.
+      setSpinPhase("landed");
+    });
+  }, [canSpin, spinPhase, unpickedGames, perSlice, spinRot]);
+
+  // Snap the wheel back to 0 before the next spin / return to
+  // browse. We animate the snap quickly so it feels intentional
+  // but doesn't delay the writer.
+  const snapWheelHome = useCallback(() => {
+    const current = spinRotValueRef.current;
+    const remainder = current - Math.floor(current / 360) * 360;
+    // Rotate forward to the next multiple of 360 so the motion
+    // always moves in the same direction as the spin.
+    const forwardTarget = current + (360 - remainder);
+    Animated.timing(spinRot, {
+      toValue: forwardTarget,
+      duration: 350,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: true,
+    }).start(() => {
+      // Reset the stored degrees to 0 so arithmetic stays sane.
+      spinRot.setValue(0);
+    });
+  }, [spinRot]);
+
+  const handleSpinAgain = useCallback(() => {
+    setSpinPhase("idle");
+    setLandedSlug(null);
+    snapWheelHome();
+    // Give the snap a beat before firing the new spin so writers
+    // register that the wheel reset.
+    setTimeout(() => {
+      startSpin();
+    }, 420);
+  }, [snapWheelHome, startSpin]);
+
+  // Commit the currently-landed slug. If more slots remain we
+  // stay on the screen with the result card dismissed; if this
+  // was the final slot we also snap the wheel home so the next
+  // visit opens clean.
+  const handleLockLanded = useCallback(() => {
+    if (!landedSlug) return;
+    void picksApi.lockIn(landedSlug);
+    setLandedSlug(null);
+    setSpinPhase("idle");
+    snapWheelHome();
+  }, [landedSlug, picksApi, snapWheelHome]);
+
+  const handleDismissResult = useCallback(() => {
+    setSpinPhase("idle");
+    setLandedSlug(null);
+    snapWheelHome();
+  }, [snapWheelHome]);
 
   // When a writer taps an empty slot while a slice is selected,
   // route through the confirm flow. Taps on filled slots just open
@@ -206,136 +377,249 @@ export default function SalihubScreen() {
         contentContainerStyle={styles.body}
         showsVerticalScrollIndicator={false}
       >
-        {/* Hero copy — fresh marketing line the user authored. */}
+        {/* Hero copy — short intro; the full rules sit in their
+            own card below so writers can read them at a glance
+            instead of parsing a wall of text. */}
         <View style={styles.hero}>
           <Text style={styles.eyebrow}>DOWNTIME · DOODLES</Text>
           <Text style={styles.title}>Seven games, one per letter</Text>
           <Text style={styles.subtitle}>
             A pocket of low-stakes play for the gaps between
-            paragraphs. Click on a pie slice for a description, then
-            select the 2 actual tabs below it for the doodles that
-            you want to permanently choose as your first 2 games
-            (Blueprint), or the next level games (opening at 1 more
-            for each current level of Author, Studio, and Carpet),
-            depending on your level or tier.
+            paragraphs. Pick the doodles that speak to you —
+            browse the summaries or let the wheel decide.
           </Text>
+        </View>
+
+        {/* How picks work — rules card. Blueprint = 2, +1 per paid
+            tier, permanent. Written in short rows so the eye can
+            jump from number to label without parsing prose. */}
+        <View style={styles.rulesCard} testID="salihub-rules">
+          <View style={styles.rulesHeaderRow}>
+            <Feather name="info" size={12} color={colors.brandPrimary} />
+            <Text style={styles.rulesHeader}>How picks work</Text>
+          </View>
+          <View style={styles.rulesGrid}>
+            <RuleRow count="2" label="at V.1 Blueprint" active={picksApi.slotCount >= 2} />
+            <RuleRow count="+1" label="at Author" active={picksApi.slotCount >= 3} />
+            <RuleRow count="+1" label="at Studio" active={picksApi.slotCount >= 4} />
+            <RuleRow count="+1" label="at Carpet" active={picksApi.slotCount >= 5} />
+          </View>
+          <View style={styles.rulesFootRow}>
+            <Feather name="lock" size={10} color={colors.muted} />
+            <Text style={styles.rulesFootText}>
+              Every pick is permanent — you can&apos;t swap a doodle
+              out once a slot is filled.
+            </Text>
+          </View>
+          <View style={styles.rulesFootRow}>
+            <Feather name="zap" size={10} color={colors.muted} />
+            <Text style={styles.rulesFootText}>
+              Two ways to pick: tap a slice to read its summary,
+              or spin the wheel to let fate pick for you.
+            </Text>
+          </View>
         </View>
 
         {/* Pie wheel + top-right descriptor popup */}
         <View style={styles.wheelWrap} testID="salihub-wheel">
-          <View style={{ width: pieSize, height: pieSize }}>
-            <Svg
-              width={pieSize}
-              height={pieSize}
-              viewBox={`0 0 ${pieSize} ${pieSize}`}
-              style={StyleSheet.absoluteFill}
+          <View style={{ width: pieSize, height: pieSize + 28 }}>
+            {/* Top marker — fixed triangle that the pegs tick past
+                as the wheel spins. Lives outside the rotating group
+                so it stays glued to 12 o'clock. */}
+            <View
+              pointerEvents="none"
+              style={[
+                styles.wheelMarker,
+                { left: pieSize / 2 - 14 },
+              ]}
             >
-              <Defs>{/* no gradients — keep it flat & print-like */}</Defs>
+              <Svg width={28} height={28} viewBox="0 0 28 28">
+                <Path
+                  d="M 2 0 L 26 0 L 14 24 Z"
+                  fill={colors.brandPrimary}
+                  stroke={colors.surface}
+                  strokeWidth={2}
+                  strokeLinejoin="round"
+                />
+              </Svg>
+            </View>
 
-              {SALIHUB_GAMES.map((g, i) => {
-                const picked = picksApi.isPicked(g.slug);
-                const isSelected = selectedSlug === g.slug;
-                const start = sliceOffset + i * perSlice;
-                const end = start + perSlice;
-                const mid = start + perSlice / 2;
-                const d = slicePath(cx, cy, rOuter, rInner, start, end);
-                const labelP = polar(cx, cy, rLabel, mid);
-                const glyphP = polar(cx, cy, rGlyph, mid);
-                const letterP = polar(cx, cy, rOuter * 0.88, mid);
-                return (
-                  <G key={g.slug}>
-                    <Path
-                      d={d}
-                      fill={g.accent}
-                      fillOpacity={isSelected ? 1 : picked ? 1 : 0.95}
-                      stroke={isSelected ? colors.brandPrimary : colors.surface}
-                      strokeWidth={isSelected ? 4 : 2}
-                      {...(Platform.OS !== "web"
-                        ? { onPress: () => handleSlicePress(g) }
-                        : {})}
-                      testID={`salihub-slice-${g.slug}`}
+            {/* Rotating wheel group */}
+            <Animated.View
+              style={[
+                styles.rotatingWheel,
+                {
+                  width: pieSize,
+                  height: pieSize,
+                  top: 20,
+                  transform: [
+                    {
+                      rotate: spinRot.interpolate({
+                        inputRange: [0, 360],
+                        outputRange: ["0deg", "360deg"],
+                        extrapolate: "extend",
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            >
+              <Svg
+                width={pieSize}
+                height={pieSize}
+                viewBox={`0 0 ${pieSize} ${pieSize}`}
+                style={StyleSheet.absoluteFill}
+              >
+                <Defs>{/* no gradients — keep it flat & print-like */}</Defs>
+
+                {SALIHUB_GAMES.map((g, i) => {
+                  const picked = picksApi.isPicked(g.slug);
+                  const isSelected = selectedSlug === g.slug;
+                  const isLanded = landedSlug === g.slug;
+                  const start = sliceOffset + i * perSlice;
+                  const end = start + perSlice;
+                  const mid = start + perSlice / 2;
+                  const d = slicePath(cx, cy, rOuter, rInner, start, end);
+                  const labelP = polar(cx, cy, rLabel, mid);
+                  const glyphP = polar(cx, cy, rGlyph, mid);
+                  const letterP = polar(cx, cy, rOuter * 0.88, mid);
+                  const highlight = isSelected || isLanded;
+                  return (
+                    <G key={g.slug}>
+                      <Path
+                        d={d}
+                        fill={g.accent}
+                        fillOpacity={highlight ? 1 : picked ? 1 : 0.95}
+                        stroke={highlight ? colors.brandPrimary : colors.surface}
+                        strokeWidth={highlight ? 4 : 2}
+                        {...(Platform.OS !== "web" && spinPhase === "idle"
+                          ? { onPress: () => handleSlicePress(g) }
+                          : {})}
+                        testID={`salihub-slice-${g.slug}`}
+                      />
+                      {/* Pulsing outline — selected or landed slice. */}
+                      {highlight ? (
+                        <AnimatedPath
+                          d={d}
+                          fill="none"
+                          stroke={colors.brandPrimary}
+                          strokeWidth={pulseStrokeWidth}
+                          strokeOpacity={pulseOpacity}
+                        />
+                      ) : null}
+                      {/* Letter badge near rim */}
+                      <SvgText
+                        x={letterP.x}
+                        y={letterP.y + 7}
+                        fill="#fff"
+                        fontSize={pieSize * 0.08}
+                        fontWeight="900"
+                        textAnchor="middle"
+                        pointerEvents="none"
+                      >
+                        {g.letter}
+                      </SvgText>
+                      {/* Theme glyph mid-radius */}
+                      <SvgText
+                        x={glyphP.x}
+                        y={glyphP.y + (pieSize * 0.045) / 2}
+                        fill="#fff"
+                        fillOpacity={0.75}
+                        fontSize={pieSize * 0.045}
+                        fontWeight="700"
+                        textAnchor="middle"
+                        pointerEvents="none"
+                      >
+                        {g.glyph}
+                      </SvgText>
+                      {/* Title label */}
+                      <SvgText
+                        x={labelP.x}
+                        y={labelP.y + (pieSize * 0.028) / 2}
+                        fill="#fff"
+                        fillOpacity={0.95}
+                        fontSize={pieSize * 0.028}
+                        fontWeight="700"
+                        textAnchor="middle"
+                        pointerEvents="none"
+                      >
+                        {g.title.toUpperCase()}
+                      </SvgText>
+                    </G>
+                  );
+                })}
+
+                {/* Pegs — one per slice boundary, sitting on the
+                    outer rim so they visually tick past the top
+                    marker as the wheel rotates. 7 slices = 7
+                    boundaries. */}
+                {SALIHUB_GAMES.map((g, i) => {
+                  const boundary = sliceOffset + i * perSlice;
+                  const pegP = polar(cx, cy, rOuter + 2, boundary);
+                  return (
+                    <Circle
+                      key={`peg-${g.slug}`}
+                      cx={pegP.x}
+                      cy={pegP.y}
+                      r={pieSize * 0.014}
+                      fill={colors.onSurface}
+                      stroke={colors.surface}
+                      strokeWidth={1}
                     />
-                    {/* Letter badge near rim */}
-                    <SvgText
-                      x={letterP.x}
-                      y={letterP.y + 7}
-                      fill="#fff"
-                      fontSize={pieSize * 0.08}
-                      fontWeight="900"
-                      textAnchor="middle"
-                      pointerEvents="none"
-                    >
-                      {g.letter}
-                    </SvgText>
-                    {/* Theme glyph mid-radius */}
-                    <SvgText
-                      x={glyphP.x}
-                      y={glyphP.y + (pieSize * 0.045) / 2}
-                      fill="#fff"
-                      fillOpacity={0.75}
-                      fontSize={pieSize * 0.045}
-                      fontWeight="700"
-                      textAnchor="middle"
-                      pointerEvents="none"
-                    >
-                      {g.glyph}
-                    </SvgText>
-                    {/* Title label */}
-                    <SvgText
-                      x={labelP.x}
-                      y={labelP.y + (pieSize * 0.028) / 2}
-                      fill="#fff"
-                      fillOpacity={0.95}
-                      fontSize={pieSize * 0.028}
-                      fontWeight="700"
-                      textAnchor="middle"
-                      pointerEvents="none"
-                    >
-                      {g.title.toUpperCase()}
-                    </SvgText>
-                  </G>
-                );
-              })}
+                  );
+                })}
 
-              {/* Hub disc — shows current pick progress against the
-                  writer's slot allowance (tier-agnostic: every slice
-                  is pickable, the tier only decides how many). */}
-              <Circle
-                cx={cx}
-                cy={cy}
-                r={rInner * 0.95}
-                fill={colors.surface}
-                stroke={colors.border}
-                strokeWidth={1}
-              />
-              <SvgText
-                x={cx}
-                y={cy - pieSize * 0.005}
-                fill={colors.brandPrimary}
-                fontSize={pieSize * 0.11}
-                fontWeight="900"
-                textAnchor="middle"
-                pointerEvents="none"
-              >
-                {`${picksApi.picks.length}/${picksApi.slotCount}`}
-              </SvgText>
-              <SvgText
-                x={cx}
-                y={cy + pieSize * 0.05}
-                fill={colors.muted}
-                fontSize={pieSize * 0.028}
-                fontWeight="800"
-                letterSpacing="1"
-                textAnchor="middle"
-                pointerEvents="none"
-              >
-                PICKED
-              </SvgText>
-            </Svg>
+                {/* Hub disc — no text here anymore (text lives in
+                    the fixed overlay below so it doesn't rotate). */}
+                <Circle
+                  cx={cx}
+                  cy={cy}
+                  r={rInner * 0.95}
+                  fill={colors.surface}
+                  stroke={colors.border}
+                  strokeWidth={1}
+                />
+              </Svg>
+            </Animated.View>
+
+            {/* Fixed hub label — never rotates. Shows pick progress
+                during idle / spinning and the landed title once a
+                spin settles. */}
+            <View
+              pointerEvents="none"
+              style={[
+                styles.hubOverlay,
+                {
+                  left: cx - rInner * 0.9,
+                  top: cy - rInner * 0.9 + 20,
+                  width: rInner * 1.8,
+                  height: rInner * 1.8,
+                },
+              ]}
+            >
+              {spinPhase === "spinning" ? (
+                <>
+                  <Text style={styles.hubSpinning}>SPIN</Text>
+                  <Text style={styles.hubCaption}>…</Text>
+                </>
+              ) : (
+                <>
+                  <Text
+                    style={[
+                      styles.hubBig,
+                      { fontSize: pieSize * 0.11 },
+                    ]}
+                  >
+                    {picksApi.picks.length}/{picksApi.slotCount}
+                  </Text>
+                  <Text style={styles.hubCaption}>PICKED</Text>
+                </>
+              )}
+            </View>
 
             {/* Web tap overlay — react-native-svg Path onPress isn't
-                wired to DOM events on web. */}
-            {Platform.OS === "web"
+                wired to DOM events on web. Disabled during spin. */}
+            {Platform.OS === "web" && spinPhase === "idle"
               ? SALIHUB_GAMES.map((g, i) => {
                   const start = sliceOffset + i * perSlice;
                   const mid = start + perSlice / 2;
@@ -350,7 +634,7 @@ export default function SalihubScreen() {
                       style={{
                         position: "absolute",
                         left: hitP.x - hitSize / 2,
-                        top: hitP.y - hitSize / 2,
+                        top: hitP.y - hitSize / 2 + 20,
                         width: hitSize,
                         height: hitSize,
                         borderRadius: hitSize / 2,
@@ -365,6 +649,44 @@ export default function SalihubScreen() {
                 wheel on open. */}
           </View>
         </View>
+
+        {/* Spin-to-pick controls — primary way to randomize, sits
+            right under the wheel so writers can't miss it. Hidden
+            once all slots are locked. */}
+        {canSpin ? (
+          <View style={styles.spinBlock} testID="salihub-spin-block">
+            <Pressable
+              onPress={startSpin}
+              disabled={spinPhase === "spinning"}
+              style={({ pressed }) => [
+                styles.spinButton,
+                {
+                  opacity: spinPhase === "spinning" ? 0.6 : pressed ? 0.85 : 1,
+                },
+              ]}
+              testID="salihub-spin-button"
+              accessibilityLabel="Spin the wheel to pick a random game"
+            >
+              <Feather
+                name={spinPhase === "spinning" ? "loader" : "refresh-cw"}
+                size={16}
+                color="#fff"
+              />
+              <Text style={styles.spinButtonText}>
+                {spinPhase === "spinning"
+                  ? "Spinning…"
+                  : picksApi.picks.length === 0
+                    ? "Spin to pick a game"
+                    : "Spin again for another"}
+              </Text>
+            </Pressable>
+            <Text style={styles.spinHint}>
+              {slotsRemaining > 1
+                ? `Lands on a random unpicked doodle. You have ${slotsRemaining} picks left.`
+                : "One pick remaining. The wheel lands and locks it in — no take-backs."}
+            </Text>
+          </View>
+        ) : null}
 
         {/* Pick slots row — N slots = 2 + tierRank. Filled slots
             open the game on tap; empty slots complete the pick
@@ -501,7 +823,7 @@ export default function SalihubScreen() {
       {/* Global top-right descriptor overlay — sits outside the
           ScrollView so it stays pinned to the corner of the screen
           and never obscures the carousel on open. */}
-      {selectedGame ? (
+      {selectedGame && spinPhase === "idle" ? (
         <View
           pointerEvents="box-none"
           style={styles.descriptorOverlay}
@@ -518,7 +840,210 @@ export default function SalihubScreen() {
           />
         </View>
       ) : null}
+
+      {/* Spin result overlay — appears once a spin settles. Writer
+          chooses to commit the landed slice or spin again. Covers
+          the full screen with a translucent scrim so the decision
+          is the only thing on-screen. */}
+      {spinPhase === "landed" && landedSlug ? (
+        <SpinResultCard
+          game={SALIHUB_GAMES.find((g) => g.slug === landedSlug)!}
+          picksRemainingAfterLock={Math.max(
+            0,
+            picksApi.slotCount - picksApi.picks.length - 1,
+          )}
+          onLockIn={handleLockLanded}
+          onSpinAgain={handleSpinAgain}
+          onDismiss={handleDismissResult}
+        />
+      ) : null}
     </SafeAreaView>
+  );
+}
+
+// -----------------------------------------------------------------
+// RuleRow — one bullet of the "How picks work" card.
+// -----------------------------------------------------------------
+function RuleRow({
+  count,
+  label,
+  active,
+}: {
+  count: string;
+  label: string;
+  active: boolean;
+}) {
+  return (
+    <View style={styles.ruleRow}>
+      <View
+        style={[
+          styles.ruleCountChip,
+          {
+            backgroundColor: active
+              ? colors.brandPrimary
+              : colors.surfaceSecondary,
+            borderColor: active ? colors.brandPrimary : colors.border,
+          },
+        ]}
+      >
+        <Text
+          style={[
+            styles.ruleCountText,
+            { color: active ? "#fff" : colors.muted },
+          ]}
+        >
+          {count}
+        </Text>
+      </View>
+      <Text
+        style={[
+          styles.ruleLabel,
+          { color: active ? colors.onSurface : colors.muted },
+        ]}
+      >
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+// -----------------------------------------------------------------
+// SpinResultCard — modal-style card shown after the wheel settles.
+// Two primary actions: commit the landing, or spin again for a
+// different one. A tertiary ✕ dismisses without committing.
+// -----------------------------------------------------------------
+type SpinResultCardProps = {
+  game: SaliGame;
+  // How many picks the writer would have left AFTER locking this
+  // landing in. Used to word the "spin again" invitation.
+  picksRemainingAfterLock: number;
+  onLockIn: () => void;
+  onSpinAgain: () => void;
+  onDismiss: () => void;
+};
+
+function SpinResultCard({
+  game,
+  picksRemainingAfterLock,
+  onLockIn,
+  onSpinAgain,
+  onDismiss,
+}: SpinResultCardProps) {
+  // Simple pop-in animation so the card feels dropped into place
+  // rather than hard-cut after the spin settles.
+  const pop = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    Animated.spring(pop, {
+      toValue: 1,
+      friction: 7,
+      tension: 80,
+      useNativeDriver: true,
+    }).start();
+  }, [pop]);
+  const scale = pop.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.85, 1],
+  });
+
+  return (
+    <View style={styles.resultScrim} pointerEvents="auto">
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={onDismiss}
+        accessibilityLabel="Dismiss result"
+      />
+      <Animated.View
+        style={[
+          styles.resultCard,
+          {
+            borderColor: game.accent,
+            transform: [{ scale }],
+          },
+        ]}
+        testID="salihub-spin-result"
+      >
+        <View
+          style={[
+            styles.resultHeader,
+            { backgroundColor: game.accent },
+          ]}
+        >
+          <Text style={styles.resultEyebrow}>THE WHEEL LANDED ON</Text>
+          <View style={styles.resultTitleRow}>
+            <Text style={styles.resultLetter}>{game.letter}</Text>
+            <Text style={styles.resultTitle} numberOfLines={1}>
+              {game.title}
+            </Text>
+          </View>
+          <Text style={styles.resultTagline} numberOfLines={2}>
+            {game.tagline}
+          </Text>
+        </View>
+
+        <View style={styles.resultBody}>
+          <Text style={styles.resultHero} numberOfLines={5}>
+            {game.hero}
+          </Text>
+
+          <View style={styles.resultActions}>
+            <Pressable
+              onPress={onLockIn}
+              style={({ pressed }) => [
+                styles.resultBtn,
+                styles.resultBtnPrimary,
+                {
+                  backgroundColor: game.accent,
+                  opacity: pressed ? 0.85 : 1,
+                },
+              ]}
+              testID="salihub-result-lock"
+              accessibilityLabel={`Lock in ${game.title}`}
+            >
+              <Feather name="bookmark" size={14} color="#fff" />
+              <Text style={styles.resultBtnPrimaryText}>
+                Lock this in
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={onSpinAgain}
+              style={({ pressed }) => [
+                styles.resultBtn,
+                styles.resultBtnSecondary,
+                { opacity: pressed ? 0.75 : 1 },
+              ]}
+              testID="salihub-result-respin"
+              accessibilityLabel="Spin the wheel again"
+            >
+              <Feather
+                name="refresh-cw"
+                size={14}
+                color={colors.brandPrimary}
+              />
+              <Text style={styles.resultBtnSecondaryText}>
+                Spin again
+              </Text>
+            </Pressable>
+          </View>
+
+          <Text style={styles.resultFoot}>
+            {picksRemainingAfterLock > 0
+              ? `Lock this in and you'll still have ${picksRemainingAfterLock} pick${picksRemainingAfterLock === 1 ? "" : "s"} to make — or spin again for a different doodle.`
+              : "This would be your final pick. Make sure it's the one you want — or spin again."}
+          </Text>
+        </View>
+
+        <TouchableOpacity
+          onPress={onDismiss}
+          style={styles.resultClose}
+          hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          accessibilityLabel="Close without picking"
+          testID="salihub-result-close"
+        >
+          <Feather name="x" size={14} color="#fff" />
+        </TouchableOpacity>
+      </Animated.View>
+    </View>
   );
 }
 
@@ -1040,5 +1565,277 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     textAlign: "center",
+  },
+
+  // ------------------------------------------------------------
+  // Rules card — "How picks work" explainer.
+  // ------------------------------------------------------------
+  rulesCard: {
+    marginHorizontal: 16,
+    marginTop: 10,
+    padding: 14,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 10,
+  },
+  rulesHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  rulesHeader: {
+    color: colors.onSurface,
+    fontSize: 12,
+    fontWeight: "900",
+    letterSpacing: 0.4,
+    textTransform: "uppercase",
+  },
+  rulesGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  ruleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    flexGrow: 1,
+    flexBasis: 140,
+    paddingVertical: 2,
+  },
+  ruleCountChip: {
+    minWidth: 32,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 8,
+    borderWidth: 1,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  ruleCountText: {
+    fontSize: 12,
+    fontWeight: "900",
+    letterSpacing: 0.3,
+  },
+  ruleLabel: {
+    fontSize: 12,
+    fontWeight: "700",
+    flexShrink: 1,
+  },
+  rulesFootRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 6,
+  },
+  rulesFootText: {
+    color: colors.muted,
+    fontSize: 11,
+    lineHeight: 15,
+    flexShrink: 1,
+  },
+
+  // ------------------------------------------------------------
+  // Wheel marker + rotation wrapper.
+  // ------------------------------------------------------------
+  wheelMarker: {
+    position: "absolute",
+    top: 0,
+    zIndex: 5,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  rotatingWheel: {
+    position: "absolute",
+    left: 0,
+  },
+  hubOverlay: {
+    position: "absolute",
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 3,
+  },
+  hubBig: {
+    color: colors.brandPrimary,
+    fontWeight: "900",
+    textAlign: "center",
+  },
+  hubSpinning: {
+    color: colors.brandPrimary,
+    fontSize: 18,
+    fontWeight: "900",
+    letterSpacing: 2,
+  },
+  hubCaption: {
+    color: colors.muted,
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1.2,
+    marginTop: 2,
+  },
+
+  // ------------------------------------------------------------
+  // Spin-to-pick controls.
+  // ------------------------------------------------------------
+  spinBlock: {
+    marginHorizontal: 16,
+    marginBottom: 6,
+    gap: 6,
+    alignItems: "center",
+  },
+  spinButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+    backgroundColor: colors.brandPrimary,
+    minWidth: 220,
+    shadowColor: "#000",
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 3,
+  },
+  spinButtonText: {
+    color: "#fff",
+    fontSize: 14,
+    fontWeight: "800",
+    letterSpacing: 0.3,
+  },
+  spinHint: {
+    color: colors.muted,
+    fontSize: 11,
+    textAlign: "center",
+    paddingHorizontal: 20,
+  },
+
+  // ------------------------------------------------------------
+  // Spin result overlay.
+  // ------------------------------------------------------------
+  resultScrim: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(0,0,0,0.45)",
+    paddingHorizontal: 24,
+    zIndex: 100,
+  },
+  resultCard: {
+    width: "100%",
+    maxWidth: 360,
+    backgroundColor: colors.surface,
+    borderRadius: 18,
+    borderWidth: 2,
+    overflow: "hidden",
+    shadowColor: "#000",
+    shadowOpacity: 0.3,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 12,
+  },
+  resultHeader: {
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 4,
+  },
+  resultEyebrow: {
+    color: "#fff",
+    opacity: 0.85,
+    fontSize: 10,
+    letterSpacing: 1.6,
+    fontWeight: "900",
+  },
+  resultTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  resultLetter: {
+    color: "#fff",
+    fontSize: 32,
+    fontWeight: "900",
+    lineHeight: 36,
+    width: 32,
+    textAlign: "center",
+  },
+  resultTitle: {
+    color: "#fff",
+    fontSize: 20,
+    fontWeight: "900",
+    flexShrink: 1,
+  },
+  resultTagline: {
+    color: "#fff",
+    opacity: 0.9,
+    fontSize: 12,
+    fontWeight: "600",
+    marginTop: 2,
+  },
+  resultBody: {
+    padding: 16,
+    gap: 14,
+  },
+  resultHero: {
+    color: colors.onSurface,
+    fontSize: 13,
+    lineHeight: 18,
+  },
+  resultActions: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  resultBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 12,
+    borderRadius: 10,
+  },
+  resultBtnPrimary: {
+    // backgroundColor is applied inline using the game's accent.
+  },
+  resultBtnPrimaryText: {
+    color: "#fff",
+    fontSize: 13,
+    fontWeight: "800",
+    letterSpacing: 0.3,
+  },
+  resultBtnSecondary: {
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+  },
+  resultBtnSecondaryText: {
+    color: colors.brandPrimary,
+    fontSize: 13,
+    fontWeight: "800",
+    letterSpacing: 0.3,
+  },
+  resultFoot: {
+    color: colors.muted,
+    fontSize: 11,
+    lineHeight: 15,
+    textAlign: "center",
+  },
+  resultClose: {
+    position: "absolute",
+    top: 10,
+    right: 10,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: "rgba(0,0,0,0.3)",
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

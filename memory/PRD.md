@@ -2506,3 +2506,70 @@ previews, no current-family highlight.
   🔒 badge + "Mutant Fleas, Sneeze Clouds, and Lord Influenza
   unlock in a future release." footnote.
 
+## Baby Basha Germ — Audio + pacifier + carousel pulse
+### Procedural audio for Bonus
+- New `/app/scripts/generate_bonus_sfx.py` — pure-stdlib synth that
+  outputs three short WAVs into `/app/frontend/assets/sounds/bonus/`:
+  - **rattle-squeak.wav** (110ms) — a bell-enveloped pitch arch
+    (420→680→440 Hz) with a sine + subtle saw harmonic so each bash
+    reads as a rubber-ducky "weep" rather than a flat beep.
+  - **giggle.wav** (900ms) — four fast "hee" syllables around 850-930 Hz
+    with a breathy 2× harmonic and a tight bell envelope per syllable.
+  - **cleanse-chime.wav** (600ms) — xylophone-style E-A-D triplet
+    with a wood-grain odd harmonic that decays fast.
+- `/app/frontend/src/games/bonus/sounds.ts` — `useBBGSounds` hook
+  mirroring `useBeeps`. `play("squeak" | "giggle" | "cleanse")`
+  with paired haptics (light / light / medium).
+- Wiring: every bash plays `squeak`, every 0.9s of Naptime Rush
+  fires a `giggle` chain (so the fever phase is a baby-laugh loop),
+  and milestones + Rush trigger play `cleanse`.
+
+### Baby Basha Germ pacifier
+- Added a pacifier to the hero in `baby-hero.tsx`: a soft-yellow
+  teat at the lips, a pink plastic shield (with two vents) over
+  the chin, and a thin handle ring hanging below. Matches the
+  owner's new tagline ("…with diaper and pacifier") and completes
+  the silhouette next to the plush rattle.
+
+### SALIHUB carousel selected-slice pulse
+- Imported `Animated.createAnimatedComponent(Path)` and added a
+  shared `pulse` Animated.Value looping 0↔1 over 1200ms with
+  `Easing.inOut(Easing.sin)` (useNativeDriver: false — SVG props).
+- When a slice is `isSelected`, an `<AnimatedPath>` overlay renders
+  on top of the base slice with `strokeWidth: 4↔8` and
+  `strokeOpacity: 0.35↔0.95`, so the current selection breathes
+  gently and stays visually tied to the top-right descriptor even
+  when the writer scrolls the page or dismisses the descriptor.
+
+
+### SALIHUB — Spin-to-Pick wheel (Nov 2026)
+- Added a **How picks work** rules card above the wheel with 4
+  tier-count chips (2 at V.1 Blueprint, +1 at Author, Studio,
+  Carpet). Chips light up in brand-primary for every tier the
+  writer currently owns and stay muted otherwise.
+- Added a fixed downward triangle **marker** at 12 o'clock and
+  **pegs** on every slice boundary. Pegs sit inside the rotating
+  group so they visually tick past the marker.
+- New **Spin to pick a game** button under the wheel. Pressing
+  it:
+  1. Picks a random SALIHUB game from the currently unpicked
+     pool (deterministic — `Math.random()` chooses *before* the
+     animation starts so visuals and outcome stay in lock-step).
+  2. Rotates the wheel for 5.6s through 12 full turns + the
+     offset needed to park the chosen slice under the marker,
+     using `Easing.out(Easing.cubic)` for a gradual slowdown.
+  3. Shows a modal **Spin Result** card ("THE WHEEL LANDED ON
+     …") with two primary CTAs: **Lock this in** and **Spin
+     again**, plus a ✕ dismiss affordance. No auto-commit —
+     writers decide whether to accept the roulette.
+  4. "Lock this in" calls `picksApi.lockIn(landedSlug)` then
+     snaps the wheel home. "Spin again" simply re-spins without
+     consuming the current landing.
+- The result card's footer line adapts to remaining slots:
+  "…you'll still have N picks to make…" or "This would be your
+  final pick."
+- Manual flow (tap slice → descriptor → lock) is unchanged and
+  still available whenever the wheel is at rest. Descriptor and
+  Spin Result overlays are mutually exclusive so the UI never
+  double-stacks.
+- Files touched: `/app/frontend/app/salihub/index.tsx` only.

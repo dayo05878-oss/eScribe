@@ -128,8 +128,39 @@ export default function BabyHero({
         <Circle cx={5} cy={-31} r={1.8} fill="#0F172A" />
         <Path d="M-7 -35 L-3 -34" stroke="#92400E" strokeWidth={1.4} />
         <Path d="M3 -34 L7 -35" stroke="#92400E" strokeWidth={1.4} />
-        {/* Mouth — battle cry "O" */}
+        {/* Mouth — battle cry "O" bitten around the pacifier */}
         <Ellipse cx={0} cy={-25} rx={2} ry={2.5} fill="#9F1239" />
+        {/* Pacifier — teat sits at the mouth, shield + ring hang below */}
+        <Ellipse
+          cx={0}
+          cy={-22}
+          rx={3}
+          ry={4}
+          fill="#FDE68A"
+          stroke="#92400E"
+          strokeWidth={1.4}
+        />
+        {/* Pacifier shield (round plastic disc) */}
+        <Circle
+          cx={0}
+          cy={-16}
+          r={5.5}
+          fill="#F0ABFC"
+          stroke="#86198F"
+          strokeWidth={1.4}
+        />
+        {/* Shield vents */}
+        <Circle cx={-2.2} cy={-16} r={0.9} fill="#86198F" />
+        <Circle cx={2.2} cy={-16} r={0.9} fill="#86198F" />
+        {/* Pacifier handle ring */}
+        <Circle
+          cx={0}
+          cy={-10}
+          r={2.6}
+          fill="none"
+          stroke="#86198F"
+          strokeWidth={1.4}
+        />
         {/* Cheek blush */}
         <Circle cx={-9} cy={-26} r={2} fill="#F472B6" opacity={0.6} />
         <Circle cx={9} cy={-26} r={2} fill="#F472B6" opacity={0.6} />
