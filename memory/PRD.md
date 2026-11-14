@@ -2573,3 +2573,38 @@ previews, no current-family highlight.
   Spin Result overlays are mutually exclusive so the UI never
   double-stacks.
 - Files touched: `/app/frontend/app/salihub/index.tsx` only.
+
+### SALIHUB — Wheel SFX + Lucky Streak chip (Nov 2026)
+- Generated two new offline WAVs via
+  `/app/scripts/generate_salihub_sfx.py`:
+  - **peg-click.wav** (~40ms) — wooden tick around 1900→1400 Hz
+    with odd-harmonic colour and a low-passed noise bed so it
+    reads as wood tapping wood, not a pure beep.
+  - **landed-chime.wav** (~850ms) — C5-E5-G5-C6 ascending major
+    arpeggio with a soft bell overtone and a shimmer on the
+    arrival C6. Pluck-style attack, exp decay, 60ms master tail.
+- `/app/frontend/src/games/salihub/sounds.ts` — new
+  `useSalihubSounds()` hook. Pools **3 click players** for
+  round-robin retriggering (so rapid ticks don't chop each
+  other off) and a single landed player. Click triggers
+  `hapticSelection()`; landed triggers `haptic("success")`.
+- Wiring in `/app/frontend/app/salihub/index.tsx`:
+  - `spinRot.addListener` now also computes `bucket =
+    floor(value / perSlice)` and plays **click** each time the
+    bucket advances, throttled to one click per 55ms (~18 Hz
+    cap) so the start-of-spin blur doesn't drown the audio bus.
+  - The spin's `Animated.timing(..).start({finished})` callback
+    now plays **landed** alongside setting `spinPhase="landed"`.
+- **Lucky Streak chip**:
+  - New `rejectedCount` state on the SALIHUB screen. Increments
+    inside `handleSpinAgain` when the writer bails on a result.
+    Resets to 0 on `handleLockLanded` and `handleDismissResult`.
+  - `SpinResultCard` now takes a `rejectedCount` prop and
+    renders a white pill chip "⚡ Lucky streak · N pass(es)"
+    in the top-right of the coloured header when the count > 0.
+    Uses the game's accent for the chip text and icon so the
+    chip inherits the slice colour without clashing.
+  - Singular/plural copy: "1 pass" vs "2 passes".
+- Verified via screenshot automation: first spin shows no chip;
+  after 1 reject chip reads "1 pass"; after 2 rejects reads "2
+  passes"; after lock-in a fresh spin starts clean (count=0).

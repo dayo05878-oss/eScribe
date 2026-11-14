@@ -42,6 +42,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import Svg, { Circle, Defs, G, Path, Text as SvgText } from "react-native-svg";
 
 import ForgivenessToggle from "@/src/components/forgiveness-toggle";
+import { useSalihubSounds } from "@/src/games/salihub/sounds";
 import { SALIHUB_GAMES, SaliGame } from "@/src/games/registry";
 import { useEntitlements } from "@/src/lib/entitlements";
 import { useGlobalForgiveness } from "@/src/lib/forgiveness";
@@ -119,20 +120,52 @@ export default function SalihubScreen() {
     "idle",
   );
   const [landedSlug, setLandedSlug] = useState<string | null>(null);
+  // Count of spins the writer rejected (by hitting "Spin again")
+  // before locking a result in. Resets after any lock-in or when
+  // the result card is dismissed without a pick. Surfaced to the
+  // result card as a "Lucky streak" chip once > 0.
+  const [rejectedCount, setRejectedCount] = useState(0);
   // Degrees. We never reset mid-flight — the wheel keeps its final
   // orientation after each spin so writers *see* the landed slice
   // sitting under the marker. When they dismiss the result card we
   // snap back to 0 for the next spin.
   const spinRot = useRef(new Animated.Value(0)).current;
   const spinRotValueRef = useRef(0);
+
+  // Peg-click bookkeeping — track which peg bucket the rotation
+  // was last in so we fire one click per boundary cross. Throttle
+  // by a minimum inter-click gap so the start-of-spin blur doesn't
+  // become a wall of beeps.
+  const sounds = useSalihubSounds();
+  const lastPegBucketRef = useRef(0);
+  const lastClickAtRef = useRef(0);
+
   useEffect(() => {
+    const localPerSlice = 360 / SALIHUB_GAMES.length;
     const id = spinRot.addListener(({ value }) => {
       spinRotValueRef.current = value;
+      // Fire a click once per peg boundary we sweep past.
+      // Number of pegs = number of games (one per slice boundary).
+      // The wheel rotates in the positive (clockwise) direction, so
+      // we tick the bucket forward each time `value` crosses a
+      // multiple of the slice width.
+      const bucket = Math.floor(value / localPerSlice);
+      if (bucket !== lastPegBucketRef.current) {
+        lastPegBucketRef.current = bucket;
+        const now = Date.now();
+        // Throttle: at most 1 click per 55ms (~18 Hz max). The
+        // spin starts fast enough that unthrottled clicks would
+        // smear into static anyway.
+        if (now - lastClickAtRef.current > 55) {
+          lastClickAtRef.current = now;
+          sounds.play("click");
+        }
+      }
     });
     return () => {
       spinRot.removeListener(id);
     };
-  }, [spinRot]);
+  }, [spinRot, sounds]);
 
   const pieSize = useMemo(() => {
     return Math.max(260, Math.min(420, width - 48));
@@ -280,8 +313,10 @@ export default function SalihubScreen() {
       // the result card offers "Lock in" or "Spin again" so an
       // unloved landing never gets committed by accident.
       setSpinPhase("landed");
+      // Celebratory chime once the wheel settles.
+      sounds.play("landed");
     });
-  }, [canSpin, spinPhase, unpickedGames, perSlice, spinRot]);
+  }, [canSpin, spinPhase, unpickedGames, perSlice, spinRot, sounds]);
 
   // Snap the wheel back to 0 before the next spin / return to
   // browse. We animate the snap quickly so it feels intentional
@@ -304,6 +339,9 @@ export default function SalihubScreen() {
   }, [spinRot]);
 
   const handleSpinAgain = useCallback(() => {
+    // Writer rejected the current landing — bump the streak count
+    // so the next result card can show "Rejected N so far".
+    setRejectedCount((n) => n + 1);
     setSpinPhase("idle");
     setLandedSlug(null);
     snapWheelHome();
@@ -323,12 +361,17 @@ export default function SalihubScreen() {
     void picksApi.lockIn(landedSlug);
     setLandedSlug(null);
     setSpinPhase("idle");
+    // Fresh streak for the next pick cycle.
+    setRejectedCount(0);
     snapWheelHome();
   }, [landedSlug, picksApi, snapWheelHome]);
 
   const handleDismissResult = useCallback(() => {
     setSpinPhase("idle");
     setLandedSlug(null);
+    // Writer walked away from the wheel; reset streak so the next
+    // time they come back it doesn't feel stale.
+    setRejectedCount(0);
     snapWheelHome();
   }, [snapWheelHome]);
 
@@ -852,6 +895,7 @@ export default function SalihubScreen() {
             0,
             picksApi.slotCount - picksApi.picks.length - 1,
           )}
+          rejectedCount={rejectedCount}
           onLockIn={handleLockLanded}
           onSpinAgain={handleSpinAgain}
           onDismiss={handleDismissResult}
@@ -917,6 +961,9 @@ type SpinResultCardProps = {
   // How many picks the writer would have left AFTER locking this
   // landing in. Used to word the "spin again" invitation.
   picksRemainingAfterLock: number;
+  // How many previous landings this writer rejected in this pick
+  // cycle. Zero = first spin. > 0 = show the Lucky Streak chip.
+  rejectedCount: number;
   onLockIn: () => void;
   onSpinAgain: () => void;
   onDismiss: () => void;
@@ -925,6 +972,7 @@ type SpinResultCardProps = {
 function SpinResultCard({
   game,
   picksRemainingAfterLock,
+  rejectedCount,
   onLockIn,
   onSpinAgain,
   onDismiss,
@@ -968,7 +1016,18 @@ function SpinResultCard({
             { backgroundColor: game.accent },
           ]}
         >
-          <Text style={styles.resultEyebrow}>THE WHEEL LANDED ON</Text>
+          <View style={styles.resultEyebrowRow}>
+            <Text style={styles.resultEyebrow}>THE WHEEL LANDED ON</Text>
+            {rejectedCount > 0 ? (
+              <View style={styles.streakChip} testID="salihub-result-streak">
+                <Feather name="zap" size={10} color={game.accent} />
+                <Text style={[styles.streakChipText, { color: game.accent }]}>
+                  Lucky streak · {rejectedCount}{" "}
+                  {rejectedCount === 1 ? "pass" : "passes"}
+                </Text>
+              </View>
+            ) : null}
+          </View>
           <View style={styles.resultTitleRow}>
             <Text style={styles.resultLetter}>{game.letter}</Text>
             <Text style={styles.resultTitle} numberOfLines={1}>
@@ -1746,12 +1805,32 @@ const styles = StyleSheet.create({
     paddingVertical: 14,
     gap: 4,
   },
+  resultEyebrowRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
   resultEyebrow: {
     color: "#fff",
     opacity: 0.85,
     fontSize: 10,
     letterSpacing: 1.6,
     fontWeight: "900",
+  },
+  streakChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    backgroundColor: "#fff",
+  },
+  streakChipText: {
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 0.3,
   },
   resultTitleRow: {
     flexDirection: "row",
