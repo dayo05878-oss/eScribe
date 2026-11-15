@@ -1,0 +1,54 @@
+{
+  "cover_book": {
+    "name": "Livre",
+    "description": "Page de titre de roman classique — grande italique serif, filet fin, auteur, marque de l'éditeur."
+  },
+  "cover_report": {
+    "name": "Rapport",
+    "description": "Page de titre corporate — logo, surtitre, grand titre, lignes préparé pour/par."
+  },
+  "cover_resume": {
+    "name": "CV",
+    "description": "Couverture vedette avec le nom en avant et une bande de contact à droite."
+  },
+  "cover_thesis": {
+    "name": "Thèse",
+    "description": "Couverture formelle de thèse — université, département, titre, diplôme, date."
+  },
+  "cover_proposal": {
+    "name": "Proposition",
+    "description": "Couverture de proposition digne d'une agence avec une bande de couleur à gauche."
+  },
+  "cover_newsletter": {
+    "name": "Newsletter",
+    "description": "Couverture avec ours, étiquette de numéro, grande accroche en italique et bande de teasers sur 2 colonnes."
+  },
+  "cover_journal": {
+    "name": "Revue",
+    "description": "Couverture raffinée de revue académique — surtitre, volume, accroche élégante en serif."
+  },
+  "cover_pitch": {
+    "name": "Pitch Deck",
+    "description": "Couverture de pitch startup sombre et moderne avec logo, sururtitre et titre en gras."
+  },
+  "monogram_quill": {
+    "name": "Monogramme · Plume",
+    "description": "Motif de papier : une seule volute en trait de plume en bas à gauche. Décoration uniquement — sans texte."
+  },
+  "monogram_swoosh": {
+    "name": "Monogramme · Volute",
+    "description": "Motif de papier : des courbes en ruban épousant les bords supérieur et inférieur. Décoration uniquement — sans texte."
+  },
+  "monogram_ribbon": {
+    "name": "Monogramme · Ruban",
+    "description": "Motif de papier : un ruban vertical ondulant dans la marge gauche. Décoration uniquement — sans texte."
+  },
+  "monogram_deco": {
+    "name": "Monogramme · Déco",
+    "description": "Motif de papier : des éventails en arc Art Déco en haut et en bas. Décoration uniquement — sans texte."
+  },
+  "monogram_botanical": {
+    "name": "Monogramme · Botanique",
+    "description": "Motif de papier : de douces boucles feuillues dans les coins opposés. Décoration uniquement — sans texte."
+  }
+}

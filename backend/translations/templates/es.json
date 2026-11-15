@@ -1,0 +1,438 @@
+{
+  "cover_book": {
+    "name": "Libro",
+    "description": "Portada clásica de novela — gran serifa en cursiva, filete fino, autor, sello editorial."
+  },
+  "cover_report": {
+    "name": "Informe",
+    "description": "Portada corporativa — marca, antetítulo, título grande, filas de preparado-para/por."
+  },
+  "cover_resume": {
+    "name": "Currículum",
+    "description": "Portada protagonista con el nombre primero y una franja de contacto a la derecha."
+  },
+  "cover_thesis": {
+    "name": "Tesis",
+    "description": "Portada formal de tesis — universidad, departamento, título, grado, fecha."
+  },
+  "cover_proposal": {
+    "name": "Propuesta",
+    "description": "Portada de propuesta de nivel agencia con una banda de color a la izquierda."
+  },
+  "cover_newsletter": {
+    "name": "Boletín",
+    "description": "Portada con cabecera de publicación, etiqueta de número, gran titular en cursiva y franja de dos columnas de adelantos."
+  },
+  "cover_journal": {
+    "name": "Revista Académica",
+    "description": "Portada refinada de revista académica — antetítulo, volumen, titular elegante en serifa."
+  },
+  "cover_pitch": {
+    "name": "Presentación de Pitch",
+    "description": "Portada oscura y moderna para pitch de startup con logo, ceja editorial y título en negrita."
+  },
+  "monogram_quill": {
+    "name": "Monograma · Pluma",
+    "description": "Motivo de papel: un solo trazo en espiral de pluma en la esquina inferior izquierda. Solo decoración — sin texto."
+  },
+  "monogram_swoosh": {
+    "name": "Monograma · Trazo",
+    "description": "Motivo de papel: curvas sinuosas que abrazan los bordes superior e inferior. Solo decoración — sin texto."
+  },
+  "monogram_ribbon": {
+    "name": "Monograma · Cinta",
+    "description": "Motivo de papel: una cinta vertical ondulante en el margen izquierdo. Solo decoración — sin texto."
+  },
+  "monogram_deco": {
+    "name": "Monograma · Déco",
+    "description": "Motivo de papel: abanicos de arcos Art-Déco arriba y abajo. Solo decoración — sin texto."
+  },
+  "monogram_botanical": {
+    "name": "Monograma · Botánico",
+    "description": "Motivo de papel: suaves rizos de hojas en esquinas opuestas. Solo decoración — sin texto."
+  },
+  "cover_book_v2": {
+    "name": "Libro · v2",
+    "description": "Libro variante 2 · Tinta y Fuego"
+  },
+  "cover_book_v3": {
+    "name": "Libro · v3",
+    "description": "Libro variante 3 · Cobalto y Mostaza"
+  },
+  "cover_book_v4": {
+    "name": "Libro · v4",
+    "description": "Libro variante 4 · Oxblood y Rosa"
+  },
+  "cover_book_v5": {
+    "name": "Libro · v5",
+    "description": "Libro variante 5 · Esmeralda y Latón"
+  },
+  "cover_book_v6": {
+    "name": "Libro · v6",
+    "description": "Libro variante 6 · Tiza y Magma"
+  },
+  "cover_book_v7": {
+    "name": "Libro · v7",
+    "description": "Libro variante 7 · Pavo Real y Coral"
+  },
+  "cover_report_v2": {
+    "name": "Informe · v2",
+    "description": "Informe variante 2 · Pavo Real y Coral"
+  },
+  "cover_report_v3": {
+    "name": "Informe · v3",
+    "description": "Informe variante 3 · Tinta y Fuego"
+  },
+  "cover_report_v4": {
+    "name": "Informe · v4",
+    "description": "Informe variante 4 · Cobalto y Mostaza"
+  },
+  "cover_report_v5": {
+    "name": "Informe · v5",
+    "description": "Informe variante 5 · Oxblood y Rosa"
+  },
+  "cover_report_v6": {
+    "name": "Informe · v6",
+    "description": "Informe variante 6 · Esmeralda y Latón"
+  },
+  "cover_report_v7": {
+    "name": "Informe · v7",
+    "description": "Informe variante 7 · Tiza y Magma"
+  },
+  "cover_thesis_v2": {
+    "name": "Tesis · v2",
+    "description": "Tesis variante 2 · Tiza y Magma"
+  },
+  "cover_thesis_v3": {
+    "name": "Tesis · v3",
+    "description": "Tesis variante 3 · Pavo Real y Coral"
+  },
+  "cover_thesis_v4": {
+    "name": "Tesis · v4",
+    "description": "Tesis variante 4 · Tinta y Fuego"
+  },
+  "cover_thesis_v5": {
+    "name": "Tesis · v5",
+    "description": "Tesis variante 5 · Cobalto y Mostaza"
+  },
+  "cover_thesis_v6": {
+    "name": "Tesis · v6",
+    "description": "Tesis variante 6 · Oxblood y Rosa"
+  },
+  "cover_thesis_v7": {
+    "name": "Tesis · v7",
+    "description": "Tesis variante 7 · Esmeralda y Latón"
+  },
+  "cover_proposal_v2": {
+    "name": "Propuesta · v2",
+    "description": "Propuesta variante 2 · Esmeralda y Latón"
+  },
+  "cover_proposal_v3": {
+    "name": "Propuesta · v3",
+    "description": "Propuesta variante 3 · Tiza y Magma"
+  },
+  "cover_proposal_v4": {
+    "name": "Propuesta · v4",
+    "description": "Propuesta variante 4 · Pavo Real y Coral"
+  },
+  "cover_proposal_v5": {
+    "name": "Propuesta · v5",
+    "description": "Propuesta variante 5 · Tinta y Fuego"
+  },
+  "cover_proposal_v6": {
+    "name": "Propuesta · v6",
+    "description": "Propuesta variante 6 · Cobalto y Mostaza"
+  },
+  "cover_proposal_v7": {
+    "name": "Propuesta · v7",
+    "description": "Propuesta variante 7 · Oxblood y Rosa"
+  },
+  "cover_newsletter_v2": {
+    "name": "Boletín · v2",
+    "description": "Boletín variante 2 · Oxblood y Rosa"
+  },
+  "cover_newsletter_v3": {
+    "name": "Boletín · v3",
+    "description": "Boletín variante 3 · Esmeralda y Latón"
+  },
+  "cover_newsletter_v4": {
+    "name": "Boletín · v4",
+    "description": "Boletín variante 4 · Tiza y Magma"
+  },
+  "cover_newsletter_v5": {
+    "name": "Boletín · v5",
+    "description": "Boletín variante 5 · Pavo Real y Coral"
+  },
+  "cover_newsletter_v6": {
+    "name": "Boletín · v6",
+    "description": "Boletín variante 6 · Tinta y Fuego"
+  },
+  "cover_newsletter_v7": {
+    "name": "Boletín · v7",
+    "description": "Boletín variante 7 · Cobalto y Mostaza"
+  },
+  "cover_journal_v2": {
+    "name": "Revista Académica · v2",
+    "description": "Revista académica variante 2 · Cobalto y Mostaza"
+  },
+  "cover_journal_v3": {
+    "name": "Revista Académica · v3",
+    "description": "Revista académica variante 3 · Oxblood y Rosa"
+  },
+  "cover_journal_v4": {
+    "name": "Revista Académica · v4",
+    "description": "Revista académica variante 4 · Esmeralda y Latón"
+  },
+  "cover_journal_v5": {
+    "name": "Revista Académica · v5",
+    "description": "Revista académica variante 5 · Tiza y Magma"
+  },
+  "cover_journal_v6": {
+    "name": "Revista Académica · v6",
+    "description": "Revista académica variante 6 · Pavo Real y Coral"
+  },
+  "cover_journal_v7": {
+    "name": "Revista Académica · v7",
+    "description": "Revista académica variante 7 · Tinta y Fuego"
+  },
+  "cover_pitch_v2": {
+    "name": "Presentación de Pitch · v2",
+    "description": "Presentación de pitch variante 2 · Tinta y Fuego"
+  },
+  "cover_pitch_v3": {
+    "name": "Presentación de Pitch · v3",
+    "description": "Presentación de pitch variante 3 · Esmeralda y Latón"
+  },
+  "cover_pitch_v4": {
+    "name": "Presentación de Pitch · v4",
+    "description": "Presentación de pitch variante 4 · Cobalto y Mostaza"
+  },
+  "cover_pitch_v5": {
+    "name": "Presentación de Pitch · v5",
+    "description": "Presentación de pitch variante 5 · Pavo Real y Coral"
+  },
+  "cover_pitch_v6": {
+    "name": "Presentación de Pitch · v6",
+    "description": "Presentación de pitch variante 6 · Oxblood y Rosa"
+  },
+  "cover_pitch_v7": {
+    "name": "Presentación de Pitch · v7",
+    "description": "Presentación de pitch variante 7 · Tiza y Magma"
+  },
+  "monogram_botanical_v2": {
+    "name": "Monograma · Botánico v2",
+    "description": "Monograma botánico variante 2 · Cobalto y Mostaza"
+  },
+  "monogram_botanical_v3": {
+    "name": "Monograma · Botánico v3",
+    "description": "Monograma botánico variante 3 · Oxblood y Rosa"
+  },
+  "monogram_botanical_v4": {
+    "name": "Monograma · Botánico v4",
+    "description": "Monograma botánico variante 4 · Esmeralda y Latón"
+  },
+  "monogram_botanical_v5": {
+    "name": "Monograma · Botánico v5",
+    "description": "Monograma botánico variante 5 · Tiza y Magma"
+  },
+  "monogram_botanical_v6": {
+    "name": "Monograma · Botánico v6",
+    "description": "Monograma botánico variante 6 · Pavo Real y Coral"
+  },
+  "monogram_botanical_v7": {
+    "name": "Monograma · Botánico v7",
+    "description": "Monograma botánico variante 7 · Negro y Tiza"
+  },
+  "monogram_botanical_v8": {
+    "name": "Monograma · Botánico v8",
+    "description": "Monograma botánico variante 8 · Tinta y Fuego"
+  },
+  "monogram_deco_v2": {
+    "name": "Monograma · Déco v2",
+    "description": "Monograma déco variante 2 · Negro y Tiza"
+  },
+  "monogram_deco_v3": {
+    "name": "Monograma · Déco v3",
+    "description": "Monograma déco variante 3 · Tinta y Fuego"
+  },
+  "monogram_deco_v4": {
+    "name": "Monograma · Déco v4",
+    "description": "Monograma déco variante 4 · Cobalto y Mostaza"
+  },
+  "monogram_deco_v5": {
+    "name": "Monograma · Déco v5",
+    "description": "Monograma déco variante 5 · Oxblood y Rosa"
+  },
+  "monogram_deco_v6": {
+    "name": "Monograma · Déco v6",
+    "description": "Monograma déco variante 6 · Esmeralda y Latón"
+  },
+  "monogram_deco_v7": {
+    "name": "Monograma · Déco v7",
+    "description": "Monograma déco variante 7 · Tiza y Magma"
+  },
+  "monogram_deco_v8": {
+    "name": "Monograma · Déco v8",
+    "description": "Monograma déco variante 8 · Pavo Real y Coral"
+  },
+  "monogram_quill_v2": {
+    "name": "Monograma · Pluma v2",
+    "description": "Monograma de pluma variante 2 · Tinta y Fuego"
+  },
+  "monogram_quill_v3": {
+    "name": "Monograma · Pluma v3",
+    "description": "Monograma de pluma variante 3 · Cobalto y Mostaza"
+  },
+  "monogram_quill_v4": {
+    "name": "Monograma · Pluma v4",
+    "description": "Monograma de pluma variante 4 · Oxblood y Rosa"
+  },
+  "monogram_quill_v5": {
+    "name": "Monograma · Pluma v5",
+    "description": "Monograma de pluma variante 5 · Esmeralda y Latón"
+  },
+  "monogram_quill_v6": {
+    "name": "Monograma · Pluma v6",
+    "description": "Monograma de pluma variante 6 · Tiza y Magma"
+  },
+  "monogram_quill_v7": {
+    "name": "Monograma · Pluma v7",
+    "description": "Monograma de pluma variante 7 · Pavo Real y Coral"
+  },
+  "monogram_quill_v8": {
+    "name": "Monograma · Pluma v8",
+    "description": "Monograma de pluma variante 8 · Negro y Tiza"
+  },
+  "monogram_ribbon_v2": {
+    "name": "Monograma · Cinta v2",
+    "description": "Monograma de cinta variante 2 · Tiza y Magma"
+  },
+  "monogram_ribbon_v3": {
+    "name": "Monograma · Cinta v3",
+    "description": "Monograma de cinta variante 3 · Pavo Real y Coral"
+  },
+  "monogram_ribbon_v4": {
+    "name": "Monograma · Cinta v4",
+    "description": "Monograma de cinta variante 4 · Negro y Tiza"
+  },
+  "monogram_ribbon_v5": {
+    "name": "Monograma · Cinta v5",
+    "description": "Monograma de cinta variante 5 · Tinta y Fuego"
+  },
+  "monogram_ribbon_v6": {
+    "name": "Monograma · Cinta v6",
+    "description": "Monograma de cinta variante 6 · Cobalto y Mostaza"
+  },
+  "monogram_ribbon_v7": {
+    "name": "Monograma · Cinta v7",
+    "description": "Monograma de cinta variante 7 · Oxblood y Rosa"
+  },
+  "monogram_ribbon_v8": {
+    "name": "Monograma · Cinta v8",
+    "description": "Monograma de cinta variante 8 · Esmeralda y Latón"
+  },
+  "monogram_swoosh_v2": {
+    "name": "Monograma · Trazo v2",
+    "description": "Monograma de trazo variante 2 · Oxblood y Rosa"
+  },
+  "monogram_swoosh_v3": {
+    "name": "Monograma · Trazo v3",
+    "description": "Monograma de trazo variante 3 · Esmeralda y Latón"
+  },
+  "monogram_swoosh_v4": {
+    "name": "Monograma · Trazo v4",
+    "description": "Monograma de trazo variante 4 · Tiza y Magma"
+  },
+  "monogram_swoosh_v5": {
+    "name": "Monograma · Trazo v5",
+    "description": "Monograma de trazo variante 5 · Pavo Real y Coral"
+  },
+  "monogram_swoosh_v6": {
+    "name": "Monograma · Trazo v6",
+    "description": "Monograma de trazo variante 6 · Negro y Tiza"
+  },
+  "monogram_swoosh_v7": {
+    "name": "Monograma · Trazo v7",
+    "description": "Monograma de trazo variante 7 · Tinta y Fuego"
+  },
+  "monogram_swoosh_v8": {
+    "name": "Monograma · Trazo v8",
+    "description": "Monograma de trazo variante 8 · Cobalto y Mostaza"
+  },
+  "freestyle": {
+    "name": "Documento Libre",
+    "description": "Página en blanco — sin nada en ella. Empieza a escribir."
+  },
+  "agenda": {
+    "name": "Orden del Día",
+    "description": "Agenda estructurada con objetivos, puntos de discusión y acciones a seguir."
+  },
+  "memo": {
+    "name": "Memorando",
+    "description": "Memorando completo con secciones Analítica e Informativa más un marco de decisión de 3 opciones."
+  },
+  "purchase_order": {
+    "name": "Formulario de Pedido / Orden de Compra (*alternativo*)",
+    "description": "Sustituido / reemplazado — aviso de redirección a la app de comercio electrónico OVARZZEE™ para formularios de pedido y órdenes de compra."
+  },
+  "timesheet": {
+    "name": "Hoja de Horas (*alternativo*)",
+    "description": "Sustituido / reemplazado — aviso de redirección a la aplicación FAMILIGI™ dentro de la suite FopFo™ para hojas de horas y tarifarios."
+  },
+  "resume": {
+    "name": "Currículum",
+    "description": "Currículum en orden cronológico inverso con resumen, experiencia, educación, trabajo cívico y distinciones."
+  },
+  "grant": {
+    "name": "Solicitud de Subvención o Financiación",
+    "description": "Solicitud de financiación que abarca solicitante, proyecto, metodología, presupuesto, resultados y revisión posterior."
+  },
+  "calendar_dw": {
+    "name": "Planificador de Tareas Diario y Semanal",
+    "description": "Cuadrícula semanal con tres bloques por momento del día y seis categorías de planificación por celda."
+  },
+  "meeting_minutes": {
+    "name": "Acta de Reunión",
+    "description": "Registro posterior a la reunión con asistentes, decisiones, tareas asignadas y controles de distribución."
+  },
+  "cover_letter": {
+    "name": "Carta de Presentación",
+    "description": "Carta de presentación formal con bloques de remitente / destinatario, línea de asunto y estructura del cuerpo."
+  },
+  "project_risk_register": {
+    "name": "Registro de Riesgos del Proyecto",
+    "description": "Registro de riesgos estructurado con riesgos principales agrupados, columnas de probabilidad, impacto, mitigación y responsable."
+  },
+  "meal_planner": {
+    "name": "Planificador de Comidas Diario/Semanal",
+    "description": "Planificador de comidas de 7 días agrupado por Desayuno / Almuerzo / Cena con filas de agua, macros, suplementos y dulces."
+  },
+  "business_case": {
+    "name": "Caso de Negocio con Resumen Ejecutivo",
+    "description": "Caso de negocio cinco en uno (Estratégico, Económico, Comercial, Financiero, de Gestión) con un resumen ejecutivo al inicio."
+  },
+  "behavioural": {
+    "name": "Preguntas de Entrevista Conductual",
+    "description": "Cuestionario completo de entrevista conductual en formato BEBRASSE / STAR que abarca compromiso, meticulosidad y conexión."
+  },
+  "community_policy": {
+    "name": "Código de Conducta para Comunidad en Línea",
+    "description": "Estructura para un código de conducta de comunidad en línea — definición, avisos regulatorios, usos aceptables, reglas obligatorias, quejas y escalamiento."
+  },
+  "crisis_checklist": {
+    "name": "Gestión de Crisis Corporativas: Una Lista de Verificación",
+    "description": "Registro de tipos de crisis y lista de verificación de pasos necesarios para la respuesta a crisis corporativas — defensa, coaliciones, desescalada, financiación e interés genuino."
+  },
+  "board_resolution": {
+    "name": "Resolución de la Junta Directiva",
+    "description": "Resolución formal de la junta directiva con encabezado de la empresa, recuentos de votación, cláusulas de CONSIDERANDO, cláusulas resolutivas y dos bloques de firma."
+  },
+  "hr_checklist": {
+    "name": "Lista de Verificación de Incorporación de Empleados",
+    "description": "Lista completa de incorporación de nuevos empleados que abarca desde antes de la llegada hasta la marca de un año, con bloques de firma del verificador en cada etapa."
+  },
+  "project_org": {
+    "name": "Lista de Verificación de Organización, Aprovisionamiento y Secuenciación del Proyecto",
+    "description": "Cuadrícula horizontal de 7-P que cruza personas/permisos/procesos/productos/prevención/problemas/caminos con las cinco fases del proyecto (Iniciar, Planificar, Ejecutar, Monitorear, Cerrar)."
+  }
+}

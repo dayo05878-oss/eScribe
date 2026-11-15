@@ -1,0 +1,438 @@
+{
+  "cover_book": {
+    "name": "Livre",
+    "description": "Page de titre de roman classique — grande police serif italique, filet fin, auteur, marque de l'éditeur."
+  },
+  "cover_report": {
+    "name": "Rapport",
+    "description": "Page de titre corporate — logo, accroche, grand titre, lignes préparé-pour/par."
+  },
+  "cover_resume": {
+    "name": "CV",
+    "description": "Couverture vedette avec le nom en premier et une bande de contact à droite."
+  },
+  "cover_thesis": {
+    "name": "Thèse",
+    "description": "Couverture de thèse formelle — université, département, titre, diplôme, date."
+  },
+  "cover_proposal": {
+    "name": "Proposition",
+    "description": "Couverture de proposition niveau agence avec une bande de couleur à gauche."
+  },
+  "cover_newsletter": {
+    "name": "Newsletter",
+    "description": "Couverture avec ours, tag de numéro, grand titre italique et bande teaser sur 2 colonnes."
+  },
+  "cover_journal": {
+    "name": "Revue",
+    "description": "Couverture de revue académique raffinée — accroche, volume, titre élégant en serif."
+  },
+  "cover_pitch": {
+    "name": "Pitch Deck",
+    "description": "Couverture de pitch startup sombre et moderne avec logo, surtitre et titre en gras."
+  },
+  "monogram_quill": {
+    "name": "Monogramme · Plume",
+    "description": "Motif de papier : une volute en trait de plume unique en bas à gauche. Décoratif uniquement — sans texte."
+  },
+  "monogram_swoosh": {
+    "name": "Monogramme · Courbe",
+    "description": "Motif de papier : des courbes rubanées épousant les bords haut et bas. Décoratif uniquement — sans texte."
+  },
+  "monogram_ribbon": {
+    "name": "Monogramme · Ruban",
+    "description": "Motif de papier : un ruban vertical ondulant dans la marge de gauche. Décoratif uniquement — sans texte."
+  },
+  "monogram_deco": {
+    "name": "Monogramme · Déco",
+    "description": "Motif de papier : éventails d'arcs Art Déco en haut et en bas. Décoratif uniquement — sans texte."
+  },
+  "monogram_botanical": {
+    "name": "Monogramme · Botanique",
+    "description": "Motif de papier : douces volutes feuillues dans des coins opposés. Décoratif uniquement — sans texte."
+  },
+  "cover_book_v2": {
+    "name": "Livre · v2",
+    "description": "Livre variante 2 · Encre & Feu"
+  },
+  "cover_book_v3": {
+    "name": "Livre · v3",
+    "description": "Livre variante 3 · Cobalt & Moutarde"
+  },
+  "cover_book_v4": {
+    "name": "Livre · v4",
+    "description": "Livre variante 4 · Rouge Oxblood & Rose"
+  },
+  "cover_book_v5": {
+    "name": "Livre · v5",
+    "description": "Livre variante 5 · Émeraude & Laiton"
+  },
+  "cover_book_v6": {
+    "name": "Livre · v6",
+    "description": "Livre variante 6 · Craie & Magma"
+  },
+  "cover_book_v7": {
+    "name": "Livre · v7",
+    "description": "Livre variante 7 · Paon & Corail"
+  },
+  "cover_report_v2": {
+    "name": "Rapport · v2",
+    "description": "Rapport variante 2 · Paon & Corail"
+  },
+  "cover_report_v3": {
+    "name": "Rapport · v3",
+    "description": "Rapport variante 3 · Encre & Feu"
+  },
+  "cover_report_v4": {
+    "name": "Rapport · v4",
+    "description": "Rapport variante 4 · Cobalt & Moutarde"
+  },
+  "cover_report_v5": {
+    "name": "Rapport · v5",
+    "description": "Rapport variante 5 · Rouge Oxblood & Rose"
+  },
+  "cover_report_v6": {
+    "name": "Rapport · v6",
+    "description": "Rapport variante 6 · Émeraude & Laiton"
+  },
+  "cover_report_v7": {
+    "name": "Rapport · v7",
+    "description": "Rapport variante 7 · Craie & Magma"
+  },
+  "cover_thesis_v2": {
+    "name": "Thèse · v2",
+    "description": "Thèse variante 2 · Craie & Magma"
+  },
+  "cover_thesis_v3": {
+    "name": "Thèse · v3",
+    "description": "Thèse variante 3 · Paon & Corail"
+  },
+  "cover_thesis_v4": {
+    "name": "Thèse · v4",
+    "description": "Thèse variante 4 · Encre & Feu"
+  },
+  "cover_thesis_v5": {
+    "name": "Thèse · v5",
+    "description": "Thèse variante 5 · Cobalt & Moutarde"
+  },
+  "cover_thesis_v6": {
+    "name": "Thèse · v6",
+    "description": "Thèse variante 6 · Rouge Oxblood & Rose"
+  },
+  "cover_thesis_v7": {
+    "name": "Thèse · v7",
+    "description": "Thèse variante 7 · Émeraude & Laiton"
+  },
+  "cover_proposal_v2": {
+    "name": "Proposition · v2",
+    "description": "Proposition variante 2 · Émeraude & Laiton"
+  },
+  "cover_proposal_v3": {
+    "name": "Proposition · v3",
+    "description": "Proposition variante 3 · Craie & Magma"
+  },
+  "cover_proposal_v4": {
+    "name": "Proposition · v4",
+    "description": "Proposition variante 4 · Paon & Corail"
+  },
+  "cover_proposal_v5": {
+    "name": "Proposition · v5",
+    "description": "Proposition variante 5 · Encre & Feu"
+  },
+  "cover_proposal_v6": {
+    "name": "Proposition · v6",
+    "description": "Proposition variante 6 · Cobalt & Moutarde"
+  },
+  "cover_proposal_v7": {
+    "name": "Proposition · v7",
+    "description": "Proposition variante 7 · Rouge Oxblood & Rose"
+  },
+  "cover_newsletter_v2": {
+    "name": "Newsletter · v2",
+    "description": "Newsletter variante 2 · Rouge Oxblood & Rose"
+  },
+  "cover_newsletter_v3": {
+    "name": "Newsletter · v3",
+    "description": "Newsletter variante 3 · Émeraude & Laiton"
+  },
+  "cover_newsletter_v4": {
+    "name": "Newsletter · v4",
+    "description": "Newsletter variante 4 · Craie & Magma"
+  },
+  "cover_newsletter_v5": {
+    "name": "Newsletter · v5",
+    "description": "Newsletter variante 5 · Paon & Corail"
+  },
+  "cover_newsletter_v6": {
+    "name": "Newsletter · v6",
+    "description": "Newsletter variante 6 · Encre & Feu"
+  },
+  "cover_newsletter_v7": {
+    "name": "Newsletter · v7",
+    "description": "Newsletter variante 7 · Cobalt & Moutarde"
+  },
+  "cover_journal_v2": {
+    "name": "Revue · v2",
+    "description": "Revue variante 2 · Cobalt & Moutarde"
+  },
+  "cover_journal_v3": {
+    "name": "Revue · v3",
+    "description": "Revue variante 3 · Rouge Oxblood & Rose"
+  },
+  "cover_journal_v4": {
+    "name": "Revue · v4",
+    "description": "Revue variante 4 · Émeraude & Laiton"
+  },
+  "cover_journal_v5": {
+    "name": "Revue · v5",
+    "description": "Revue variante 5 · Craie & Magma"
+  },
+  "cover_journal_v6": {
+    "name": "Revue · v6",
+    "description": "Revue variante 6 · Paon & Corail"
+  },
+  "cover_journal_v7": {
+    "name": "Revue · v7",
+    "description": "Revue variante 7 · Encre & Feu"
+  },
+  "cover_pitch_v2": {
+    "name": "Pitch Deck · v2",
+    "description": "Pitch Deck variante 2 · Encre & Feu"
+  },
+  "cover_pitch_v3": {
+    "name": "Pitch Deck · v3",
+    "description": "Pitch Deck variante 3 · Émeraude & Laiton"
+  },
+  "cover_pitch_v4": {
+    "name": "Pitch Deck · v4",
+    "description": "Pitch Deck variante 4 · Cobalt & Moutarde"
+  },
+  "cover_pitch_v5": {
+    "name": "Pitch Deck · v5",
+    "description": "Pitch Deck variante 5 · Paon & Corail"
+  },
+  "cover_pitch_v6": {
+    "name": "Pitch Deck · v6",
+    "description": "Pitch Deck variante 6 · Rouge Oxblood & Rose"
+  },
+  "cover_pitch_v7": {
+    "name": "Pitch Deck · v7",
+    "description": "Pitch Deck variante 7 · Craie & Magma"
+  },
+  "monogram_botanical_v2": {
+    "name": "Monogramme · Botanique v2",
+    "description": "Monogramme botanique variante 2 · Cobalt & Moutarde"
+  },
+  "monogram_botanical_v3": {
+    "name": "Monogramme · Botanique v3",
+    "description": "Monogramme botanique variante 3 · Rouge Oxblood & Rose"
+  },
+  "monogram_botanical_v4": {
+    "name": "Monogramme · Botanique v4",
+    "description": "Monogramme botanique variante 4 · Émeraude & Laiton"
+  },
+  "monogram_botanical_v5": {
+    "name": "Monogramme · Botanique v5",
+    "description": "Monogramme botanique variante 5 · Craie & Magma"
+  },
+  "monogram_botanical_v6": {
+    "name": "Monogramme · Botanique v6",
+    "description": "Monogramme botanique variante 6 · Paon & Corail"
+  },
+  "monogram_botanical_v7": {
+    "name": "Monogramme · Botanique v7",
+    "description": "Monogramme botanique variante 7 · Noir & Craie"
+  },
+  "monogram_botanical_v8": {
+    "name": "Monogramme · Botanique v8",
+    "description": "Monogramme botanique variante 8 · Encre & Feu"
+  },
+  "monogram_deco_v2": {
+    "name": "Monogramme · Déco v2",
+    "description": "Monogramme déco variante 2 · Noir & Craie"
+  },
+  "monogram_deco_v3": {
+    "name": "Monogramme · Déco v3",
+    "description": "Monogramme déco variante 3 · Encre & Feu"
+  },
+  "monogram_deco_v4": {
+    "name": "Monogramme · Déco v4",
+    "description": "Monogramme déco variante 4 · Cobalt & Moutarde"
+  },
+  "monogram_deco_v5": {
+    "name": "Monogramme · Déco v5",
+    "description": "Monogramme déco variante 5 · Rouge Oxblood & Rose"
+  },
+  "monogram_deco_v6": {
+    "name": "Monogramme · Déco v6",
+    "description": "Monogramme déco variante 6 · Émeraude & Laiton"
+  },
+  "monogram_deco_v7": {
+    "name": "Monogramme · Déco v7",
+    "description": "Monogramme déco variante 7 · Craie & Magma"
+  },
+  "monogram_deco_v8": {
+    "name": "Monogramme · Déco v8",
+    "description": "Monogramme déco variante 8 · Paon & Corail"
+  },
+  "monogram_quill_v2": {
+    "name": "Monogramme · Plume v2",
+    "description": "Monogramme plume variante 2 · Encre & Feu"
+  },
+  "monogram_quill_v3": {
+    "name": "Monogramme · Plume v3",
+    "description": "Monogramme plume variante 3 · Cobalt & Moutarde"
+  },
+  "monogram_quill_v4": {
+    "name": "Monogramme · Plume v4",
+    "description": "Monogramme plume variante 4 · Rouge Oxblood & Rose"
+  },
+  "monogram_quill_v5": {
+    "name": "Monogramme · Plume v5",
+    "description": "Monogramme plume variante 5 · Émeraude & Laiton"
+  },
+  "monogram_quill_v6": {
+    "name": "Monogramme · Plume v6",
+    "description": "Monogramme plume variante 6 · Craie & Magma"
+  },
+  "monogram_quill_v7": {
+    "name": "Monogramme · Plume v7",
+    "description": "Monogramme plume variante 7 · Paon & Corail"
+  },
+  "monogram_quill_v8": {
+    "name": "Monogramme · Plume v8",
+    "description": "Monogramme plume variante 8 · Noir & Craie"
+  },
+  "monogram_ribbon_v2": {
+    "name": "Monogramme · Ruban v2",
+    "description": "Monogramme ruban variante 2 · Craie & Magma"
+  },
+  "monogram_ribbon_v3": {
+    "name": "Monogramme · Ruban v3",
+    "description": "Monogramme ruban variante 3 · Paon & Corail"
+  },
+  "monogram_ribbon_v4": {
+    "name": "Monogramme · Ruban v4",
+    "description": "Monogramme ruban variante 4 · Noir & Craie"
+  },
+  "monogram_ribbon_v5": {
+    "name": "Monogramme · Ruban v5",
+    "description": "Monogramme ruban variante 5 · Encre & Feu"
+  },
+  "monogram_ribbon_v6": {
+    "name": "Monogramme · Ruban v6",
+    "description": "Monogramme ruban variante 6 · Cobalt & Moutarde"
+  },
+  "monogram_ribbon_v7": {
+    "name": "Monogramme · Ruban v7",
+    "description": "Monogramme ruban variante 7 · Rouge Oxblood & Rose"
+  },
+  "monogram_ribbon_v8": {
+    "name": "Monogramme · Ruban v8",
+    "description": "Monogramme ruban variante 8 · Émeraude & Laiton"
+  },
+  "monogram_swoosh_v2": {
+    "name": "Monogramme · Courbe v2",
+    "description": "Monogramme courbe variante 2 · Rouge Oxblood & Rose"
+  },
+  "monogram_swoosh_v3": {
+    "name": "Monogramme · Courbe v3",
+    "description": "Monogramme courbe variante 3 · Émeraude & Laiton"
+  },
+  "monogram_swoosh_v4": {
+    "name": "Monogramme · Courbe v4",
+    "description": "Monogramme courbe variante 4 · Craie & Magma"
+  },
+  "monogram_swoosh_v5": {
+    "name": "Monogramme · Courbe v5",
+    "description": "Monogramme courbe variante 5 · Paon & Corail"
+  },
+  "monogram_swoosh_v6": {
+    "name": "Monogramme · Courbe v6",
+    "description": "Monogramme courbe variante 6 · Noir & Craie"
+  },
+  "monogram_swoosh_v7": {
+    "name": "Monogramme · Courbe v7",
+    "description": "Monogramme courbe variante 7 · Encre & Feu"
+  },
+  "monogram_swoosh_v8": {
+    "name": "Monogramme · Courbe v8",
+    "description": "Monogramme courbe variante 8 · Cobalt & Moutarde"
+  },
+  "freestyle": {
+    "name": "Document Libre",
+    "description": "Page vierge — rien dessus. Commencez à écrire."
+  },
+  "agenda": {
+    "name": "Ordre du Jour de Réunion",
+    "description": "Ordre du jour structuré avec objectifs, points de discussion et actions à mener."
+  },
+  "memo": {
+    "name": "Note de Service",
+    "description": "Note de service complète avec sections Analytique et Informative, plus un cadre de décision à 3 options."
+  },
+  "purchase_order": {
+    "name": "Bon de Commande / Bon d'Achat (*alternative*)",
+    "description": "Substitué / remplacé — avis de redirection vers l'application eCommerce OVARZZEE™ pour les bons de commande et d'achat."
+  },
+  "timesheet": {
+    "name": "Feuille de Temps (*alternative*)",
+    "description": "Substituté / remplacé — avis de redirection vers l'application FAMILIGI™ de la suite FopFo™ pour les feuilles de temps et les grilles tarifaires."
+  },
+  "resume": {
+    "name": "CV",
+    "description": "CV antéchronologique avec résumé, expérience, formation, engagement civique et distinctions."
+  },
+  "grant": {
+    "name": "Demande de Subvention ou de Financement",
+    "description": "Demande de financement couvrant le candidat, le projet, la méthodologie, le budget, les résultats et le bilan rétrospectif."
+  },
+  "calendar_dw": {
+    "name": "Planificateur de Tâches Quotidien et Hebdomadaire",
+    "description": "Grille hebdomadaire avec trois plages horaires et six catégories de planification par case."
+  },
+  "meeting_minutes": {
+    "name": "Compte Rendu de Réunion",
+    "description": "Compte rendu post-réunion avec participants, décisions, actions à suivre et modalités de diffusion."
+  },
+  "cover_letter": {
+    "name": "Lettre de Motivation",
+    "description": "Lettre de motivation formelle avec blocs expéditeur / destinataire, objet et trame du corps du texte."
+  },
+  "project_risk_register": {
+    "name": "Registre des Risques Projet",
+    "description": "Registre des risques structuré avec risques clés regroupés, probabilité, impact, mesures d'atténuation et colonnes de responsable."
+  },
+  "meal_planner": {
+    "name": "Planificateur de Repas Quotidien/Hebdomadaire",
+    "description": "Planificateur de repas sur 7 jours regroupé par Petit-déjeuner / Déjeuner / Dîner avec lignes eau, macros, compléments et sucreries."
+  },
+  "business_case": {
+    "name": "Dossier d'Affaires avec Résumé Exécutif",
+    "description": "Dossier d'affaires cinq-en-un (Stratégique, Économique, Commercial, Financier, Managérial) avec un résumé exécutif en préambule."
+  },
+  "behavioural": {
+    "name": "Questions d'Entretien Comportemental",
+    "description": "Questionnaire complet d'entretien comportemental au format BEBRASSE / STAR couvrant l'engagement, la rigueur et la connexion."
+  },
+  "community_policy": {
+    "name": "Charte de Bonne Conduite de Communauté en Ligne",
+    "description": "Trame pour une charte de bonne conduite de communauté en ligne — définition, mentions réglementaires, usages acceptables, règles obligatoires, plaintes et escalade."
+  },
+  "crisis_checklist": {
+    "name": "Gestion de Crise en Entreprise : Une Checklist",
+    "description": "Registre des types de crise et checklist des étapes nécessaires pour la réponse de crise en entreprise — plaidoyer, coalitions, désescalade, financement et intérêt sincère."
+  },
+  "board_resolution": {
+    "name": "Résolution du Conseil d'Administration",
+    "description": "Résolution formelle du conseil d'administration avec en-tête de société, décomptes de votes, clauses CONSIDÉRANT, clauses décisoires et doubles blocs de signature."
+  },
+  "hr_checklist": {
+    "name": "Liste de Contrôle d'Intégration des Employés",
+    "description": "Liste de contrôle complète d'intégration des nouveaux employés, de l'avant-arrivée jusqu'à la marque d'un an, avec blocs de signature du vérificateur à chaque étape."
+  },
+  "project_org": {
+    "name": "Liste de Contrôle d'Organisation, d'Approvisionnement et de Séquencement de Projet",
+    "description": "Grille paysage à 7 P croisant personnes/permis/processus/produits/prévention/problèmes/parcours avec les cinq phases du projet (Initier, Planifier, Exécuter, Surveiller, Clôturer)."
+  }
+}

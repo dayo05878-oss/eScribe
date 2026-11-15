@@ -1,0 +1,54 @@
+{
+  "cover_book": {
+    "name": "Livro",
+    "description": "Página de rosto de romance clássico — serifa itálica grande, filete fino, autor, selo da editora."
+  },
+  "cover_report": {
+    "name": "Relatório",
+    "description": "Página de rosto corporativa — marca, linha de apoio, título grande, linhas de preparado-para/por."
+  },
+  "cover_resume": {
+    "name": "Currículo",
+    "description": "Capa de destaque com o nome em primeiro plano e uma faixa de contato à direita."
+  },
+  "cover_thesis": {
+    "name": "Tese",
+    "description": "Capa formal de dissertação — universidade, departamento, título, grau, data."
+  },
+  "cover_proposal": {
+    "name": "Proposta",
+    "description": "Capa de proposta no padrão de agência com uma faixa de cor à esquerda."
+  },
+  "cover_newsletter": {
+    "name": "Newsletter",
+    "description": "Capa com cabeçalho, marcação de edição, destaque itálico grande e faixa de chamadas em 2 colunas."
+  },
+  "cover_journal": {
+    "name": "Periódico",
+    "description": "Capa refinada de periódico acadêmico — linha de apoio, volume, destaque elegante em serifa."
+  },
+  "cover_pitch": {
+    "name": "Pitch Deck",
+    "description": "Capa escura e moderna de pitch de startup com logo, linha de apoio e título em negrito."
+  },
+  "monogram_quill": {
+    "name": "Monograma · Pena",
+    "description": "Motivo de papel: um único redemoinho em traço de pena no canto inferior esquerdo. Apenas decoração — sem texto."
+  },
+  "monogram_swoosh": {
+    "name": "Monograma · Swoosh",
+    "description": "Motivo de papel: curvas em forma de fita abraçando as bordas superior e inferior. Apenas decoração — sem texto."
+  },
+  "monogram_ribbon": {
+    "name": "Monograma · Fita",
+    "description": "Motivo de papel: uma fita vertical ondulante na margem esquerda. Apenas decoração — sem texto."
+  },
+  "monogram_deco": {
+    "name": "Monograma · Déco",
+    "description": "Motivo de papel: leques em arco Art-Déco no topo e na base. Apenas decoração — sem texto."
+  },
+  "monogram_botanical": {
+    "name": "Monograma · Botânico",
+    "description": "Motivo de papel: delicados enrolamentos de folhas em cantos opostos. Apenas decoração — sem texto."
+  }
+}

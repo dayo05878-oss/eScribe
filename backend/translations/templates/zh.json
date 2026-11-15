@@ -1,0 +1,438 @@
+{
+  "cover_book": {
+    "name": "书籍",
+    "description": "经典小说扉页 — 大号斜体衬线字体、细线、作者、出版社标志。"
+  },
+  "cover_report": {
+    "name": "报告",
+    "description": "企业封面页 — 标志、引题、大标题、「编制人/呈送对象」栏。"
+  },
+  "cover_resume": {
+    "name": "简历",
+    "description": "姓名优先的主视觉封面，右侧带联系方式条。"
+  },
+  "cover_thesis": {
+    "name": "论文",
+    "description": "正式学位论文封面 — 大学、院系、题目、学位、日期。"
+  },
+  "cover_proposal": {
+    "name": "提案",
+    "description": "机构级提案封面，左侧带色带。"
+  },
+  "cover_newsletter": {
+    "name": "通讯",
+    "description": "带刊头标识的封面，含期号标签、大号斜体主标题和双栏导读条。"
+  },
+  "cover_journal": {
+    "name": "期刊",
+    "description": "精致的学术期刊封面 — 引题、卷号、优雅衬线主标题。"
+  },
+  "cover_pitch": {
+    "name": "路演演示",
+    "description": "深色现代风创业路演封面，含标志、小标签和粗体标题。"
+  },
+  "monogram_quill": {
+    "name": "花押 · 羽毛笔",
+    "description": "纸张纹样：左下角的单条羽毛笔线条漩涡图案。仅作装饰 — 不含文字。"
+  },
+  "monogram_swoosh": {
+    "name": "花押 · 飘带",
+    "description": "纸张纹样：贴合上下边缘的飘带状曲线。仅作装饰 — 不含文字。"
+  },
+  "monogram_ribbon": {
+    "name": "花押 · 缎带",
+    "description": "纸张纹样：左侧页边的波浪形竖向缎带。仅作装饰 — 不含文字。"
+  },
+  "monogram_deco": {
+    "name": "花押 · 装饰艺术",
+    "description": "纸张纹样：上下两端的装饰艺术风格扇形弧线。仅作装饰 — 不含文字。"
+  },
+  "monogram_botanical": {
+    "name": "花押 · 植物纹",
+    "description": "纸张纹样：对角两角的柔和叶卷纹样。仅作装饰 — 不含文字。"
+  },
+  "cover_book_v2": {
+    "name": "书籍 · v2",
+    "description": "书籍 变体2 · 墨与火"
+  },
+  "cover_book_v3": {
+    "name": "书籍 · v3",
+    "description": "书籍 变体3 · 钴蓝与芥末黄"
+  },
+  "cover_book_v4": {
+    "name": "书籍 · v4",
+    "description": "书籍 变体4 · 牛血红与玫瑰"
+  },
+  "cover_book_v5": {
+    "name": "书籍 · v5",
+    "description": "书籍 变体5 · 祖母绿与黄铜"
+  },
+  "cover_book_v6": {
+    "name": "书籍 · v6",
+    "description": "书籍 变体6 · 粉笔白与熔岩"
+  },
+  "cover_book_v7": {
+    "name": "书籍 · v7",
+    "description": "书籍 变体7 · 孔雀蓝与珊瑚"
+  },
+  "cover_report_v2": {
+    "name": "报告 · v2",
+    "description": "报告 变体2 · 孔雀蓝与珊瑚"
+  },
+  "cover_report_v3": {
+    "name": "报告 · v3",
+    "description": "报告 变体3 · 墨与火"
+  },
+  "cover_report_v4": {
+    "name": "报告 · v4",
+    "description": "报告 变体4 · 钴蓝与芥末黄"
+  },
+  "cover_report_v5": {
+    "name": "报告 · v5",
+    "description": "报告 变体5 · 牛血红与玫瑰"
+  },
+  "cover_report_v6": {
+    "name": "报告 · v6",
+    "description": "报告 变体6 · 祖母绿与黄铜"
+  },
+  "cover_report_v7": {
+    "name": "报告 · v7",
+    "description": "报告 变体7 · 粉笔白与熔岩"
+  },
+  "cover_thesis_v2": {
+    "name": "论文 · v2",
+    "description": "论文 变体2 · 粉笔白与熔岩"
+  },
+  "cover_thesis_v3": {
+    "name": "论文 · v3",
+    "description": "论文 变体3 · 孔雀蓝与珊瑚"
+  },
+  "cover_thesis_v4": {
+    "name": "论文 · v4",
+    "description": "论文 变体4 · 墨与火"
+  },
+  "cover_thesis_v5": {
+    "name": "论文 · v5",
+    "description": "论文 变体5 · 钴蓝与芥末黄"
+  },
+  "cover_thesis_v6": {
+    "name": "论文 · v6",
+    "description": "论文 变体6 · 牛血红与玫瑰"
+  },
+  "cover_thesis_v7": {
+    "name": "论文 · v7",
+    "description": "论文 变体7 · 祖母绿与黄铜"
+  },
+  "cover_proposal_v2": {
+    "name": "提案 · v2",
+    "description": "提案 变体2 · 祖母绿与黄铜"
+  },
+  "cover_proposal_v3": {
+    "name": "提案 · v3",
+    "description": "提案 变体3 · 粉笔白与熔岩"
+  },
+  "cover_proposal_v4": {
+    "name": "提案 · v4",
+    "description": "提案 变体4 · 孔雀蓝与珊瑚"
+  },
+  "cover_proposal_v5": {
+    "name": "提案 · v5",
+    "description": "提案 变体5 · 墨与火"
+  },
+  "cover_proposal_v6": {
+    "name": "提案 · v6",
+    "description": "提案 变体6 · 钴蓝与芥末黄"
+  },
+  "cover_proposal_v7": {
+    "name": "提案 · v7",
+    "description": "提案 变体7 · 牛血红与玫瑰"
+  },
+  "cover_newsletter_v2": {
+    "name": "通讯 · v2",
+    "description": "通讯 变体2 · 牛血红与玫瑰"
+  },
+  "cover_newsletter_v3": {
+    "name": "通讯 · v3",
+    "description": "通讯 变体3 · 祖母绿与黄铜"
+  },
+  "cover_newsletter_v4": {
+    "name": "通讯 · v4",
+    "description": "通讯 变体4 · 粉笔白与熔岩"
+  },
+  "cover_newsletter_v5": {
+    "name": "通讯 · v5",
+    "description": "通讯 变体5 · 孔雀蓝与珊瑚"
+  },
+  "cover_newsletter_v6": {
+    "name": "通讯 · v6",
+    "description": "通讯 变体6 · 墨与火"
+  },
+  "cover_newsletter_v7": {
+    "name": "通讯 · v7",
+    "description": "通讯 变体7 · 钴蓝与芥末黄"
+  },
+  "cover_journal_v2": {
+    "name": "期刊 · v2",
+    "description": "期刊 变体2 · 钴蓝与芥末黄"
+  },
+  "cover_journal_v3": {
+    "name": "期刊 · v3",
+    "description": "期刊 变体3 · 牛血红与玫瑰"
+  },
+  "cover_journal_v4": {
+    "name": "期刊 · v4",
+    "description": "期刊 变体4 · 祖母绿与黄铜"
+  },
+  "cover_journal_v5": {
+    "name": "期刊 · v5",
+    "description": "期刊 变体5 · 粉笔白与熔岩"
+  },
+  "cover_journal_v6": {
+    "name": "期刊 · v6",
+    "description": "期刊 变体6 · 孔雀蓝与珊瑚"
+  },
+  "cover_journal_v7": {
+    "name": "期刊 · v7",
+    "description": "期刊 变体7 · 墨与火"
+  },
+  "cover_pitch_v2": {
+    "name": "路演演示 · v2",
+    "description": "路演演示 变体2 · 墨与火"
+  },
+  "cover_pitch_v3": {
+    "name": "路演演示 · v3",
+    "description": "路演演示 变体3 · 祖母绿与黄铜"
+  },
+  "cover_pitch_v4": {
+    "name": "路演演示 · v4",
+    "description": "路演演示 变体4 · 钴蓝与芥末黄"
+  },
+  "cover_pitch_v5": {
+    "name": "路演演示 · v5",
+    "description": "路演演示 变体5 · 孔雀蓝与珊瑚"
+  },
+  "cover_pitch_v6": {
+    "name": "路演演示 · v6",
+    "description": "路演演示 变体6 · 牛血红与玫瑰"
+  },
+  "cover_pitch_v7": {
+    "name": "路演演示 · v7",
+    "description": "路演演示 变体7 · 粉笔白与熔岩"
+  },
+  "monogram_botanical_v2": {
+    "name": "花押 · 植物纹 v2",
+    "description": "植物纹花押 变体2 · 钴蓝与芥末黄"
+  },
+  "monogram_botanical_v3": {
+    "name": "花押 · 植物纹 v3",
+    "description": "植物纹花押 变体3 · 牛血红与玫瑰"
+  },
+  "monogram_botanical_v4": {
+    "name": "花押 · 植物纹 v4",
+    "description": "植物纹花押 变体4 · 祖母绿与黄铜"
+  },
+  "monogram_botanical_v5": {
+    "name": "花押 · 植物纹 v5",
+    "description": "植物纹花押 变体5 · 粉笔白与熔岩"
+  },
+  "monogram_botanical_v6": {
+    "name": "花押 · 植物纹 v6",
+    "description": "植物纹花押 变体6 · 孔雀蓝与珊瑚"
+  },
+  "monogram_botanical_v7": {
+    "name": "花押 · 植物纹 v7",
+    "description": "植物纹花押 变体7 · 黑与粉笔白"
+  },
+  "monogram_botanical_v8": {
+    "name": "花押 · 植物纹 v8",
+    "description": "植物纹花押 变体8 · 墨与火"
+  },
+  "monogram_deco_v2": {
+    "name": "花押 · 装饰艺术 v2",
+    "description": "装饰艺术花押 变体2 · 黑与粉笔白"
+  },
+  "monogram_deco_v3": {
+    "name": "花押 · 装饰艺术 v3",
+    "description": "装饰艺术花押 变体3 · 墨与火"
+  },
+  "monogram_deco_v4": {
+    "name": "花押 · 装饰艺术 v4",
+    "description": "装饰艺术花押 变体4 · 钴蓝与芥末黄"
+  },
+  "monogram_deco_v5": {
+    "name": "花押 · 装饰艺术 v5",
+    "description": "装饰艺术花押 变体5 · 牛血红与玫瑰"
+  },
+  "monogram_deco_v6": {
+    "name": "花押 · 装饰艺术 v6",
+    "description": "装饰艺术花押 变体6 · 祖母绿与黄铜"
+  },
+  "monogram_deco_v7": {
+    "name": "花押 · 装饰艺术 v7",
+    "description": "装饰艺术花押 变体7 · 粉笔白与熔岩"
+  },
+  "monogram_deco_v8": {
+    "name": "花押 · 装饰艺术 v8",
+    "description": "装饰艺术花押 变体8 · 孔雀蓝与珊瑚"
+  },
+  "monogram_quill_v2": {
+    "name": "花押 · 羽毛笔 v2",
+    "description": "羽毛笔花押 变体2 · 墨与火"
+  },
+  "monogram_quill_v3": {
+    "name": "花押 · 羽毛笔 v3",
+    "description": "羽毛笔花押 变体3 · 钴蓝与芥末黄"
+  },
+  "monogram_quill_v4": {
+    "name": "花押 · 羽毛笔 v4",
+    "description": "羽毛笔花押 变体4 · 牛血红与玫瑰"
+  },
+  "monogram_quill_v5": {
+    "name": "花押 · 羽毛笔 v5",
+    "description": "羽毛笔花押 变体5 · 祖母绿与黄铜"
+  },
+  "monogram_quill_v6": {
+    "name": "花押 · 羽毛笔 v6",
+    "description": "羽毛笔花押 变体6 · 粉笔白与熔岩"
+  },
+  "monogram_quill_v7": {
+    "name": "花押 · 羽毛笔 v7",
+    "description": "羽毛笔花押 变体7 · 孔雀蓝与珊瑚"
+  },
+  "monogram_quill_v8": {
+    "name": "花押 · 羽毛笔 v8",
+    "description": "羽毛笔花押 变体8 · 黑与粉笔白"
+  },
+  "monogram_ribbon_v2": {
+    "name": "花押 · 缎带 v2",
+    "description": "缎带花押 变体2 · 粉笔白与熔岩"
+  },
+  "monogram_ribbon_v3": {
+    "name": "花押 · 缎带 v3",
+    "description": "缎带花押 变体3 · 孔雀蓝与珊瑚"
+  },
+  "monogram_ribbon_v4": {
+    "name": "花押 · 缎带 v4",
+    "description": "缎带花押 变体4 · 黑与粉笔白"
+  },
+  "monogram_ribbon_v5": {
+    "name": "花押 · 缎带 v5",
+    "description": "缎带花押 变体5 · 墨与火"
+  },
+  "monogram_ribbon_v6": {
+    "name": "花押 · 缎带 v6",
+    "description": "缎带花押 变体6 · 钴蓝与芥末黄"
+  },
+  "monogram_ribbon_v7": {
+    "name": "花押 · 缎带 v7",
+    "description": "缎带花押 变体7 · 牛血红与玫瑰"
+  },
+  "monogram_ribbon_v8": {
+    "name": "花押 · 缎带 v8",
+    "description": "缎带花押 变体8 · 祖母绿与黄铜"
+  },
+  "monogram_swoosh_v2": {
+    "name": "花押 · 飘带 v2",
+    "description": "飘带花押 变体2 · 牛血红与玫瑰"
+  },
+  "monogram_swoosh_v3": {
+    "name": "花押 · 飘带 v3",
+    "description": "飘带花押 变体3 · 祖母绿与黄铜"
+  },
+  "monogram_swoosh_v4": {
+    "name": "花押 · 飘带 v4",
+    "description": "飘带花押 变体4 · 粉笔白与熔岩"
+  },
+  "monogram_swoosh_v5": {
+    "name": "花押 · 飘带 v5",
+    "description": "飘带花押 变体5 · 孔雀蓝与珊瑚"
+  },
+  "monogram_swoosh_v6": {
+    "name": "花押 · 飘带 v6",
+    "description": "飘带花押 变体6 · 黑与粉笔白"
+  },
+  "monogram_swoosh_v7": {
+    "name": "花押 · 飘带 v7",
+    "description": "飘带花押 变体7 · 墨与火"
+  },
+  "monogram_swoosh_v8": {
+    "name": "花押 · 飘带 v8",
+    "description": "飘带花押 变体8 · 钴蓝与芥末黄"
+  },
+  "freestyle": {
+    "name": "自由文档",
+    "description": "空白页面 — 什么都没有。开始输入吧。"
+  },
+  "agenda": {
+    "name": "会议议程",
+    "description": "结构化议程，包含目标、讨论事项和行动要点。"
+  },
+  "memo": {
+    "name": "备忘录",
+    "description": "完整备忘录，包含分析性和信息性两部分，外加三选项决策框架。"
+  },
+  "purchase_order": {
+    "name": "订单/采购单（*替代*）",
+    "description": "已替换 / 替代 — 提示跳转至 OVARZZEE™ 电商应用以获取订单和采购单。"
+  },
+  "timesheet": {
+    "name": "工时表（*替代*）",
+    "description": "已替换 / 替代 — 提示跳转至 FopFo™ 套件中的 FAMILIGI™ 应用以获取工时表和费率表。"
+  },
+  "resume": {
+    "name": "简历",
+    "description": "倒序简历，包含个人简介、工作经历、教育背景、公益活动和荣誉奖项。"
+  },
+  "grant": {
+    "name": "资助或经费申请",
+    "description": "经费申请书，涵盖申请人、项目、方法、预算、成果及事后评估。"
+  },
+  "calendar_dw": {
+    "name": "日/周任务计划表",
+    "description": "横跨一周的网格，每格含三个时段板块和六个规划类别。"
+  },
+  "meeting_minutes": {
+    "name": "会议纪要",
+    "description": "会后记录，包含与会人员、决议事项、行动项及传阅管控。"
+  },
+  "cover_letter": {
+    "name": "求职信",
+    "description": "正式求职信，包含寄件人/收件人信息栏、主题行和正文框架。"
+  },
+  "project_risk_register": {
+    "name": "项目风险登记表",
+    "description": "结构化风险登记表，按核心风险分组，含可能性、影响、应对措施和负责人列。"
+  },
+  "meal_planner": {
+    "name": "日/周膳食计划表",
+    "description": "七日膳食计划表，按早餐/午餐/晚餐分组，附饮水、宏量营养素、营养补充剂和甜食记录行。"
+  },
+  "business_case": {
+    "name": "含执行摘要的商业论证",
+    "description": "五合一商业论证（战略、经济、商业、财务、管理），前置执行摘要。"
+  },
+  "behavioural": {
+    "name": "行为面试问题",
+    "description": "完整的 BEBRASSE / STAR 格式行为面试问卷，涵盖承诺、尽责和联结三方面。"
+  },
+  "community_policy": {
+    "name": "在线社区行为准则",
+    "description": "在线社区行为准则框架 — 定义、监管声明、可接受使用范围、强制规则、投诉及升级处理。"
+  },
+  "crisis_checklist": {
+    "name": "企业危机管理：清单",
+    "description": "企业危机应对的危机类型登记表和必要步骤清单 — 倡导、联盟、缓和、资金及诚实利益。"
+  },
+  "board_resolution": {
+    "name": "董事会决议",
+    "description": "正式董事会决议，含公司抬头、表决票数、「鉴于」条款、「决议」条款及双签名栏。"
+  },
+  "hr_checklist": {
+    "name": "员工入职清单",
+    "description": "完整的新员工入职清单，涵盖入职前到一年期各阶段，每阶段附核验人签名栏。"
+  },
+  "project_org": {
+    "name": "项目组织、配置与排程清单",
+    "description": "横向 7-P 网格，将人员/许可/流程/产品/预防/问题/路径与五个项目阶段（启动、规划、执行、监控、收尾）交叉对应。"
+  }
+}

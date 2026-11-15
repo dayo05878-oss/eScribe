@@ -134,11 +134,9 @@ export default function SettingsScreen() {
       <AppHeader />
       <ScrollView contentContainerStyle={{ paddingBottom: 120 }}>
         <View style={styles.header}>
-          <Text style={styles.eyebrow}>SETTINGS</Text>
-          <Text style={styles.title}>Preferences</Text>
-          <Text style={styles.subtitle}>
-            Upgrade, restore purchases and read the fine print.
-          </Text>
+          <Text style={styles.eyebrow}>{t("settings.eyebrow")}</Text>
+          <Text style={styles.title}>{t("settings.title")}</Text>
+          <Text style={styles.subtitle}>{t("settings.subtitle")}</Text>
         </View>
 
         {/* --- Basic trial countdown (shown only while the 10-day
@@ -147,7 +145,7 @@ export default function SettingsScreen() {
           <View style={styles.trialBanner} testID="settings-trial-banner">
             <Feather name="clock" size={13} color={colors.brandPrimary} />
             <Text style={styles.trialBannerText}>
-              10-day Blueprint trial · <Text style={styles.trialBannerBold}>{trialCountdown}</Text>. Buy Blueprint ($9.99) anytime to keep writing.
+              {t("settings.trialBanner", { countdown: trialCountdown })}
             </Text>
           </View>
         ) : null}
@@ -163,13 +161,19 @@ export default function SettingsScreen() {
               <Feather name="award" size={22} color={colors.onBrandPrimary} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.upgradeTitle}>Upgrade Your Editor</Text>
+              <Text style={styles.upgradeTitle}>
+                {t("settings.upgrade.title")}
+              </Text>
               <Text style={styles.upgradeHint}>
-                You&apos;re on {TIER_INFO[ent.tier].name}
+                {t("settings.upgrade.hint", {
+                  current: TIER_INFO[ent.tier].name,
+                })}
                 {ent.isTrialActive && ent.trialTier
                   ? ` · ${TIER_INFO[ent.trialTier].name} trial`
                   : ""}
-                . {ent.nextTier ? `Next: ${TIER_INFO[ent.nextTier].name} · ${currentPrice}` : ""}
+                {ent.nextTier
+                  ? ` · ${TIER_INFO[ent.nextTier].name} · ${currentPrice}`
+                  : ""}
               </Text>
             </View>
             <Feather name="chevron-right" size={20} color={colors.onBrandPrimary} />
@@ -180,15 +184,17 @@ export default function SettingsScreen() {
               <Feather name="award" size={22} color={colors.onBrandPrimary} />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.upgradeTitle}>Carpet unlocked</Text>
+              <Text style={styles.upgradeTitle}>
+                {t("settings.upgrade.topTitle")}
+              </Text>
               <Text style={styles.upgradeHint}>
-                Top tier — every feature is on. Thanks for supporting the project.
+                {t("settings.upgrade.topHint")}
               </Text>
             </View>
           </View>
         )}
 
-        <Text style={styles.sectionTitle}>PLAN</Text>
+        <Text style={styles.sectionTitle}>{t("settings.sectionPlan")}</Text>
         <View style={styles.card}>
           <TouchableOpacity
             style={styles.row}
@@ -196,25 +202,26 @@ export default function SettingsScreen() {
               const r = await iap.restorePurchases();
               Alert.alert(
                 r.tier === "blueprint"
-                  ? "No previous purchases found."
-                  : `Restored ${TIER_INFO[r.tier].name}.`,
+                  ? t("settings.alerts.restoreTitle")
+                  : `${t("settings.alerts.restoreTitle")}: ${TIER_INFO[r.tier].name}.`,
               );
             }}
             testID="setting-restore"
           >
             <Feather name="refresh-ccw" size={16} color={colors.onSurface} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowLabel}>Restore purchases</Text>
+              <Text style={styles.rowLabel}>
+                {t("settings.restore.label")}
+              </Text>
               <Text style={styles.rowSubtitle}>
-                Re-sync a previous MEE receipt from the App Store or
-                Google Play — free to tap, safe on any device.
+                {t("settings.restore.subtitle")}
               </Text>
             </View>
             <Feather name="chevron-right" size={16} color={colors.muted} />
           </TouchableOpacity>
         </View>
 
-        <Text style={styles.sectionTitle}>SECURITY</Text>
+        <Text style={styles.sectionTitle}>{t("settings.sectionSecurity")}</Text>
         <View style={styles.card}>
           <TouchableOpacity
             style={styles.row}
@@ -223,9 +230,9 @@ export default function SettingsScreen() {
           >
             <Feather name="lock" size={16} color={colors.brandPrimary} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowLabel}>Start-page lock</Text>
+              <Text style={styles.rowLabel}>{t("settings.lockRow.label")}</Text>
               <Text style={styles.rowValue}>
-                PIN / passcode with hint · auto-lock · device recovery
+                {t("settings.lockRow.subtitle")}
               </Text>
             </View>
             <Feather name="chevron-right" size={18} color={colors.muted} />
@@ -249,7 +256,7 @@ export default function SettingsScreen() {
           </TouchableOpacity>
         </View>
 
-        <Text style={styles.sectionTitle}>ABOUT</Text>
+        <Text style={styles.sectionTitle}>{t("settings.sectionAbout")}</Text>
         <View style={styles.card}>
           <TouchableOpacity
             style={styles.row}
@@ -258,9 +265,11 @@ export default function SettingsScreen() {
           >
             <Feather name="grid" size={16} color={colors.brandPrimary} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowLabel}>Preview Gallery</Text>
+              <Text style={styles.rowLabel}>
+                {t("settings.previewGallery.label")}
+              </Text>
               <Text style={styles.rowValue}>
-                Covers · Monograms — full roadmap grid (shipped + planned)
+                {t("settings.previewGallery.subtitle")}
               </Text>
             </View>
             <Feather name="chevron-right" size={18} color={colors.muted} />
@@ -273,9 +282,11 @@ export default function SettingsScreen() {
           >
             <Feather name="columns" size={16} color={colors.brandPrimary} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowLabel}>Feature card · V1-V6</Text>
+              <Text style={styles.rowLabel}>
+                {t("settings.featureCardV6.label")}
+              </Text>
               <Text style={styles.rowValue}>
-                In-app roadmap · tilt sideways to read full grid
+                {t("settings.featureCardV6.subtitle")}
               </Text>
             </View>
             <Feather name="chevron-right" size={18} color={colors.muted} />
@@ -288,9 +299,11 @@ export default function SettingsScreen() {
           >
             <Feather name="columns" size={16} color={colors.brandPrimary} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowLabel}>Feature card · V1-V4</Text>
+              <Text style={styles.rowLabel}>
+                {t("settings.featureCardV4.label")}
+              </Text>
               <Text style={styles.rowValue}>
-                App Store / Play Store / website hero
+                {t("settings.featureCardV4.subtitle")}
               </Text>
             </View>
             <Feather name="chevron-right" size={18} color={colors.muted} />
@@ -303,8 +316,12 @@ export default function SettingsScreen() {
           >
             <Feather name="file-text" size={16} color={colors.brandPrimary} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowLabel}>License, Credits, Sources</Text>
-              <Text style={styles.rowValue}>Template, Font, & Software attributions</Text>
+              <Text style={styles.rowLabel}>
+                {t("settings.licensesRow.label")}
+              </Text>
+              <Text style={styles.rowValue}>
+                {t("settings.licensesRow.subtitle")}
+              </Text>
             </View>
             <Feather name="chevron-right" size={18} color={colors.muted} />
           </TouchableOpacity>
@@ -318,19 +335,23 @@ export default function SettingsScreen() {
             <Feather name="download-cloud" size={16} color={colors.brandPrimary} />
             <View style={{ flex: 1 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <Text style={styles.rowLabel}>Check for updates</Text>
+                <Text style={styles.rowLabel}>
+                  {t("settings.updatesRow.label")}
+                </Text>
                 {updateReady ? (
                   <View style={styles.updatePill} testID="setting-update-pill">
-                    <Text style={styles.updatePillText}>UPDATE READY</Text>
+                    <Text style={styles.updatePillText}>
+                      {t("settings.updatesRow.readyPill")}
+                    </Text>
                   </View>
                 ) : null}
               </View>
               <Text style={styles.rowValue}>
                 {checkingUpdate
-                  ? "Checking the update server…"
+                  ? t("common.loading")
                   : updateReady
-                    ? "Tap to reload and apply the new bundle"
-                    : "Fetch the latest over-the-air bundle"}
+                    ? t("settings.updatesRow.subtitleDownloaded")
+                    : t("settings.updatesRow.subtitleIdle")}
               </Text>
             </View>
             {checkingUpdate ? (
@@ -342,14 +363,16 @@ export default function SettingsScreen() {
           <View style={styles.rowDivider} />
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowLabel}>App</Text>
-              <Text style={styles.rowValue}>My eScribe Engine™</Text>
+              <Text style={styles.rowLabel}>{t("settings.appRow.label")}</Text>
+              <Text style={styles.rowValue}>{t("settings.appRow.value")}</Text>
             </View>
           </View>
           <View style={styles.rowDivider} />
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowLabel}>App build</Text>
+              <Text style={styles.rowLabel}>
+                {t("settings.appBuild.label")}
+              </Text>
               <Text style={styles.rowValue}>
                 1.0.0 (semantic build; separate from the tier version)
               </Text>
@@ -358,7 +381,9 @@ export default function SettingsScreen() {
           <View style={styles.rowDivider} />
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowLabel}>Tier version</Text>
+              <Text style={styles.rowLabel}>
+                {t("settings.tierVersion.label")}
+              </Text>
               <Text style={styles.rowValue}>
                 {TIER_INFO[ent.tier].name} · {tierVersion(ent.tier)}
               </Text>
@@ -366,7 +391,7 @@ export default function SettingsScreen() {
           </View>
         </View>
 
-        <Text style={styles.sectionTitle}>NAVIGATE</Text>
+        <Text style={styles.sectionTitle}>{t("settings.sectionNavigate")}</Text>
         <View style={styles.card}>
           <TouchableOpacity
             style={styles.row}
@@ -375,9 +400,11 @@ export default function SettingsScreen() {
           >
             <Feather name="log-in" size={16} color={colors.onSurface} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowLabel}>Return to Start</Text>
+              <Text style={styles.rowLabel}>
+                {t("settings.returnToStart.label")}
+              </Text>
               <Text style={styles.rowSubtitle}>
-                Jump back to the branded landing (About · Versions · Exit).
+                {t("settings.returnToStart.subtitle")}
               </Text>
             </View>
             <Feather name="chevron-right" size={16} color={colors.muted} />
@@ -387,20 +414,22 @@ export default function SettingsScreen() {
         <View style={styles.aboutBox}>
           <Feather name="info" size={16} color={colors.brandPrimary} />
           <Text style={styles.aboutText}>
-            Free to circulate — documents can be exported as{" "}
-            <Text style={styles.aboutBold}>.txt, .html, .rtf, or .pdf</Text> and opened directly in
-            Word, Pages, Google Docs, LibreOffice or WordPerfect with no intermediary app.
+            {t("settings.aboutCopy", {
+              formats: t("settings.aboutFormats"),
+            })}
           </Text>
         </View>
 
         <View style={styles.copyrightBox}>
-          <Text style={styles.copyrightText}>© 2026 GCA</Text>
+          <Text style={styles.copyrightText}>{t("settings.copyright")}</Text>
           <TouchableOpacity
             onPress={() => Linking.openURL("https://www.gcazone.com")}
             hitSlop={8}
             testID="setting-gca-link"
           >
-            <Text style={styles.copyrightLink}>www.gcazone.com</Text>
+            <Text style={styles.copyrightLink}>
+              {t("settings.copyrightSite")}
+            </Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => router.push("/eula" as any)}
@@ -408,7 +437,7 @@ export default function SettingsScreen() {
             testID="setting-eula-link"
           >
             <Text style={styles.copyrightEulaLink}>
-              End-User License Agreement
+              {t("settings.copyrightEula")}
             </Text>
           </TouchableOpacity>
         </View>

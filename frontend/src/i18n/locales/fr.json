@@ -6,42 +6,188 @@
     "done": "Terminé",
     "active": "Actif",
     "activate": "Activer",
-    "openDeviceSettings": "Ouvrir les réglages de l’appareil"
+    "openDeviceSettings": "Ouvrir les réglages de l’appareil",
+    "later": "Plus tard",
+    "continue": "Continuer",
+    "ok": "OK",
+    "retry": "Réessayer",
+    "save": "Enregistrer",
+    "delete": "Supprimer",
+    "loading": "Chargement…"
   },
   "settings": {
+    "screenTitle": "Réglages",
+    "eyebrow": "RÉGLAGES",
+    "title": "Préférences",
+    "subtitle": "Préférences MEE pensées pour l’écriture. Essai, formule, verrouillage de la page d’accueil, environnement et quelques raccourcis de navigation sûrs sont ici.",
+    "trialBanner": "Essai Blueprint de 10 jours · {{countdown}}. Achetez Blueprint (9,99 $) à tout moment pour continuer à écrire.",
+    "upgrade": {
+      "title": "Améliorez votre éditeur",
+      "hint": "Vous êtes sur {{current}}. Touchez ci-dessous pour ouvrir l’écran des offres et choisir votre prochaine formule.",
+      "cta": "Voir les formules",
+      "topTitle": "Carpet déverrouillé",
+      "topHint": "Vous possédez toutes les formules publiées à ce jour. Merci de soutenir le projet.",
+      "topCta": "Restaurer les achats"
+    },
+    "sectionPlan": "FORMULE",
     "sectionSecurity": "SÉCURITÉ",
+    "sectionAbout": "À PROPOS",
+    "sectionNavigate": "NAVIGUER",
+    "restore": {
+      "label": "Restaurer les achats",
+      "subtitle": "Resynchronisez un ancien reçu MEE depuis l’App Store ou Google Play — gratuit et sûr sur tout appareil."
+    },
+    "lockRow": {
+      "label": "Verrouillage de la page d’accueil",
+      "subtitle": "PIN / code d’accès avec indice · verrouillage automatique · récupération via l’appareil"
+    },
     "languagesRow": {
       "label": "Langues",
       "subtitle": "10 profils · 8 dictionnaires hors ligne actifs · 2 réservés"
+    },
+    "previewGallery": {
+      "label": "Galerie d’aperçus",
+      "subtitle": "Couvertures · Monogrammes — grille complète de la feuille de route (publié + prévu)"
+    },
+    "featureCardV6": {
+      "label": "Carte des fonctionnalités · V1-V6",
+      "subtitle": "Feuille de route dans l’app · inclinez sur le côté pour lire toute la grille"
+    },
+    "featureCardV4": {
+      "label": "Carte des fonctionnalités · V1-V4",
+      "subtitle": "Visuel principal App Store / Play Store / site web"
+    },
+    "licensesRow": {
+      "label": "Licence, crédits, sources",
+      "subtitle": "Attributions des modèles, polices et logiciels"
+    },
+    "updatesRow": {
+      "label": "Rechercher des mises à jour",
+      "subtitleIdle": "Téléchargez le dernier bundle MEE — appliqué uniquement au redémarrage.",
+      "subtitleDownloaded": "Un nouveau bundle vous attend. Touchez pour recharger maintenant.",
+      "readyPill": "MISE À JOUR PRÊTE"
+    },
+    "appRow": {
+      "label": "App",
+      "value": "My eScribe Engine™"
+    },
+    "appBuild": {
+      "label": "Build de l’app"
+    },
+    "tierVersion": {
+      "label": "Version de la formule"
+    },
+    "returnToStart": {
+      "label": "Retour à l’accueil",
+      "subtitle": "Quittez l’éditeur et revenez à la page d’accueil de marque."
+    },
+    "aboutCopy": "MEE est 100 % hors ligne. Tout ce que vous écrivez reste sur cet appareil. Les fichiers que vous ouvrez peuvent être au format {{formats}} et être ouverts directement dans l’éditeur.",
+    "aboutFormats": ".txt, .html, .rtf ou .pdf",
+    "copyright": "© 2026 GCA",
+    "copyrightSite": "www.gcazone.com",
+    "copyrightEula": "Voir le contrat de licence",
+    "alerts": {
+      "updateReadyTitle": "Mise à jour prête",
+      "updateReadyBodyFirst": "Une nouvelle version est téléchargée et attend. Rechargez maintenant pour l’appliquer, ou continuez et elle s’appliquera au prochain lancement.",
+      "updateReadyBodyAgain": "Une nouvelle version a été téléchargée. Rechargez maintenant pour l’appliquer, ou continuez et elle s’appliquera au prochain lancement.",
+      "reloadNow": "Recharger maintenant",
+      "updatesUnavailableTitle": "Mises à jour indisponibles ici",
+      "updatesUnavailableBody": "Les mises à jour à distance s’appliquent aux builds publiés. Vous utilisez un build de développement, il n’y a donc rien à télécharger.",
+      "upToDateTitle": "Vous êtes à jour",
+      "upToDateBody": "My eScribe Engine™ v{{version}} — aucune nouvelle mise à jour disponible.",
+      "checkFailedTitle": "Impossible de rechercher des mises à jour",
+      "checkFailedBody": "Un problème est survenu lors de la connexion au serveur de mises à jour. Veuillez réessayer plus tard.",
+      "restoreTitle": "Restaurer les achats",
+      "restoreBody": "Les anciens reçus MEE ont été synchronisés depuis la boutique. S’il manque encore quelque chose, touchez à nouveau Restaurer dans une minute.",
+      "restoreOk": "Compris"
     }
+  },
+  "start": {
+    "eyebrow": "BIENVENUE DANS",
+    "title": "My eScribe Engine™",
+    "subtitle": "Un moteur d’écriture calme, hors ligne, pour toutes celles et ceux qui veulent simplement poser des mots.",
+    "open": "Ouvrir l’éditeur",
+    "whatsNew": "Nouveautés",
+    "about": "À propos",
+    "versions": "Formules",
+    "exit": "Quitter"
+  },
+  "onboarding": {
+    "skip": "Passer",
+    "next": "Suivant",
+    "getStarted": "Commencer",
+    "slide1": {
+      "title": "Une app d’écriture calme qui respecte vos fichiers",
+      "subtitle": "Tout reste sur cet appareil. Pas de cloud, pas de comptes, pas d’invitations — seulement votre travail et la page."
+    },
+    "slide2": {
+      "title": "7 modèles + 10 couvertures pour vous inspirer",
+      "subtitle": "Choisissez un modèle quand vous avez besoin d’une structure, ou plongez dans un document vierge quand les mots sont déjà là."
+    },
+    "slide3": {
+      "title": "Évoluez vers la formule qui vous convient",
+      "subtitle": "Commencez avec Blueprint. Ajoutez Author, Studio et Carpet quand vous souhaitez plus d’espace pour explorer."
+    }
+  },
+  "versions": {
+    "screenTitle": "Formules",
+    "eyebrow": "VOTRE FORMULE",
+    "title": "Choisissez la formule qui vous convient",
+    "subtitle": "Chaque formule s’achète une seule fois. Pas d’abonnements, pas de renouvellements, pas de suivi d’utilisation. Les mises à niveau se cumulent — achetez Studio et vous conservez tout ce que Author et Blueprint ont déjà déverrouillé.",
+    "currentChip": "ACTUELLE",
+    "ownedChip": "ACQUISE",
+    "buyButton": "Acheter {{label}}",
+    "activateButton": "Activer {{label}}",
+    "nothingMoreTitle": "Vous possédez toutes les formules publiées",
+    "nothingMoreBody": "Les futures formules (Extant, Terra) apparaîtront ici à leur sortie.",
+    "restoreCta": "Restaurer les achats",
+    "footerLegal": "Prix affichés en USD. Les tarifs locaux s’appliquent lors du paiement. Toutes les ventes sont définitives — contactez-nous si quelque chose semble incorrect.",
+    "alerts": {
+      "purchaseFailedTitle": "Échec de l’achat",
+      "purchaseFailedBody": "Un problème est survenu avec la boutique. Veuillez réessayer dans une minute.",
+      "unlockedTitle": "Déverrouillé",
+      "unlockedBody": "{{tier}} est actif. Bienvenue."
+    }
+  },
+  "about": {
+    "screenTitle": "À propos",
+    "title": "À propos de MEE",
+    "subtitle": "My eScribe Engine™ est une app d’écriture 100 % hors ligne conçue par GCA. Tout ce que vous tapez reste sur cet appareil — pas de serveurs, pas de cloud, pas d’analyses.",
+    "sectionBuilt": "CONÇU PAR",
+    "sectionMission": "MISSION",
+    "missionBody": "Nous pensons que l’écriture mérite son propre coin de calme. MEE est ce coin — un moteur d’écriture sans le bruit du web moderne.",
+    "sectionContact": "CONTACT",
+    "contactEmail": "hello@gcazone.com",
+    "contactWeb": "www.gcazone.com",
+    "versionLine": "v{{version}} · build {{build}}"
   },
   "languages": {
     "screenTitle": "Langues",
     "eyebrow": "CONFIGURATION · LANGUES",
     "title": "Choisissez la langue dans laquelle vous écrivez",
-    "subtitle": "Dix profils linguistiques — huit actifs et deux réservés pour de futures langues. Choisir un profil actif charge son dictionnaire hors ligne afin que MEE vérifie l’orthographe de vos textes dans cette langue. Tout fonctionne sur l’appareil ; rien n’est envoyé nulle part.",
+    "subtitle": "Dix profils linguistiques — huit actifs et deux réservés pour de futures langues. Choisir un profil actif charge son dictionnaire hors ligne afin que MEE vérifie votre orthographe dans cette langue. Tout fonctionne sur l’appareil ; rien n’est envoyé nulle part.",
     "statLive": "{{count}} actifs",
     "statReserved": "{{count}} réservés",
     "activeEyebrow": "PROFIL ACTIF",
     "activeHint": "La vérification orthographique charge le dictionnaire de cette langue à chaque analyse.",
-    "noneActive": "Aucun profil n’est encore actif. Choisissez-en un ci-dessous pour définir votre langue de vérification orthographique.",
+    "noneActive": "Aucun profil actif pour le moment. Choisissez-en un ci-dessous pour définir votre langue de vérification orthographique.",
     "statusLive": "Actif",
     "statusReserved": "Réservé",
     "chipSpecialKeyboard": "Clavier spécial",
     "chipKeyboardReady": "Clavier prêt",
-    "readyHint": "Votre appareil dispose déjà d’un clavier {{language}} — vous êtes prêt à écrire en {{endonym}}.",
-    "reservedBody": "Réservé pour une future langue. Dès qu’un dictionnaire y sera disponible, cet emplacement deviendra automatiquement un profil actif.",
-    "footer": "Les deux emplacements réservés gardent de la place pour de futures langues. Les badges de niveau indiquent à quel niveau payant chaque profil est prévu — pour l’instant, chaque profil actif est librement sélectionnable afin que vous puissiez choisir votre langue de configuration avant de passer à la version supérieure.",
+    "readyHint": "Votre appareil possède déjà un clavier {{language}} installé — vous êtes prêt à écrire en {{endonym}}.",
+    "reservedBody": "Réservé pour une future langue. Dès qu’un dictionnaire arrivera ici, cet emplacement deviendra automatiquement un profil actif.",
+    "footer": "Les deux emplacements réservés font place aux futures langues. Les badges de formule indiquent à partir de quelle formule payante chaque profil est prévu — pour l’instant, chaque profil actif peut être sélectionné librement afin que vous puissiez choisir votre langue de configuration avant la mise à niveau.",
     "cantOpenSettingsTitle": "Impossible d’ouvrir les réglages",
-    "cantOpenSettingsBody": "Ouvrez l’app Réglages de votre appareil et recherchez Langue et saisie (Android) ou Général › Clavier (iOS) pour ajouter un nouveau clavier.",
+    "cantOpenSettingsBody": "Ouvrez l’app Réglages de votre appareil et cherchez Langue et saisie (Android) ou Général › Clavier (iOS) pour ajouter un nouveau clavier.",
     "keyboardHint": {
-      "es": "Votre clavier latin par défaut convient. Passez à une disposition espagnole si vous voulez accéder à ñ et aux voyelles accentuées par appui long.",
-      "fr": "Votre clavier latin par défaut convient. Une disposition française (AZERTY) accélère la saisie de ç, œ et de l’accent grave.",
-      "de": "Votre clavier latin par défaut convient. Une disposition allemande (QWERTZ) place ä, ö, ü et ß sur la rangée supérieure.",
-      "pt": "Votre clavier latin par défaut convient. Une disposition portugaise affiche directement ã, ç et l’accent aigu.",
-      "ru": "Le russe utilise l’alphabet cyrillique. Ajoutez le clavier gratuit « Russian » dans les réglages Langue et saisie de votre appareil, puis passez-y lorsque vous écrivez.",
+      "es": "Votre clavier latin par défaut fonctionne. Passez à une disposition espagnole si vous voulez accéder à ñ et aux voyelles accentuées par appui long.",
+      "fr": "Votre clavier latin par défaut fonctionne. Une disposition française (AZERTY) accélère l’accès à ç, œ et à l’accent grave.",
+      "de": "Votre clavier latin par défaut fonctionne. Une disposition allemande (QWERTZ) place ä, ö, ü et ß sur la rangée supérieure.",
+      "pt": "Votre clavier latin par défaut fonctionne. Une disposition portugaise affiche directement ã, ç et l’accent aigu.",
+      "ru": "Le russe utilise l’alphabet cyrillique. Ajoutez le clavier gratuit « Russian » dans les réglages Langue et saisie de votre appareil, puis activez-le lorsque vous écrivez.",
       "hi": "L’hindi utilise l’écriture devanagari. Ajoutez le clavier gratuit « Hindi » (iOS et Google Gboard en proposent tous deux un) dans les réglages Langue et saisie de votre appareil.",
-      "zh": "Le chinois utilise des caractères han. Ajoutez un clavier Pinyin ou Zhuyin gratuit dans les réglages Langue et saisie de votre appareil, puis passez-y pour écrire."
+      "zh": "Le chinois utilise les caractères Han. Ajoutez un clavier Pinyin ou Zhuyin gratuit dans les réglages Langue et saisie de votre appareil, puis activez-le pour écrire."
     },
     "tier": {
       "blueprint": "Blueprint",

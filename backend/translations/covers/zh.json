@@ -1,0 +1,54 @@
+{
+  "cover_book": {
+    "name": "书籍",
+    "description": "经典小说扉页——大号斜体衬线字，细分割线，作者与出版社标识。"
+  },
+  "cover_report": {
+    "name": "报告",
+    "description": "企业风扉页——标识、引题、大标题、编制人/编制机构信息行。"
+  },
+  "cover_resume": {
+    "name": "简历",
+    "description": "姓名优先的主视觉封面，右侧配有联系方式栏。"
+  },
+  "cover_thesis": {
+    "name": "论文",
+    "description": "正式学位论文封面——学校、院系、题目、学位、日期。"
+  },
+  "cover_proposal": {
+    "name": "提案",
+    "description": "专业机构级提案封面，左侧配有色带。"
+  },
+  "cover_newsletter": {
+    "name": "通讯",
+    "description": "刊头式封面，配期号标签、大号斜体主视觉和双栏导读条。"
+  },
+  "cover_journal": {
+    "name": "期刊",
+    "description": "精致学术期刊封面——引题、卷号、优雅衬线主标题。"
+  },
+  "cover_pitch": {
+    "name": "路演稿",
+    "description": "深色现代风创业路演封面，配徽标、眉题和粗体标题。"
+  },
+  "monogram_quill": {
+    "name": "花押 · 羽笔",
+    "description": "纸张装饰：左下角一道羽笔线条的旋绕纹样。仅作装饰——无文字。"
+  },
+  "monogram_swoosh": {
+    "name": "花押 · 飘带",
+    "description": "纸张装饰：缎带般的曲线环绕上下边缘。仅作装饰——无文字。"
+  },
+  "monogram_ribbon": {
+    "name": "花押 · 丝带",
+    "description": "纸张装饰：左侧页边一道起伏的竖向丝带。仅作装饰——无文字。"
+  },
+  "monogram_deco": {
+    "name": "花押 · 装饰艺术",
+    "description": "纸张装饰：上下两端的装饰艺术风扇形弧纹。仅作装饰——无文字。"
+  },
+  "monogram_botanical": {
+    "name": "花押 · 植物",
+    "description": "纸张装饰：对角两角柔和的叶形卷纹。仅作装饰——无文字。"
+  }
+}

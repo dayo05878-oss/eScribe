@@ -2774,3 +2774,69 @@ previews, no current-family highlight.
 - Phase D: bundle Noto Sans Devanagari and Noto Sans CJK via
   `expo-font` so Hindi and Chinese look crisp on every device.
 - Phase D+: plurals, date / number formatting per locale.
+
+### i18n Phases B + C + D (Nov 2026)
+
+**Phase D — Fonts bundled**
+- `NotoSansDevanagari-Regular.ttf` (215 KB) and
+  `NotoSansSC-Regular.ttf` (10.5 MB) added to
+  `/app/frontend/assets/fonts/`.
+- New `/app/frontend/src/lib/script-fonts.ts` — lazy loader
+  exposing `ensureScriptFontForLocale(code)`. Devanagari loads
+  on first `hi` activation, SC on first `zh` activation. Latin
+  and Cyrillic never touch the loader.
+- Wired into `useActiveLanguageProfile` for both hydrate and
+  `setActive` so the font is ready before the next render.
+
+**Phase B — Pilot migration**
+- Migrated:
+  - `/app/(tabs)/settings.tsx` — the entire Preferences screen
+    (header, trial banner, upgrade card, PLAN, SECURITY,
+    Languages row, ABOUT, NAVIGATE, legal footer). Every
+    hard-coded string now a `t()` key.
+  - `/app/languages/index.tsx` — already done in the pilot.
+- `/app/frontend/src/lib/i18n-bootstrap.ts` — new, called from
+  `app/_layout.tsx` on cold launch. Reads the saved profile id
+  from AsyncStorage and immediately flips `setAppLocale` plus
+  `ensureScriptFontForLocale` so deep-linking to any screen
+  renders in the writer's chosen locale instead of English.
+- Translator script rerun — `en.json` grew to 8.8 KB with a
+  comprehensive Settings namespace plus `common`, `start`,
+  `onboarding`, `versions`, `about` namespaces ready for the
+  next migration wave. All 7 target catalogs regenerated.
+- Verified end-to-end: activating Hindi or Chinese then cold-
+  navigating to `/settings` renders the whole screen in the
+  active language with brand names preserved.
+
+**Phase C — Template translations cached**
+- `/app/scripts/translate_templates.py` — one-shot bulk
+  translator. Imports `templates_data.TEMPLATES` and
+  `cover_templates_data.COVER_TEMPLATES`, for each of the 7
+  target locales sends the full `{id: {name, description}}` map
+  to Claude Sonnet, writes the parsed response to
+  `/app/backend/translations/{templates,covers}/<code>.json`.
+- **Produced 14 catalog files** — 7 locales × 2 catalogs:
+  - `templates/<code>.json` — 109 document template entries
+    each with translated `name` + `description`.
+  - `covers/<code>.json` — 13 cover template entries ditto.
+- Preserved brand nouns (MEE, SALIHUB, Blueprint, Author,
+  Studio, Carpet, GCA) verbatim across every locale.
+- **Not yet done** (Phase C-B): translating the HTML `content`
+  bodies of each template. Layout preservation requires
+  careful placeholder handling (`[Book Title]`, etc.) so this
+  is explicitly deferred.
+- **Not yet done** (Phase C-C): backend endpoint merging the
+  per-locale JSON over English at request time
+  (`GET /api/templates?locale=es`). Files are cached; wiring
+  is the remaining 20-line endpoint change.
+
+**Phase B remaining (outstanding — next session)**
+- Screens still hard-coded: `/start`, `/onboarding`, `/versions`,
+  `/about`, `/(tabs)/index.tsx` (Home), `/(tabs)/documents.tsx`,
+  `/(tabs)/environment.tsx`, `/(tabs)/fonts.tsx`,
+  `/(tabs)/cover-options.tsx`, `/security`, `/feature-card`,
+  `/preview-gallery`, `/licenses`, `/cover-preview`,
+  `/cover-fullpage`, `/cover-templates-preview`, the editor,
+  the SALIHUB screens, and ~30 shared components.
+- EULA permanently excluded per owner's request.
+- Game screens are mostly visual — low string count.

@@ -1,0 +1,54 @@
+{
+  "cover_book": {
+    "name": "Buch",
+    "description": "Klassisches Romantitelblatt — große kursive Serifenschrift, dünne Linie, Autor, Verlagszeichen."
+  },
+  "cover_report": {
+    "name": "Bericht",
+    "description": "Unternehmenstitelblatt — Logo, Kicker, großer Titel, Zeilen für Erstellt-für/von."
+  },
+  "cover_resume": {
+    "name": "Lebenslauf",
+    "description": "Name-zuerst-Titelseite mit einer rechten Kontaktspalte."
+  },
+  "cover_thesis": {
+    "name": "Abschlussarbeit",
+    "description": "Formelles Dissertationsdeckblatt — Universität, Fachbereich, Titel, Abschluss, Datum."
+  },
+  "cover_proposal": {
+    "name": "Angebot",
+    "description": "Agenturreifes Angebots-Deckblatt mit einem linken Farbbalken."
+  },
+  "cover_newsletter": {
+    "name": "Newsletter",
+    "description": "Titelkopf-Cover mit Ausgaben-Tag, großem kursivem Blickfang und zweispaltiger Teaser-Leiste."
+  },
+  "cover_journal": {
+    "name": "Journal",
+    "description": "Elegantes Cover für Fachzeitschriften — Kicker, Band, edler Serifen-Blickfang."
+  },
+  "cover_pitch": {
+    "name": "Pitch Deck",
+    "description": "Dunkles modernes Startup-Pitch-Cover mit Logo, Eyebrow und fettem Titel."
+  },
+  "monogram_quill": {
+    "name": "Monogramm · Feder",
+    "description": "Papiermotiv: eine einzelne Federstrich-Schwinge unten links. Nur Dekoration — kein Text."
+  },
+  "monogram_swoosh": {
+    "name": "Monogramm · Schwung",
+    "description": "Papiermotiv: bandartige Schwünge entlang oberem und unterem Rand. Nur Dekoration — kein Text."
+  },
+  "monogram_ribbon": {
+    "name": "Monogramm · Band",
+    "description": "Papiermotiv: ein geschwungenes vertikales Band am linken Rand. Nur Dekoration — kein Text."
+  },
+  "monogram_deco": {
+    "name": "Monogramm · Deco",
+    "description": "Papiermotiv: Art-déco-Bogenfächer oben und unten. Nur Dekoration — kein Text."
+  },
+  "monogram_botanical": {
+    "name": "Monogramm · Botanisch",
+    "description": "Papiermotiv: sanfte blättrige Schnörkel in gegenüberliegenden Ecken. Nur Dekoration — kein Text."
+  }
+}

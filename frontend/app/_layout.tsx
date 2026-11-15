@@ -21,6 +21,7 @@ import { NavHistoryTracker } from "@/src/components/nav-history-tracker";
 import { useAutoLock } from "@/src/lib/auto-lock";
 import { BackgroundProvider } from "@/src/lib/background";
 import { ensureCustomFontsLoaded } from "@/src/lib/custom-fonts";
+import { hydrateActiveLocale } from "@/src/lib/i18n-bootstrap";
 import { initIAP } from "@/src/lib/iap";
 import { UpdatesStore } from "@/src/lib/updates-store";
 import { WriterPrefsProvider } from "@/src/lib/writer-prefs";
@@ -154,6 +155,9 @@ export default function RootLayout() {
   useEffect(() => {
     void initIAP();
     void pollForOtaUpdate();
+    // Hydrate the active language profile BEFORE routes render so
+    // every screen opens in the writer's chosen locale, not English.
+    void hydrateActiveLocale();
     // Re-register any writer-uploaded (Carpet) fonts with expo-font so
     // every Text that references them renders in the right typeface on
     // this launch, not just the one they were uploaded in.

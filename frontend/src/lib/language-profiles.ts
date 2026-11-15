@@ -23,6 +23,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppState } from "react-native";
 
 import { Locale, setAppLocale, SUPPORTED_LOCALES } from "../i18n";
+import { ensureScriptFontForLocale } from "./script-fonts";
 import {
   setLanguage,
   SpellcheckLanguage,
@@ -268,6 +269,10 @@ export function useActiveLanguageProfile(): ActiveLanguageApi {
           if (SUPPORTED_LOCALES.includes(match.spellcheckCode as Locale)) {
             setAppLocale(match.spellcheckCode as Locale);
           }
+          // Kick off the Devanagari / CJK font download if needed.
+          // Fire-and-forget — the OS fallback renders in the
+          // meantime, and the font swap settles in a tick.
+          ensureScriptFontForLocale(match.spellcheckCode);
         }
       }
     });
@@ -293,6 +298,9 @@ export function useActiveLanguageProfile(): ActiveLanguageApi {
       if (SUPPORTED_LOCALES.includes(match.spellcheckCode as Locale)) {
         setAppLocale(match.spellcheckCode as Locale);
       }
+      // Kick off the Devanagari / CJK font download if the new
+      // profile needs one. Fire-and-forget.
+      ensureScriptFontForLocale(match.spellcheckCode);
     }
   }, []);
 

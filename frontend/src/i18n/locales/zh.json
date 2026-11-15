@@ -4,44 +4,190 @@
     "back": "返回",
     "close": "关闭",
     "done": "完成",
-    "active": "已启用",
-    "activate": "启用",
-    "openDeviceSettings": "打开设备设置"
+    "active": "已激活",
+    "activate": "激活",
+    "openDeviceSettings": "打开设备设置",
+    "later": "稍后",
+    "continue": "继续",
+    "ok": "好",
+    "retry": "重试",
+    "save": "保存",
+    "delete": "删除",
+    "loading": "加载中…"
   },
   "settings": {
+    "screenTitle": "设置",
+    "eyebrow": "设置",
+    "title": "偏好设置",
+    "subtitle": "以写作者为先的 MEE 偏好设置。试用、套餐、起始页锁定、环境以及一小组安全导航快捷方式都在这里。",
+    "trialBanner": "10 天 Blueprint 试用 · {{countdown}}。随时购买 Blueprint（$9.99）以继续写作。",
+    "upgrade": {
+      "title": "升级你的编辑器",
+      "hint": "你当前使用的是 {{current}}。点击下方打开购买页面并选择下一个档位。",
+      "cta": "查看套餐",
+      "topTitle": "Carpet 已解锁",
+      "topHint": "你已拥有迄今发布的所有档位。感谢你支持此版本。",
+      "topCta": "恢复购买"
+    },
+    "sectionPlan": "套餐",
     "sectionSecurity": "安全",
+    "sectionAbout": "关于",
+    "sectionNavigate": "导航",
+    "restore": {
+      "label": "恢复购买",
+      "subtitle": "从 App Store 或 Google Play 重新同步之前的 MEE 购买凭据——点击免费，在任何设备上都安全。"
+    },
+    "lockRow": {
+      "label": "起始页锁定",
+      "subtitle": "带提示的 PIN / 密码 · 自动锁定 · 设备恢复"
+    },
     "languagesRow": {
       "label": "语言",
-      "subtitle": "10 个配置文件 · 8 个可用离线词典 · 2 个预留"
+      "subtitle": "10 个语言配置 · 8 个可用的离线词典 · 2 个预留"
+    },
+    "previewGallery": {
+      "label": "预览图库",
+      "subtitle": "封面 · 花押字——完整路线图网格（已发布 + 计划中）"
+    },
+    "featureCardV6": {
+      "label": "功能卡片 · V1-V6",
+      "subtitle": "应用内路线图 · 横向倾斜以阅读完整网格"
+    },
+    "featureCardV4": {
+      "label": "功能卡片 · V1-V4",
+      "subtitle": "App Store / Play Store / 网站主图"
+    },
+    "licensesRow": {
+      "label": "许可证、致谢、来源",
+      "subtitle": "模板、字体与软件署名"
+    },
+    "updatesRow": {
+      "label": "检查更新",
+      "subtitleIdle": "拉取最新的 MEE 包——仅在重新启动时生效。",
+      "subtitleDownloaded": "新的更新包已就绪。点击立即重新加载。",
+      "readyPill": "更新就绪"
+    },
+    "appRow": {
+      "label": "应用",
+      "value": "My eScribe Engine™"
+    },
+    "appBuild": {
+      "label": "应用构建版本"
+    },
+    "tierVersion": {
+      "label": "档位版本"
+    },
+    "returnToStart": {
+      "label": "返回起始页",
+      "subtitle": "退出编辑器并跳转回品牌着陆页。"
+    },
+    "aboutCopy": "MEE 完全离线运行。你写的一切都保存在此设备上。你打开的文件可以是任何 {{formats}} 格式，并可直接在编辑器中打开。",
+    "aboutFormats": ".txt、.html、.rtf 或 .pdf",
+    "copyright": "© 2026 GCA",
+    "copyrightSite": "www.gcazone.com",
+    "copyrightEula": "查看许可协议",
+    "alerts": {
+      "updateReadyTitle": "更新已就绪",
+      "updateReadyBodyFirst": "新版本已下载完成并待命。立即重新加载以应用，或继续使用，更新将在下次启动时生效。",
+      "updateReadyBodyAgain": "新版本已下载完成。立即重新加载以应用，或继续使用，更新将在下次启动时生效。",
+      "reloadNow": "立即重新加载",
+      "updatesUnavailableTitle": "此处无法更新",
+      "updatesUnavailableBody": "空中更新仅适用于已发布的构建版本。你当前运行的是开发构建版本，因此没有可获取的内容。",
+      "upToDateTitle": "已是最新版本",
+      "upToDateBody": "My eScribe Engine™ v{{version}} ——没有可用的新更新。",
+      "checkFailedTitle": "无法检查更新",
+      "checkFailedBody": "连接更新服务器时出现问题。请稍后再试。",
+      "restoreTitle": "恢复购买",
+      "restoreBody": "之前的 MEE 购买凭据已从商店同步。如果仍有缺失，请在一分钟后再次点击“恢复”。",
+      "restoreOk": "知道了"
     }
+  },
+  "start": {
+    "eyebrow": "欢迎使用",
+    "title": "My eScribe Engine™",
+    "subtitle": "一个安静的离线写作引擎，适合任何只想把文字写下来的人。",
+    "open": "打开编辑器",
+    "whatsNew": "新功能",
+    "about": "关于",
+    "versions": "版本",
+    "exit": "退出"
+  },
+  "onboarding": {
+    "skip": "跳过",
+    "next": "下一步",
+    "getStarted": "开始使用",
+    "slide1": {
+      "title": "一个尊重你文件的安静写作应用",
+      "subtitle": "一切都保存在此设备上。没有云端，没有账号，没有邀请——只有你的作品和页面。"
+    },
+    "slide2": {
+      "title": "7 个模板 + 10 个封面，激发灵感",
+      "subtitle": "需要结构时选用模板，灵感已至时直接打开空白文档。"
+    },
+    "slide3": {
+      "title": "成长到适合你的档位",
+      "subtitle": "从 Blueprint 开始。当你想要更多可探索的空间时，再添加 Author、Studio 和 Carpet。"
+    }
+  },
+  "versions": {
+    "screenTitle": "版本",
+    "eyebrow": "你的套餐",
+    "title": "选择适合你的档位",
+    "subtitle": "每个档位都是一次性购买。没有订阅，没有续费，没有使用追踪。升级可累加——购买 Studio 后，你仍保留 Author 和 Blueprint 已解锁的所有内容。",
+    "currentChip": "当前",
+    "ownedChip": "已拥有",
+    "buyButton": "购买 {{label}}",
+    "activateButton": "激活 {{label}}",
+    "nothingMoreTitle": "你已拥有所有已发布档位",
+    "nothingMoreBody": "未来的档位（Extant、Terra）发布后将显示在此处。",
+    "restoreCta": "恢复购买",
+    "footerLegal": "价格以美元显示。结账时将应用当地定价。所有销售均为最终交易——如有异常请联系我们。",
+    "alerts": {
+      "purchaseFailedTitle": "购买失败",
+      "purchaseFailedBody": "商店出现问题。请在一分钟后再试一次。",
+      "unlockedTitle": "已解锁",
+      "unlockedBody": "{{tier}} 已激活。欢迎加入。"
+    }
+  },
+  "about": {
+    "screenTitle": "关于",
+    "title": "关于 MEE",
+    "subtitle": "My eScribe Engine™ 是由 GCA 打造的 100% 离线写作应用。你输入的一切都保存在此设备上——没有服务器，没有云端，没有数据分析。",
+    "sectionBuilt": "开发者",
+    "sectionMission": "使命",
+    "missionBody": "我们认为写作值得拥有属于自己的安静角落。MEE 就是这个角落——一个没有现代网络喧嚣的写作引擎。",
+    "sectionContact": "联系方式",
+    "contactEmail": "hello@gcazone.com",
+    "contactWeb": "www.gcazone.com",
+    "versionLine": "v{{version}} · 构建版本 {{build}}"
   },
   "languages": {
     "screenTitle": "语言",
     "eyebrow": "设置 · 语言",
-    "title": "选择你的写作语言",
-    "subtitle": "十个语言配置文件——八个可用，两个为未来语言预留。选择可用配置文件后，将加载其离线词典，让 MEE 以该语言检查你的拼写。所有内容均在设备上运行；不会发送到任何地方。",
+    "title": "选择你写作所用的语言",
+    "subtitle": "十个语言配置——八个可用，两个预留给未来的语言。选择一个可用配置会加载其离线词典，使 MEE 以该语言为你的写作进行拼写检查。一切均在设备本地运行，不会发送到任何地方。",
     "statLive": "{{count}} 个可用",
     "statReserved": "{{count}} 个预留",
-    "activeEyebrow": "当前配置文件",
-    "activeHint": "每次扫描时，拼写检查都会加载该语言的词典。",
-    "noneActive": "尚未启用任何配置文件。请在下方选择一个以设置拼写检查语言。",
+    "activeEyebrow": "当前配置",
+    "activeHint": "拼写检查正在为每次扫描加载该语言的词典。",
+    "noneActive": "尚未激活任何配置。在下方选择一个以设置你的拼写检查语言。",
     "statusLive": "可用",
     "statusReserved": "预留",
-    "chipSpecialKeyboard": "专用键盘",
+    "chipSpecialKeyboard": "特殊键盘",
     "chipKeyboardReady": "键盘已就绪",
-    "readyHint": "你的设备已安装 {{language}} 键盘——可以用 {{endonym}} 输入了。",
-    "reservedBody": "为未来语言预留。词典上线后，此位置会自动升级为可用配置文件。",
-    "footer": "两个预留位置为未来语言留出空间。等级徽章显示每个配置文件计划在哪个付费等级开放——目前所有可用配置文件都可自由选择，方便你在升级前选择设置语言。",
+    "readyHint": "你的设备已安装{{language}}键盘——你可以开始用{{endonym}}打字了。",
+    "reservedBody": "为未来的语言预留。一旦此处加入词典，该槽位将自动升级为可用配置。",
+    "footer": "两个预留槽位为未来语言保留空间。档位徽章显示每个配置计划在哪个付费档位开放——目前所有可用配置均可免费选择，便于你在升级前先设置好写作语言。",
     "cantOpenSettingsTitle": "无法打开设置",
-    "cantOpenSettingsBody": "请打开设备的“设置”应用，然后查找“语言和输入法”(Android) 或“通用 › 键盘”(iOS)，以添加新键盘。",
+    "cantOpenSettingsBody": "打开设备的“设置”应用，查找“语言和输入”（Android）或“通用 › 键盘”（iOS）以添加新键盘。",
     "keyboardHint": {
-      "es": "默认拉丁键盘即可使用。若想通过长按输入 ñ 和带重音的元音，请切换到西班牙语布局。",
-      "fr": "默认拉丁键盘即可使用。法语（AZERTY）布局可更快输入 ç、œ 和抑音符。",
-      "de": "默认拉丁键盘即可使用。德语（QWERTZ）布局会将 ä、ö、ü 和 ß 放在顶排。",
-      "pt": "默认拉丁键盘即可使用。葡萄牙语布局可直接输入 ã、ç 和尖音符。",
-      "ru": "俄语使用西里尔字母。在设备的“语言和输入法”设置中添加免费的“俄语”键盘，然后在写作时切换使用。",
-      "hi": "印地语使用天城文。在设备的“语言和输入法”设置中添加免费的“印地语”键盘（iOS 和 Google Gboard 都提供），然后切换使用。",
-      "zh": "中文使用汉字。在设备的“语言和输入法”设置中添加免费的拼音或注音键盘，然后切换使用以输入文字。"
+      "es": "你的默认拉丁键盘即可使用。如果想通过长按输入 ñ 和带重音的元音，可切换到西班牙语布局。",
+      "fr": "你的默认拉丁键盘即可使用。法语（AZERTY）布局可更快输入 ç、œ 和重音符号。",
+      "de": "你的默认拉丁键盘即可使用。德语（QWERTZ）布局会将 ä、ö、ü 和 ß 放在顶行。",
+      "pt": "你的默认拉丁键盘即可使用。葡萄牙语布局会直接呈现 ã、ç 和锐音符。",
+      "ru": "俄语使用西里尔字母。请从设备的“语言和输入”设置中添加免费的“俄语”键盘，写作时切换到该键盘。",
+      "hi": "印地语使用天城文字。请从设备的“语言和输入”设置中添加免费的“印地语”键盘（iOS 和 Google Gboard 均自带）。",
+      "zh": "中文使用汉字。请从设备的“语言和输入”设置中添加免费的拼音或注音键盘，并切换到该键盘进行输入。"
     },
     "tier": {
       "blueprint": "Blueprint",

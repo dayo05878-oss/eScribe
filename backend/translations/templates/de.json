@@ -1,0 +1,438 @@
+{
+  "cover_book": {
+    "name": "Buch",
+    "description": "Klassische Romantitelseite — große kursive Serifenschrift, dünne Linie, Autor, Verlagszeichen."
+  },
+  "cover_report": {
+    "name": "Bericht",
+    "description": "Firmentitelseite — Zeichen, Kicker, großer Titel, Zeilen für Erstellt-für/von."
+  },
+  "cover_resume": {
+    "name": "Lebenslauf",
+    "description": "Name-zuerst-Titelseite mit einem Kontaktstreifen auf der rechten Seite."
+  },
+  "cover_thesis": {
+    "name": "Abschlussarbeit",
+    "description": "Formelles Dissertations-Deckblatt — Universität, Fachbereich, Titel, Abschluss, Datum."
+  },
+  "cover_proposal": {
+    "name": "Angebot",
+    "description": "Agentur-Angebotsdeckblatt mit farbigem Streifen links."
+  },
+  "cover_newsletter": {
+    "name": "Newsletter",
+    "description": "Titelkopf-Deckblatt mit Ausgaben-Tag, großem kursivem Blickfang und zweispaltigem Teaser-Streifen."
+  },
+  "cover_journal": {
+    "name": "Fachzeitschrift",
+    "description": "Elegantes akademisches Zeitschriften-Deckblatt — Kicker, Band, eleganter Serifen-Blickfang."
+  },
+  "cover_pitch": {
+    "name": "Pitch Deck",
+    "description": "Dunkles, modernes Startup-Pitch-Deckblatt mit Logo, Vorzeile und fettem Titel."
+  },
+  "monogram_quill": {
+    "name": "Monogramm · Feder",
+    "description": "Papiermotiv: eine einzelne Federstrich-Schwünge unten links. Nur Dekoration — kein Text."
+  },
+  "monogram_swoosh": {
+    "name": "Monogramm · Schwung",
+    "description": "Papiermotiv: bandartige Kurven, die oberen und unteren Rand umschließen. Nur Dekoration — kein Text."
+  },
+  "monogram_ribbon": {
+    "name": "Monogramm · Band",
+    "description": "Papiermotiv: ein wellenförmiges vertikales Band am linken Rand. Nur Dekoration — kein Text."
+  },
+  "monogram_deco": {
+    "name": "Monogramm · Deco",
+    "description": "Papiermotiv: Art-Deco-Bogenfächer oben und unten. Nur Dekoration — kein Text."
+  },
+  "monogram_botanical": {
+    "name": "Monogramm · Botanisch",
+    "description": "Papiermotiv: sanfte, blattartige Schwünge in gegenüberliegenden Ecken. Nur Dekoration — kein Text."
+  },
+  "cover_book_v2": {
+    "name": "Buch · v2",
+    "description": "Buch Variante 2 · Tinte & Feuer"
+  },
+  "cover_book_v3": {
+    "name": "Buch · v3",
+    "description": "Buch Variante 3 · Kobalt & Senf"
+  },
+  "cover_book_v4": {
+    "name": "Buch · v4",
+    "description": "Buch Variante 4 · Ochsenblut & Rosé"
+  },
+  "cover_book_v5": {
+    "name": "Buch · v5",
+    "description": "Buch Variante 5 · Smaragd & Messing"
+  },
+  "cover_book_v6": {
+    "name": "Buch · v6",
+    "description": "Buch Variante 6 · Kreide & Magma"
+  },
+  "cover_book_v7": {
+    "name": "Buch · v7",
+    "description": "Buch Variante 7 · Pfauenblau & Koralle"
+  },
+  "cover_report_v2": {
+    "name": "Bericht · v2",
+    "description": "Bericht Variante 2 · Pfauenblau & Koralle"
+  },
+  "cover_report_v3": {
+    "name": "Bericht · v3",
+    "description": "Bericht Variante 3 · Tinte & Feuer"
+  },
+  "cover_report_v4": {
+    "name": "Bericht · v4",
+    "description": "Bericht Variante 4 · Kobalt & Senf"
+  },
+  "cover_report_v5": {
+    "name": "Bericht · v5",
+    "description": "Bericht Variante 5 · Ochsenblut & Rosé"
+  },
+  "cover_report_v6": {
+    "name": "Bericht · v6",
+    "description": "Bericht Variante 6 · Smaragd & Messing"
+  },
+  "cover_report_v7": {
+    "name": "Bericht · v7",
+    "description": "Bericht Variante 7 · Kreide & Magma"
+  },
+  "cover_thesis_v2": {
+    "name": "Abschlussarbeit · v2",
+    "description": "Abschlussarbeit Variante 2 · Kreide & Magma"
+  },
+  "cover_thesis_v3": {
+    "name": "Abschlussarbeit · v3",
+    "description": "Abschlussarbeit Variante 3 · Pfauenblau & Koralle"
+  },
+  "cover_thesis_v4": {
+    "name": "Abschlussarbeit · v4",
+    "description": "Abschlussarbeit Variante 4 · Tinte & Feuer"
+  },
+  "cover_thesis_v5": {
+    "name": "Abschlussarbeit · v5",
+    "description": "Abschlussarbeit Variante 5 · Kobalt & Senf"
+  },
+  "cover_thesis_v6": {
+    "name": "Abschlussarbeit · v6",
+    "description": "Abschlussarbeit Variante 6 · Ochsenblut & Rosé"
+  },
+  "cover_thesis_v7": {
+    "name": "Abschlussarbeit · v7",
+    "description": "Abschlussarbeit Variante 7 · Smaragd & Messing"
+  },
+  "cover_proposal_v2": {
+    "name": "Angebot · v2",
+    "description": "Angebot Variante 2 · Smaragd & Messing"
+  },
+  "cover_proposal_v3": {
+    "name": "Angebot · v3",
+    "description": "Angebot Variante 3 · Kreide & Magma"
+  },
+  "cover_proposal_v4": {
+    "name": "Angebot · v4",
+    "description": "Angebot Variante 4 · Pfauenblau & Koralle"
+  },
+  "cover_proposal_v5": {
+    "name": "Angebot · v5",
+    "description": "Angebot Variante 5 · Tinte & Feuer"
+  },
+  "cover_proposal_v6": {
+    "name": "Angebot · v6",
+    "description": "Angebot Variante 6 · Kobalt & Senf"
+  },
+  "cover_proposal_v7": {
+    "name": "Angebot · v7",
+    "description": "Angebot Variante 7 · Ochsenblut & Rosé"
+  },
+  "cover_newsletter_v2": {
+    "name": "Newsletter · v2",
+    "description": "Newsletter Variante 2 · Ochsenblut & Rosé"
+  },
+  "cover_newsletter_v3": {
+    "name": "Newsletter · v3",
+    "description": "Newsletter Variante 3 · Smaragd & Messing"
+  },
+  "cover_newsletter_v4": {
+    "name": "Newsletter · v4",
+    "description": "Newsletter Variante 4 · Kreide & Magma"
+  },
+  "cover_newsletter_v5": {
+    "name": "Newsletter · v5",
+    "description": "Newsletter Variante 5 · Pfauenblau & Koralle"
+  },
+  "cover_newsletter_v6": {
+    "name": "Newsletter · v6",
+    "description": "Newsletter Variante 6 · Tinte & Feuer"
+  },
+  "cover_newsletter_v7": {
+    "name": "Newsletter · v7",
+    "description": "Newsletter Variante 7 · Kobalt & Senf"
+  },
+  "cover_journal_v2": {
+    "name": "Fachzeitschrift · v2",
+    "description": "Fachzeitschrift Variante 2 · Kobalt & Senf"
+  },
+  "cover_journal_v3": {
+    "name": "Fachzeitschrift · v3",
+    "description": "Fachzeitschrift Variante 3 · Ochsenblut & Rosé"
+  },
+  "cover_journal_v4": {
+    "name": "Fachzeitschrift · v4",
+    "description": "Fachzeitschrift Variante 4 · Smaragd & Messing"
+  },
+  "cover_journal_v5": {
+    "name": "Fachzeitschrift · v5",
+    "description": "Fachzeitschrift Variante 5 · Kreide & Magma"
+  },
+  "cover_journal_v6": {
+    "name": "Fachzeitschrift · v6",
+    "description": "Fachzeitschrift Variante 6 · Pfauenblau & Koralle"
+  },
+  "cover_journal_v7": {
+    "name": "Fachzeitschrift · v7",
+    "description": "Fachzeitschrift Variante 7 · Tinte & Feuer"
+  },
+  "cover_pitch_v2": {
+    "name": "Pitch Deck · v2",
+    "description": "Pitch Deck Variante 2 · Tinte & Feuer"
+  },
+  "cover_pitch_v3": {
+    "name": "Pitch Deck · v3",
+    "description": "Pitch Deck Variante 3 · Smaragd & Messing"
+  },
+  "cover_pitch_v4": {
+    "name": "Pitch Deck · v4",
+    "description": "Pitch Deck Variante 4 · Kobalt & Senf"
+  },
+  "cover_pitch_v5": {
+    "name": "Pitch Deck · v5",
+    "description": "Pitch Deck Variante 5 · Pfauenblau & Koralle"
+  },
+  "cover_pitch_v6": {
+    "name": "Pitch Deck · v6",
+    "description": "Pitch Deck Variante 6 · Ochsenblut & Rosé"
+  },
+  "cover_pitch_v7": {
+    "name": "Pitch Deck · v7",
+    "description": "Pitch Deck Variante 7 · Kreide & Magma"
+  },
+  "monogram_botanical_v2": {
+    "name": "Monogramm · Botanisch v2",
+    "description": "Botanisches Monogramm Variante 2 · Kobalt & Senf"
+  },
+  "monogram_botanical_v3": {
+    "name": "Monogramm · Botanisch v3",
+    "description": "Botanisches Monogramm Variante 3 · Ochsenblut & Rosé"
+  },
+  "monogram_botanical_v4": {
+    "name": "Monogramm · Botanisch v4",
+    "description": "Botanisches Monogramm Variante 4 · Smaragd & Messing"
+  },
+  "monogram_botanical_v5": {
+    "name": "Monogramm · Botanisch v5",
+    "description": "Botanisches Monogramm Variante 5 · Kreide & Magma"
+  },
+  "monogram_botanical_v6": {
+    "name": "Monogramm · Botanisch v6",
+    "description": "Botanisches Monogramm Variante 6 · Pfauenblau & Koralle"
+  },
+  "monogram_botanical_v7": {
+    "name": "Monogramm · Botanisch v7",
+    "description": "Botanisches Monogramm Variante 7 · Schwarz & Kreide"
+  },
+  "monogram_botanical_v8": {
+    "name": "Monogramm · Botanisch v8",
+    "description": "Botanisches Monogramm Variante 8 · Tinte & Feuer"
+  },
+  "monogram_deco_v2": {
+    "name": "Monogramm · Deco v2",
+    "description": "Deco-Monogramm Variante 2 · Schwarz & Kreide"
+  },
+  "monogram_deco_v3": {
+    "name": "Monogramm · Deco v3",
+    "description": "Deco-Monogramm Variante 3 · Tinte & Feuer"
+  },
+  "monogram_deco_v4": {
+    "name": "Monogramm · Deco v4",
+    "description": "Deco-Monogramm Variante 4 · Kobalt & Senf"
+  },
+  "monogram_deco_v5": {
+    "name": "Monogramm · Deco v5",
+    "description": "Deco-Monogramm Variante 5 · Ochsenblut & Rosé"
+  },
+  "monogram_deco_v6": {
+    "name": "Monogramm · Deco v6",
+    "description": "Deco-Monogramm Variante 6 · Smaragd & Messing"
+  },
+  "monogram_deco_v7": {
+    "name": "Monogramm · Deco v7",
+    "description": "Deco-Monogramm Variante 7 · Kreide & Magma"
+  },
+  "monogram_deco_v8": {
+    "name": "Monogramm · Deco v8",
+    "description": "Deco-Monogramm Variante 8 · Pfauenblau & Koralle"
+  },
+  "monogram_quill_v2": {
+    "name": "Monogramm · Feder v2",
+    "description": "Feder-Monogramm Variante 2 · Tinte & Feuer"
+  },
+  "monogram_quill_v3": {
+    "name": "Monogramm · Feder v3",
+    "description": "Feder-Monogramm Variante 3 · Kobalt & Senf"
+  },
+  "monogram_quill_v4": {
+    "name": "Monogramm · Feder v4",
+    "description": "Feder-Monogramm Variante 4 · Ochsenblut & Rosé"
+  },
+  "monogram_quill_v5": {
+    "name": "Monogramm · Feder v5",
+    "description": "Feder-Monogramm Variante 5 · Smaragd & Messing"
+  },
+  "monogram_quill_v6": {
+    "name": "Monogramm · Feder v6",
+    "description": "Feder-Monogramm Variante 6 · Kreide & Magma"
+  },
+  "monogram_quill_v7": {
+    "name": "Monogramm · Feder v7",
+    "description": "Feder-Monogramm Variante 7 · Pfauenblau & Koralle"
+  },
+  "monogram_quill_v8": {
+    "name": "Monogramm · Feder v8",
+    "description": "Feder-Monogramm Variante 8 · Schwarz & Kreide"
+  },
+  "monogram_ribbon_v2": {
+    "name": "Monogramm · Band v2",
+    "description": "Band-Monogramm Variante 2 · Kreide & Magma"
+  },
+  "monogram_ribbon_v3": {
+    "name": "Monogramm · Band v3",
+    "description": "Band-Monogramm Variante 3 · Pfauenblau & Koralle"
+  },
+  "monogram_ribbon_v4": {
+    "name": "Monogramm · Band v4",
+    "description": "Band-Monogramm Variante 4 · Schwarz & Kreide"
+  },
+  "monogram_ribbon_v5": {
+    "name": "Monogramm · Band v5",
+    "description": "Band-Monogramm Variante 5 · Tinte & Feuer"
+  },
+  "monogram_ribbon_v6": {
+    "name": "Monogramm · Band v6",
+    "description": "Band-Monogramm Variante 6 · Kobalt & Senf"
+  },
+  "monogram_ribbon_v7": {
+    "name": "Monogramm · Band v7",
+    "description": "Band-Monogramm Variante 7 · Ochsenblut & Rosé"
+  },
+  "monogram_ribbon_v8": {
+    "name": "Monogramm · Band v8",
+    "description": "Band-Monogramm Variante 8 · Smaragd & Messing"
+  },
+  "monogram_swoosh_v2": {
+    "name": "Monogramm · Schwung v2",
+    "description": "Schwung-Monogramm Variante 2 · Ochsenblut & Rosé"
+  },
+  "monogram_swoosh_v3": {
+    "name": "Monogramm · Schwung v3",
+    "description": "Schwung-Monogramm Variante 3 · Smaragd & Messing"
+  },
+  "monogram_swoosh_v4": {
+    "name": "Monogramm · Schwung v4",
+    "description": "Schwung-Monogramm Variante 4 · Kreide & Magma"
+  },
+  "monogram_swoosh_v5": {
+    "name": "Monogramm · Schwung v5",
+    "description": "Schwung-Monogramm Variante 5 · Pfauenblau & Koralle"
+  },
+  "monogram_swoosh_v6": {
+    "name": "Monogramm · Schwung v6",
+    "description": "Schwung-Monogramm Variante 6 · Schwarz & Kreide"
+  },
+  "monogram_swoosh_v7": {
+    "name": "Monogramm · Schwung v7",
+    "description": "Schwung-Monogramm Variante 7 · Tinte & Feuer"
+  },
+  "monogram_swoosh_v8": {
+    "name": "Monogramm · Schwung v8",
+    "description": "Schwung-Monogramm Variante 8 · Kobalt & Senf"
+  },
+  "freestyle": {
+    "name": "Freistil-Dokument",
+    "description": "Leere Seite — nichts darauf. Fang an zu schreiben."
+  },
+  "agenda": {
+    "name": "Besprechungs-Agenda",
+    "description": "Strukturierte Agenda mit Zielen, Diskussionspunkten und Maßnahmenpunkten."
+  },
+  "memo": {
+    "name": "Memo",
+    "description": "Vollständiges Memorandum mit analytischen und informativen Abschnitten sowie einem 3-Optionen-Entscheidungsrahmen."
+  },
+  "purchase_order": {
+    "name": "Bestellformular / Kaufauftrag (*Alternative*)",
+    "description": "Ersetzt / ausgetauscht — Weiterleitungshinweis zur OVARZZEE™ E-Commerce-App für Bestellformulare und Kaufaufträge."
+  },
+  "timesheet": {
+    "name": "Stundenzettel (*Alternative*)",
+    "description": "Ersetzt / ausgetauscht — Weiterleitungshinweis zur FAMILIGI™ App in der FopFo™ Suite für Stundenzettel und Tarifkarten."
+  },
+  "resume": {
+    "name": "Lebenslauf",
+    "description": "Chronologisch rückwärts aufgebauter Lebenslauf mit Zusammenfassung, Berufserfahrung, Ausbildung, bürgerschaftlichem Engagement und Auszeichnungen."
+  },
+  "grant": {
+    "name": "Förder- oder Finanzierungsantrag",
+    "description": "Finanzierungsantrag mit Angaben zu Antragsteller, Projekt, Methodik, Budget, Ergebnissen und Nachbesprechung."
+  },
+  "calendar_dw": {
+    "name": "Tages- & Wochen-Aufgabenplaner",
+    "description": "Wochenübergreifendes Raster mit drei Tageszeitblöcken und sechs Planungskategorien pro Zelle."
+  },
+  "meeting_minutes": {
+    "name": "Besprechungsprotokoll",
+    "description": "Protokoll nach der Besprechung mit Teilnehmern, Entscheidungen, Maßnahmenpunkten und Verteilungskontrollen."
+  },
+  "cover_letter": {
+    "name": "Anschreiben",
+    "description": "Formelles Anschreiben mit Absender-/Empfängerblöcken, Betreffzeile und Gliederung des Textkörpers."
+  },
+  "project_risk_register": {
+    "name": "Projekt-Risikoregister",
+    "description": "Strukturiertes Risikoregister mit gruppierten Kernrisiken, Wahrscheinlichkeits-, Auswirkungs-, Minderungs- und Verantwortlichkeitsspalten."
+  },
+  "meal_planner": {
+    "name": "Täglicher/Wöchentlicher Mahlzeitenplaner",
+    "description": "7-Tage-Mahlzeitenplaner, gruppiert nach Frühstück / Mittagessen / Abendessen, mit Zeilen für Wasser, Makronährstoffe, Nahrungsergänzungsmittel und Süßigkeiten."
+  },
+  "business_case": {
+    "name": "Business Case mit Executive Summary",
+    "description": "Fünf-in-eins-Business-Case (Strategisch, Wirtschaftlich, Kommerziell, Finanziell, Management) mit vorangestellter Executive Summary."
+  },
+  "behavioural": {
+    "name": "Verhaltensbasierte Interviewfragen",
+    "description": "Vollständiger BEBRASSE-/STAR-formatierter verhaltensbasierter Interviewfragebogen zu Engagement, Gewissenhaftigkeit und Verbindung."
+  },
+  "community_policy": {
+    "name": "Verhaltenskodex für Online-Communitys",
+    "description": "Gerüst für einen Verhaltenskodex einer Online-Community — Definition, behördliche Hinweise, zulässige Nutzungen, verpflichtende Regeln, Beschwerden und Eskalation."
+  },
+  "crisis_checklist": {
+    "name": "Unternehmens-Krisenmanagement: Eine Checkliste",
+    "description": "Register der Krisentypen und Checkliste notwendiger Schritte für die Reaktion auf Unternehmenskrisen — Interessenvertretung, Koalitionen, Deeskalation, Finanzierung und ehrliches Interesse."
+  },
+  "board_resolution": {
+    "name": "Vorstandsbeschluss",
+    "description": "Formeller Vorstandsbeschluss mit Firmenkopf, Abstimmungsergebnissen, EINGEDENK-DESSEN-Klauseln, Beschlussklauseln und zwei Unterschriftenblöcken."
+  },
+  "hr_checklist": {
+    "name": "Checkliste für das Onboarding neuer Mitarbeiter",
+    "description": "Vollständige Checkliste für das Onboarding neuer Mitarbeiter, von der Vorankunft bis zur Ein-Jahres-Marke, mit Unterschriftenblöcken zur Verifizierung bei jeder Etappe."
+  },
+  "project_org": {
+    "name": "Checkliste für Projektorganisation, Bereitstellung und Ablaufplanung",
+    "description": "Querformat-7-P-Raster, das Personen/Genehmigungen/Prozesse/Produkte/Prävention/Probleme/Pfade mit den fünf Projektphasen (Initiieren, Planen, Ausführen, Überwachen, Abschließen) verknüpft."
+  }
+}

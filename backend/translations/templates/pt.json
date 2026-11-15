@@ -1,0 +1,438 @@
+{
+  "cover_book": {
+    "name": "Livro",
+    "description": "Página de rosto clássica de romance — grande serifada itálica, filete fino, autor, selo editorial."
+  },
+  "cover_report": {
+    "name": "Relatório",
+    "description": "Página de título corporativa — marca, chamada, título grande, linhas de preparado-para/por."
+  },
+  "cover_resume": {
+    "name": "Currículo",
+    "description": "Capa de destaque com o nome em primeiro plano e uma faixa de contato à direita."
+  },
+  "cover_thesis": {
+    "name": "Tese",
+    "description": "Capa formal de dissertação — universidade, departamento, título, grau, data."
+  },
+  "cover_proposal": {
+    "name": "Proposta",
+    "description": "Capa de proposta de nível agência com uma faixa de cor à esquerda."
+  },
+  "cover_newsletter": {
+    "name": "Newsletter",
+    "description": "Capa com masthead, etiqueta de edição, grande destaque itálico e faixa de chamadas em 2 colunas."
+  },
+  "cover_journal": {
+    "name": "Periódico",
+    "description": "Capa acadêmica refinada — chamada, volume, destaque serifado elegante."
+  },
+  "cover_pitch": {
+    "name": "Apresentação de Pitch",
+    "description": "Capa de pitch de startup escura e moderna com logo, sobretítulo e título em negrito."
+  },
+  "monogram_quill": {
+    "name": "Monograma · Pena",
+    "description": "Motivo de papel: um único redemoinho em traço de pena no canto inferior esquerdo. Apenas decoração — sem texto."
+  },
+  "monogram_swoosh": {
+    "name": "Monograma · Onda",
+    "description": "Motivo de papel: curvas sinuosas abraçando as bordas superior e inferior. Apenas decoração — sem texto."
+  },
+  "monogram_ribbon": {
+    "name": "Monograma · Fita",
+    "description": "Motivo de papel: uma fita vertical ondulante na margem esquerda. Apenas decoração — sem texto."
+  },
+  "monogram_deco": {
+    "name": "Monograma · Déco",
+    "description": "Motivo de papel: leques em arco Art Déco no topo e na base. Apenas decoração — sem texto."
+  },
+  "monogram_botanical": {
+    "name": "Monograma · Botânico",
+    "description": "Motivo de papel: curvas folhosas suaves em cantos opostos. Apenas decoração — sem texto."
+  },
+  "cover_book_v2": {
+    "name": "Livro · v2",
+    "description": "Variante 2 de Livro · Tinta & Fogo"
+  },
+  "cover_book_v3": {
+    "name": "Livro · v3",
+    "description": "Variante 3 de Livro · Cobalto & Mostarda"
+  },
+  "cover_book_v4": {
+    "name": "Livro · v4",
+    "description": "Variante 4 de Livro · Vinho & Rosa"
+  },
+  "cover_book_v5": {
+    "name": "Livro · v5",
+    "description": "Variante 5 de Livro · Esmeralda & Latão"
+  },
+  "cover_book_v6": {
+    "name": "Livro · v6",
+    "description": "Variante 6 de Livro · Giz & Magma"
+  },
+  "cover_book_v7": {
+    "name": "Livro · v7",
+    "description": "Variante 7 de Livro · Pavão & Coral"
+  },
+  "cover_report_v2": {
+    "name": "Relatório · v2",
+    "description": "Variante 2 de Relatório · Pavão & Coral"
+  },
+  "cover_report_v3": {
+    "name": "Relatório · v3",
+    "description": "Variante 3 de Relatório · Tinta & Fogo"
+  },
+  "cover_report_v4": {
+    "name": "Relatório · v4",
+    "description": "Variante 4 de Relatório · Cobalto & Mostarda"
+  },
+  "cover_report_v5": {
+    "name": "Relatório · v5",
+    "description": "Variante 5 de Relatório · Vinho & Rosa"
+  },
+  "cover_report_v6": {
+    "name": "Relatório · v6",
+    "description": "Variante 6 de Relatório · Esmeralda & Latão"
+  },
+  "cover_report_v7": {
+    "name": "Relatório · v7",
+    "description": "Variante 7 de Relatório · Giz & Magma"
+  },
+  "cover_thesis_v2": {
+    "name": "Tese · v2",
+    "description": "Variante 2 de Tese · Giz & Magma"
+  },
+  "cover_thesis_v3": {
+    "name": "Tese · v3",
+    "description": "Variante 3 de Tese · Pavão & Coral"
+  },
+  "cover_thesis_v4": {
+    "name": "Tese · v4",
+    "description": "Variante 4 de Tese · Tinta & Fogo"
+  },
+  "cover_thesis_v5": {
+    "name": "Tese · v5",
+    "description": "Variante 5 de Tese · Cobalto & Mostarda"
+  },
+  "cover_thesis_v6": {
+    "name": "Tese · v6",
+    "description": "Variante 6 de Tese · Vinho & Rosa"
+  },
+  "cover_thesis_v7": {
+    "name": "Tese · v7",
+    "description": "Variante 7 de Tese · Esmeralda & Latão"
+  },
+  "cover_proposal_v2": {
+    "name": "Proposta · v2",
+    "description": "Variante 2 de Proposta · Esmeralda & Latão"
+  },
+  "cover_proposal_v3": {
+    "name": "Proposta · v3",
+    "description": "Variante 3 de Proposta · Giz & Magma"
+  },
+  "cover_proposal_v4": {
+    "name": "Proposta · v4",
+    "description": "Variante 4 de Proposta · Pavão & Coral"
+  },
+  "cover_proposal_v5": {
+    "name": "Proposta · v5",
+    "description": "Variante 5 de Proposta · Tinta & Fogo"
+  },
+  "cover_proposal_v6": {
+    "name": "Proposta · v6",
+    "description": "Variante 6 de Proposta · Cobalto & Mostarda"
+  },
+  "cover_proposal_v7": {
+    "name": "Proposta · v7",
+    "description": "Variante 7 de Proposta · Vinho & Rosa"
+  },
+  "cover_newsletter_v2": {
+    "name": "Newsletter · v2",
+    "description": "Variante 2 de Newsletter · Vinho & Rosa"
+  },
+  "cover_newsletter_v3": {
+    "name": "Newsletter · v3",
+    "description": "Variante 3 de Newsletter · Esmeralda & Latão"
+  },
+  "cover_newsletter_v4": {
+    "name": "Newsletter · v4",
+    "description": "Variante 4 de Newsletter · Giz & Magma"
+  },
+  "cover_newsletter_v5": {
+    "name": "Newsletter · v5",
+    "description": "Variante 5 de Newsletter · Pavão & Coral"
+  },
+  "cover_newsletter_v6": {
+    "name": "Newsletter · v6",
+    "description": "Variante 6 de Newsletter · Tinta & Fogo"
+  },
+  "cover_newsletter_v7": {
+    "name": "Newsletter · v7",
+    "description": "Variante 7 de Newsletter · Cobalto & Mostarda"
+  },
+  "cover_journal_v2": {
+    "name": "Periódico · v2",
+    "description": "Variante 2 de Periódico · Cobalto & Mostarda"
+  },
+  "cover_journal_v3": {
+    "name": "Periódico · v3",
+    "description": "Variante 3 de Periódico · Vinho & Rosa"
+  },
+  "cover_journal_v4": {
+    "name": "Periódico · v4",
+    "description": "Variante 4 de Periódico · Esmeralda & Latão"
+  },
+  "cover_journal_v5": {
+    "name": "Periódico · v5",
+    "description": "Variante 5 de Periódico · Giz & Magma"
+  },
+  "cover_journal_v6": {
+    "name": "Periódico · v6",
+    "description": "Variante 6 de Periódico · Pavão & Coral"
+  },
+  "cover_journal_v7": {
+    "name": "Periódico · v7",
+    "description": "Variante 7 de Periódico · Tinta & Fogo"
+  },
+  "cover_pitch_v2": {
+    "name": "Apresentação de Pitch · v2",
+    "description": "Variante 2 de Apresentação de Pitch · Tinta & Fogo"
+  },
+  "cover_pitch_v3": {
+    "name": "Apresentação de Pitch · v3",
+    "description": "Variante 3 de Apresentação de Pitch · Esmeralda & Latão"
+  },
+  "cover_pitch_v4": {
+    "name": "Apresentação de Pitch · v4",
+    "description": "Variante 4 de Apresentação de Pitch · Cobalto & Mostarda"
+  },
+  "cover_pitch_v5": {
+    "name": "Apresentação de Pitch · v5",
+    "description": "Variante 5 de Apresentação de Pitch · Pavão & Coral"
+  },
+  "cover_pitch_v6": {
+    "name": "Apresentação de Pitch · v6",
+    "description": "Variante 6 de Apresentação de Pitch · Vinho & Rosa"
+  },
+  "cover_pitch_v7": {
+    "name": "Apresentação de Pitch · v7",
+    "description": "Variante 7 de Apresentação de Pitch · Giz & Magma"
+  },
+  "monogram_botanical_v2": {
+    "name": "Monograma · Botânico v2",
+    "description": "Variante 2 do monograma botânico · Cobalto & Mostarda"
+  },
+  "monogram_botanical_v3": {
+    "name": "Monograma · Botânico v3",
+    "description": "Variante 3 do monograma botânico · Vinho & Rosa"
+  },
+  "monogram_botanical_v4": {
+    "name": "Monograma · Botânico v4",
+    "description": "Variante 4 do monograma botânico · Esmeralda & Latão"
+  },
+  "monogram_botanical_v5": {
+    "name": "Monograma · Botânico v5",
+    "description": "Variante 5 do monograma botânico · Giz & Magma"
+  },
+  "monogram_botanical_v6": {
+    "name": "Monograma · Botânico v6",
+    "description": "Variante 6 do monograma botânico · Pavão & Coral"
+  },
+  "monogram_botanical_v7": {
+    "name": "Monograma · Botânico v7",
+    "description": "Variante 7 do monograma botânico · Negro & Giz"
+  },
+  "monogram_botanical_v8": {
+    "name": "Monograma · Botânico v8",
+    "description": "Variante 8 do monograma botânico · Tinta & Fogo"
+  },
+  "monogram_deco_v2": {
+    "name": "Monograma · Déco v2",
+    "description": "Variante 2 do monograma déco · Negro & Giz"
+  },
+  "monogram_deco_v3": {
+    "name": "Monograma · Déco v3",
+    "description": "Variante 3 do monograma déco · Tinta & Fogo"
+  },
+  "monogram_deco_v4": {
+    "name": "Monograma · Déco v4",
+    "description": "Variante 4 do monograma déco · Cobalto & Mostarda"
+  },
+  "monogram_deco_v5": {
+    "name": "Monograma · Déco v5",
+    "description": "Variante 5 do monograma déco · Vinho & Rosa"
+  },
+  "monogram_deco_v6": {
+    "name": "Monograma · Déco v6",
+    "description": "Variante 6 do monograma déco · Esmeralda & Latão"
+  },
+  "monogram_deco_v7": {
+    "name": "Monograma · Déco v7",
+    "description": "Variante 7 do monograma déco · Giz & Magma"
+  },
+  "monogram_deco_v8": {
+    "name": "Monograma · Déco v8",
+    "description": "Variante 8 do monograma déco · Pavão & Coral"
+  },
+  "monogram_quill_v2": {
+    "name": "Monograma · Pena v2",
+    "description": "Variante 2 do monograma de pena · Tinta & Fogo"
+  },
+  "monogram_quill_v3": {
+    "name": "Monograma · Pena v3",
+    "description": "Variante 3 do monograma de pena · Cobalto & Mostarda"
+  },
+  "monogram_quill_v4": {
+    "name": "Monograma · Pena v4",
+    "description": "Variante 4 do monograma de pena · Vinho & Rosa"
+  },
+  "monogram_quill_v5": {
+    "name": "Monograma · Pena v5",
+    "description": "Variante 5 do monograma de pena · Esmeralda & Latão"
+  },
+  "monogram_quill_v6": {
+    "name": "Monograma · Pena v6",
+    "description": "Variante 6 do monograma de pena · Giz & Magma"
+  },
+  "monogram_quill_v7": {
+    "name": "Monograma · Pena v7",
+    "description": "Variante 7 do monograma de pena · Pavão & Coral"
+  },
+  "monogram_quill_v8": {
+    "name": "Monograma · Pena v8",
+    "description": "Variante 8 do monograma de pena · Negro & Giz"
+  },
+  "monogram_ribbon_v2": {
+    "name": "Monograma · Fita v2",
+    "description": "Variante 2 do monograma de fita · Giz & Magma"
+  },
+  "monogram_ribbon_v3": {
+    "name": "Monograma · Fita v3",
+    "description": "Variante 3 do monograma de fita · Pavão & Coral"
+  },
+  "monogram_ribbon_v4": {
+    "name": "Monograma · Fita v4",
+    "description": "Variante 4 do monograma de fita · Negro & Giz"
+  },
+  "monogram_ribbon_v5": {
+    "name": "Monograma · Fita v5",
+    "description": "Variante 5 do monograma de fita · Tinta & Fogo"
+  },
+  "monogram_ribbon_v6": {
+    "name": "Monograma · Fita v6",
+    "description": "Variante 6 do monograma de fita · Cobalto & Mostarda"
+  },
+  "monogram_ribbon_v7": {
+    "name": "Monograma · Fita v7",
+    "description": "Variante 7 do monograma de fita · Vinho & Rosa"
+  },
+  "monogram_ribbon_v8": {
+    "name": "Monograma · Fita v8",
+    "description": "Variante 8 do monograma de fita · Esmeralda & Latão"
+  },
+  "monogram_swoosh_v2": {
+    "name": "Monograma · Onda v2",
+    "description": "Variante 2 do monograma de onda · Vinho & Rosa"
+  },
+  "monogram_swoosh_v3": {
+    "name": "Monograma · Onda v3",
+    "description": "Variante 3 do monograma de onda · Esmeralda & Latão"
+  },
+  "monogram_swoosh_v4": {
+    "name": "Monograma · Onda v4",
+    "description": "Variante 4 do monograma de onda · Giz & Magma"
+  },
+  "monogram_swoosh_v5": {
+    "name": "Monograma · Onda v5",
+    "description": "Variante 5 do monograma de onda · Pavão & Coral"
+  },
+  "monogram_swoosh_v6": {
+    "name": "Monograma · Onda v6",
+    "description": "Variante 6 do monograma de onda · Negro & Giz"
+  },
+  "monogram_swoosh_v7": {
+    "name": "Monograma · Onda v7",
+    "description": "Variante 7 do monograma de onda · Tinta & Fogo"
+  },
+  "monogram_swoosh_v8": {
+    "name": "Monograma · Onda v8",
+    "description": "Variante 8 do monograma de onda · Cobalto & Mostarda"
+  },
+  "freestyle": {
+    "name": "Documento Livre",
+    "description": "Página em branco — nada nela. Comece a escrever."
+  },
+  "agenda": {
+    "name": "Pauta de Reunião",
+    "description": "Pauta estruturada com objetivos, itens de discussão e pontos de ação."
+  },
+  "memo": {
+    "name": "Memorando",
+    "description": "Memorando completo com seções Analítica e Informativa, além de um quadro de decisão com 3 opções."
+  },
+  "purchase_order": {
+    "name": "Formulário de Pedido / Ordem de Compra (*alternativo*)",
+    "description": "Substituído / trocado — aviso de redirecionamento para o aplicativo de e-commerce OVARZZEE™ para formulários de pedido e ordens de compra."
+  },
+  "timesheet": {
+    "name": "Folha de Ponto (*alternativo*)",
+    "description": "Substituído / trocado — aviso de redirecionamento para o aplicativo FAMILIGI™ no FopFo™ Suite para folhas de ponto e tabelas de tarifas."
+  },
+  "resume": {
+    "name": "Currículo",
+    "description": "Currículo em ordem cronológica inversa com resumo, experiência, formação, trabalho cívico e honrarias."
+  },
+  "grant": {
+    "name": "Solicitação de Bolsa ou Financiamento",
+    "description": "Pedido de financiamento abrangendo requerente, projeto, metodologia, orçamento, resultados e análise pós-ação."
+  },
+  "calendar_dw": {
+    "name": "Planejador de Tarefas Diário e Semanal",
+    "description": "Grade semanal com três blocos de horário do dia e seis categorias de planejamento por célula."
+  },
+  "meeting_minutes": {
+    "name": "Ata de Reunião",
+    "description": "Registro pós-reunião com participantes, decisões, itens de ação e controles de distribuição."
+  },
+  "cover_letter": {
+    "name": "Carta de Apresentação",
+    "description": "Carta de apresentação formal com blocos de remetente/destinatário, linha de assunto e estrutura de corpo."
+  },
+  "project_risk_register": {
+    "name": "Registro de Riscos do Projeto",
+    "description": "Registro de riscos estruturado com riscos centrais agrupados, colunas de probabilidade, impacto, mitigação e responsável."
+  },
+  "meal_planner": {
+    "name": "Planejador de Refeições Diário/Semanal",
+    "description": "Planejador de refeições de 7 dias agrupado por Café da Manhã / Almoço / Jantar com linhas de água, macros, suplementos e doces."
+  },
+  "business_case": {
+    "name": "Estudo de Viabilidade com Resumo Executivo",
+    "description": "Estudo de viabilidade cinco-em-um (Estratégico, Econômico, Comercial, Financeiro, Gerencial) com um resumo executivo na abertura."
+  },
+  "behavioural": {
+    "name": "Perguntas de Entrevista Comportamental",
+    "description": "Questionário completo de entrevista comportamental no formato BEBRASSE / STAR, cobrindo comprometimento, consciência e conexão."
+  },
+  "community_policy": {
+    "name": "Código de Conduta da Comunidade Online",
+    "description": "Estrutura para um código de conduta de comunidade online — definição, avisos regulatórios, usos aceitáveis, regras obrigatórias, reclamações e escalonamento."
+  },
+  "crisis_checklist": {
+    "name": "Gestão de Crise Corporativa: Uma Lista de Verificação",
+    "description": "Registro de tipos de crise e lista de etapas necessárias para resposta a crises corporativas — defesa de interesses, coalizões, desescalonamento, financiamento e interesse genuíno."
+  },
+  "board_resolution": {
+    "name": "Resolução do Conselho",
+    "description": "Resolução formal do conselho com cabeçalho da empresa, contagem de votos, cláusulas CONSIDERANDO, cláusulas resolutivas e blocos de assinatura duplos."
+  },
+  "hr_checklist": {
+    "name": "Lista de Verificação de Integração de Funcionários",
+    "description": "Lista completa de integração de novos contratados, da pré-chegada até a marca de um ano, com blocos de assinatura de verificação em cada etapa."
+  },
+  "project_org": {
+    "name": "Lista de Verificação de Organização, Provisionamento e Sequenciamento de Projeto",
+    "description": "Grade paisagem 7-P cruzando pessoas/licenças/processos/produtos/prevenção/problemas/caminhos com as cinco fases do projeto (Iniciar, Planejar, Executar, Monitorar, Encerrar)."
+  }
+}

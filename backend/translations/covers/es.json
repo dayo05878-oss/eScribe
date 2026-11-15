@@ -1,0 +1,54 @@
+{
+  "cover_book": {
+    "name": "Libro",
+    "description": "Portada de novela clásica — serif itálica grande, filete fino, autor, sello editorial."
+  },
+  "cover_report": {
+    "name": "Informe",
+    "description": "Portada corporativa — marca, antetítulo, título grande, filas de preparado-para/por."
+  },
+  "cover_resume": {
+    "name": "Currículum",
+    "description": "Portada protagonista con el nombre primero y una franja de contacto a la derecha."
+  },
+  "cover_thesis": {
+    "name": "Tesis",
+    "description": "Portada formal de tesis — universidad, departamento, título, grado, fecha."
+  },
+  "cover_proposal": {
+    "name": "Propuesta",
+    "description": "Portada de propuesta de nivel agencia con una banda de color a la izquierda."
+  },
+  "cover_newsletter": {
+    "name": "Boletín",
+    "description": "Portada con cabecera, etiqueta de número, gran titular itálico y franja de avances a 2 columnas."
+  },
+  "cover_journal": {
+    "name": "Revista Académica",
+    "description": "Portada refinada de revista académica — antetítulo, volumen, titular serif elegante."
+  },
+  "cover_pitch": {
+    "name": "Pitch Deck",
+    "description": "Portada moderna y oscura de pitch para startups con logo, ceja editorial y título en negrita."
+  },
+  "monogram_quill": {
+    "name": "Monograma · Pluma",
+    "description": "Motivo de papel: un remolino de línea de pluma en la esquina inferior izquierda. Solo decoración — sin texto."
+  },
+  "monogram_swoosh": {
+    "name": "Monograma · Swoosh",
+    "description": "Motivo de papel: curvas tipo cinta que abrazan los bordes superior e inferior. Solo decoración — sin texto."
+  },
+  "monogram_ribbon": {
+    "name": "Monograma · Cinta",
+    "description": "Motivo de papel: una cinta vertical ondulante en el margen izquierdo. Solo decoración — sin texto."
+  },
+  "monogram_deco": {
+    "name": "Monograma · Déco",
+    "description": "Motivo de papel: abanicos de arco Art Déco arriba y abajo. Solo decoración — sin texto."
+  },
+  "monogram_botanical": {
+    "name": "Monograma · Botánico",
+    "description": "Motivo de papel: suaves rizos de hojas en esquinas opuestas. Solo decoración — sin texto."
+  }
+}
