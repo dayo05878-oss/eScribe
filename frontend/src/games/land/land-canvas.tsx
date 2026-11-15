@@ -46,7 +46,7 @@ import Svg, {
 
 import { useMGC, type MGCControlState } from "@/src/games/mgc/console";
 import { useBeeps } from "@/src/games/space/beeps";
-import { LAND_LEVELS, landLevel, landThrottleFloor, TOTAL_LAPS } from "./levels";
+import { LAND_LEVELS, landLevel, landThrottleFloor, isSegmentFinal, segmentFinalLap } from "./levels";
 import { recordRun } from "./highscores";
 import {
   ghostXAt,
@@ -66,6 +66,23 @@ import LandGameOverCard, {
 import CockpitView from "./cockpit-view";
 import RacecarHero from "./racecar-hero";
 import ThrottleFloorBrief from "@/src/games/common/throttle-floor-brief";
+import { useEngineAudio } from "./engine-audio";
+import { OvertakeMemory } from "./overtakes";
+import {
+  initChampionship,
+  recordRace,
+  standings,
+  tireSpeedMul,
+  tireGrip,
+  TIRES,
+  PIT_WINDOW_OPEN,
+  PIT_WINDOW_CLOSE,
+  pointsForPosition,
+  type ChampionshipEntrant,
+  type TireKind,
+} from "./championship";
+import PitStopModal from "./pit-stop-modal";
+import StandingsOverlay from "./standings-overlay";
 
 // ----------------------------------------------------------------- //
 // Tunables                                                          //
@@ -95,6 +112,15 @@ type Rival = {
   vy: number;       // depth speed (down = toward us)
   color: string;
   aggressive: boolean;
+  // Overtake-tracking helpers. When a rival crosses y >= 0.5 we
+  // snapshot (entrySide, brakingPoint, playerLateral) into itself;
+  // later, when the rival exits the bottom (y > 1.1) WITHOUT
+  // colliding, we commit the snapshot to the overtake memory.
+  // This is how L11's Grudge AI learns the player's moves.
+  overtakeArmed?: boolean;
+  overtakeSide?: -1 | 1;
+  overtakeThrottle?: number;
+  overtakePlayerX?: number;
 };
 
 type ScriptedCrash = {
@@ -102,6 +128,28 @@ type ScriptedCrash = {
   x: number;
   y: number;
   t: number;        // age in seconds
+};
+
+// L11 Grudge AI — a persistent, named rival that stays on-screen
+// for all 3 laps of the duel and copies the player's past overtakes.
+type GrudgeTactic = "LEFT_DIVE" | "RIGHT_DIVE" | "TAIL_RAM" | "RECOVER";
+type GrudgeState = {
+  x: number;              // 0..1 lateral
+  y: number;              // 0..1 depth (0 = far ahead, 1 = at player)
+  vy: number;             // depth speed
+  tactic: GrudgeTactic;
+  tacticStartedMs: number;
+  tacticDurationMs: number;
+  // Target lateral for the current tactic; the AI drifts x toward
+  // this each frame while the tactic is active.
+  targetX: number;
+  // Player damage 0..1. Accrues on contact with Grudge; drives
+  // top-speed penalty, dodge-window penalty, cockpit cracks + smoke,
+  // and a DNF at 1.0.
+  playerDamage: number;
+  // Flash timer — >0 means we recently got clipped and the cockpit
+  // paints a red impact tint.
+  impactFlashMs: number;
 };
 
 // ----------------------------------------------------------------- //
@@ -119,6 +167,7 @@ export default function LandCanvas({ state }: Props) {
   const mgcRef = useRef(mgc);
   mgcRef.current = mgc;
   const beeps = useBeeps();
+  const engine = useEngineAudio();
 
   // Measure play surface
   const [box, setBox] = useState({ w: 320, h: 180 });
@@ -142,6 +191,10 @@ export default function LandCanvas({ state }: Props) {
   const carXRef = useRef(0.5);       // 0..1 lateral car position
   const speedRef = useRef(0);        // 0..1 (smoothed)
   const rpmRef = useRef(0);
+  // L12 Championship — current tire grip multiplier (1.0 = dry
+  // medium, ~1.1 soft, ~0.75 wet on dry, etc.). Set by L12's
+  // runLevelLogic; read by the steering interpolator inside step().
+  const steerGripRef = useRef(1.0);
   const trackScrollRef = useRef(0);  // how far the road has scrolled (for stripes)
 
   // Race timing
@@ -176,6 +229,7 @@ export default function LandCanvas({ state }: Props) {
   // to avoid a crash. Tracked by a ref so the loop can drain it.
   type DodgeEvent = {
     id: number;
+    startedAt: number;    // ms epoch — moment the event fired
     expiresAt: number;    // ms epoch
     fromSide: "left" | "right";
     initialBank: number;  // bank at the moment the event fired
@@ -186,6 +240,12 @@ export default function LandCanvas({ state }: Props) {
   };
   const dodgeRef = useRef<DodgeEvent | null>(null);
   const DODGE_SEC = 1.6;
+  // While a mirror-loss adjustment window is active (see
+  // `mirrorAdjustUntilLapRef`), dodge events get 30% less time to
+  // react — the surviving mirror didn't flag it as early. Returns
+  // the effective dodge window in ms at the current frame.
+  const dodgeWindowMs = () =>
+    DODGE_SEC * 1000 * (mirrorAdjustActive() ? 0.7 : 1);
 
   // Scripted flags
   const lightsStartedAtRef = useRef<number | null>(null); // L2
@@ -196,6 +256,21 @@ export default function LandCanvas({ state }: Props) {
   const l8BumpsRef = useRef<Set<number>>(new Set()); // laps 18, 19, 20
   const mirrorLeftRef = useRef(true);
   const mirrorRightRef = useRef(true);
+  // Mirror-loss adjustment window. When a side mirror breaks, the
+  // writer gets a 2-lap grace period where the SURVIVING mirrors
+  // flicker (confused situational awareness) AND the DODGE window
+  // for attacks is 30% shorter (the mirror would've flagged it
+  // half a second earlier). Set to `lapRef + 2` at the moment of
+  // loss; `mirrorAdjustActive()` computes the live flag.
+  const mirrorAdjustUntilLapRef = useRef(0);
+  const mirrorAdjustActive = () =>
+    mirrorAdjustUntilLapRef.current > 0 &&
+    lapRef.current < mirrorAdjustUntilLapRef.current;
+  // Tick-driver for the mirror flicker (toggled at ~6Hz inside
+  // CockpitView via a ref prop mirror; this lets the SVG mount
+  // once and still blink when adjustment is active).
+  const [mirrorFlickerPhase, setMirrorFlickerPhase] = useState(false);
+  const mirrorFlickerLastRef = useRef(0);
   const floorStuckRef = useRef(false);
 
   // Scripted crash visuals
@@ -205,6 +280,70 @@ export default function LandCanvas({ state }: Props) {
   const statsRef = useRef<Map<number, LandLevelStat>>(new Map());
   const momentsRef = useRef<LandBestMoment[]>([]);
   const levelScoreStartRef = useRef<Map<number, number>>(new Map());
+
+  // L10 "Blind" — delayed pit radio queue. Threats detected on the
+  // proximity arc get an interpretive radio call scheduled for 1.6s
+  // later (simulating the engineer's reaction time). Each entry is
+  // { fireAt, text }.
+  const pitRadioQueueRef = useRef<{ fireAt: number; text: string }[]>([]);
+  // Last angle sector we radio'd about, so we don't spam the same
+  // threat every frame.
+  const lastRadioSectorRef = useRef<string | null>(null);
+  const lastRadioAtRef = useRef(0);
+
+  // L11 "Grudge" — rolling 5-slot memory of the player's overtakes.
+  // Updated by `stepRivals` whenever a rival exits off-bottom without
+  // a collision (i.e. the player successfully went past it). Read by
+  // the Grudge rival AI to pick which side to attack from and when
+  // to push throttle. Persists across the session so a player who
+  // reaches L11 directly from L10 brings their blind-race telemetry.
+  const overtakeMemoryRef = useRef(new OvertakeMemory());
+
+  // L11 persistent Grudge rival — a single, named adversary that
+  // sticks with the player for all 3 laps of the duel. Null outside
+  // L11.
+  const grudgeRef = useRef<GrudgeState | null>(null);
+  // Tick-driven re-render for the cockpit damage visuals. The
+  // damage value itself lives on `grudgeRef.current.playerDamage`
+  // but React can't see refs — we bump this state each time damage
+  // crosses a tier threshold.
+  const [damageTier, setDamageTier] = useState<0 | 1 | 2 | 3>(0);
+  const damageTierRef = useRef<0 | 1 | 2 | 3>(0);
+
+  // L12 Championship state — session-only, in-memory. Points &
+  // positions accrue across the three elite races (L10 Blind, L11
+  // Grudge, L12 Championship finale).
+  const championshipRef = useRef<ChampionshipEntrant[]>(initChampionship());
+  const [championship, setChampionship] = useState<ChampionshipEntrant[]>(
+    championshipRef.current,
+  );
+  // L12 race tire + weather + pit-stop UI state. `wet` is rolled
+  // once on L12 entry; `currentTire` defaults to MEDIUM. `lapOnTire`
+  // tracks how many race laps have been run on the current tire so
+  // wear-start can trigger at the right time.
+  const currentTireRef = useRef<TireKind>("MEDIUM");
+  const [currentTire, setCurrentTire] = useState<TireKind>("MEDIUM");
+  const wetRef = useRef<boolean>(false);
+  const [wet, setWet] = useState<boolean>(false);
+  const lapOnTireStartRef = useRef<number>(0);
+  const [pitOpen, setPitOpen] = useState<boolean>(false);
+  const pitOpenRef = useRef<boolean>(false);
+  const pittedRef = useRef<boolean>(false); // true once the player has made at least one pit stop
+  // Live in-race positions for the L12 standings overlay. Index by
+  // entrant id. Updated every ~500ms from stepChampionshipRivals.
+  const livePositionsRef = useRef<Record<ChampionshipEntrant["id"], number>>({
+    PLAYER: 1,
+    R0: 2,
+    R1: 3,
+    R2: 4,
+  });
+  const [livePositions, setLivePositions] = useState<
+    Record<ChampionshipEntrant["id"], number>
+  >(livePositionsRef.current);
+  const lastStandingsTickRef = useRef<number>(0);
+  // Rival progress along the L12 race (laps completed, fractional).
+  // Index 0..2 corresponds to R0 / R1 / R2. Updated each tick.
+  const champRivalProgressRef = useRef<number[]>([0, 0, 0]);
 
   // UI state (re-render driver)
   const [, setTick] = useState(0);
@@ -264,8 +403,48 @@ export default function LandCanvas({ state }: Props) {
     l8BumpsRef.current = new Set();
     mirrorLeftRef.current = true;
     mirrorRightRef.current = true;
+    // iter 61 HIGH fix: blind-spot state must not carry across a
+    // REPLAY. Without these resets the badge, flicker and 0.7x dodge
+    // window penalty would leak into the next run (showing on L1-L2,
+    // breaking the L6 push-off response window, etc.).
+    mirrorAdjustUntilLapRef.current = 0;
+    mirrorFlickerLastRef.current = 0;
+    setMirrorFlickerPhase(false);
+    // iter 63: clear L10 pit-radio queue too so a REPLAY after a
+    // blind-race run doesn't fire stale radio lines on L1.
+    pitRadioQueueRef.current = [];
+    lastRadioSectorRef.current = null;
+    lastRadioAtRef.current = 0;
     floorStuckRef.current = false;
     crashesRef.current = [];
+    // iter 63 fix: stop the stereo engine drone on any REPLAY — a
+    // run that ended inside L10 leaves both audio instances playing.
+    engine.stop();
+    // L11 Grudge cleanup — kill any lingering Grudge rival and reset
+    // the damage tier HUD. Note: overtakeMemoryRef is intentionally
+    // NOT cleared on resetRun — the memory is session-persistent so
+    // the player who REMATCHES into a fresh run and later reaches
+    // L11 still has their learnt moves.
+    grudgeRef.current = null;
+    damageTierRef.current = 0;
+    setDamageTier(0);
+    // L12 Championship reset on REPLAY — points zeroed, tire back to
+    // Medium, pit UI closed, weather re-rolled on next L12 entry.
+    championshipRef.current = initChampionship();
+    setChampionship(championshipRef.current);
+    currentTireRef.current = "MEDIUM";
+    setCurrentTire("MEDIUM");
+    wetRef.current = false;
+    setWet(false);
+    lapOnTireStartRef.current = 0;
+    pitOpenRef.current = false;
+    setPitOpen(false);
+    pittedRef.current = false;
+    champRivalProgressRef.current = [0, 0, 0];
+    livePositionsRef.current = { PLAYER: 1, R0: 2, R1: 3, R2: 4 };
+    setLivePositions(livePositionsRef.current);
+    lastStandingsTickRef.current = 0;
+    steerGripRef.current = 1.0;
     statsRef.current = new Map();
     momentsRef.current = [];
     levelScoreStartRef.current = new Map();
@@ -285,7 +464,7 @@ export default function LandCanvas({ state }: Props) {
     lightsStageRef.current = 0;
     mgcRef.current.setHud({ score: 0, lives: 3 });
     mgcRef.current.setLevel(1);
-  }, [setLightsStage]);
+  }, [setLightsStage, engine]);
 
   useEffect(() => {
     resetRun();
@@ -331,6 +510,10 @@ export default function LandCanvas({ state }: Props) {
       gameOverReasonRef.current = reason;
       setGameOverReason(reason);
       setWarning(null);
+      // iter 63 fix: cut the blind-race stereo drone immediately on
+      // any run-ending event — otherwise the audio keeps looping
+      // behind the debrief card.
+      engine.stop();
       const stats = Array.from(statsRef.current.values()).sort(
         (a, b) => a.level - b.level,
       );
@@ -381,7 +564,7 @@ export default function LandCanvas({ state }: Props) {
         });
       }
     },
-    [gameOverReason],
+    [gameOverReason, engine],
   );
 
   // Game loop
@@ -410,6 +593,13 @@ export default function LandCanvas({ state }: Props) {
     const spec = landLevel(n);
     const s = stateRef.current;
     if (!s) return;
+
+    // L12 pit-stop modal gate — if the pit UI is open, freeze every
+    // simulation subsystem (rivals, laps, score, collisions) until
+    // the player picks a tire or stays out.
+    if (pitOpenRef.current) {
+      return;
+    }
 
     levelElapsedRef.current += dt;
 
@@ -442,10 +632,11 @@ export default function LandCanvas({ state }: Props) {
       Math.min(1, speedRef.current * 0.9 + Math.abs(s.bank) * 0.1),
     );
 
-    // Steering — bank nudges carX
+    // Steering — bank nudges carX, scaled by current tire grip
+    // (L12 Championship). At default grip=1.0 behaviour is unchanged.
     carXRef.current = Math.max(
       0.08,
-      Math.min(0.92, carXRef.current + s.bank * 0.9 * dt),
+      Math.min(0.92, carXRef.current + s.bank * 0.9 * steerGripRef.current * dt),
     );
 
     // Track scroll proportional to speed. One lap = BASE_LAP_SEC
@@ -453,11 +644,16 @@ export default function LandCanvas({ state }: Props) {
     const lapProgressPerSec = speedRef.current / BASE_LAP_SEC;
     trackScrollRef.current = (trackScrollRef.current + speedRef.current * 360 * dt) % 1000;
 
-    // Lap counter advances outside the prep + lights phases
-    if (!inPrep && !inLights && lapRef.current < TOTAL_LAPS) {
+    // Lap counter advances outside the prep + lights phases. Elite
+    // tier (L10+) runs its own segment length (21 for Blind, 3 for
+    // Grudge, future spec-driven for Championship) — use
+    // segmentFinalLap so Grudge's 3-lap duel doesn't try to roll a
+    // 21-lap counter.
+    const segTotal = segmentFinalLap(n);
+    if (!inPrep && !inLights && lapRef.current < segTotal) {
       // Fractional lap bookkeeping — use a separate accumulator
       lapAccumRef.current += lapProgressPerSec * dt;
-      while (lapAccumRef.current >= 1 && lapRef.current < TOTAL_LAPS) {
+      while (lapAccumRef.current >= 1 && lapRef.current < segTotal) {
         lapAccumRef.current -= 1;
         onLapComplete(n);
       }
@@ -514,22 +710,67 @@ export default function LandCanvas({ state }: Props) {
 
     // Advance to next level when this level's finish-lap is reached.
     // L1 auto-advances on PREP_SEC; L2 on green + a short settling.
+    // For L9 (last level of main race) and L10 (last level of blind
+    // race), reaching endLap means SEGMENT FINISH — handled below
+    // via the chequered-flag branch, NOT via advanceLevel. For non-
+    // segment-final levels (L1-L8 within the main race) hitting
+    // endLap rolls us into the next level without ending the race.
+    const atEndLap = n >= 3 && lapRef.current >= spec.endLap;
     const readyToAdvance =
       (n === 1 && levelElapsedRef.current >= PREP_SEC) ||
       (n === 2 && lightsStageRef.current === 3 && levelElapsedRef.current >= LIGHTS_SEC + 0.5) ||
-      (n >= 3 && lapRef.current >= spec.endLap);
+      (atEndLap && !isSegmentFinal(n));
     if (readyToAdvance && n < LAND_LEVELS.length) {
       advanceLevel();
     }
 
-    // Finish line — race complete when lap reaches TOTAL_LAPS
-    if (lapRef.current >= TOTAL_LAPS && !gameOverReason) {
+    // Finish line — race complete when this segment's final level
+    // has crossed its final lap. For the main race that's L9/21;
+    // for the blind race that's L10/21 (its own counter).
+    const segLast = segmentFinalLap(n);
+    if (isSegmentFinal(n) && lapRef.current >= segLast && !gameOverReason) {
       mgc.setHud({
         score: Math.max(0, Math.round(scoreRef.current)),
         lives: livesRef.current,
       });
-      void triggerGameOver("Chequered flag. You finished the race.");
+      const finishMsg =
+        n === 10
+          ? "Chequered flag. Blind race survived."
+          : n === 11
+            ? "Chequered flag. Grudge broken."
+            : n === 12
+              ? (() => {
+                  // Record final L12 positions into championship.
+                  const pos = livePositionsRef.current;
+                  const finalEntrants = recordRace(championshipRef.current, "L12", pos);
+                  championshipRef.current = finalEntrants;
+                  setChampionship(finalEntrants);
+                  const playerPos = pos.PLAYER ?? 1;
+                  const playerPts = pointsForPosition(playerPos);
+                  const playerTotal = finalEntrants.find((e) => e.id === "PLAYER")?.points ?? 0;
+                  // Who won the title? Use standings() so the champion
+                  // check uses the same tiebreakers (L12 pos, then L10
+                  // pos) as the standings overlay and debrief table.
+                  const champ = standings(finalEntrants)[0];
+                  if (champ.id === "PLAYER") {
+                    return `Chequered flag. CHAMPION · P${playerPos} · +${playerPts} pts · ${playerTotal} total.`;
+                  }
+                  return `Chequered flag. P${playerPos} · +${playerPts} pts · ${playerTotal} total. ${champ.name} takes the title.`;
+                })()
+              : "Chequered flag. You finished the race.";
+      void triggerGameOver(finishMsg);
       return;
+    }
+
+    // Mirror flicker tick — toggles at ~6Hz while an adjustment
+    // window is active, so the CockpitView mirror dots can blink
+    // without re-mounting the SVG tree.
+    if (mirrorAdjustActive()) {
+      const nowMs = ts();
+      if (nowMs - mirrorFlickerLastRef.current > 160) {
+        mirrorFlickerLastRef.current = nowMs;
+        setMirrorFlickerPhase((p) => !p);
+      }
     }
 
     mgc.setHud({
@@ -685,11 +926,12 @@ export default function LandCanvas({ state }: Props) {
           const thisRivalId = rival.id;
           dodgeRef.current = {
             id: nextRivalIdRef.current++,
-            expiresAt: ts() + DODGE_SEC * 1000,
+            startedAt: ts(),
+            expiresAt: ts() + dodgeWindowMs(),
             fromSide,
             initialBank,
             initialThrottle,
-            label: "PUSH-OFF",
+            label: mirrorAdjustActive() ? "BLIND · PUSH-OFF" : "PUSH-OFF",
             onFail: () => {
               hitPlayer(`L6 lap ${Math.max(1, lapRef.current)} — pushed off the banking.`);
             },
@@ -723,7 +965,8 @@ export default function LandCanvas({ state }: Props) {
         maybeSpawnRival(0.7, "#B91C1C", true, dt);
         if (lapRef.current === 15 && mirrorLeftRef.current && mirrorRightRef.current) {
           mirrorLeftRef.current = false;
-          setWarning("MIRROR LOST — LEFT");
+          mirrorAdjustUntilLapRef.current = lapRef.current + 2;
+          setWarning("MIRROR LOST — LEFT · BLIND SPOT");
           beeps.play("warn");
           momentsRef.current.push({
             label: "Lost the left mirror",
@@ -731,7 +974,7 @@ export default function LandCanvas({ state }: Props) {
           });
         }
         if (
-          (lapRef.current === 16 || lapRef.current === 17) &&
+          lapRef.current === 16 &&
           !l7BoxAttemptsRef.current.has(lapRef.current)
         ) {
           l7BoxAttemptsRef.current.add(lapRef.current);
@@ -759,11 +1002,12 @@ export default function LandCanvas({ state }: Props) {
           const rightId = rightR.id;
           dodgeRef.current = {
             id: nextRivalIdRef.current++,
-            expiresAt: ts() + DODGE_SEC * 1000,
+            startedAt: ts(),
+            expiresAt: ts() + dodgeWindowMs(),
             fromSide: "left",
             initialBank: _s.bank,
             initialThrottle: _s.throttle,
-            label: "BOX-IN",
+            label: mirrorAdjustActive() ? "BLIND · BOX-IN" : "BOX-IN",
             onFail: () => {
               hitPlayer(`L7 lap ${Math.max(1, lapRef.current)} — boxed in and crashed.`);
             },
@@ -816,12 +1060,14 @@ export default function LandCanvas({ state }: Props) {
         maybeSpawnRival(0.85, "#7F1D1D", true, dt);
         if (lapRef.current === 19 && mirrorLeftRef.current) {
           mirrorLeftRef.current = false;
-          setWarning("MIRROR LOST — LEFT");
+          mirrorAdjustUntilLapRef.current = lapRef.current + 2;
+          setWarning("MIRROR LOST — LEFT · BLIND SPOT");
           beeps.play("warn");
         }
         if (lapRef.current === 20 && mirrorRightRef.current) {
           mirrorRightRef.current = false;
-          setWarning("MIRROR LOST — RIGHT");
+          mirrorAdjustUntilLapRef.current = lapRef.current + 2;
+          setWarning("MIRROR LOST — RIGHT · BLIND SPOT");
           beeps.play("warn");
           momentsRef.current.push({
             label: "Both mirrors gone, still racing",
@@ -840,6 +1086,326 @@ export default function LandCanvas({ state }: Props) {
       }
       case 9: {
         maybeSpawnRival(1.0, "#450A0A", true, dt);
+        break;
+      }
+      case 10: {
+        // L10 "Blind" — Elite Tier opener. 21-lap sprint with no
+        // mirrors and no scripted lap-events. The hazard model:
+        // heavier rival spawn, each new rival is "stealthed" (no
+        // visible mirror warning — on L1-L9 the mirror SVG blinks
+        // when a rival is spawned; here there IS no mirror). The
+        // player relies on the proximity arc + stereo engine audio
+        // + delayed pit-radio warnings to survive.
+        maybeSpawnRival(spec.sprites?.rival ?? 1.4, "#7C3AED", true, dt);
+
+        // Start the stereo engine drone if it isn't already playing,
+        // and push a (nearest-angle, nearest-nearness) tuple to it
+        // so the hook can pan L/R each frame. (iter 63 HIGH fix:
+        // previously the hook was created but never started / fed.)
+        engine.start();
+        if (rivalsRef.current.length > 0) {
+          let nearestR = rivalsRef.current[0];
+          for (const r of rivalsRef.current) {
+            if (r.y > nearestR.y) nearestR = r;
+          }
+          const lateralA = nearestR.x - carXRef.current;
+          const forwardA = Math.max(0.05, 1 - nearestR.y) * 0.6;
+          // Map to driver-centric bearing: 0 = ahead, +pi/2 = right,
+          // -pi/2 = left. When the rival is on the player's tail
+          // (y > 0.95) we flip the bearing to the rear hemisphere
+          // so the hook attenuates it as a "behind" sound.
+          let bearing = Math.atan2(lateralA, forwardA);
+          if (nearestR.y > 0.95) {
+            // Rear hemisphere — add +/- pi preserving sign of lateral.
+            bearing = (lateralA >= 0 ? Math.PI : -Math.PI) - bearing;
+          }
+          const nearness = Math.max(0, Math.min(1, nearestR.y));
+          engine.update(bearing, nearness);
+        } else {
+          engine.update(0, 0);
+        }
+
+        // Delayed pit radio — scan the current rivals, pick the
+        // nearest threat, and schedule a radio call ~1.6s out, so
+        // the player has to interpret the arc THIS second and the
+        // engineer catches up a beat later. Only one call every
+        // ~2.5s to avoid spam.
+        const nowMs = ts();
+        if (
+          rivalsRef.current.length > 0 &&
+          nowMs - lastRadioAtRef.current > 2500
+        ) {
+          // Nearest rival in world coords — y higher = closer.
+          let nearest = rivalsRef.current[0];
+          for (const r of rivalsRef.current) {
+            if (r.y > nearest.y) nearest = r;
+          }
+          // Only call it a threat when the rival is actually close
+          // (within ~1.2 car-lengths behind / beside us).
+          if (nearest.y > 0.45) {
+            // Sector: left / right / behind (y > 0.95 counts as
+            // "on your tail", else lateral by x < 0.5).
+            const sector =
+              nearest.y > 0.95
+                ? "BEHIND"
+                : nearest.x < 0.5
+                  ? "LEFT"
+                  : "RIGHT";
+            // iter 63 LOW fix: allow repeat sector calls after a
+            // longer gap (5s) so sustained attacks on the same side
+            // DO get radio'd again.
+            const sameAsLast = sector === lastRadioSectorRef.current;
+            const longGap = nowMs - lastRadioAtRef.current > 5000;
+            if (!sameAsLast || longGap) {
+              lastRadioSectorRef.current = sector;
+              lastRadioAtRef.current = nowMs;
+              const msg =
+                sector === "BEHIND"
+                  ? "RADIO · heavy on your tail — brake late"
+                  : sector === "LEFT"
+                    ? "RADIO · attack from the LEFT — shut the door"
+                    : "RADIO · attack from the RIGHT — shut the door";
+              pitRadioQueueRef.current.push({
+                fireAt: nowMs + 1600,
+                text: msg,
+              });
+            }
+          }
+        }
+        // Fire any pit-radio messages whose time has come.
+        while (
+          pitRadioQueueRef.current.length > 0 &&
+          pitRadioQueueRef.current[0].fireAt <= nowMs
+        ) {
+          const call = pitRadioQueueRef.current.shift()!;
+          setWarning(call.text);
+          beeps.play("warn");
+        }
+        break;
+      }
+      case 11: {
+        // L11 "The Grudge" — 3-lap duel. One persistent rival that
+        // mimics the player's last 5 overtakes (entry side + braking
+        // point). No scripted side-car spawns — the grudge IS the
+        // hazard, and the player wins by surviving 3 clean laps.
+        const g = grudgeRef.current;
+        if (!g) break;
+        const nowG = ts();
+        // Tactic planner — pick a new tactic every tacticDurationMs
+        // from the player's overtake memory.
+        if (nowG - g.tacticStartedMs >= g.tacticDurationMs) {
+          const ev = overtakeMemoryRef.current.pick();
+          // Mirror-image attack: dive from the opposite side of the
+          // player's playerLateral. This is "the grudge copies your
+          // move back at you". Fall back to the raw entrySide if
+          // the player was hugging centre.
+          const mirroredSide: -1 | 1 =
+            ev.playerLateral < 0.4
+              ? 1
+              : ev.playerLateral > 0.6
+                ? -1
+                : ev.entrySide;
+          // ~40% chance to just ram from behind if the player's
+          // recent overtakes were at high braking point (late/aggro).
+          const ramBias = overtakeMemoryRef.current
+            .snapshot()
+            .reduce((s, e) => s + (e.brakingPoint > 0.8 ? 1 : 0), 0);
+          const total = Math.max(1, overtakeMemoryRef.current.size());
+          const ramRoll = Math.random() < ramBias / total;
+          if (ramRoll) {
+            g.tactic = "TAIL_RAM";
+            g.targetX = carXRef.current;
+            g.tacticDurationMs = 2200;
+          } else if (Math.random() < 0.18) {
+            g.tactic = "RECOVER";
+            g.targetX = 0.5;
+            g.tacticDurationMs = 1800;
+          } else {
+            g.tactic = mirroredSide === -1 ? "LEFT_DIVE" : "RIGHT_DIVE";
+            // Dive offset tightened to 0.03 so the Grudge's final
+            // targetX is inside the player's hit radius (0.03 * 442 =
+            // ~13px, well inside CAR_RADIUS * 1.7 = 30.6px). Previous
+            // 0.07 left a 30.9px gap and the dive never connected.
+            g.targetX = mirroredSide === -1 ? carXRef.current - 0.03 : carXRef.current + 0.03;
+            g.tacticDurationMs = 2500;
+          }
+          g.tacticStartedMs = nowG;
+          // Radio echo of the grudge's memory-picked move. Keeps the
+          // player oriented and signals the learning model.
+          const radioMsg =
+            g.tactic === "LEFT_DIVE"
+              ? "GRUDGE · copying your LEFT dive"
+              : g.tactic === "RIGHT_DIVE"
+                ? "GRUDGE · copying your RIGHT dive"
+                : g.tactic === "TAIL_RAM"
+                  ? "GRUDGE · copying your late brake"
+                  : "GRUDGE · falling back — resetting";
+          setWarning(radioMsg);
+          beeps.play("warn");
+        }
+        // Per-frame tactic motion:
+        //   LEFT_DIVE / RIGHT_DIVE — grudge drifts to targetX, pushes
+        //     y from mid depth toward the player (0.8+).
+        //   TAIL_RAM — grudge slams toward player's x from behind
+        //     (y approaches 1 fast).
+        //   RECOVER — grudge drops back (y toward 0.3) and resets.
+        const toTarget = g.targetX - g.x;
+        g.x += Math.sign(toTarget) * Math.min(Math.abs(toTarget), 0.8 * dt);
+        if (g.tactic === "LEFT_DIVE" || g.tactic === "RIGHT_DIVE") {
+          // Push the Grudge forward into the player's depth band so
+          // its dive lines up with the player's y (0.70). Target the
+          // player's y exactly so a non-steering player gets clipped
+          // mid-dive.
+          g.vy = (0.70 - g.y) * 1.3;
+        } else if (g.tactic === "TAIL_RAM") {
+          g.vy = (0.95 - g.y) * 1.6;
+        } else {
+          g.vy = (0.28 - g.y) * 1.0;
+        }
+        g.y = Math.max(0.05, Math.min(0.98, g.y + g.vy * dt));
+
+        // Collision test — Grudge is a persistent entity; a hit does
+        // NOT consume a life, it adds +0.28 player damage and bumps
+        // the car sideways. If damage reaches 1.0 → DNF.
+        if (nowG > invulnUntilRef.current) {
+          const b = boxRef.current;
+          const px = carXRef.current * b.w;
+          const py = b.h * 0.7;
+          const gx = g.x * b.w;
+          const gy = g.y * b.h;
+          if (
+            gy > b.h * 0.6 &&
+            gy < b.h * 0.85 &&
+            Math.hypot(gx - px, gy - py) < CAR_RADIUS * 1.7
+          ) {
+            // Clip
+            g.playerDamage = Math.min(1, g.playerDamage + 0.28);
+            g.impactFlashMs = 350;
+            // Bump player laterally away from grudge
+            const bump = (carXRef.current - g.x) >= 0 ? 0.09 : -0.09;
+            carXRef.current = Math.max(0.1, Math.min(0.9, carXRef.current + bump));
+            // Grudge also recoils
+            g.y = 0.35;
+            g.tactic = "RECOVER";
+            g.tacticStartedMs = nowG;
+            g.tacticDurationMs = 1500;
+            g.targetX = 0.5;
+            invulnUntilRef.current = nowG + 900;
+            beeps.play("warn");
+            setWarning("GRUDGE HIT — DAMAGE +28%");
+            // Update damage tier (drives cockpit cracks + smoke).
+            // Thresholds 0.25 / 0.5 / 1.0 so the FIRST hit (+0.28) already
+            // registers as tier 1 (hairline cracks) and the engine starts
+            // smoking at tier 2 (0.5, i.e. the second hit at 0.56) — well
+            // before the DNF frame at 1.0.
+            const tierN =
+              g.playerDamage >= 1
+                ? 3
+                : g.playerDamage >= 0.5
+                  ? 2
+                  : g.playerDamage >= 0.25
+                    ? 1
+                    : 0;
+            if (tierN !== damageTierRef.current) {
+              damageTierRef.current = tierN as 0 | 1 | 2 | 3;
+              setDamageTier(tierN as 0 | 1 | 2 | 3);
+            }
+            // DNF at full damage — mechanical failure, not lives.
+            if (g.playerDamage >= 1) {
+              void triggerGameOver("DNF — mechanical failure. Grudge wins.");
+              return;
+            }
+          }
+        }
+        // Impact flash decay
+        if (g.impactFlashMs > 0) {
+          g.impactFlashMs = Math.max(0, g.impactFlashMs - dt * 1000);
+        }
+        // Damage-driven top-speed penalty — scale smoothed speed
+        // down by up to 30% as damage climbs to 1.0.
+        if (g.playerDamage > 0) {
+          const speedCap = 1 - g.playerDamage * 0.3;
+          if (speedRef.current > speedCap) speedRef.current = speedCap;
+        }
+        break;
+      }
+      case 12: {
+        // L12 "Championship" — 8-lap finale with a pit stop, tire
+        // choice (Soft/Medium/Hard/Wet), live standings, and F1
+        // points. The track is the same shape as the main race but
+        // with denser rival spawns and a dedicated pit lane strip
+        // on the left side between the pit window laps.
+
+        // Normal rival spawns (softer than L8 — these are the three
+        // named championship cars re-hashed into the pool).
+        maybeSpawnRival(0.9, "#CBD5E1", true, dt);
+
+        // Pit-window gating. The pit lane is "open" between
+        // PIT_WINDOW_OPEN and PIT_WINDOW_CLOSE laps. If the player
+        // crosses into the pit lane corridor (x < 0.12) during an
+        // open window, we open the pit modal AND freeze their
+        // car's forward progress briefly.
+        const currentLap = lapRef.current;
+        const inPitWindow =
+          currentLap >= PIT_WINDOW_OPEN && currentLap <= PIT_WINDOW_CLOSE;
+        if (
+          inPitWindow &&
+          !pittedRef.current &&
+          !pitOpenRef.current &&
+          carXRef.current < 0.14
+        ) {
+          pitOpenRef.current = true;
+          setPitOpen(true);
+          setWarning("PIT LANE · pick a tire");
+          beeps.play("chime");
+        }
+
+        // Apply current tire's top-speed MUL + grip cap as a speed
+        // ceiling. Lap-on-tire is computed relative to lapOnTireStart.
+        const tireSpec = TIRES[currentTireRef.current];
+        const lapOnTire = Math.max(0, currentLap - lapOnTireStartRef.current);
+        const spdMul = tireSpeedMul(tireSpec, lapOnTire, wetRef.current);
+        // Cap smoothed speed, so softs on lap 1 feel fast and softs
+        // on lap 5 feel sluggish.
+        if (speedRef.current > spdMul) speedRef.current = spdMul;
+        // Grip influences bank sensitivity via steerGripRef (read by
+        // the steering interpolator at the top of step()).
+        steerGripRef.current = tireGrip(tireSpec, wetRef.current);
+
+        // Championship rival AI — march them along the race based on
+        // player-relative pace. The lead rival (R0) is ~2% faster
+        // than the player at pace, R1 matches, R2 is ~3% slower.
+        // This creates a dynamic P1-P4 battle driven by the player's
+        // own throttle.
+        const paceSamples = speedRef.current;
+        champRivalProgressRef.current[0] += paceSamples * 1.02 * dt / 10;
+        champRivalProgressRef.current[1] += paceSamples * 1.0 * dt / 10;
+        champRivalProgressRef.current[2] += paceSamples * 0.97 * dt / 10;
+
+        // Live standings — recompute every 500ms. Player's progress
+        // is lapRef + lapAccumRef (fractional).
+        const nowC = ts();
+        if (nowC - lastStandingsTickRef.current > 500) {
+          lastStandingsTickRef.current = nowC;
+          const playerProgress = lapRef.current + lapAccumRef.current;
+          const laps = [
+            { id: "PLAYER" as const, p: playerProgress },
+            { id: "R0" as const, p: champRivalProgressRef.current[0] },
+            { id: "R1" as const, p: champRivalProgressRef.current[1] },
+            { id: "R2" as const, p: champRivalProgressRef.current[2] },
+          ].sort((a, b) => b.p - a.p);
+          const nextPos: Record<ChampionshipEntrant["id"], number> = {
+            PLAYER: 1,
+            R0: 1,
+            R1: 1,
+            R2: 1,
+          };
+          laps.forEach((l, i) => {
+            nextPos[l.id] = i + 1;
+          });
+          livePositionsRef.current = nextPos;
+          setLivePositions(nextPos);
+        }
         break;
       }
     }
@@ -868,6 +1434,7 @@ export default function LandCanvas({ state }: Props) {
 
   const stepRivals = (dt: number) => {
     const next: Rival[] = [];
+    const s = stateRef.current;
     for (const r of rivalsRef.current) {
       const ny = r.y + (r.vy + speedRef.current * 0.25) * dt;
       // Aggressive rivals drift toward our lane, but only weakly so
@@ -877,7 +1444,49 @@ export default function LandCanvas({ state }: Props) {
         const toPlayer = carXRef.current - r.x;
         nx = r.x + Math.sign(toPlayer) * Math.min(Math.abs(toPlayer), 0.04) * dt;
       }
-      if (ny < 1.1) next.push({ ...r, x: nx, y: ny });
+      // Arm overtake snapshot the first time this rival crosses the
+      // approach band (y >= 0.5 while we're still behind-ish). The
+      // snapshot captures:
+      //   • entrySide = which side of us the rival is on
+      //   • brakingPoint = throttle at the commit moment
+      //   • playerLateral = carX at commit
+      // These three together describe the move. On the L11 Grudge
+      // AI tick, the rival picks one at random and tries to mirror
+      // it back.
+      let armed = r.overtakeArmed === true;
+      let eSide = r.overtakeSide;
+      let eThr = r.overtakeThrottle;
+      let ePx = r.overtakePlayerX;
+      if (!armed && r.y < 0.5 && ny >= 0.5) {
+        armed = true;
+        eSide = nx < carXRef.current ? -1 : 1;
+        eThr = Math.max(0, Math.min(1, s?.throttle ?? speedRef.current));
+        ePx = carXRef.current;
+      }
+      if (ny < 1.1) {
+        next.push({
+          ...r,
+          x: nx,
+          y: ny,
+          overtakeArmed: armed,
+          overtakeSide: eSide,
+          overtakeThrottle: eThr,
+          overtakePlayerX: ePx,
+        });
+      } else {
+        // Rival has fallen off the bottom — this means the player
+        // just overtook it (if it got armed on the approach, and
+        // wasn't killed in a collision on the way through). Commit
+        // the snapshot to the overtake memory for future Grudge use.
+        if (armed && eSide !== undefined && eThr !== undefined && ePx !== undefined) {
+          overtakeMemoryRef.current.push({
+            entrySide: eSide,
+            brakingPoint: eThr,
+            playerLateral: ePx,
+            recordedAtMs: ts(),
+          });
+        }
+      }
     }
     rivalsRef.current = next;
   };
@@ -893,20 +1502,25 @@ export default function LandCanvas({ state }: Props) {
 
   // Scripted dodge window — succeeds if the driver meaningfully
   // changed bank OR throttle versus the moment the event fired.
-  // Fails on expiry.
+  // Fails on expiry. On L11 the window is SHRUNK by up to 50% as
+  // the player's damage climbs (DNF-adjacent handling feels sloppy).
   const stepDodge = (s: MGCControlState) => {
     const d = dodgeRef.current;
     if (!d) return;
     const now = ts();
     const bankDelta = Math.abs(s.bank - d.initialBank);
     const throttleDelta = Math.abs(s.throttle - d.initialThrottle);
+    // Damage-adjusted window.
+    const dmg = grudgeRef.current?.playerDamage ?? 0;
+    const window = d.expiresAt - d.startedAt;
+    const adjustedExpires = d.startedAt + window * Math.max(0.5, 1 - dmg * 0.5);
     if (bankDelta > 0.25 || throttleDelta > 0.25) {
       dodgeRef.current = null;
       d.onSuccess();
       beeps.play("chime");
       return;
     }
-    if (now > d.expiresAt) {
+    if (now > adjustedExpires) {
       dodgeRef.current = null;
       d.onFail();
     }
@@ -941,7 +1555,7 @@ export default function LandCanvas({ state }: Props) {
     }
   };
 
-  const advanceLevel = useCallback(() => {
+  const advanceLevel = useCallback((fromDebug: boolean = false) => {
     const prev = levelRef.current;
     const next = Math.min(LAND_LEVELS.length, prev + 1);
     if (next === prev) return;
@@ -952,13 +1566,184 @@ export default function LandCanvas({ state }: Props) {
     // post-transition frame can't collide with a stale L1/L2 spawn
     // right after the invuln window closes (iter 40 MEDIUM).
     rivalsRef.current = [];
+    // iter 61 MEDIUM fix: also clear any live dodge prompt. Scripted
+    // attacks fired on the previous level's endLap (e.g. L7 lap 17
+    // box-in) can still be in-flight when the frame advances the
+    // level in the same tick; without this the dodge keeps ticking
+    // after we've wiped its attacker rivals and auto-fails the
+    // player in the new level.
+    dodgeRef.current = null;
+    // Debug long-press: bump lap counter to the entry lap of the
+    // target level so scripted lap-based events (mirror loss at L7
+    // lap 15, L8 lap 19/20, etc.) are reachable without playing
+    // every intermediate lap. Natural progression still works —
+    // this branch only fires when the caller passes fromDebug=true.
+    if (fromDebug) {
+      const prevSpec = landLevel(Math.max(1, prev));
+      lapRef.current = prevSpec.endLap;
+      lapAccumRef.current = 0;
+      lapStartMsRef.current = ts();
+      // iter 61 LOW fix: if QA skipped past L2 (lights), the race
+      // clock was never armed by the lights-GO branch, so the
+      // post-race debrief showed TOTAL 0:00.0. Arm it here so the
+      // debrief total is at least non-zero, even if slightly short.
+      if (raceStartMsRef.current === null) {
+        raceStartMsRef.current = ts();
+      }
+      // Clear scripted-event trackers that belong to earlier levels
+      // so re-entering them (in a fresh run or jump-back) fires
+      // their events again. Mostly matters for QA scenarios.
+      l6PushFiredRef.current = new Set();
+      l7BoxAttemptsRef.current = new Set();
+      l8BumpsRef.current = new Set();
+    }
     const spec = landLevel(next);
+    // Elite-tier segment reset. When we're transitioning INTO a
+    // level that opens a new race (L10 Blind, later L11 Grudge and
+    // L12 Championship), wipe the lap counter, ghost buffers, dodge
+    // and race clock so the new race counts from lap 0 with its
+    // own best-lap and total-time. Stats and score carry over
+    // across segments (session-only, in-memory).
+    if (spec.startsNewRace) {
+      // iter 67 fix: capture Grudge damage BEFORE any reset below
+      // (the non-grudge else-branch nulls grudgeRef, which the L12
+      // championship block needs to read for the L11 position).
+      const carriedL11Damage = grudgeRef.current?.playerDamage ?? 0;
+      lapRef.current = 0;
+      lapAccumRef.current = 0;
+      lapStartMsRef.current = ts();
+      lapTimesRef.current = [];
+      bestLapMsRef.current = null;
+      // Fresh race clock for this segment — the debrief total ms
+      // will show elapsed time in the blind race, not cumulative.
+      // iter 63 MEDIUM fix: ARM the clocks right now so the first
+      // blind lap is actually timed (previously both were cleared
+      // and never set, giving TOTAL 0:00.0 and no lap times).
+      raceStartMsRef.current = ts();
+      lapSamplesRef.current = [];
+      raceSamplesRef.current = [];
+      lastSampleMsRef.current = 0;
+      // Mirrors are gone and stay gone in the blind race — no
+      // adjustment window, no flicker.
+      mirrorLeftRef.current = false;
+      mirrorRightRef.current = false;
+      mirrorAdjustUntilLapRef.current = 0;
+      setMirrorFlickerPhase(false);
+      // Clear any carry-over sprite state / scripted-event flags.
+      rivalsRef.current = [];
+      crashesRef.current = [];
+      dodgeRef.current = null;
+      pitRadioQueueRef.current = [];
+      lastRadioSectorRef.current = null;
+      lastRadioAtRef.current = 0;
+      // Clear any stale warning (e.g. "BUMPED!" from L8 during a
+      // debug skip) so the first blind frame starts quiet.
+      setWarning(null);
+      // Give the player an awareness beat before blind racing
+      // begins — longer invuln + a dedicated intro beep.
+      invulnUntilRef.current = ts() + INVULN_SEC * 2 * 1000;
+      // L11-specific: kill the Grudge (if any) and spawn fresh.
+      // Otherwise clear it so L10 doesn't carry one.
+      if (spec.theme === "grudge") {
+        grudgeRef.current = {
+          x: 0.5,
+          y: 0.25,
+          vy: 0,
+          tactic: "RECOVER",
+          tacticStartedMs: ts(),
+          tacticDurationMs: 2500,
+          targetX: 0.5,
+          playerDamage: 0,
+          impactFlashMs: 0,
+        };
+        damageTierRef.current = 0;
+        setDamageTier(0);
+      } else {
+        grudgeRef.current = null;
+        damageTierRef.current = 0;
+        setDamageTier(0);
+      }
+      // L12-specific entry: compute finishing positions for the L10
+      // (Blind) and L11 (Grudge) races based on race time + damage,
+      // roll weather (60% dry / 40% wet), and reset tire & pit state.
+      if (spec.theme === "championship") {
+        // L10 position — the player finished the blind race by
+        // reaching the chequered flag. AI rivals are ordered by a
+        // simulated gap (the player's actual blind-race score vs a
+        // smoothed baseline). Simplified: the player's L10 position
+        // depends on how clean the run was — we award P1 if they
+        // did not take a life hit in L10, P2 if a few hits, P3 if
+        // three or more hits. Without a hard tracker, we approximate
+        // via livesRef (3 = clean, 2 = light contact, <=1 = struggled).
+        const l10Pos: 1 | 2 | 3 = livesRef.current >= 3 ? 1 : livesRef.current === 2 ? 2 : 3;
+        const l10Positions: Record<ChampionshipEntrant["id"], number> = {
+          PLAYER: l10Pos,
+          R0: l10Pos === 1 ? 2 : l10Pos === 2 ? 1 : 1,
+          R1: l10Pos === 1 ? 3 : l10Pos === 2 ? 3 : 2,
+          R2: l10Pos === 1 ? 4 : l10Pos === 2 ? 4 : 4,
+        };
+        // L11 position — player finished the Grudge race. We rank
+        // by their damage at the finish. damage <= 0.25 = P1,
+        // <= 0.5 = P2, <= 0.75 = P3, else P4 (but they survived).
+        const l11Dmg = carriedL11Damage;
+        const l11Pos: 1 | 2 | 3 | 4 =
+          l11Dmg <= 0.25 ? 1 : l11Dmg <= 0.5 ? 2 : l11Dmg <= 0.75 ? 3 : 4;
+        const l11Positions: Record<ChampionshipEntrant["id"], number> = {
+          PLAYER: l11Pos,
+          R0: l11Pos === 1 ? 2 : 1,
+          R1: l11Pos === 1 || l11Pos === 2 ? 3 : 2,
+          R2: l11Pos <= 3 ? 4 : 3,
+        };
+        let next = recordRace(championshipRef.current, "L10", l10Positions);
+        next = recordRace(next, "L11", l11Positions);
+        championshipRef.current = next;
+        setChampionship(next);
+        // Weather roll — 60% dry / 40% wet. Pit radio hints.
+        const rainy = Math.random() < 0.4;
+        wetRef.current = rainy;
+        setWet(rainy);
+        // Default tire = MEDIUM; wet default = WET if it's raining
+        // at start. Give the player one lap before the pit window
+        // opens so they can commit if they picked wrong.
+        const startTire: TireKind = rainy ? "WET" : "MEDIUM";
+        currentTireRef.current = startTire;
+        setCurrentTire(startTire);
+        lapOnTireStartRef.current = 0;
+        pittedRef.current = false;
+        pitOpenRef.current = false;
+        setPitOpen(false);
+        champRivalProgressRef.current = [0, 0, 0];
+        // Reset damage on fresh car for L12.
+        damageTierRef.current = 0;
+        setDamageTier(0);
+        // Re-assigned here instead of relying on grudgeRef: the
+        // championship car is fresh.
+        grudgeRef.current = null;
+        // Initial live positions (player starts P1 by rights, but
+        // will be re-sorted every half-second as rivals catch up).
+        livePositionsRef.current = { PLAYER: 1, R0: 2, R1: 3, R2: 4 };
+        setLivePositions(livePositionsRef.current);
+        lastStandingsTickRef.current = ts();
+        setWarning(rainy ? "RAIN · wet track declared" : "CLEAR · dry track");
+        setTimeout(() => setWarning(null), 2400);
+      }
+    }
     levelScoreStartRef.current.set(next, scoreRef.current);
     mgcRef.current.setLevel(next);
     setBrief(spec.intro);
     beeps.play("chime");
     setTimeout(() => setBrief(null), 3000);
   }, [beeps]);
+
+  // Elite-tier handoff. Called when the player taps "ENTER BLIND"
+  // on the L9 debrief — dismisses the game-over card and bumps us
+  // into L10. advanceLevel handles the lap-counter reset.
+  const enterElite = useCallback(() => {
+    gameOverReasonRef.current = null;
+    setGameOverReason(null);
+    setRecap(null);
+    advanceLevel(false);
+  }, [advanceLevel]);
 
   // Render
   const spec = landLevel(levelRef.current);
@@ -979,10 +1764,15 @@ export default function LandCanvas({ state }: Props) {
   // Airborne lift of the player's car (0..~18px)
   const airLift = airborneRef.current * 22;
 
-  // Active dodge overlay progress (0..1 time remaining)
+  // Active dodge overlay progress (0..1 time remaining). Uses the
+  // effective window (which may be shortened when a mirror-adjust
+  // period is active) so the bar matches the actual reaction time.
   const dodge = dodgeRef.current;
+  const dodgeTotalMs = dodge
+    ? dodge.expiresAt - (dodge.expiresAt - dodgeWindowMs())
+    : DODGE_SEC * 1000;
   const dodgeProgress = dodge
-    ? Math.max(0, (dodge.expiresAt - ts()) / (DODGE_SEC * 1000))
+    ? Math.max(0, (dodge.expiresAt - ts()) / dodgeTotalMs)
     : 0;
 
   return (
@@ -1002,6 +1792,35 @@ export default function LandCanvas({ state }: Props) {
         {/* Paper background */}
         <Rect x={0} y={0} width={box.w} height={box.h} fill="url(#landSky)" />
         <Rect x={0} y={0} width={box.w} height={box.h} fill="url(#graph)" />
+
+        {/* L12 Championship — wet-track blue wash overlay. */}
+        {levelRef.current === 12 && wet ? (
+          <Rect x={0} y={0} width={box.w} height={box.h} fill="#1E3A8A" opacity={0.22} />
+        ) : null}
+
+        {/* L12 Championship — pit lane indicator strip on the left
+            side of the track, visible during the pit window. */}
+        {levelRef.current === 12 &&
+         lapRef.current >= PIT_WINDOW_OPEN &&
+         lapRef.current <= PIT_WINDOW_CLOSE &&
+         !pittedRef.current ? (
+          <G>
+            <Rect
+              x={trackLeft - 22}
+              y={box.h * 0.1}
+              width={18}
+              height={box.h * 0.8}
+              fill="#F59E0B"
+              opacity={0.22}
+              stroke="#F59E0B"
+              strokeWidth={1.5}
+              strokeDasharray="6 4"
+            />
+            <Text fill="#F59E0B" fontSize={9} fontWeight="900" x={trackLeft - 20} y={box.h * 0.5}>
+              PIT
+            </Text>
+          </G>
+        ) : null}
 
         {/* Track ribbon — tilts on L6 banking. Grouped so we can
             apply a rotation visually without re-computing geometry. */}
@@ -1135,6 +1954,30 @@ export default function LandCanvas({ state }: Props) {
           </G>
         ))}
 
+        {/* L11 Grudge rival — larger, deep-crimson silhouette with a
+            red exhaust glow. Rendered only when grudgeRef is set. */}
+        {grudgeRef.current ? (() => {
+          const g = grudgeRef.current;
+          const gx = g.x * box.w - 18;
+          const gy = g.y * box.h - 4;
+          return (
+            <G key="grudge-car" transform={`translate(${gx} ${gy})`}>
+              {/* Exhaust heat halo */}
+              <Circle cx={18} cy={46} r={14} fill="#DC2626" opacity={0.35} />
+              <Rect x={0} y={0} width={36} height={46} rx={7} fill="#7F1D1D" stroke="#FEF2F2" strokeWidth={2} />
+              {/* Glare visor — black with red trim */}
+              <Rect x={3} y={8} width={30} height={12} fill="#0F172A" stroke="#DC2626" strokeWidth={1.5} />
+              {/* Wings */}
+              <Rect x={-4} y={30} width={44} height={4} fill="#450A0A" />
+              {/* Wheels */}
+              <Circle cx={6} cy={42} r={5} fill="#0F172A" />
+              <Circle cx={30} cy={42} r={5} fill="#0F172A" />
+              {/* Name plate */}
+              <Rect x={6} y={22} width={24} height={6} fill="#DC2626" />
+            </G>
+          );
+        })() : null}
+
         {/* Scripted crash flashes */}
         {crashesRef.current.map((c) => (
           <G key={`c-${c.id}`} transform={`translate(${c.x * box.w} ${c.y * box.h})`}>
@@ -1247,26 +2090,76 @@ export default function LandCanvas({ state }: Props) {
           state={state}
           speed={speedRef.current}
           rpm={rpmRef.current}
-          lap={Math.max(1, lapRef.current)}
-          totalLaps={TOTAL_LAPS}
+          lap={lapRef.current}
+          totalLaps={segmentFinalLap(levelRef.current)}
+          levelN={levelRef.current}
+          levelName={spec.name}
+          levelTargetLap={spec.endLap}
           bestLapText={fmtLap(bestLapMsRef.current)}
           warning={null /* hoisted to a top-level banner so EXTERIOR sees it too */}
           leftMirror={mirrorLeftRef.current}
           rightMirror={mirrorRightRef.current}
+          mirrorAdjustActive={mirrorAdjustActive()}
+          mirrorFlickerPhase={mirrorFlickerPhase}
+          blindMode={spec.sprites?.blind === true}
+          proximityBlips={
+            spec.sprites?.blind
+              ? rivalsRef.current
+                  .filter((r) => r.y > 0.1 && r.y < 1.05)
+                  .map((r) => {
+                    // Player-centric lateral offset, clamped. In this
+                    // game's simplified lane+depth model rivals come
+                    // from "in front" (y=0 far, y=1 at player) with
+                    // x in 0..1 — convert to a forward-hemisphere
+                    // bearing (-pi/2..+pi/2) via atan2 over (lateral,
+                    // forward-depth). As depth approaches 1 the
+                    // bearing fans out to the flanks.
+                    const lateral = r.x - carXRef.current;
+                    const forward = Math.max(0.05, 1 - r.y) * 0.6;
+                    const angle = Math.atan2(lateral, forward);
+                    // Distance 0..1 where 1 = right at the player.
+                    const distance = Math.max(0, Math.min(1, r.y));
+                    // Severity: anything past y=0.75 is red (imminent),
+                    // 0.5-0.75 amber, else distant purple.
+                    const severity =
+                      r.y > 0.75 ? 1 : r.y > 0.5 ? 0.5 : 0.15;
+                    return {
+                      id: r.id,
+                      angle,
+                      distance,
+                      severity,
+                    };
+                  })
+              : []
+          }
+          damageTier={damageTier}
+          damagePct={grudgeRef.current?.playerDamage ?? 0}
+          impactFlash={(grudgeRef.current?.impactFlashMs ?? 0) > 0}
         />
       ) : null}
 
-      {/* Lap + best-lap mini HUD — always visible, including in
-          EXTERIOR view where the cockpit chrome is hidden. */}
-      <View style={styles.hudStrip} pointerEvents="none" testID="land-hud-strip">
-        <Text style={styles.hudItem}>
-          {lapRef.current === 0 ? "WARM-UP" : `LAP ${lapRef.current}/${TOTAL_LAPS}`}
-        </Text>
-        <Text style={styles.hudDivider}>·</Text>
-        <Text style={styles.hudItem}>
-          BEST {fmtLap(bestLapMsRef.current)}
-        </Text>
-      </View>
+      {/* Lap + best-lap mini HUD — rendered ONLY in EXTERIOR view,
+          since the cockpit's own lap chip (inside CockpitView) now
+          carries the same info with richer styling. In cockpit mode
+          this strip would overlap the lap chip and BLIND SPOT badge
+          at narrow landscape widths (iter 61 LOW fix). */}
+      {exteriorView ? (
+        <View style={styles.hudStrip} pointerEvents="none" testID="land-hud-strip">
+          <Text style={styles.hudItem}>
+            {lapRef.current === 0
+              ? "WARM-UP"
+              : `L${levelRef.current} · LAP ${lapRef.current}/${spec.endLap}`}
+          </Text>
+          <Text style={styles.hudDivider}>·</Text>
+          <Text style={styles.hudItem}>
+            RACE {lapRef.current}/{segmentFinalLap(levelRef.current)}
+          </Text>
+          <Text style={styles.hudDivider}>·</Text>
+          <Text style={styles.hudItem}>
+            BEST {fmtLap(bestLapMsRef.current)}
+          </Text>
+        </View>
+      ) : null}
 
       {/* Warning banner — hoisted here so it's visible in both
           EXTERIOR and COCKPIT views. */}
@@ -1287,7 +2180,7 @@ export default function LandCanvas({ state }: Props) {
           showing how much time is left to steer / brake / accel out
           of the attack. */}
       {dodge ? (
-        <View style={styles.dodgePill} pointerEvents="none">
+        <View style={styles.dodgePill} pointerEvents="none" testID="land-dodge-pill">
           <Text style={styles.dodgePillText}>
             {dodge.label} — DODGE NOW!
           </Text>
@@ -1324,6 +2217,69 @@ export default function LandCanvas({ state }: Props) {
         </Pressable>
       ) : null}
 
+      {/* Debug-next long-press — QA / testing helper. Long-press
+          (650ms) to jump to the next level, with the lap counter
+          bumped to the entry lap so scripted lap-based events are
+          immediately reachable. Hidden once the race is over. */}
+      {!gameOverReason && levelRef.current < LAND_LEVELS.length ? (
+        <Pressable
+          style={styles.debugJump}
+          onLongPress={() => advanceLevel(true)}
+          delayLongPress={600}
+          hitSlop={8}
+          testID="land-debug-next"
+        >
+          <Text style={styles.debugJumpText}>
+            DBG ▸ L{levelRef.current + 1}
+          </Text>
+        </Pressable>
+      ) : null}
+
+      {/* L12 Championship — live standings overlay (top-right).
+          Hidden outside L12 and once game over fires. */}
+      {levelRef.current === 12 && !gameOverReason ? (
+        <StandingsOverlay
+          entrants={championship}
+          currentRacePositions={livePositions}
+        />
+      ) : null}
+
+      {/* L12 Championship — pit-stop tire modal. Opens when the
+          player enters the pit lane (carX < 0.14) during the
+          pit window. Freezes the game loop while open via the
+          `pitOpenRef` gate. */}
+      {pitOpen && levelRef.current === 12 ? (
+        <PitStopModal
+          wet={wet}
+          currentTire={currentTire}
+          onPick={(kind) => {
+            currentTireRef.current = kind;
+            setCurrentTire(kind);
+            lapOnTireStartRef.current = lapRef.current;
+            pittedRef.current = true;
+            pitOpenRef.current = false;
+            setPitOpen(false);
+            // Pit stop bleeds speed briefly (2.5s re-launch feel).
+            speedRef.current = 0.4;
+            // Short invuln on exit so cars re-passing don't instantly
+            // smash the stationary player.
+            invulnUntilRef.current = ts() + 1500;
+            // Bump player back onto the racing line.
+            carXRef.current = 0.3;
+            setWarning(`PIT · fitted ${kind} tires`);
+            beeps.play("chime");
+            setTimeout(() => setWarning(null), 2200);
+          }}
+          onCancel={() => {
+            pittedRef.current = true;
+            pitOpenRef.current = false;
+            setPitOpen(false);
+            setWarning("STAYED OUT · committed to current tire");
+            setTimeout(() => setWarning(null), 2000);
+          }}
+        />
+      ) : null}
+
       <LandGameOverCard
         reason={gameOverReason}
         recap={recap}
@@ -1333,6 +2289,45 @@ export default function LandCanvas({ state }: Props) {
         viewportH={box.h}
         onReplay={resetRun}
         onInstantRematch={resetRun}
+        championshipStandings={
+          levelRef.current === 12 &&
+          gameOverReason?.startsWith("Chequered flag")
+            ? standings(championship)
+            : null
+        }
+        isChampionshipFinal={
+          levelRef.current === 12 &&
+          !!gameOverReason?.startsWith("Chequered flag")
+        }
+        eliteNext={
+          // Show the elite CTA only if we're ending a race on a
+          // chequered flag AND the next level (elite tier) exists.
+          // Main race (L9) → L10 "Blind".
+          // Blind race (L10) → L11 "Grudge".
+          // Grudge (L11) → L12 "Championship".
+          gameOverReason?.startsWith("Chequered flag") &&
+          levelRef.current < LAND_LEVELS.length
+            ? levelRef.current === 9
+              ? {
+                  label: "ENTER BLIND",
+                  detail: "L10 · 21-lap sprint · no mirrors",
+                  onPress: enterElite,
+                }
+              : levelRef.current === 10
+                ? {
+                    label: "ENTER GRUDGE",
+                    detail: "L11 · 3-lap duel · rival copies you",
+                    onPress: enterElite,
+                  }
+                : levelRef.current === 11
+                  ? {
+                      label: "ENTER CHAMPIONSHIP",
+                      detail: "L12 · 8-lap finale · pit, tires, points",
+                      onPress: enterElite,
+                    }
+                  : undefined
+            : undefined
+        }
         onExit={() => {
           // If launched via deep-link/refresh, there is no history —
           // fall back to the start screen instead of a hard crash.

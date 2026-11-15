@@ -1,0 +1,41 @@
+{
+  "summary": "Frontend-only test of Land Pass B (L10 'Blind') at /salihub/land/play. The 375x667 portrait viewport doesn't work for this: the screen is landscape-locked, the game field renders blank and long-presses on DBG never register (every level change seen there was a natural auto-advance). All testing used 844x390. There, 9 debug long-presses of 700ms each went L1->L10, and the chip updated correctly at every step (L2 LIGHTS & GO ... L10 · BLIND). The DBG button disappears on L10 as expected. L10 entry works: land-blind-badge 'BLIND · ARC ONLY' is shown, there are 0 mirror rects in the SVG, land-mirror-adjust-badge is absent, 2 arc paths are drawn (top arc plus rear marker), there is no error overlay and no console errors. Gauges, wheel and throttle/brake still render. The intro brief 'Elite tier · BLIND. Mirrors are gone. Listen.' fires. Score climbs (59->90 in 1.5s). Proximity blips appear on the arc (1-3 seen). Delayed radio calls fire in land-warn-banner (not land-brief-banner): 'RADIO · attack from the RIGHT — shut the door', '... heavy on your tail — brake late', '... attack from the LEFT ...'. FAILURES: (1) HIGH: stereo engine audio never plays. useEngineAudio() is created but engine.start() and engine.update() are never called. A play() hook on the media element confirmed outboards-mid.wav was never played. (2) MEDIUM: the MGC header shows 'LEVEL 9 / 9' on L10 because play.tsx caps Land at maxLevel 9. (3) MEDIUM: the L10 race clock and first lap aren't armed. The debrief after dying on L10 showed TOTAL 0:00.0. (4) The lap chip shows 'RACE 1/21', not 0/21, because of a Math.max(1, lap) clamp.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "MGC console HUD", "issue": "On L10 the header reads 'LEVEL 9 / 9'. play.tsx passes maxLevel=9 for every slug except space and air, so mgcRef.setLevel(10) is clamped to 9. Reference: /app/frontend/app/salihub/[slug]/play.tsx:92-98", "testID": "mgc-level-up", "priority": "MEDIUM"},
+      {"component": "Lap chip", "issue": "On L10 entry the chip shows '1/21 | RACE 1/21' when the expected text is RACE 0/21. CockpitView gets lap={Math.max(1, lapRef.current)}. The display stays at 1/21 for both lap 0 and lap 1, which hides one whole lap. Reference: land-canvas.tsx:1462", "testID": "land-cockpit-lapchip", "priority": "LOW"},
+      {"component": "Warn banner carry-over", "issue": "After the debug jump L8->L9->L10, the L8 'BUMPED!' warning was still showing on L10 entry. The startsNewRace reset does not call setWarning(null). This only affects the debug path.", "testID": "land-warn-banner", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "L10 stereo engine audio", "issue": "useEngineAudio() is instantiated at land-canvas.tsx:123, but engine.start(), engine.stop() and engine.update() are never called anywhere in the file. There is no useEffect on blindMode and no per-frame update. At runtime only the beep-*.wav files played, and outboards-mid.wav never did. The stereo-panning feature is dead code.", "affected_testIDs": []},
+      {"flow": "L10 race clock / first lap", "issue": "The startsNewRace branch sets raceStartMsRef=null and lapStartMsRef=0 and never re-arms them. Arming only happens in the debug branch, which runs BEFORE the reset, and in the lights-GO branch, which only exists on L2. As a result the first L10 lap is a 'lead-in' with no lap time and no ghost samples (sampling requires lapStartMsRef>0), and the race clock only starts after lap 1. Dying during lap 1 gives a debrief TOTAL of 0:00.0 (observed). The same likely applies to the natural ENTER BLIND path. Fix: in the startsNewRace block, set raceStartMsRef.current=ts() and lapStartMsRef.current=ts().", "affected_testIDs": ["land-cockpit-lapchip"]}
+    ],
+    "design_issues": [
+      {"screen": "L10 cockpit", "issues": ["The BLIND · ARC ONLY badge and the BEST LAP chip overlap the top proximity arc. The intro brief text overlaps the lap chip, and the EXTERIOR toggle overlaps the right end of the arc at 844x390.", "Blips are always mapped into the front hemisphere: atan2(lateral, forward) with forward>0. The rear 'behind-you' marker arc never gets a blip, even when the radio says 'heavy on your tail'.", "With no steering input the player loses all 3 lives in about 9.6s on L10 (first crash at 3.9s, right after the 3.2s invuln window). The 1.6s-delayed radio fired only about 240ms before a crash. This is by design, but it is very punishing."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/l10_b_L1.jpeg", ".screenshots/l10_c_enter.jpeg", ".screenshots/l10_d_10s.jpeg"],
+  "action_items": [
+    "HIGH: Wire up useEngineAudio in land-canvas.tsx. Add useEffect(() => { if (blind) engine.start(); else engine.stop(); return () => engine.stop(); }, [blind]). In the game tick, call engine.update(nearestAngle, nearestNearness) using the same rival->bearing math as proximityBlips.",
+    "MEDIUM: play.tsx maxLevel for slug 'land' should be 10 so the MGC header shows LEVEL 10 / 10 on L10.",
+    "MEDIUM: In advanceLevel's startsNewRace block, arm raceStartMsRef.current = ts() and lapStartMsRef.current = ts() so lap 1 of the blind race is timed and ghost-sampled, and the debrief TOTAL is non-zero.",
+    "LOW: Show the raw lap (0) on the blind-race chip, or document the clamp. Call setWarning(null) in the startsNewRace reset.",
+    "LOW: case 10 hardcodes maybeSpawnRival(1.1) while the levels.ts spec says sprites.rival 1.4. Pick one value.",
+    "LOW: Radio dedupe is by sector only (lastRadioSectorRef), so two LEFT threats in a row never produce a second call. Consider sector + time-based dedupe."
+  ],
+  "critical_code_review_comments": [
+    "engine-audio.ts itself is clean: it uses expo-audio useAudioPlayer, wraps calls in try/catch, and pauses on unmount. It is just never driven.",
+    "No deprecated Expo packages (expo-av, expo-barcode-scanner, expo-background-fetch) were found in package.json or src.",
+    "land-canvas.tsx is 1798 lines, well over the 700-line guideline. Split the per-level scripted logic (the case 1..10 block), the radio queue and the proximity-blip math into separate modules.",
+    "The proximityBlips mapping is computed inline in JSX on every render. Extract it to a helper and reuse it for engine.update."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "80% (L10 entry, badge, mirrors hidden, arc and blips, radio, score, no crash all pass; stereo audio fails; HUD level and race clock are wrong)"},
+  "seed_data_creation": "None",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use an 844x390 viewport (the screen is landscape-locked). In portrait the game field is blank and DBG long-press doesn't register. Tap throttle-brief-cta-land, then for each jump: hover land-debug-next, mouse.down(), wait 700ms, mouse.up(). Nine presses go L1->L10. To check audio, add an init script that patches HTMLMediaElement.prototype.play to log src, then look for 'outboards-mid.wav'. Count mirrors by SVG rect sizes 60x34 / 100x26, and count arcs by path stroke #4C1D95 / #7C3AED. Count blips by circles with opacity=0.18. Radio calls appear in land-warn-banner. Without steering the player dies about 10s into L10.",
+  "rca_of_issue": "Stereo audio: land-canvas.tsx:123 `const engine = useEngineAudio();` has no consumers (grep 'engine\\.' returns no matches). LEVEL 9/9: play.tsx maxLevel ternary has no 'land' branch. TOTAL 0:00.0: advanceLevel's startsNewRace block nulls raceStartMsRef after the fromDebug branch armed it, and onLapComplete only arms it at the end of the first lap."
+}

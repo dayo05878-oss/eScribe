@@ -13,7 +13,9 @@ import {
   View,
 } from "react-native";
 
-import { LAND_LEVELS } from "./levels";
+import { LAND_LEVELS, segmentFinalLap } from "./levels";
+import type { ChampionshipEntrant } from "./championship";
+import ConfettiBurst from "./confetti-burst";
 
 export type LandLevelStat = {
   level: number;
@@ -55,6 +57,23 @@ type Props = {
   onReplay: () => void;
   onInstantRematch?: () => void;
   onExit?: () => void;
+  // Elite-tier handoff. When the main race (L1-L9) has just been
+  // finished and the next segment (L10 Blind, L11 Grudge, L12
+  // Championship) is available, pass a label + handler. The card
+  // then shows a prominent "ENTER BLIND" (or similar) primary CTA
+  // instead of the REMATCH button.
+  eliteNext?: {
+    label: string;      // e.g. "ENTER BLIND"
+    detail?: string;    // small line under the CTA, e.g. "21-lap sprint · no mirrors"
+    onPress: () => void;
+  };
+  // L12 Championship debrief — final standings table across the
+  // three Elite races. When provided (and reason starts with
+  // "Chequered flag" on L12) the card renders a sorted standings
+  // block with points, so the player sees the final table even
+  // after the live overlay is dismissed on game over.
+  championshipStandings?: ChampionshipEntrant[] | null;
+  isChampionshipFinal?: boolean;
 };
 
 export function fmtLap(ms: number | null): string {
@@ -75,6 +94,9 @@ export default function LandGameOverCard({
   onReplay,
   onInstantRematch,
   onExit,
+  eliteNext,
+  championshipStandings,
+  isChampionshipFinal,
 }: Props) {
   if (!reason) return null;
   // Cap the card height so the sticky footer (INSTANT REMATCH / REPLAY /
@@ -91,10 +113,18 @@ export default function LandGameOverCard({
   const trimmedMoments = compact
     ? (recap?.moments ?? []).slice(0, 2)
     : (recap?.moments ?? []);
+  // Championship win — confetti only when the player wins L12 as
+  // champion (reason contains "CHAMPION"). Non-winning L12 finishes
+  // get the standings table but skip the confetti.
+  const showConfetti =
+    !!isChampionshipFinal && !!reason && reason.includes("CHAMPION");
 
   return (
     <View style={styles.overlay} pointerEvents="box-none">
       <View style={[styles.card, { maxHeight: maxH }]} testID="land-gameover-card">
+        {showConfetti ? (
+          <ConfettiBurst width={560} height={Math.max(220, maxH)} />
+        ) : null}
         <ScrollView
           contentContainerStyle={[
             styles.cardBody,
@@ -127,10 +157,64 @@ export default function LandGameOverCard({
             </View>
           </View>
 
+          {/* L12 Championship — final standings block. Shown at the top
+              on L12 chequered-flag so the title moment is visible
+              without scrolling on landscape (844x390). Sorted by points
+              (ties broken by L12 then L10 position); player row amber. */}
+          {isChampionshipFinal && championshipStandings && championshipStandings.length > 0 ? (
+            <View
+              style={styles.standingsBlock}
+              testID="land-gameover-standings"
+            >
+              <Text style={styles.sectionLabel}>FINAL STANDINGS</Text>
+              <View style={styles.standingsHead}>
+                <Text style={[styles.standingsTh, styles.standingsPosCol]}>#</Text>
+                <Text style={[styles.standingsTh, { flex: 1, textAlign: "left" }]}>DRIVER</Text>
+                <Text style={[styles.standingsTh, styles.standingsRaceCol]}>L10</Text>
+                <Text style={[styles.standingsTh, styles.standingsRaceCol]}>L11</Text>
+                <Text style={[styles.standingsTh, styles.standingsRaceCol]}>L12</Text>
+                <Text style={[styles.standingsTh, styles.standingsPtsCol]}>PTS</Text>
+              </View>
+              {championshipStandings.map((e, i) => {
+                const isPlayer = e.id === "PLAYER";
+                return (
+                  <View
+                    key={e.id}
+                    style={[styles.standingsRow, isPlayer ? styles.standingsRowPlayer : null]}
+                  >
+                    <Text style={[styles.standingsTd, styles.standingsPosCol, isPlayer ? styles.standingsTdPlayer : null]}>
+                      {i + 1}
+                    </Text>
+                    <Text
+                      style={[styles.standingsTd, { flex: 1, textAlign: "left" }, isPlayer ? styles.standingsTdPlayer : null]}
+                      numberOfLines={1}
+                    >
+                      {e.name}
+                    </Text>
+                    <Text style={[styles.standingsTd, styles.standingsRaceCol, isPlayer ? styles.standingsTdPlayer : null]}>
+                      {e.positions.L10 ? `P${e.positions.L10}` : "—"}
+                    </Text>
+                    <Text style={[styles.standingsTd, styles.standingsRaceCol, isPlayer ? styles.standingsTdPlayer : null]}>
+                      {e.positions.L11 ? `P${e.positions.L11}` : "—"}
+                    </Text>
+                    <Text style={[styles.standingsTd, styles.standingsRaceCol, isPlayer ? styles.standingsTdPlayer : null]}>
+                      {e.positions.L12 ? `P${e.positions.L12}` : "—"}
+                    </Text>
+                    <Text style={[styles.standingsPts, isPlayer ? styles.standingsTdPlayer : null]}>
+                      {e.points}
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
+
           <View style={styles.statRow}>
             <View style={styles.statCell}>
               <Text style={styles.statLabel}>LAPS</Text>
-              <Text style={styles.statValue}>{recap?.lapsCompleted ?? 0} / 21</Text>
+              <Text style={styles.statValue}>
+                {recap?.lapsCompleted ?? 0} / {segmentFinalLap(recap?.maxLevel ?? fallbackLevel)}
+              </Text>
             </View>
             <View style={styles.statCell}>
               <Text style={styles.statLabel}>BEST LAP</Text>
@@ -206,16 +290,32 @@ export default function LandGameOverCard({
 
         {/* Sticky footer — always visible, no scroll required.
             A single row keeps vertical real estate for stats + moments
-            on short landscape viewports (iter 42). */}
+            on short landscape viewports (iter 42). When elite tier is
+            unlocked, the primary CTA becomes "ENTER BLIND" (or
+            similar) and REMATCH drops to secondary. */}
         <View style={styles.footer}>
-          <TouchableOpacity
-            style={styles.rematchBtn}
-            onPress={rematch}
-            testID="land-gameover-rematch"
-            accessibilityLabel="Instant rematch"
-          >
-            <Text style={styles.rematchBtnText}>⟳ REMATCH</Text>
-          </TouchableOpacity>
+          {eliteNext ? (
+            <TouchableOpacity
+              style={styles.eliteBtn}
+              onPress={eliteNext.onPress}
+              testID="land-gameover-elite-next"
+              accessibilityLabel={eliteNext.label}
+            >
+              <Text style={styles.eliteBtnText}>{eliteNext.label} ▸</Text>
+              {eliteNext.detail ? (
+                <Text style={styles.eliteBtnDetail}>{eliteNext.detail}</Text>
+              ) : null}
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={styles.rematchBtn}
+              onPress={rematch}
+              testID="land-gameover-rematch"
+              accessibilityLabel="Instant rematch"
+            >
+              <Text style={styles.rematchBtnText}>⟳ REMATCH</Text>
+            </TouchableOpacity>
+          )}
           <TouchableOpacity
             style={styles.secondaryBtn}
             onPress={onReplay}
@@ -383,6 +483,70 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "700",
   },
+  standingsBlock: {
+    marginTop: 8,
+    padding: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#F59E0B",
+    backgroundColor: "rgba(245,158,11,0.08)",
+    gap: 2,
+  },
+  standingsHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 4,
+    paddingHorizontal: 4,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: "#F59E0B",
+  },
+  standingsTh: {
+    color: "#F59E0B",
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 0.8,
+    textAlign: "right",
+  },
+  standingsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 5,
+    paddingHorizontal: 4,
+    borderRadius: 6,
+  },
+  standingsRowPlayer: {
+    backgroundColor: "rgba(245,158,11,0.22)",
+  },
+  standingsTd: {
+    color: "#CBD5E1",
+    fontSize: 11,
+    fontWeight: "700",
+    textAlign: "right",
+  },
+  standingsTdPlayer: {
+    color: "#FDE68A",
+    fontWeight: "900",
+  },
+  standingsPts: {
+    width: 40,
+    color: "#F59E0B",
+    fontSize: 12,
+    fontWeight: "900",
+    textAlign: "right",
+  },
+  standingsPosCol: {
+    width: 22,
+    paddingRight: 6,
+    textAlign: "left",
+  },
+  standingsRaceCol: {
+    width: 36,
+    textAlign: "right",
+  },
+  standingsPtsCol: {
+    width: 40,
+    textAlign: "right",
+  },
   footer: {
     flexDirection: "row",
     paddingHorizontal: 12,
@@ -425,5 +589,31 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 1.2,
     fontSize: 12,
+  },
+  eliteBtn: {
+    flex: 1.8,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    backgroundColor: "#7C3AED",
+    borderWidth: 1.5,
+    borderColor: "#FBBF24",
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: 44,
+  },
+  eliteBtnText: {
+    color: "#FEF3C7",
+    fontWeight: "900",
+    letterSpacing: 1.3,
+    fontSize: 13,
+  },
+  eliteBtnDetail: {
+    color: "#E9D5FF",
+    fontWeight: "700",
+    letterSpacing: 0.4,
+    fontSize: 9,
+    marginTop: 2,
+    textAlign: "center",
   },
 });

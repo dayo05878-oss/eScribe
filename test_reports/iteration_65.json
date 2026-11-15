@@ -1,0 +1,44 @@
+{
+  "summary": "Pass C (L11 'The Grudge') frontend check on Expo web at 844x390. 8 features tested: 7 PASS, 1 PARTIAL (damage visuals: the smoke plume never shows during play). 1) L10 chequered flag shows the 'ENTER GRUDGE ▸' CTA with detail 'L11 · 3-lap duel · rival copies you'. Tapping it closes the card and starts L11 with no REPLAY: PASS. 2) L11 entry shows header 'LEVEL 11 / 12', lap chip 'L11 · THE GRUDGE | 0/3', the crimson #1F0A0A/#450A0A gradient stops, and 0 purple side-car rivals: PASS. 3) One crimson 36x46 Grudge silhouette is rendered: PASS. 4) All 4 radio callouts fired. LEFT dive and 'falling back' came from the fallback memory. RIGHT dive and late brake only fired after I injected overtake memory through the React fiber: PASS. 5) Damage model, with hits forced through the fiber: 'GRUDGE HIT — DAMAGE +28%' shows, lives stay at 3, damage goes 0.28→0.56→0.84→1.0, tiers go 0→1→2→3 and cracks go 0→1→3→5: PASS. Smoke only renders at tier 3, which is the same frame as the DNF, so the player never sees it: FAIL vs spec (tier ≥2). 6) DNF reason is exactly 'DNF — mechanical failure. Grudge wins.': PASS. 7) REMATCH and REPLAY from L11 both return to L1 with SCORE 0, LIVES 3, no Grudge, no damage meter and no crimson palette: PASS. 8) No console or page errors; 60.3 fps with a worst frame gap of 16.8 ms on L11: PASS. A passive full L11 run (no player input) finished in 33.3s with only 1 natural Grudge hit and was won.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CockpitView smoke plume", "issue": "The smoke is gated on damageTier >= 3. Tier 3 is only reached when damage hits 1.0, and that same frame triggers the DNF and the game-over card, so the smoke is never visible while racing. The spec says smoke at tier >= 2. Reference: /app/frontend/src/games/land/cockpit-view.tsx:400", "testID": "land-damage-meter", "priority": "MEDIUM"},
+      {"component": "Damage tier thresholds", "issue": "Each hit adds +0.28, but the tier thresholds are 0.3/0.6/1.0. So the 1st hit (0.28) stays 'CAR · OK' with no cracks, and 'CAR · CRITICAL' only appears on the DNF frame. The cockpit-view comment says tier 3 starts at >=90%, which does not match the code. Reference: /app/frontend/src/games/land/land-canvas.tsx:1185-1192", "testID": "land-damage-meter", "priority": "MEDIUM"},
+      {"component": "L11 lap totals", "issue": "L11 shows the wrong race total. The cockpit lap chip shows 'RACE 0/21', the exterior HUD strip shows 'WARM-UP · RACE 0/21', and the debrief shows 'LAPS 3 / 21' (or '0 / 21' on a DNF). All of these use TOTAL_LAPS (21) instead of segmentFinalLap(11)=3. References: land-canvas.tsx:1802 (totalLaps={TOTAL_LAPS}), land-canvas.tsx:1863, and recap lapsCompleted vs 21 in game-over-card", "testID": "land-cockpit-lapchip", "priority": "LOW"},
+      {"component": "L11 finish copy", "issue": "Winning the 3-lap duel shows the generic 'Chequered flag. You finished the race.' It should have L11-specific text such as 'Chequered flag. Grudge beaten.' Reference: land-canvas.tsx:652-655 (only n===10 has its own text)", "testID": "land-gameover-card", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "L11 cockpit view (default)", "issues": [
+        "The Grudge's attack zone (y 0.6–0.85 of the track box, resting at y=0.82, about 317px on screen) is drawn behind the CockpitView dashboard. During LEFT/RIGHT dives the rival disappears from view in the default cockpit mode, so the player cannot see the attack coming. It is visible in EXTERIOR mode. Consider drawing a proximity cue or arc blip for the Grudge in cockpit mode, or limiting its attack depth to the visible area.",
+        "Balance: LEFT/RIGHT_DIVE aims at carX±0.18 (about 80px sideways) and settles at y=0.82 (dy about 38px). Both are outside the collision radius (CAR_RADIUS*1.7 = 30.6px), so dives can never hit a player who doesn't steer. Hits only happen when the Grudge passes through the player during RECOVER, or when the player steers into it. A passive run took 1 hit and won L11 (4 hits are needed for a DNF). Reference: land-canvas.tsx:1119-1121, 1147, 1164-1167"
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/tmp/fiber.js", "/tmp/helpers2.js"],
+  "action_items": [
+    "MEDIUM: cockpit-view.tsx:400 — change the smoke gate to `damageTier >= 2` so smoke shows at heavy damage while racing.",
+    "MEDIUM: Line the tier thresholds up with the +0.28 hit size, for example tier1 >= 0.25, tier2 >= 0.5, tier3 >= 0.8. Then hit 1 shows cracks and 'CRITICAL' shows before the DNF (land-canvas.tsx:1185-1192).",
+    "MEDIUM: Make the Grudge threat visible in cockpit view, e.g. a proximity blip or arc, or keep its attack y above the dashboard line.",
+    "MEDIUM (balance): Make dives able to connect, e.g. move targetX toward the player's live carX near the end of the dive or reduce the ±0.18 offset, and settle closer to py=0.7 so hits don't depend on the player steering into it.",
+    "LOW: Use segmentFinalLap(level) instead of TOTAL_LAPS for the lap chip 'RACE x/N', the exterior HUD strip and the debrief LAPS denominator on L10+ (L11 should read x/3).",
+    "LOW: Give the L11 win its own chequered-flag text (land-canvas.tsx:652).",
+    "LOW: Add testID='land-grudge-car' to the Grudge <G> (land-canvas.tsx:1672) so automated checks don't have to select by fill colour.",
+    "LOW: stepDodge's damage-based window shrink never runs on L11 because no dodge events are scheduled there. Either schedule Grudge dodge prompts or drop that claim."
+  ],
+  "critical_code_review_comments": [
+    "land-canvas.tsx is 2148 lines; it should be split (e.g. move the per-level tick handlers and Grudge AI into their own modules).",
+    "stepDodge declares `const window = ...`, which shadows the global window (land-canvas.tsx ~1320). Rename it to windowMs.",
+    "The recorded overtake brakingPoint is the raw throttle at commit. L9/L10 throttle floors are 0.85–0.95, so organic memories will probably be >0.8, and ramBias would then make TAIL_RAM ('late brake') win most tactic picks. I could not verify this organically because the debug path leaves memory empty (size 0 at L10).",
+    "The debug-next button is correctly hidden on L11, the last level."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "7/8 features fully pass (88%); feature 5 is partial (smoke never visible)"},
+  "seed_data_creation": "None. To speed up testing I changed in-memory refs through the React fiber: livesRef index 51, lapRef index 56 (set to 20 on L10 to force the chequered flag), Grudge x/y (to force hits) and overtake memory. No persistent data was touched apart from local high-score/ghost entries written by the game itself.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use an 844x390 viewport. Long-press land-debug-next 9 times to reach L10 and once more to reach L11. To test the L10→L11 CTA, inject /tmp/fiber.js and run window.__setRef(51,99) (lives) and window.__setRef(56,20) (lap). The chequered flag fires about 10s later and land-gameover-elite-next appears. The Grudge is the rect with fill #7F1D1D, 36x46. window.__grudge() returns the Grudge state; /tmp/helpers2.js __forceHit() places the Grudge on the player. Hook indices can shift if the hook order in LandCanvas changes.",
+  "rca_of_issue": "Smoke is never visible because the smoke JSX uses `damageTier >= 3`, and tier 3 needs playerDamage >= 1, which is also the DNF condition that ends the race on the same tick. The tier/hit-size mismatch (0.28 per hit vs a 0.3 threshold) leaves the first hit with no visual. Repro: force 4 Grudge hits; cracks go 0/1/3/5 and smoke goes 0/0/0/3 (smoke only appears behind the DNF card)."
+}

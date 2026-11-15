@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend-only retest of the 5 iteration_66 fixes plus the new L12 championship confetti, on Expo web at 844x390 using real taps and fiber ref injection (lives idx 51, lap idx 57). 9/9 checks PASS. FIX1 smoke: in cockpit view, hit 2 (0.56) switches the meter to 'CAR · HEAVY' and renders the smoke group (g opacity 0.45 with #0F172A circles). Hit 1 (0.28) shows CRACKED with no smoke. Hit 4 (1.0) shows CRITICAL, smoke opacity 0.65, then DNF. PASS. FIX2 passive Grudge dive: with no steering, the first hit landed 3.5s after L11 start, then more hits at 6.4s, 9.2s and 13.6s. PASS. FIX3 LAPS stat: L9 shows '21 / 21', L11 shows '3 / 3', L12 shows '8 / 8'. PASS. FIX4 final standings: land-gameover-standings shows on the L12 chequered card with the columns # / DRIVER / L10 / L11 / L12 / PTS, sorted by points. The player's row is amber (rgba(245,158,11,0.22)) whether the player finished P1 or P2 overall. PASS. FIX5 L11 to L12 points: finishing L11 with 0.56 damage and using the ENTER CHAMPIONSHIP CTA gave YOU L11 P3, 40 pts, and VERSTRA leading with 43. With 0 damage (debug skip) the player got L11 P1, 50 pts. PASS. DELIGHT confetti: a natural L12 win gave the reason 'Chequered flag. CHAMPION · P1 · +25 pts · 65 total.' and land-confetti mounted with 32 pieces over the card. PASS. For the losing case, VERSTRA was fiber-patched to +60 pts, giving the reason '... #7 VERSTRA takes the title.' and no land-confetti. PASS. No page errors. The only console warning is the web-only useNativeDriver fallback.",
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Final standings # column", "issue": "The '#' cell (width 20, textAlign right) has no gap before the DRIVER cell, so the rows read '1#7 VERSTRA', '2YOU', '3#4 HAMLIN', and the header reads '#DRIVER'. Rival names already contain '#7' / '#4' / '#11', which makes this confusing. Add a paddingRight/marginRight of 8 to the # cell, or left-align it and widen it to 24. Reference: game-over-card.tsx:187,201", "testID": "land-gameover-standings", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "L12 debrief (844x390)", "issues": ["The FINAL STANDINGS block starts at y=283, under the sticky footer (about y=295), so only its title shows until the player scrolls. Consider putting standings above the stat rows on L12, or shrinking the stats in compact mode, so the title table is visible right away."]},
+      {"screen": "L11 Grudge difficulty", "issues": ["After FIX2, every dive connected in the passive run (4 of 4 dives, about 1 hit every 3s), and a non-steering player hits DNF in about 13.6s, before completing lap 1. This matches the request, but confirm it is the intended difficulty. Steering may be needed to finish at all."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/land_helpers/fiber.js", "/app/tests/land_helpers/helpers2.js", "/app/tests/land_helpers/helpers3.js"],
+  "action_items": [
+    "LOW: game-over-card.tsx standings: add spacing between the '#' cell and the DRIVER cell (currently shows '1#7 VERSTRA', '2YOU').",
+    "LOW: land-canvas.tsx:752 decides the champion with a plain points sort, but standings() in championship.ts:148 breaks ties by L12/L10 position. On a points tie the reason could say CHAMPION (and show confetti) while the table shows a rival in P1. Use standings(finalEntrants)[0] for the champion check.",
+    "LOW/optional: make the L12 final standings visible without scrolling at 844x390."
+  ],
+  "critical_code_review_comments": [
+    "land-canvas.tsx is now 2500 lines, still far over the 700-line limit. Move the L11/L12 level logic into separate modules.",
+    "Champion check (land-canvas.tsx:752) and standings() use different tie-break rules (see action items).",
+    "confetti-burst.tsx uses useNativeDriver: true. This is fine on native. On web it logs a harmless fallback warning."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% (9/9 checks PASS)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Viewport 844x390. Route /salihub/land/play. Tap throttle-brief-cta-land, then load /app/tests/land_helpers/{fiber,helpers2,helpers3}.js via page.evaluate(open(path).read()). Reload the helpers after each level change or CTA. Long-press land-debug-next (hover, mouse.down, 700ms, mouse.up) 8x for L9, 10x for L11, 11x for L12. To freeze the Grudge: g=__grudge().g; set g.tactic='RECOVER', g.y=0.25, g.tacticStartedMs=1e15. Set lap with __setRef(57,N): L9 N=20, L11 N=2, L12 N=7. Keep __setRef(51,3) for lives. The L11 card CTA is testID land-gameover-elite-next. Championship array ref is hook idx 95 (found with __findRef(c=>Array.isArray(c)&&c[0]?.id==='PLAYER')). Patch R0.points to force a non-winning finish. Natural L12 runs with injected lap=7 currently end with the player P1."
+}

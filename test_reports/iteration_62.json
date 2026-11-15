@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend-only retest of the 4 Land Pass A fixes at /salihub/land/play, using a 844x390 viewport and an in-page 30ms DOM change logger. All 4 fixes PASS. (1) After REPLAY following an L7 lap-15 mirror loss, the new run at L1 shows no land-mirror-adjust-badge. The mirror dots stay at 1,1,1,1 with no flicker, and the L6 lap-12 PUSH-OFF pill lasts 1593ms with the normal (non-BLIND) label. (2) Natural L7 lap 17 -> L8 transition: no 'CRASH · L7 LAP 17' warning and lives unchanged (2 -> 2). The lap-17 dodge is cleared in the same tick and never renders. (3) land-hud-strip count is 0 in cockpit and 1 in EXTERIOR, and toggling back removes it again. (4) 8 debug jumps from L1 straight to L9, then a natural finish: debrief TOTAL is 0:17.0 (non-zero). A second run (L7 natural to L8, then jump to L9) showed TOTAL 0:50.1. Smoke: natural L1 -> L2 (6.5s) -> L3 (10.5s) auto-progresses and the race completes with the chequered flag. Found 1 new LOW layout issue and 1 cosmetic leftover (see below).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Cockpit BEST LAP chip", "issue": "Now that hudStrip is hidden in cockpit, the cockpit BEST LAP chip (cockpit-view.tsx styles.bestLap: top 6%, right 14) is the only best-lap readout. The EXTERIOR view toggle (land-canvas.tsx styles.viewToggle: top 8, right 8, minHeight 44, zIndex 25) mostly covers it at 844x390, so only part of '0:09.9' is visible behind the pill. Move the chip below or to the left of the toggle.", "testID": "land-view-toggle", "priority": "LOW"},
+      {"component": "L7->L8 stale BOX-IN banner", "issue": "On the frame where L7 lap 17 advances to L8, runLevelLogic fires setWarning('BOX-IN! Accel or brake — don't hold!') before advanceLevel clears the dodge. The banner then shows on L8 for about 270ms (until 'BUMPED!') with no dodge active. The L7 'Attackers crashed into each other!' brief is also overwritten right away by the L8 intro. This is cosmetic only: no life is lost. Optional fix: skip the lap-17 box-in when lapRef >= spec.endLap, or clear the warning in advanceLevel.", "testID": "land-warn-banner", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/land_pass_a_retrofit_playwright.py"],
+  "action_items": [
+    "LOW: Move the cockpit BEST LAP chip (cockpit-view.tsx bestLap style) so the EXTERIOR toggle pill no longer covers it at 844x390.",
+    "LOW (optional): Guard the L7 lap-17 box-in so it doesn't fire on the same tick as the L8 advance, or clear the warning in advanceLevel, so the stale 'BOX-IN!' banner doesn't flash on L8."
+  ],
+  "critical_code_review_comments": [
+    "resetRun now resets mirrorAdjustUntilLapRef, mirrorFlickerLastRef and mirrorFlickerPhase. Verified.",
+    "advanceLevel clears dodgeRef. As a result the L7 lap-17 box-in dodge never actually reaches the player, because it is created and cleared in the same tick. In practice this scripted event is dead code; only its warning text leaks out. Decide whether that is intended.",
+    "The debug branch arms raceStartMsRef when it is null. Verified: TOTAL is non-zero after skipping the lights."
+  ],
+  "updated_files": ["/app/tests/land_pass_a_retrofit_playwright.py (notes appended)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% (4/4 fixes verified)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use an 844x390 viewport. Tap throttle-brief-cta-land, long-press land-debug-next for 700ms, then drag mgc-throttle -200px and mgc-bank-right +150px. To time dodges, install the window.__log setInterval logger (30ms) that records innerText changes for land-cockpit-lapchip, land-mirror-adjust-badge, land-warn-banner, land-dodge-pill and LIVES. Expect the PUSH-OFF pill to last ~1600ms normally and ~1130ms when BLIND.",
+  "rca_of_issue": "Stale BOX-IN banner: the tick order is onLapComplete (lap 17) -> runLevelLogic case 7 (setWarning + dodge) -> stepDodge -> advanceLevel (dodge cleared, warning not cleared). BEST LAP overlap: the cockpit bestLap chip and the land-canvas viewToggle are both absolutely positioned in the top-right corner."
+}

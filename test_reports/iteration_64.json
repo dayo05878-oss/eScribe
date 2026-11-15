@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend-only re-test of Land Pass B (L10 'Blind') at 844x390. At first the game was completely unplayable because of a new CRITICAL regression from the audio fix. useEngineAudio() returned a new {start, stop, update} object on every render, and resetRun's useCallback deps were [setLightsStage, engine], so it got a new identity every frame. That re-ran useEffect(() => resetRun(), [resetRun]) on every frame, which froze Land at L1 with SCORE 0 forever. Nine DBG long-presses each fired advanceLevel (9 chimes were heard) but were reset straight away, so the chip stayed at 'L1 · PREP & LINE-UP' and the header at 'LEVEL 1 / 12'. Tester fixed this by wrapping the hook's return in useMemo. After the fix, all three target fixes are verified. (1) Header reads 'LEVEL 10 / 12', and every level from L2 to L9 shows 'N / 12'. (2) Audio: outboards-mid.wav is requested (2 resource entries) and HTMLMediaElement.play() is called twice at L10 entry. engine.update() writes volume about 130 times per second, with nonzero values up to 0.73, so stereo modulation is live. pause() is called twice on death. REMATCH triggers no new plays. (3) The debrief TOTAL shows 0:08.4, not 0:00.0. No regressions: the BLIND · ARC ONLY badge shows, mirrors are 0, there are 2 arc paths, blips go 1->3, DBG is hidden on L10, and radio calls fire. The chip reads 'L10 · BLIND | 0/21 | RACE 0/21'. REMATCH resets to 'L1 · PREP & LINE-UP', 'LEVEL 1 / 12', mirrors are restored (3), and SCORE is 0 / LIVES 3. There were no console errors or warnings and no error overlay.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "engine-audio hook / resetRun", "issue": "CRITICAL regression (fixed by tester). useEngineAudio returned an unmemoized object, so resetRun (deps [engine]) changed every render. The mount effect then reset the run on every frame, which froze Land at L1 with score 0 and made DBG level-ups no-ops. Fixed with useMemo in /app/frontend/src/games/land/engine-audio.ts:115.", "testID": "land-debug-next", "priority": "CRITICAL"},
+      {"component": "Crash banner / debrief lap label", "issue": "The crash text says 'Collided with a rival at lap 1' while the chip and debrief show LAPS 0/21. The off-by-one display is inconsistent.", "testID": "land-gameover-card", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Land cockpit 844x390", "issues": ["The EXTERIOR toggle overlaps the BEST LAP chip at top-right (all levels).", "The L1 intro brief banner text is clipped under the EXTERIOR button ('Roll to t... grid').", "The L10 crash banner overlaps the lap chip / RACE counter. The BLIND badge did NOT overlap BEST LAP in this run."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/tmp/a_l10_entry.png", "/tmp/b_l10_10s.png", "/tmp/c_debrief.png", "/tmp/d_rematch.png"],
+  "action_items": [
+    "Review the tester's useMemo fix in src/games/land/engine-audio.ts. Also consider removing 'engine' from the resetRun / triggerGameOver deps (use an engineRef like mgcRef), so a mount-only effect can never depend on a hook's return identity again.",
+    "LOW: align the crash-reason lap number with the LAPS counter on L10 (lap 1 vs 0/21).",
+    "LOW: fix the EXTERIOR button overlapping the BEST LAP chip and the top banners at 844x390."
+  ],
+  "critical_code_review_comments": [
+    "land-canvas.tsx:336 resetRun deps [setLightsStage, engine] plus the line 338 effect [resetRun]: any unstable dependency causes a reset loop on every frame. Store volatile hook objects in refs.",
+    "land-canvas.tsx is 1847 lines. It should be split (blind/L10 logic, radio, ghost recording, render sub-components).",
+    "engine-audio.ts: stop() calls seekTo(0) after pause(), which is fine. On web the expo-audio players are not DOM-attached, so verification must go through HTMLMediaElement prototype hooks."
+  ],
+  "updated_files": ["/app/frontend/src/games/land/engine-audio.ts"],
+  "success_rate": {"backend": "N/A", "frontend": "100% after tester fix (0% before: game frozen at L1)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use 844x390. Tap throttle-brief-cta-land, then do 9 long-presses (hover land-debug-next, mouse.down, wait 700ms, mouse.up, wait 500ms) to go L1->L10. Audio check: add an init script that hooks HTMLMediaElement.prototype.play/pause and the volume setter, filtering src for 'outboards'. The audio elements are not in the DOM. Death on L10 comes about 8-10s in without steering. land-gameover-rematch resets to L1. If the chip is stuck at L1 with SCORE 0, check whether resetRun's identity is unstable.",
+  "rca_of_issue": "Repro: load /salihub/land/play and dismiss the brief. Score stays 0 and long-press DBG does nothing (beep-chime plays, but the level reverts to 1). Root cause: the iter-63 fix added 'engine' (an object literal from useEngineAudio, new on every render) to resetRun's useCallback deps. The game loop calls setTick every frame, causing a re-render, a new resetRun, and the useEffect([resetRun]) firing resetRun() again: levelRef=1, score=0, brief=L1 intro. Mitigation applied: memoize the hook's return value with useMemo([start, stop, update]). start/stop/update are useCallback'd on the stable useAudioPlayer instances."
+}

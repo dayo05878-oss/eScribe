@@ -256,12 +256,92 @@ metadata:
 
 test_plan:
   current_focus:
-    - "Land game — 9-level E2E gameplay"
-    - "Land game — High-score persistence (@mee:land:highscores)"
-    - "Air game — Voice cues fire per level"
+    - "Land game — Level 11 'The Grudge' (post-fix verification)"
+    - "Land game — Level 12 'The Championship' (initial verification)"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
+
+frontend_land_pass_d:
+  - task: "Land game — Level 12 'The Championship'"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/games/land/land-canvas.tsx, /app/frontend/src/games/land/championship.ts, /app/frontend/src/games/land/pit-stop-modal.tsx, /app/frontend/src/games/land/standings-overlay.tsx, /app/frontend/src/games/land/levels.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: |
+            Pass D of the Land Elite tier. Adds Level 12 "The Championship" — an 8-lap finale with:
+             * Session-only in-memory points table carried across L10 Blind + L11 Grudge + L12.
+             * F1-style scoring (25/18/15/12/10/8/6/4/2/1 for P1..P10).
+             * Live top-right standings overlay (championship.ts + standings-overlay.tsx) — shows player + 3 named rivals (#7 VERSTRA, #4 HAMLIN, #11 PÉREZ) with current P-position + total points.
+             * Pit stop with four tires — Soft (red, fastest, wears after lap 3) / Medium (yellow, balanced, wears after lap 5) / Hard (white, slow but never wears) / Wet (blue, only good in rain). Each has distinct dryMul / wetMul / grip / wear curve.
+             * Weather rolls at L12 entry: 60% dry / 40% wet. Wet track shows a blue wash + "RAIN · wet track declared" warning; dry shows "CLEAR · dry track". Wet tire is preselected if rainy.
+             * Pit lane indicator — orange dashed strip on the LEFT of the track visible during PIT_WINDOW_OPEN..PIT_WINDOW_CLOSE (laps 2-5). Steering carX < 0.14 during window opens the pit modal and freezes the entire game loop (tickGame early-return) until the player picks a tire or stays out. One pit stop per race.
+             * Grip model: tire grip influences steering sensitivity via steerGripRef (1.1 soft dry ... 0.72 hard wet). Softer = more responsive.
+             * Final result: L12 chequered flag reads "Chequered flag. CHAMPION · Pn · +X pts · Total." (if player wins the title) or ".. [rival] takes the title." (if not).
+
+            Files:
+             - championship.ts (NEW): TireSpec, initChampionship, recordRace, standings, tireSpeedMul, tireGrip, F1_POINTS + helpers.
+             - pit-stop-modal.tsx (NEW): 4-tire grid modal with recommended + current badges, cancel button.
+             - standings-overlay.tsx (NEW): top-right live standings widget. Rendered only when levelRef === 12 and not game-over.
+             - levels.ts: added L12 spec (startsNewRace, endLap=8, dark palette), extended segmentFinalLap(12)=8 and isSegmentFinal(12)=true.
+             - land-canvas.tsx: added championship state refs + reset, L12 entry flow in advanceLevel (records L10+L11 positions based on lives & damage, rolls weather, sets initial tire), case 12 in runLevelLogic (pit entry detection, tire speed cap, grip into steer, rival progress, live position recompute), chequered-flag handler branch records L12 result, UI renders StandingsOverlay + PitStopModal + pit-lane strip + wet wash. ENTER CHAMPIONSHIP CTA added to L11 debrief.
+
+            Alongside L12, fixed four MEDIUM issues reported by iteration_65 for L11:
+              1. Damage tier thresholds 0.25 / 0.5 / 0.8 (was 0.3 / 0.6 / 1.0) so the FIRST Grudge hit (+0.28) shows cracks and the SECOND hit (+0.5) starts smoke.
+              2. Smoke now renders at tier >= 2 (was tier 3 which = DNF frame, hidden behind game-over card).
+              3. Grudge dive geometry tightened: dive targetX offset reduced 0.18 -> 0.07 and dive depth lifted 0.82 -> 0.74, so dives land hits instead of grazing past at ~80px lateral + ~47px vertical.
+              4. Lap chip + HUD on L11 now reads "L11 · GRUDGE · n/3" (was "0/21"). Chequered flag on L11 reads "Chequered flag. Grudge broken." (was generic).
+
+            NEEDS TESTING (L12 primary):
+              1. Reach L12 via long-pressing land-debug-next 11 times (or L10 → ENTER GRUDGE → finish L11 → ENTER CHAMPIONSHIP).
+              2. Confirm header reads "LEVEL 12 / 12", lap chip reads "L12 · THE CHAMPIONSHIP · 0/8", dark palette (#0B1120 → #1E293B).
+              3. Confirm Championship standings overlay (top-right) renders with 4 rows (YOU + 3 rivals) with points.
+              4. Confirm a "RAIN · wet track declared" or "CLEAR · dry track" warning fires on entry; wet shows a blue wash on the track.
+              5. On lap 2+ confirm the orange dashed PIT lane strip appears on the LEFT of the track with a "PIT" label.
+              6. Steer carX < 0.14 during pit window (laps 2-5) → PIT STOP MODAL opens (testID `land-pit-stop-modal`), game freezes, 4 tire buttons visible (testIDs `land-pit-tire-soft/medium/hard/wet`). The modal shows "Track conditions: DRY" or "WET". The correct tire has a RECOMMENDED green badge (WET if raining, MEDIUM if dry).
+              7. Pick a tire → modal closes, game resumes, warning reads "PIT · fitted SOFT tires" (or chosen kind), modal does NOT reopen.
+              8. "STAY OUT" button (testID `land-pit-stay-out`) → modal closes without changing tire, does not reopen.
+              9. Final lap chequered flag → reason reads "Chequered flag. CHAMPION · Pn · +X pts · Y total." (if player wins) or ".. [name] takes the title." (if not). L12 position recorded; standings overlay no longer shown.
+             10. REMATCH from L12 debrief → clean reset to L1 with championship points zeroed, tire back to MEDIUM.
+
+            L11 RE-TEST (post-fix):
+              A. Hit the Grudge once → damage HUD advances from tier 0 to tier 1 (visible cracks).
+              B. Hit the Grudge twice → damage reaches tier 2 → smoke plume visible in cockpit view.
+              C. L11 lap chip reads "0/3" (not 0/21). Chequered flag on L11 reads "Chequered flag. Grudge broken."
+              D. Grudge dive actually lands hits — test with no manual steering: the Grudge should land 2-3 hits over the 3-lap race (was 0-1 before).
+
+frontend_land_pass_c:
+  - task: "Land game — Level 11 'The Grudge'"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/games/land/land-canvas.tsx, /app/frontend/src/games/land/overtakes.ts, /app/frontend/src/games/land/cockpit-view.tsx, /app/frontend/src/games/land/levels.ts, /app/frontend/src/games/land/game-over-card.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: |
+            Pass C of the Land Elite tier. Adds Level 11 "The Grudge" — a 3-lap duel against a persistent, named rival that mimics the player's last 5 overtakes (via /app/frontend/src/games/land/overtakes.ts FIFO memory, capacity 5). Grudge AI picks a tactic (LEFT_DIVE / RIGHT_DIVE / TAIL_RAM / RECOVER) from memory each lap, reads entry side + braking point + player lateral, and pushes at the player accordingly. Collisions do NOT consume a life; they add +0.28 player damage and bump both cars sideways. Damage drives: (1) top-speed penalty up to -30% at full damage, (2) dodge-window shrink up to -50%, (3) 4 cockpit damage tiers (0/1/2/3) that light up a windshield crack overlay + an engine-smoke plume in cockpit-view.tsx, and (4) DNF at damage = 1.0 — mechanical failure triggers game over with "DNF — mechanical failure. Grudge wins." reason.
+            L11 is a fresh race (startsNewRace: true, endLap: 3) — segmentFinalLap(11) returns 3, and advanceLevel resets the lap counter when transitioning in. On the L10 "Chequered flag" debrief, the card now shows a prominent "ENTER GRUDGE" primary CTA (L11 · 3-lap duel · rival copies you) via the eliteNext prop. Tapping it dismisses the card and bumps us into L11 via enterElite.
+            Overtake telemetry is captured in the main race (L1-L9) and L10. Every time the player passes a rival (y crosses 0.5 going up), overtakes.ts pushes {entrySide, brakingPoint, playerLateral, recordedAtMs}; a player reaching L11 directly from L10 brings 5 slots of memory with them.
+
+            NEEDS TESTING:
+              1. Natural L10→L11 flow: finish L10 (long-press land-debug-next) → confirm "Chequered flag" debrief shows "ENTER GRUDGE" CTA with correct detail line.
+              2. Tap ENTER GRUDGE → confirm card dismisses, header reads "LEVEL 11 / 12" (or similar), lap chip reads "L11 · GRUDGE | 0/3 | ...", crimson paper palette appears.
+              3. Confirm a single Grudge rival renders (deep-crimson silhouette, larger than normal rivals) and no scripted side-car spawns alongside.
+              4. Confirm Grudge radio callouts fire ("GRUDGE · copying your LEFT dive" / "RIGHT dive" / "late brake" / "falling back — resetting") as the AI picks tactics from memory.
+              5. Collisions with Grudge → confirm damage HUD advances (tiers 0→1→2→3), windshield cracks appear, smoke plume renders on cockpit view, and NO life is consumed per hit.
+              6. At full damage → confirm DNF triggers game over with "DNF — mechanical failure. Grudge wins." reason.
+              7. REMATCH from L11 debrief → confirm clean reset back to L1 with damage/grudge cleared.
+              8. No console errors, no crashes, no freezes. Game loop still runs at 60fps.
+
+            Access: /salihub/land → tap play → long-press "land-debug-next" to skip levels. From L1 you need 10 long-presses to reach L11. Alternatively, finish L10 naturally and tap ENTER GRUDGE.
 
 frontend_land:
   - task: "Land game — 9-level E2E gameplay"
@@ -678,3 +758,20 @@ agent_communication:
             - MGC console internals.
             - Backend endpoints (unchanged; Innards is 100% offline).
           IMPORTANT: Do NOT alter DEV_START_LEVEL or DEV_START_L9_SIEGE at the top of innards-canvas.tsx — both must stay at the production defaults (1 and false). Those are present only for screenshot QA.
+
+
+    -agent: "main"
+    -message: |
+        LAND GAME — PASS B (Level 10 "Blind") SHIPPED AND VERIFIED.
+        Iteration 63 found 1 HIGH (audio never started), 2 MEDIUM (header 9/9 on L10, race clock not armed), several LOW.
+        Main agent fixed all 3 HIGH/MEDIUM + half the LOW issues. Iteration 64 re-tested and found a CRITICAL regression the HIGH fix introduced: `useEngineAudio()` returned a fresh object every render, which made `resetRun` reinitialise every frame (via its `engine` dep), leaving the game stuck on L1. Testing agent itself patched `/app/frontend/src/games/land/engine-audio.ts` line 115 to `useMemo` the returned object — stable identity. After that single-line patch the whole pass goes GREEN.
+        Pass B verified features:
+          - L10 "Blind · ARC ONLY" badge, all mirrors hidden, proximity arc with 1-3 glowing blips.
+          - Stereo engine drone (`outboards-mid.wav`) loaded and panned (~670 volume changes in 5s during an L10 window), pauses cleanly on death and on REMATCH.
+          - Delayed pit-radio calls fire ~1.6s after threat detection.
+          - Race clock armed on L10 entry: debrief TOTAL shows e.g. 0:08.4, no longer 0:00.0.
+          - Header reads "LEVEL 10 / 12".
+          - Lap chip reads "L10 · BLIND | 0/21 | RACE 0/21" at entry.
+          - REMATCH from L10 cleanly returns to L1 with SCORE 0, LIVES 3, mirrors restored.
+        Low-priority cosmetic issues deferred to a later polish pass (EXTERIOR button overlap, crash banner / lap chip overlap, "lap 1" wording when LAPS shows 0/21).
+        Next up: Pass C — Level 11 "The Grudge" (3-lap duel). User specified: rival mimics the player's last 5 overtakes (entry side + braking point); damage model affects top speed, dodge window, visual cracks + smoke on cockpit, DNF risk at high damage.

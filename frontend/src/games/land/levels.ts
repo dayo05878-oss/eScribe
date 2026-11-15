@@ -33,7 +33,10 @@ export type LandTheme =
   | "banked"        // L6 banked velodrome, bullies push off top
   | "boxin"         // L7 mirror lost + box-in
   | "bumper"        // L8 bumper cars + lose both mirrors
-  | "final";        // L9 all-out finish
+  | "final"         // L9 all-out finish
+  | "blind"         // L10 Elite Tier opener — no mirrors, proximity arc + stereo audio
+  | "grudge"        // L11 Elite — 3-lap duel vs a persistent rival that mimics your overtakes
+  | "championship"; // L12 Elite finale — reconfigured track, F1 points, pit stop with tire choice
 
 export type LandLevelSpec = {
   n: number;
@@ -48,8 +51,15 @@ export type LandLevelSpec = {
   scoreRate: number;
   // Finishing lap count AT THE END of this level (inclusive).
   // The start-line roll-up in L1 is lap 0; L2's green-light counts
-  // as the start of lap 1.
+  // as the start of lap 1. Elite-tier races (L10+) run their own
+  // lap counts starting back at 0 — see `startsNewRace` below.
   endLap: number;
+  // Elite-tier marker. When `advanceLevel` transitions INTO a spec
+  // with `startsNewRace === true`, the lap counter, rival pool,
+  // dodge and race clock are all reset so this level starts a
+  // brand-new race (21-lap blind sprint, 3-lap duel, championship,
+  // etc.) rather than continuing the main 21-lap race from L1-L9.
+  startsNewRace?: boolean;
   // Sketch background colours — pencil grey on graph paper.
   paperTop: string;
   paperBottom: string;
@@ -61,6 +71,9 @@ export type LandLevelSpec = {
     waterSpot?: boolean;     // L4 airborne trigger
     banking?: boolean;       // L6 banked ends
     bumper?: boolean;        // L8 "bumper car" aggression
+    blind?: boolean;         // L10 — no mirrors, stereo audio only
+    grudge?: boolean;        // L11 — 3-lap duel, persistent rival with damage model
+    championship?: boolean;  // L12 — reconfigured track, points, pit stop, tire choice
   };
   intro: string;  // Cockpit AI / radio line shown in the brief banner.
 };
@@ -190,6 +203,55 @@ export const LAND_LEVELS: readonly LandLevelSpec[] = [
     sprites: { rival: 1.5 },
     intro: "Last lap. All out. Clear them. Finish first.",
   },
+  // --------------------------------------------------------------
+  // ELITE TIER — L10/L11/L12. Each starts a NEW race (lap counter
+  // resets). Played back-to-back once L9's chequered flag drops.
+  // --------------------------------------------------------------
+  {
+    n: 10,
+    theme: "blind",
+    name: "Blind",
+    blurb: "21-lap sprint, no mirrors. Trust the sound and the arc.",
+    startThrottle: 0.9,
+    scoreRate: 22,
+    endLap: 21,
+    startsNewRace: true,
+    paperTop: "#020617",
+    paperBottom: "#0F172A",
+    gridColor: "#1E293B",
+    sprites: { rival: 1.4, blind: true },
+    intro: "Elite tier · BLIND. Mirrors are gone. Listen.",
+  },
+  {
+    n: 11,
+    theme: "grudge",
+    name: "The Grudge",
+    blurb: "3-lap duel. One rival. It copies your overtakes. Don't break.",
+    startThrottle: 0.9,
+    scoreRate: 25,
+    endLap: 3,
+    startsNewRace: true,
+    paperTop: "#1F0A0A",
+    paperBottom: "#450A0A",
+    gridColor: "#7F1D1D",
+    sprites: { grudge: true },
+    intro: "Elite tier · GRUDGE. One rival. It learnt from you.",
+  },
+  {
+    n: 12,
+    theme: "championship",
+    name: "The Championship",
+    blurb: "8-lap finale. Reconfigured track. F1 points, pit stop, tire choice.",
+    startThrottle: 0.9,
+    scoreRate: 28,
+    endLap: 8,
+    startsNewRace: true,
+    paperTop: "#0B1120",
+    paperBottom: "#1E293B",
+    gridColor: "#F59E0B",
+    sprites: { championship: true },
+    intro: "Elite finale · CHAMPIONSHIP. Points on the line.",
+  },
 ] as const;
 
 export function landLevel(n: number): LandLevelSpec {
@@ -205,5 +267,31 @@ export function landThrottleFloor(n: number): number {
   return LAND_LEVELS[n - 2].startThrottle;
 }
 
-// Total laps in the race (reached at the end of L9).
-export const TOTAL_LAPS = LAND_LEVELS[LAND_LEVELS.length - 1].endLap;
+// Total laps in the main (L1-L9) race. Elite-tier levels (L10+)
+// run their own independent lap counts and don't contribute to
+// this total. Kept as a named export for legacy call sites.
+export const TOTAL_LAPS = 21;
+
+// Return the finish-lap count for the race segment that `levelN`
+// belongs to. L1-L9 all share the 21-lap main race; L10 is a fresh
+// 21-lap blind sprint; L11 is a 3-lap duel; L12 is the 8-lap
+// championship finale.
+export function segmentFinalLap(levelN: number): number {
+  if (levelN <= 9) return 21;
+  if (levelN === 10) return 21;
+  if (levelN === 11) return 3;
+  if (levelN === 12) return 8;
+  return 21;
+}
+
+// Is this level the final level of its race segment? When we hit
+// `endLap` on this spec AND it's a segment-final, the chequered
+// flag fires. Otherwise `advanceLevel` just rolls into the next
+// level without ending the race.
+export function isSegmentFinal(levelN: number): boolean {
+  if (levelN === 9) return true;   // main race ends here
+  if (levelN === 10) return true;  // blind race ends here
+  if (levelN === 11) return true;  // grudge duel ends here
+  if (levelN === 12) return true;  // championship finale
+  return false;
+}

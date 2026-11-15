@@ -1,0 +1,41 @@
+{
+  "summary": "Frontend-only check of the Land Elite Tier (L11 fixes + L12 Championship) on Expo web at 844x390, using real taps and fiber ref injection (lives idx 51, lap idx 57). 14 checks run: 10 PASS, 1 PARTIAL, 3 FAIL. PART A (L11): A1 lap chip 'L11 · THE GRUDGE | 0/3 | RACE 0/3' PASS. A2 Grudge dive hits with no steering: FAIL. A full passive L11 run (33s, 6 LEFT_DIVEs) gave 0 natural hits. A3 damage tiers: PARTIAL. Hit 1 (0.28) shows 'GRUDGE HIT — DAMAGE +28%' and CAR · CRACKED (tier 1, cracks) PASS. Hit 2 (0.56) stays CRACKED with no smoke. Smoke only appears at hit 3 (0.84, HEAVY): FAIL. A4 reason 'Chequered flag. Grudge broken.' PASS. PART B (L12): B1 entry by 11 long-presses and by the L11 ENTER CHAMPIONSHIP CTA: header 'LEVEL 12 / 12', chip 'L12 · THE CHAMPIONSHIP | 0/8', gradient stops #0B1120/#1E293B: PASS. B2 standings overlay has 4 rows with points (YOU 50, VERSTRA 36, HAMLIN 30, PÉREZ 24) plus a live P# column: PASS. B3 weather seen both ways ('RAIN · wet track declared' with 1 #1E3A8A wash rect, and 'CLEAR · dry track'): PASS. B4 pit strip (dashed orange rect + 'PIT' text) shows at lap 2: PASS. B5 dragging the LEFT BANK bar opens land-pit-stop-modal within 0.5s, with 4 tire buttons (90x126) and the title matching the weather (DRY and WET both checked). The game loop freezes while the modal is open: PASS. B6 RECOMMENDED is on MEDIUM when dry and on WET when wet: PASS. B7 SOFT shows 'PIT · fitted SOFT tires', the modal closes and does not reopen: PASS. B8 STAY OUT shows 'STAYED OUT · committed to current tire' and the modal does not reopen: PASS. B9 the chequered reason 'Chequered flag. CHAMPION · P1 · +25 pts · 75 total.' is correct, but the debrief does NOT show the final standings (the overlay is hidden on game over and the card has no standings section): FAIL. B10 REMATCH goes to LEVEL 1/12 with SCORE 0, LIVES 3, no standings and the championship back to 0: PASS. No console or page errors.",
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "L11 damage tier thresholds", "issue": "land-canvas.tsx:1301 uses `g.playerDamage >= 0.8 ? 2`, but the spec and comment say tier 2 starts at 0.5. The second hit (0.56) stays tier 1 (CRACKED, no smoke). Smoke only shows on the third hit (0.84). Fix: change 0.8 to 0.5.", "testID": "land-damage-meter", "priority": "MEDIUM"},
+      {"component": "L11 Grudge dive geometry", "issue": "The dive still never connects with a stationary player. The board is 442px wide at 844x390, so targetX = carX ± 0.07 leaves a 30.9px x-gap. The hit radius is CAR_RADIUS*1.7 = 30.6px, and the y-gap is about 13px because y settles at 0.74 while the player is at 0.70. Measured: 0 natural hits in a full passive 33s run, minimum x-gap 29px on screen. Fix: dive offset ≤0.03 (or 0 at the end of the dive), or raise the hit radius to about CAR_RADIUS*2.2, or set the dive y target to 0.70.", "testID": "n/a (Grudge rect #7F1D1D)", "priority": "MEDIUM"},
+      {"component": "L12 debrief standings", "issue": "The spec says the debrief shows the final standings. StandingsOverlay is hidden when gameOverReason is set (land-canvas.tsx:2233), and LandGameOverCard has no standings section, so the final table is never shown.", "testID": "land-gameover-card", "priority": "MEDIUM"},
+      {"component": "Game-over card LAPS stat", "issue": "game-over-card.tsx:144 hard-codes '/ 21'. The L11 debrief shows 'LAPS 3 / 21' and the L12 debrief shows '8 / 21'. Should use segmentFinalLap(level).", "testID": "land-gameover-card", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "L12 entry · L11 points", "issue": "L11 points ignore Grudge damage. advanceLevel's non-grudge else-branch sets grudgeRef.current = null (land-canvas.tsx ~1654) BEFORE the championship block reads grudgeRef.current?.playerDamage (~1683), so l11Dmg is always 0 and the player always gets L11 P1. Reproduced: finished L11 with 0.56 damage (should be P3) and got L11: P1, 50 pts. Fix: capture the grudge damage before clearing the ref.", "affected_testIDs": ["land-standings-overlay"]},
+      {"flow": "L12 tire model vs standings", "issue": "Tire choice has no effect on race position. Rival progress is speedRef*1.02/1.0/0.97 (lines 1378-1380), which is tied to the player's own speed, so R0 always beats the player by 2% and the player always finishes P2 in natural play. Pit time loss (speed=0.4) and tire penalties slow the rivals equally. Also speedRef never goes above 1.0 (it is smoothed throttle), so SOFT 1.15 / MEDIUM 1.05 / WET-in-rain 1.18 caps do nothing. Only penalties below 1 do anything. Rivals need their own fixed pace and should not stop during the pit.", "affected_testIDs": ["land-standings-overlay", "land-pit-tire-soft"]}
+    ],
+    "design_issues": [
+      {"screen": "L12 cockpit/exterior", "issues": ["The standings overlay (top 44, right 12) sits under the EXTERIOR/COCKPIT toggle and the warning banner. The banner covers the 'YOU' row on entry, and the L12 brief text 'Points on the line.' is cut off behind the card.", "The view toggle renders on top of the pit-stop modal's top-right corner and can still be tapped while the modal is open.", "The pit strip 'PIT' label is 9px and hard to see. Low priority.", "With no steering, the player lost all 3 lives in about 8s at L12 lap 0 (rival spawn 0.9/s, aggressive). This may be harsh for a finale."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/land_helpers/fiber.js", "/app/tests/land_helpers/helpers2.js", "/app/tests/land_helpers/helpers3.js"],
+  "action_items": [
+    "MEDIUM: land-canvas.tsx:1301 change the tier-2 threshold from 0.8 to 0.5 so the second Grudge hit shows smoke.",
+    "MEDIUM: Make the Grudge dive connect: lower the targetX offset (0.07 to ≤0.03 or 0 at the end of the dive), or set the dive y target to 0.70, or raise the hit radius. Then check for at least 1 passive hit within 10s.",
+    "MEDIUM: advanceLevel: read grudgeRef.current.playerDamage BEFORE the else-branch nulls grudgeRef, so the L11 championship position reflects damage.",
+    "MEDIUM: Show the final championship standings on the L12 debrief (pass the standings into LandGameOverCard or keep the overlay visible on the L12 game over).",
+    "MEDIUM: Decouple championship rival pace from the player's speedRef (fixed pace plus noise) and apply tire multipliers to something that can go above 1.0, so tire and pit choices change the result.",
+    "LOW: game-over-card.tsx:144 use segmentFinalLap(level) instead of '/ 21'.",
+    "LOW: Move the standings overlay so it does not overlap the view toggle, warning banner or brief text, and hide or disable the view toggle while the pit modal is open."
+  ],
+  "critical_code_review_comments": [
+    "land-canvas.tsx is 2486 lines, far over the 700-line guideline. Move the level logic cases (L10/L11/L12) into separate modules.",
+    "The comment at land-canvas.tsx:1294 says the thresholds are 0.25/0.5/0.8, but the code uses 0.25/0.8/1.0.",
+    "championship.ts tireSpeedMul values above 1 have no effect because speedRef is capped at 1 by the throttle."
+  ],
+  "updated_files": ["/app/tests/land_helpers/ (copied QA helper scripts, no app code changed)"],
+  "success_rate": {"backend": "N/A", "frontend": "71% (10/14 PASS, 1 PARTIAL, 3 FAIL)"},
+  "seed_data_creation": "None",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Viewport 844x390. In page.evaluate, load /app/tests/land_helpers/fiber.js, then helpers2.js (__grudge, __forceHit, __scene) and helpers3.js (__champ). Hook indices: lives=51, lap=57 (window.__setRef(idx,val)). Long-press land-debug-next 10x to reach L11 or 11x to reach L12. Steer left by mouse.down at (100,361) on the left BANK bar and dragging to x=12; with lap set to 2 this opens the pit modal in 0.5s. Setting lap=7 gives the chequered flag in about 6s. Weather is random: reload until 'RAIN' to test the WET path. Smoke selector: g[opacity=0.45|0.65] containing circle[fill=#0F172A].",
+  "rca_of_issue": "A2: dive x-offset 0.07*442px = 30.9px is larger than the hit radius of 30.6px. A3: tier-2 threshold is 0.8, not 0.5. L11 points: grudgeRef is nulled before it is read. Standings: rival progress is tied to the player's speedRef."
+}

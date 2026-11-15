@@ -1,0 +1,49 @@
+{
+  "summary": "Land Pass A retrofits tested via Playwright at 844x390 landscape (7 runs: 2 natural, 5 with debug jumps). WORKING: (1) Lap chip shows 'L<n> · NAME | lap/endLap | RACE x/21' and every target matches levels.ts endLap (1,3,6,11,14,17,20,21); (2) the debug long-press works: 200ms does nothing, 700ms moves up one level with the intro toast and puts the lap at the previous level's endLap; (3) mirror loss: the BLIND SPOT · ADJUSTING badge shows at L7 lap 15, L8 lap 19 and lap 20, the surviving mirror dots flicker 1<->0.15, and the badge hides at lap 17. The dodge window was measured at 1133ms when blind ('BLIND · BOX-IN') vs 1621ms normal ('PUSH-OFF'), a ratio of 0.70; (4) Regression: lights go red->yellow->green, the L4 water jump fires (+30 score spikes about every 2.5s), the race finishes with the 'Chequered flag' debrief (LAPS 21/21, BEST LAP 0:09.9, TOTAL 0:53.1), and there were no page errors or red screens. BROKEN: 1 HIGH bug (the adjust state carries into REPLAY/REMATCH), 1 MEDIUM bug (the lap-17 box-in fires during the switch to L8), plus several minor display and design issues.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "resetRun / mirror adjust", "issue": "mirrorAdjustUntilLapRef is never reset in resetRun (land-canvas.tsx:259-309). Reproduced: lose the L7 mirror at lap 15, get a game over, tap REPLAY -> L1 already shows 'BLIND SPOT · ADJUSTING'. It stays until lap 17 (or lap 22, i.e. the whole race, if the L8 loss happened). The mirrors also flicker and the L6 push-off is wrongly shortened to 1.12s with the 'BLIND' label. REMATCH uses the same resetRun, so it has the same bug.", "testID": "land-mirror-adjust-badge", "priority": "HIGH"},
+      {"component": "L7 lap-17 box-in", "issue": "The lap-17 BOX-IN fires in the same frame that L7 hits endLap=17 and switches to L8. runLevelLogic (line 514) runs before readyToAdvance (line 538). advanceLevel then clears rivalsRef, so the two attackers vanish, but dodgeRef stays. Seen in a run: chip 'L8 · BUMPER CARS 17/20', banner 'BOX-IN!', then 'CRASH · L7 LAP 17 — BOXED IN AND CRASHED' and LIVES 2->1, with no visible attackers. The 'Attackers crashed into each other' toast also fires at that moment. Fix: trigger the 2nd box-in partway through lap 16 (e.g. lapAccum > 0.5), or skip it when lap >= endLap.", "testID": "land-warn-banner", "priority": "MEDIUM"},
+      {"component": "Lap chip vs HUD strip", "issue": "CockpitView gets lap=Math.max(1, lapRef). On L2 and during the first lap of L3 the chip shows '1/1' / '1/3 · RACE 1/21' while land-hud-strip shows 'WARM-UP · RACE 0/21', so the two HUDs disagree. The chip also never shows endLap/endLap (e.g. '3/3'): the level advances on the same frame, so the next level opens at e.g. '3/6'.", "testID": "land-cockpit-lapchip", "priority": "LOW"},
+      {"component": "Debrief TOTAL after debug jump", "issue": "If the lights are skipped with the debug jump, raceStartMsRef is never set, so the debrief shows TOTAL 0:00.0. A natural run shows 0:53.1, so this only affects debug runs.", "testID": "land-gameover-card", "priority": "LOW"},
+      {"component": "Intro toast timers", "issue": "advanceLevel's setTimeout(setBrief(null), 3000) is never cleared. After fast transitions, an older timer wipes the newer level's intro early: after 6 quick jumps the L7 intro had already disappeared.", "testID": "land-brief-banner", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Land cockpit 844x390 landscape", "issues": [
+        "land-hud-strip (x211-498, y70-92) sits on top of land-cockpit-lapchip (x358-486, y79-128) and hides the 'L<n> · NAME' line",
+        "land-hud-strip also covers most of land-mirror-adjust-badge (x215-362, y79-97), so 'BLIND SPOT · ADJUSTING' is mostly hidden. No overlap at 768x1024 or 1920x1080",
+        "land-brief-banner text runs over the strip and the chip at the top"]},
+      {"screen": "Debug jump button", "issues": [
+        "land-debug-next is only 17px tall and stretches across the whole play-surface width (442px / 1518px), so a stray long-press anywhere along the bottom edge skips a level",
+        "It is not gated behind __DEV__, so it will ship to production. Label is 'DBG ▸ L<n>', not 'NEXT L>>'"]},
+      {"screen": "Portrait web 375x667", "issues": ["mgc-play-surface is only 2px wide, so the game is invisible. Native locks landscape via expo-screen-orientation, so this only affects the web preview (shared MGC console, likely existed before this work)"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/land_pass_a_retrofit_playwright.py"],
+  "action_items": [
+    "HIGH: in resetRun add mirrorAdjustUntilLapRef.current = 0; mirrorFlickerLastRef.current = 0; setMirrorFlickerPhase(false)",
+    "MEDIUM: stop the L7 lap-17 box-in from firing on the L7->L8 switch (fire it partway through lap 16, or skip it when lapRef >= spec.endLap); also clear dodgeRef in advanceLevel or keep its rivals",
+    "LOW: pass the real lapRef to CockpitView (show 0 / 'GRID' before lap 1) so the chip matches the HUD strip",
+    "LOW: store totalMs on the DodgeEvent. dodgeTotalMs = expiresAt - (expiresAt - dodgeWindowMs()) just equals dodgeWindowMs() worked out again each render, so the bar jumps if the adjust window ends mid-dodge",
+    "LOW: clear old brief timeouts (keep the timer id in a ref) in advanceLevel and resetRun",
+    "LOW: in the fromDebug branch set raceStartMsRef if it is null (so TOTAL is not 0:00.0)",
+    "DESIGN: on short landscape heights move land-hud-strip or lower the lap chip and badge (top: '6%' collides with the strip at top:10)",
+    "DESIGN: make land-debug-next a small corner chip, at least 44x44, and gate it behind __DEV__"
+  ],
+  "critical_code_review_comments": [
+    "land-canvas.tsx is 1594 lines, well over the 700-line guideline. Split level scripts (runLevelLogic), the dodge system, and the render overlays into modules before adding L10-12",
+    "In natural play the L8 lap-19 left-mirror loss never fires, because the left mirror is already gone from L7 lap 15 (condition needs mirrorLeftRef.current). So in L8 only the right mirror is lost (lap 20), and the badge then covers all of L9 (until lap 22). This may be intended; confirm",
+    "Debug jump L8->L9 puts you at lap 20, not 21. That is correct: lap 21 is the finish and would end the race at once. L6->L7 puts you at lap 14, and the mirror loss comes one lap later (~9s)",
+    "The L4 water band uses trackScroll % 600, but trackScroll wraps at % 1000, so jumps are spaced unevenly. Also, at the 0.55 throttle floor, speed never gets above 0.55, so no jump happens unless the player pushes the throttle above the floor"
+  ],
+  "updated_files": ["/app/frontend/src/games/land/land-canvas.tsx (added testID='land-dodge-pill' to the dodge overlay View only)"],
+  "success_rate": {"backend": "N/A (skipped per request)", "frontend": "~85% (4/4 requested features work; 1 HIGH + 1 MEDIUM bug found)"},
+  "seed_data_creation": "None (offline game; ghost/highscores in local storage only)",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use an 844x390 viewport. Tap throttle-brief-cta-land, then long-press land-debug-next for 700ms with page.mouse. Drag mgc-throttle up 200px and mgc-bank-right right 150px to pin the car to the right edge; otherwise rivals cost all 3 lives within about 6s. Laps take about 9-10s at full throttle. To pass a dodge, change throttle or bank by more than 0.25. Snippets are in /app/tests/land_pass_a_retrofit_playwright.py.",
+  "rca_of_issue": "Adjust badge after REPLAY: resetRun resets the mirrorLeft/Right refs but not mirrorAdjustUntilLapRef (declared at line 211, set at lines 758/852/858, never reset). A new run starts at lap 0, which is below the stale value (17 or 22), so mirrorAdjustActive() returns true. Lap-17 box-in: tick order is lap increment (483) -> runLevelLogic (514) -> advance (543), so the L7 lap-17 event and the switch to L8 happen in the same frame."
+}

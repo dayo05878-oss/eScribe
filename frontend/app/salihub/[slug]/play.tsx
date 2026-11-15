@@ -94,7 +94,9 @@ export default function SaliPlayScreen() {
             ? 12 /* Space has Elite L10-L12 */
             : game.slug === "air"
               ? 12 /* Air Elite L10/L11/L12 shipped (L11 placeholder) */
-              : 9 /* Others cap at 9 */
+              : game.slug === "land"
+                ? 12 /* Land Elite L10/L11/L12 shipping */
+                : 9 /* Others cap at 9 */
         }
         onControlChange={setCtrl}
       >
