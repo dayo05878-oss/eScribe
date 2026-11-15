@@ -14,6 +14,7 @@ import {
 
 import { SEA_LEVELS } from "./levels";
 import VictoryRibbon from "./victory-ribbon";
+import type { HSFinalStanding } from "./high-seas-canvas";
 
 export type SeaLevelStat = {
   level: number;
@@ -37,6 +38,11 @@ export type SeaRecap = {
   totalRaceMs: number;
   bestLapMs: number | null;
   rank: SeaLocalRank | null;
+  // ---- Added for the podium / fastest-lap breakdown ----
+  standings?: HSFinalStanding[];
+  buoyHits?: number;
+  sevenLapBonuses?: { atLap: number; knots: number }[];
+  coordLocked?: boolean;
 };
 
 type Props = {
@@ -110,6 +116,88 @@ export default function SeaGameOverCard({
             <VictoryRibbon previousBest={recap.rank.previousBest} />
           ) : recap?.rank?.slot ? (
             <Text style={styles.rank}>Local slot #{recap.rank.slot}</Text>
+          ) : null}
+
+          {recap?.standings && recap.standings.length > 0 ? (
+            <>
+              <Text style={styles.section}>Final standings</Text>
+              {recap.standings.map((s) => (
+                <View
+                  key={`st-${s.rank}`}
+                  style={[
+                    styles.standRow,
+                    s.isPlayer ? styles.standRowPlayer : null,
+                  ]}
+                >
+                  <Text style={styles.standRank}>{s.rank}</Text>
+                  <Text
+                    style={[
+                      styles.standName,
+                      s.isPlayer ? styles.standNamePlayer : null,
+                    ]}
+                  >
+                    {s.name}
+                    {s.isPlayer ? " ·" : ""}
+                  </Text>
+                  <Text style={styles.standTime}>
+                    {s.totalRaceMs !== null
+                      ? fmtRace(s.totalRaceMs)
+                      : `DNF · lap ${/* best effort */ ""}`}
+                  </Text>
+                  <Text style={styles.standBonus}>
+                    {s.podiumBonus > 0 ? `+${s.podiumBonus}` : "—"}
+                  </Text>
+                  <Text style={styles.standBonus}>
+                    {s.fastestLapBonus > 0 ? `+${s.fastestLapBonus} FL` : ""}
+                  </Text>
+                </View>
+              ))}
+              <View style={styles.standHeadRow}>
+                <Text style={styles.standHead}>POS</Text>
+                <Text style={[styles.standHead, { flex: 1 }]}>DRIVER</Text>
+                <Text style={styles.standHead}>TOTAL</Text>
+                <Text style={styles.standHead}>PLC</Text>
+                <Text style={styles.standHead}>FL</Text>
+              </View>
+            </>
+          ) : null}
+
+          {recap?.sevenLapBonuses && recap.sevenLapBonuses.length > 0 ? (
+            <>
+              <Text style={styles.section}>7-lap speed bonuses</Text>
+              {recap.sevenLapBonuses.map((b) => (
+                <View key={`7-${b.atLap}`} style={styles.statRow}>
+                  <Text style={styles.statRowLevel}>L{b.atLap}</Text>
+                  <Text style={styles.statRowName}>
+                    Avg {b.knots} knots over 7 laps
+                  </Text>
+                  <Text style={styles.statRowScore}>+{b.knots}</Text>
+                </View>
+              ))}
+            </>
+          ) : null}
+
+          {typeof recap?.buoyHits === "number" && recap.buoyHits > 0 ? (
+            <View style={styles.penaltyRow}>
+              <Text style={styles.penaltyLabel}>BUOY PENALTIES</Text>
+              <Text style={styles.penaltyValue}>
+                {recap.buoyHits} × −25 = −{recap.buoyHits * 25}
+              </Text>
+            </View>
+          ) : null}
+
+          {typeof recap?.coordLocked === "boolean" ? (
+            <View style={styles.coordRow}>
+              <Text style={styles.coordLabel}>HOME COURSE</Text>
+              <Text
+                style={[
+                  styles.coordValue,
+                  { color: recap.coordLocked ? "#0F766E" : "#B45309" },
+                ]}
+              >
+                {recap.coordLocked ? "LOCKED" : "NOT LOCKED"}
+              </Text>
+            </View>
           ) : null}
 
           {(recap?.stats.length ?? 0) > 0 ? (
@@ -313,5 +401,106 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 1.3,
     fontSize: 12,
+  },
+  standRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 5,
+    paddingHorizontal: 6,
+    borderRadius: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: "#CBD5E1",
+  },
+  standRowPlayer: {
+    backgroundColor: "#ECFEFF",
+  },
+  standRank: {
+    width: 20,
+    fontSize: 12,
+    fontWeight: "900",
+    color: "#0F766E",
+    textAlign: "center",
+  },
+  standName: {
+    flex: 1,
+    fontSize: 11,
+    fontWeight: "800",
+    color: "#1E293B",
+  },
+  standNamePlayer: {
+    color: "#0F766E",
+  },
+  standTime: {
+    width: 70,
+    fontSize: 10,
+    fontWeight: "700",
+    color: "#334155",
+    textAlign: "right",
+  },
+  standBonus: {
+    minWidth: 42,
+    fontSize: 10,
+    fontWeight: "900",
+    color: "#065F46",
+    textAlign: "right",
+  },
+  standHeadRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingHorizontal: 6,
+    paddingTop: 2,
+    opacity: 0.7,
+  },
+  standHead: {
+    fontSize: 8,
+    letterSpacing: 1,
+    fontWeight: "900",
+    color: "#64748B",
+    textAlign: "right",
+    minWidth: 42,
+  },
+  penaltyRow: {
+    marginTop: 4,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: 8,
+    borderRadius: 8,
+    backgroundColor: "#FEF2F2",
+    borderWidth: 1,
+    borderColor: "#FCA5A5",
+  },
+  penaltyLabel: {
+    fontSize: 10,
+    letterSpacing: 1,
+    fontWeight: "900",
+    color: "#991B1B",
+  },
+  penaltyValue: {
+    fontSize: 12,
+    fontWeight: "900",
+    color: "#7F1D1D",
+  },
+  coordRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: "#F1F5F9",
+  },
+  coordLabel: {
+    fontSize: 10,
+    letterSpacing: 1,
+    fontWeight: "900",
+    color: "#475569",
+  },
+  coordValue: {
+    fontSize: 11,
+    fontWeight: "900",
+    letterSpacing: 0.8,
   },
 });

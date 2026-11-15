@@ -15,7 +15,23 @@ import FlushScene from "./flush-scene";
 import StabScene from "./stab-scene";
 import CrestScene from "./crest-scene";
 import EndgameScene, { type EndgameMode } from "./endgame-scene";
+import ColonyScene, {
+  type ColonyMode,
+  type ColonyGhost,
+} from "./colony-scene";
+import GreyPillScene from "./grey-pill-scene";
+import MirrorScene, { type MirrorCaption } from "./mirror-scene";
 import type { InnardsLevelSpec } from "./levels";
+
+// L11 hazard schedule entry — exposed so innards-canvas can own the
+// ref list of upcoming hazards and this router just feeds snapshots
+// into the scene.
+export type EscortHazard = {
+  at: number;
+  lane: number;
+  survived?: boolean;
+  hit?: boolean;
+};
 
 export type SceneRouterProps = {
   level: number;
@@ -47,6 +63,23 @@ export type SceneRouterProps = {
   // L9 — branch mode + cosmetic progress snapshot
   endgameMode: EndgameMode;
   endgameProgress: number;
+
+  // L10 — flashback / colony
+  colonyMode: ColonyMode;
+  colonyGhosts: ColonyGhost[];
+  colonyShiftAt: number;
+  colonyClipped: number[];
+
+  // L11 — grey-pill escort
+  escortLane: number;
+  escortHp: number;
+  braceActive: boolean;
+  escortHazards: EscortHazard[];
+
+  // L12 — mirror finale
+  mirrorCaptions: MirrorCaption[];
+  mirrorGreyPillSurvived: boolean;
+  mirrorBeaconDropped: boolean;
 };
 
 export default function InnardsSceneRouter(props: SceneRouterProps) {
@@ -67,6 +100,17 @@ export default function InnardsSceneRouter(props: SceneRouterProps) {
     crestPct,
     endgameMode,
     endgameProgress,
+    colonyMode,
+    colonyGhosts,
+    colonyShiftAt,
+    colonyClipped,
+    escortLane,
+    escortHp,
+    braceActive,
+    escortHazards,
+    mirrorCaptions,
+    mirrorGreyPillSurvived,
+    mirrorBeaconDropped,
   } = props;
 
   if (level === 1) {
@@ -165,17 +209,71 @@ export default function InnardsSceneRouter(props: SceneRouterProps) {
       />
     );
   }
-  // L9 branches on siege/rescue mode decided at the end of L8.
+  if (level === 9) {
+    // L9 branches on siege/rescue mode decided at the end of L8.
+    return (
+      <EndgameScene
+        width={width}
+        height={height}
+        elapsed={elapsed}
+        bank={bank}
+        paperTop={spec.paperTop}
+        paperBottom={spec.paperBottom}
+        mode={endgameMode}
+        progress={endgameProgress}
+      />
+    );
+  }
+  // L10 — flashback / colony. Mode is decided by L9 branch:
+  // win  → foresight,  fail → forensic.
+  if (level === 10) {
+    return (
+      <ColonyScene
+        width={width}
+        height={height}
+        elapsed={elapsed}
+        bank={bank}
+        mode={colonyMode}
+        ghosts={colonyGhosts}
+        shiftAt={colonyShiftAt}
+        scroll={scroll}
+        clippedIdx={colonyClipped}
+        paperTop={spec.paperTop}
+        paperBottom={spec.paperBottom}
+      />
+    );
+  }
+
+  // L11 — grey-pill escort.
+  if (level === 11) {
+    return (
+      <GreyPillScene
+        width={width}
+        height={height}
+        elapsed={elapsed}
+        bank={bank}
+        escortLane={escortLane}
+        escortHp={escortHp}
+        braceActive={braceActive}
+        hazards={escortHazards}
+        paperTop={spec.paperTop}
+        paperBottom={spec.paperBottom}
+      />
+    );
+  }
+
+  // L12 — mirror finale.
   return (
-    <EndgameScene
+    <MirrorScene
       width={width}
       height={height}
       elapsed={elapsed}
-      bank={bank}
+      captions={mirrorCaptions}
+      greenPillReturned
+      greyPillSurvived={mirrorGreyPillSurvived}
+      beaconDropped={mirrorBeaconDropped}
       paperTop={spec.paperTop}
       paperBottom={spec.paperBottom}
-      mode={endgameMode}
-      progress={endgameProgress}
     />
   );
 }

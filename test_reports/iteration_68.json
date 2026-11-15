@@ -1,0 +1,43 @@
+{
+  "summary": "Frontend-only test of Innards L1->L10 on Expo web at 844x390. I ran two full real-time playthroughs of about 260s each. Run A had no throttle input, tapped both L3 sample pods, did not tap the beacon and did not answer the quiz. Run B was the same through L7, then dragged mgc-throttle to 100% at the start of L8 to force the siege branch, then answered L10 Q1 and idled. 12 of 13 requested checks PASS. Item 10 does not match the review request: with no throttle input the game takes the RESCUE branch, not siege. Header reads LEVEL 1 / 10 on boot and after rematch. Level timings were L1 7.6s, L2 13.6s, L3 22.1s, L4 60.4s, L5 29.9s, L6 19.8s, L7 25.8s, L8 19.7s, L9 19.3s (rescue) or 25.3s (siege), L10 40.0s. These match the specs. L2 beacon miss is not fatal and is logged in telemetry, but the 'BEACON MISSED' brief is never visible. L3 pods (innards-sample-mucosa, innards-sample-chyme) are tappable and each adds +120 with a 'SAMPLE: X · +120' brief. Hull bar shows on L4, L9a and L10. FLUSH, STAB, CREST and RESCUE meters show on L5, L7, L8 and L9b. Path A (foresight) and Path B (forensic quiz) both mount and auto-end at 40s. Debrief shows REACHED 'L10 · The Colony'. REMATCH goes back to L1/10 with score 0. No page errors. Three logic bugs in L10 Path B: the tally on timeout is wrong, the quiz uses the previous run's telemetry, and the options reshuffle at the immune shift.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "L10 forensic tally on timeout", "issue": "colonyCorrectRef and colonyTotalRef are only written in onForensicComplete, which fires after all 3 questions. When the 40s timer ends a partly answered quiz, the result is 0/max(1,0). Reproduced: Q1 was answered CORRECT (score +405), yet the debrief said 'Case cold · 0/1 · +600 filing fee' (fail). The denominator should also be the number of questions (3), not 1. Ref: innards-canvas.tsx:1207-1217 and 1270-1282.", "testID": "innards-forensic-opt-a", "priority": "HIGH"},
+      {"component": "L10 forensic question source", "issue": "ColonyPuzzleOverlay is given prevTelemetryRef.current, which is loaded once on mount (innards-canvas.tsx:407-416, 1435). That is the run before the current one, not the run that just died in L9a. On a first run it is null, so the fallbacks are used and Q3 asks 'colony overwhelmed defenses... Where did it originate?' even after a siege death. After REMATCH it is still the stale pre-mount data, because it is never reloaded. Fix: build the questions from telemetryRef.current.snapshot(...) for the current run, and reload prevTelemetry after saveTelemetry.", "testID": "innards-forensic-card", "priority": "HIGH"},
+      {"component": "L10 forensic option order", "issue": "useMemo(buildQuestions, [telemetry, shifted]) rebuilds and reshuffles the current question's options when 'shifted' flips at 20s. Reproduced: Q2 changed from [Mirror, Host swallowed, No last-known] to [Host swallowed, No last-known, Mirror] at the IMMUNE SHIFT, which can cause a mis-tap. Fix: memo on telemetry only, or shuffle once. Ref: colony-puzzle-overlay.tsx:43-46.", "testID": "innards-forensic-opt-*", "priority": "MEDIUM"},
+      {"component": "L2 BEACON MISSED brief", "issue": "BEACON_WINDOW_SEC=5 and WATER_SURGE_AT=5 fire in the same tick. showBrief('BEACON MISSED · logged for debrief') is immediately replaced by 'WATER SURGE — hold on!', so the miss note is never shown (telemetry beaconMissed and waterSurge are both at 12998ms). Ref: innards-canvas.tsx:76, 87, 783, 813.", "testID": "innards-brief-banner", "priority": "MEDIUM"},
+      {"component": "L9 outcome briefs", "issue": "The L9 outcome briefs (WORM'S GRACE +bonus, SIEGE COST, SWARM OVERWHELMED, WORM MOVED ON) are shown and then advanceLevel() at once replaces them with 'FLASHBACK ENGAGED' (prev===9 branch). The player never sees how L9 ended. The comment at 530-533 ('L9 completion is already an endRun') is also stale. Ref: innards-canvas.tsx:530-535, 1070, 1082, 1102, 1118.", "testID": "innards-brief-banner", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "L8 idle -> L9 branch", "issue": "The review expected idle play to stay >= 0.85 and route to siege. In fact the idle effective throttle is max(floor 0.65, L8 start 0.8) = 0.80, which is below L8_SIEGE_THRESHOLD 0.85, so the game goes to GUT EXIT (L9b rescue), the worm wins in about 19s, and L10 opens Path A. This matches iteration 45's design (idle = gut). Only a manual rev to 100% gives siege, then Path B. Confirm which is intended and update the docs or the threshold.", "affected_testIDs": ["innards-hud-strip", "innards-secondary-bar"]}
+    ],
+    "design_issues": [
+      {"screen": "Innards L7-L10 cockpit", "issues": ["The level-intro brief banner (2-3 lines) overlaps the 'THROTTLE FLOOR · STUCK AT LEVEL MINIMUM' pill and the L#/10 HUD chip at the top of the porthole, so the text collides (screenshots i68_L7..L10).", "On L10 Path B the 'FLASHBACK ENGAGED' brief shows behind or above the forensic card's top edge.", "L9a hull alert 'WBC CONTACT · PUSH THROTTLE' shows even when THR is already 100%."]},
+      {"screen": "L6 Small Intestine", "issues": ["The scene looks muted mauve/grey with streaks rather than clearly blue (paper colours are #BFDBFE/#60A5FA, but the porthole tint dominates)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/innards_l1_l10_i68.py"],
+  "action_items": [
+    "HIGH: L10 Path B: update colonyCorrectRef and colonyTotalRef in onForensicAnswer (not only on complete), and use the question count (3) as the denominator, so a timeout after a correct Q1 doesn't show 'Case cold 0/1'.",
+    "HIGH: L10 Path B: build the forensic questions from the CURRENT run's recorder snapshot instead of prevTelemetryRef (loaded on mount, null on first run, stale after REMATCH).",
+    "MEDIUM: colony-puzzle-overlay useMemo: drop 'shifted' from deps (or shuffle once) so options don't reorder mid-question at the immune shift.",
+    "MEDIUM: Make 'BEACON MISSED' visible: offset WATER_SURGE_AT from BEACON_WINDOW_SEC, or queue briefs.",
+    "MEDIUM: Keep the L9 outcome brief (WORM'S GRACE / SWARM OVERWHELMED / SIEGE COST) visible: merge it into the L9->L10 clearBrief instead of overwriting it with 'FLASHBACK ENGAGED'.",
+    "Decide whether idle L8 should route to siege (the review's expectation) or rescue (current behaviour; idle effective 0.80 < 0.85).",
+    "Design: stop the brief banner overlapping the throttle-floor pill and the HUD chip on L7+."
+  ],
+  "critical_code_review_comments": [
+    "innards-canvas.tsx is 1650 lines, well over the 700-line guideline. Split the per-level tick logic (L1-L10) into level modules.",
+    "testIDs differ from the review request: the pods are innards-sample-mucosa and innards-sample-chyme (not innards-sample-pod-0/1), and the L10 quiz is innards-forensic-card / innards-forensic-opt-{a,b,c} (no innards-colony-puzzle). Option id 'a' is always the correct answer (only the visual order is shuffled).",
+    "The Q1 fallback `hadAcid ?? true` and the beacon/siege fallbacks assume facts when telemetry is null.",
+    "onPick in colony-puzzle-overlay uses an un-cleared setTimeout(1200). If the overlay unmounts at the 40s timeout, onComplete can still fire after endRun (it is harmless now but racy)."
+  ],
+  "updated_files": ["/app/tests/innards_l1_l10_i68.py (new test script only; no app code changed)"],
+  "success_rate": {"backend": "N/A", "frontend": "85% (12/13 requested checks pass; item 10 doesn't match the request: idle goes to rescue, not siege; 3 L10 Path B logic bugs + 2 hidden-brief bugs)"},
+  "seed_data_creation": "None. Only browser localStorage telemetry (mee.innards.telemetry.v1) was written by gameplay.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Viewport 844x390, URL localhost:3000/salihub/innards. Tap salihub-play-innards, then throttle-brief-cta-innards (the SWALLOW brief). A full idle run takes about 260s, and the browser_automation tool handled it in one call. Read the level from innards-hud-strip ('L#/10 · NAME'). Idle runs go L8 to rescue, then L10 Path A (foresight). To force siege and Path B: at L8 entry+2s, mouse down at the bottom of the mgc-throttle bbox, step-move to the top 25x with 30ms waits, then mouse up (THR shows 100). The forensic options are innards-forensic-opt-a/b/c, and 'a' is always correct. Screenshot paths must end in .jpeg and be literal or dict-lookup strings; the tool rewrites screenshot() calls, so concatenated .png paths break. Each new browser context starts with empty localStorage, so prevTelemetry is null."
+}

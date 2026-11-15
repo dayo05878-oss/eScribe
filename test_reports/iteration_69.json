@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only retest of the five Innards fixes from iter 68, on Expo web at 844x390 (localhost:3000/salihub/innards). I ran three full real-time playthroughs, about 4 minutes each. Run B1: siege, Q1 answered correctly late, Q2 and Q3 left to time out. Run A: fresh context, idle, rescue, Path A. Run B2: beacon tapped, siege, answers Q1 right, Q2 right, Q3 wrong. All 5 fixes are VERIFIED. (1) A timeout after a correct Q1 reads 'Case cold · 1/3 · +600 filing fee', not 0/1 or 0/3. (2) The quiz uses this run's telemetry: in B2, Q2 read 'The homing beacon pinged throughout' and Q3 used the siege wording, and the null-fallback telemetry of a fresh context would have given the opposite wording for both. (3) Q1 option order stayed the same (Peristaltic / Gastric acid / Static) at 0s, 15s and 23s, across the IMMUNE SHIFT at about 20s. (4) 'BEACON MISSED · logged for debrief' appears at L2 +4.0s for about 1.0s, then 'WATER SURGE — hold on!' at +5.0s. (5) The L9 outcome brief stays up about 1.8s before the L10 intro: 'SWARM OVERWHELMED · +500' for 1.80s in siege, 'WORM'S GRACE · +2000 · FLASHBACK' for 1.79s in rescue. Regressions pass: the header reads LEVEL 1 / 10 at start and after REMATCH; the L3 pods innards-sample-mucosa and innards-sample-chyme each award +120 with a 'SAMPLE: X · +120' brief; the debrief shows REACHED 'L10 · The Colony'; REMATCH resets to L1 with score 0. Path A: no forensic card mounts, a ghost marker rendered and HAZARD CLIP fired twice (hull 100 to 70%), and the level auto-resolved at 40s with 'Flashback cleared · the colony is mapped · +900'. No page errors in any run. New finding: the Path B win threshold makes 2/3 a loss ('Case cold · 2/3'), because Math.ceil(3*0.67) = 3. So the review request's expected 'Cause reconstructed · 1/3' cannot happen, and only 3/3 wins.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "L10 Path B win threshold", "issue": "`isWin = correct >= Math.ceil(total * 0.67)` gives ceil(2.01) = 3 when total is 3. So 2/3 correct ends with 'Case cold · 2/3 · +600 filing fee' (reproduced in run B2) and only 3/3 wins. A two-thirds threshold was probably intended. Reference: /app/frontend/src/games/innards/innards-canvas.tsx:1246", "testID": "innards-gameover-card", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "L10 Path B (forensic)", "issues": ["The forensic card (innards-forensic-card) covers the brief banner. The L9 outcome brief 'SWARM OVERWHELMED · +500' and the L10 intro 'Flashback engaged…' are mostly hidden behind the card's top edge. The 1.9s delay fix works on timing, but in Path B the user barely sees either message."]},
+      {"screen": "L10 Path A (foresight)", "issues": ["Ghosts fall to the porthole centre (cy), which is where the HULL bar overlay sits. The ghost marker at impact was partly hidden behind the hull bar in the screenshot taken 8s into L10."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/test_reports/iteration_69.json"],
+  "action_items": [
+    "Fix the Path B win threshold at innards-canvas.tsx:1246. For example, use `correct * 3 >= total * 2` or `correct >= Math.round(total * 2 / 3)` so that 2/3 reads 'Cause reconstructed'. Or confirm that requiring 3/3 is intended.",
+    "Optional: in Path B, move the brief banner above the forensic card or raise its zIndex, so the L9 outcome brief and the L10 intro can be read.",
+    "Optional: in Path A, move the hull bar off the porthole centre, or draw ghosts above it."
+  ],
+  "critical_code_review_comments": [
+    "onForensicAnswer updates the tally live, and onForensicComplete then overwrites it with the overlay's result. The two stay consistent.",
+    "In ColonyPuzzleOverlay, the setTimeout in onPick is never cleared on unmount. It is harmless now because the parent ignores callbacks after endRun, but it should be cleaned up."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100% of the 12 requested checks pass (1 new MEDIUM logic issue: 2/3 counts as a loss)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Viewport 844x390. Tap salihub-play-innards, then throttle-brief-cta-innards. A full run takes about 225-265s and fits in one browser_automation call. To log briefs and HUD level, inject a setInterval in page.evaluate that records innerText of innards-brief-banner and innards-hud-strip with timestamps; this works well. To force siege: at L8 entry +1.5s, drag mgc-throttle from the bottom to the top in 25 steps with 30ms waits. Forensic option 'a' is always correct. Fresh contexts have prevTelemetry null, so tapping innards-beacon-btn in L2 plus siege is the clearest check that the quiz uses live telemetry (Q2 and Q3 wording change).",
+  "rca_of_issue": "2/3 loses: with total = 3, Math.ceil(3 * 0.67) = Math.ceil(2.01) = 3, so a win needs 3 correct."
+}

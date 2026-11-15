@@ -1,40 +1,43 @@
 // Innards — Level script.
 // -----------------------------------------------------------------
-// 9 scripted levels for the SALIHUB Innards game (pill-cam
-// submersible expedition through a human body). Same shape as
-// Air/Land levels.ts: each level declares a base throttle (acts as
-// the floor for every subsequent level — "throttle floor" audible
-// alert same as Land), a score rate, hazards, and short cockpit /
-// system lines.
+// 10 scripted levels for the SALIHUB Innards game (pill-cam
+// submersible expedition through a human body).
 //
-// Phase A ships L1 + L2 playable, L3..L9 defined here so the
-// registry + debrief can reference them, but the canvas routes a
-// "PHASE A — expedition paused" debrief after L2 completes. The
-// 10/11/12 ladder (fatal-consequence tier) will be grafted on
-// alongside the other games in a later version.
+// Anatomical progression (consistent across L1→L9):
+//   L1  Plate & Pills      — MOUTH / mirror scene, hero picks pill
+//   L2  Esophagus Dive     — ESOPHAGUS + water surge + beacon window
+//   L3  Stomach Arrival    — STOMACH — sightseeing + sample pods (real objective)
+//   L4  Acid Breach        — STOMACH — acid eats hull before you escape
+//   L5  Pyloric Ledge      — DUODENUM — stranded above the bile duct
+//   L6  Small Intestine    — SMALL INTESTINE — flush carries you deeper
+//   L7  Villi Boundary     — SMALL INTESTINE WALL — rev through the mucosa
+//   L8  Bloodstream Fork   — BLOODSTREAM ENTRY — crest the wave, pick a route
+//   L9  Siege / Rescue     — ENDGAME — immune swarm (bloodstream) or worm pulls you out (gut)
 //
-// Level layout:
-//   L1 Plate & Pills          — mirror scene, jumpsuit hero picks pill
-//   L2 Esophagus Dive         — swallow + water surge + homing beacon window
-//   L3 Stomach Arrival        — sightseeing + automated photo snaps
-//   L4 Acid Breach            — <5 min to clear the acid pool
-//   L5 Bile Ledge             — stranded, respite from acid
-//   L6 Flushed Onward         — water glass flushes the vessel free
-//   L7 Boundary Stab          — rev through the gut wall into the bloodstream
-//   L8 Tsunami Crest          — ride the wave through the barrier
-//   L9 (a) Immune Siege / (b) Stomach-worm Rescue — dual ending
+// L10 (Flashback / The Colony) splits based on the L9 ending:
+//   • Path A (after L9b WIN / Worm Rescue):
+//     "Foresight run" — re-entry with telemetry-marked hazards.
+//   • Path B (after L9a FAIL / Immune Siege):
+//     "Forensic replay" puzzle — reconstruct what went wrong.
+//   Twist for both: halfway through, the immune system shifts hazards.
+//
+// L2 beacon miss is NOT fatal — it's logged into telemetry and
+// surfaces as a harsher branch much later (L12 planned).
 
 export type InnardsTheme =
   | "intro"      // L1 plate / mirror
   | "esophagus" // L2 swallow + water
-  | "stomach"   // L3 arrival + photos
+  | "stomach"   // L3 arrival + samples
   | "acid"      // L4 pressure hull compromise
-  | "ledge"     // L5 stranded on bile ledge
-  | "flush"     // L6 re-mobilised by water
-  | "stab"      // L7 revving at the wall
-  | "crest"     // L8 tsunami breakthrough
+  | "ledge"     // L5 stranded on pyloric ledge
+  | "flush"     // L6 re-mobilised by water (small intestine)
+  | "stab"      // L7 revving at the villi wall
+  | "crest"     // L8 tsunami breakthrough into bloodstream
   | "siege"     // L9 (a) WBC implosion
-  | "rescue";   // L9 (b) worm + purgative exit
+  | "rescue"    // L9 (b) worm + purgative exit
+  | "colony"    // L10 flashback — either foresight or forensic replay
+  | "escort"    // L11 — grey-pill escort through bloodstream junction
+  | "mirror";   // L12 — mirror finale, the other man speaks
 
 export type InnardsLevelSpec = {
   n: number;
@@ -56,11 +59,12 @@ export type InnardsLevelSpec = {
   paperBottom: string;
   gridColor: string;
   // Named hazard flags, consumed by the canvas when the level
-  // activates. Everything is optional; Phase A only reads a subset.
+  // activates. Everything is optional.
   hazards?: {
     waterSurge?: boolean;     // L2 big push
     homingBeacon?: boolean;   // L2 5s prompt
     photoOps?: number;        // L3 automated snaps per minute
+    samplePods?: number;      // L3 — collect-me objective (writer taps pods)
     acidTimerSec?: number;    // L4 pressure hull timer
     bileLedge?: boolean;      // L5 stranded
     flushEvent?: boolean;     // L6 water flush
@@ -68,6 +72,10 @@ export type InnardsLevelSpec = {
     tsunami?: boolean;        // L8 wave breakthrough
     whiteBloodCellSwarm?: boolean;  // L9a
     stomachWorm?: boolean;          // L9b
+    greyPillEscort?: boolean;       // L11 — escort the other pill
+    foresightRun?: boolean;         // L10 Path A
+    forensicReplay?: boolean;       // L10 Path B
+    mirrorFinale?: boolean;         // L12 — mirror reflection ending
   };
   intro: string;  // System / radio line shown in the brief banner.
 };
@@ -90,7 +98,7 @@ export const INNARDS_LEVELS: readonly InnardsLevelSpec[] = [
     n: 2,
     theme: "esophagus",
     name: "Esophagus Dive",
-    blurb: "Pill swallowed. Water surge. Drop a homing beacon within 5 seconds.",
+    blurb: "Pill swallowed. Water surge. Drop a homing beacon if you can — it's logged for later.",
     startThrottle: 0.25,
     scoreRate: 4,
     maxDurationSec: 14,
@@ -104,21 +112,21 @@ export const INNARDS_LEVELS: readonly InnardsLevelSpec[] = [
     n: 3,
     theme: "stomach",
     name: "Stomach Arrival",
-    blurb: "Calm pool. Auto-snaps roll. Dashboard whale watches the walls.",
+    blurb: "Calm pool. Two sample pods drift by — grab them for the archive.",
     startThrottle: 0.35,
     scoreRate: 6,
     maxDurationSec: 22,
     paperTop: "#FEE2E2",
     paperBottom: "#FCA5A5",
     gridColor: "#991B1B",
-    hazards: { photoOps: 6 },
-    intro: "Stomach clear. Snap findings. Watch the rim for acid bloom.",
+    hazards: { photoOps: 6, samplePods: 2 },
+    intro: "Stomach pool. Two samples drift by — tap to collect for the archive.",
   },
   {
     n: 4,
     theme: "acid",
-    name: "Pressure Hull",
-    blurb: "Hull compromised by stomach acid. Keep revving — one minute before breach.",
+    name: "Acid Breach",
+    blurb: "Stomach acid eats the hull. Rev out before it melts through.",
     startThrottle: 0.45,
     scoreRate: 9,
     maxDurationSec: 60,
@@ -126,13 +134,13 @@ export const INNARDS_LEVELS: readonly InnardsLevelSpec[] = [
     paperBottom: "#E11D48",
     gridColor: "#4C0519",
     hazards: { acidTimerSec: 300 },
-    intro: "Acid eating at the hull. Clear the pool — fast.",
+    intro: "Stomach acid eating at the hull. Clear the pool — fast.",
   },
   {
     n: 5,
     theme: "ledge",
-    name: "Bile Ledge",
-    blurb: "Stranded on a bile shelf — safe from acid, far from home.",
+    name: "Pyloric Ledge",
+    blurb: "Beached just past the stomach gate, above the bile duct — safe but stranded.",
     startThrottle: 0.3,
     scoreRate: 5,
     maxDurationSec: 30,
@@ -140,13 +148,13 @@ export const INNARDS_LEVELS: readonly InnardsLevelSpec[] = [
     paperBottom: "#84CC16",
     gridColor: "#3F6212",
     hazards: { bileLedge: true },
-    intro: "Beached on bile. No sightseeing — wait for the next wave.",
+    intro: "Beached on bile — past the pylorus. Wait for the next wave.",
   },
   {
     n: 6,
     theme: "flush",
-    name: "Flushed Onward",
-    blurb: "Fresh water glass. Off the shelf, into the small-intestine funnel.",
+    name: "Small Intestine",
+    blurb: "Fresh water flushes the duodenum. Carried deep into the small intestine.",
     startThrottle: 0.5,
     scoreRate: 10,
     maxDurationSec: 20,
@@ -154,13 +162,13 @@ export const INNARDS_LEVELS: readonly InnardsLevelSpec[] = [
     paperBottom: "#60A5FA",
     gridColor: "#1D4ED8",
     hazards: { flushEvent: true },
-    intro: "Water flushed you off the ledge. Pick your branch.",
+    intro: "Water flushed you off the ledge. Down the small intestine.",
   },
   {
     n: 7,
     theme: "stab",
-    name: "Boundary Stab",
-    blurb: "Rev at the gut wall. Pick bloodstream or keep going to the exit.",
+    name: "Villi Boundary",
+    blurb: "Rev at the intestinal wall — stab through the villi into the submucosa.",
     startThrottle: 0.65,
     scoreRate: 13,
     maxDurationSec: 35,
@@ -168,13 +176,13 @@ export const INNARDS_LEVELS: readonly InnardsLevelSpec[] = [
     paperBottom: "#DB2777",
     gridColor: "#831843",
     hazards: { wallStab: true },
-    intro: "Engine redlining. Stab at the wall — or drift to the long way out.",
+    intro: "Villi wall ahead. Engine redlining — stab through.",
   },
   {
     n: 8,
     theme: "crest",
-    name: "Tsunami Crest",
-    blurb: "A wave of bile and water builds. Only pre-revved breaches survive.",
+    name: "Bloodstream Fork",
+    blurb: "Wave of bile and blood. Pre-revved breaches enter the bloodstream; idle rides the gut.",
     startThrottle: 0.8,
     scoreRate: 16,
     maxDurationSec: 20,
@@ -182,13 +190,13 @@ export const INNARDS_LEVELS: readonly InnardsLevelSpec[] = [
     paperBottom: "#A855F7",
     gridColor: "#581C87",
     hazards: { tsunami: true },
-    intro: "Wave building. Rev up — commit before it crests.",
+    intro: "Wave building. Rev HARD for the bloodstream — or idle for the gut.",
   },
   {
     n: 9,
     theme: "siege",
-    name: "Immune Siege / Worm Rescue",
-    blurb: "Either white-blood-cell swarm eats the hull, or a stomach worm spits you out.",
+    name: "Siege / Rescue",
+    blurb: "Either the immune swarm eats the hull (bloodstream), or a stomach worm spits you free (gut).",
     startThrottle: 0.7,
     scoreRate: 20,
     maxDurationSec: 25,
@@ -197,6 +205,48 @@ export const INNARDS_LEVELS: readonly InnardsLevelSpec[] = [
     gridColor: "#F472B6",
     hazards: { whiteBloodCellSwarm: true, stomachWorm: true },
     intro: "Endgame: swarm at the hull, or worm in the gut. Hold on.",
+  },
+  {
+    n: 10,
+    theme: "colony",
+    name: "The Colony",
+    blurb: "Flashback — re-enter the body knowing what you know now. Either foresee the hazards or reconstruct the death.",
+    startThrottle: 0.4,
+    scoreRate: 12,
+    maxDurationSec: 40,
+    paperTop: "#1E1B4B",
+    paperBottom: "#3B0764",
+    gridColor: "#F472B6",
+    hazards: { foresightRun: true, forensicReplay: true },
+    intro: "Flashback engaged. The colony remembers what you forgot.",
+  },
+  {
+    n: 11,
+    theme: "escort",
+    name: "The Grey Pill",
+    blurb: "Rendezvous with the other craft. BRACE to shield its hull through three hazards.",
+    startThrottle: 0.5,
+    scoreRate: 14,
+    maxDurationSec: 36,
+    paperTop: "#1F2937",
+    paperBottom: "#374151",
+    gridColor: "#A78BFA",
+    hazards: { greyPillEscort: true },
+    intro: "Grey-pill craft inbound. Brace on cue — shield its hull.",
+  },
+  {
+    n: 12,
+    theme: "mirror",
+    name: "The Plate, From the Other Side",
+    blurb: "Mirror flip — the other man is awake too. Every flag you set is a line he hears.",
+    startThrottle: 0.0,
+    scoreRate: 0,
+    maxDurationSec: 16,
+    paperTop: "#0F172A",
+    paperBottom: "#1E1B4B",
+    gridColor: "#FDE68A",
+    hazards: { mirrorFinale: true },
+    intro: "Mirror flip. The other man opens his eyes.",
   },
 ] as const;
 
@@ -212,8 +262,10 @@ export function innardsThrottleFloor(n: number): number {
   return INNARDS_LEVELS[n - 2].startThrottle;
 }
 
-// Phase C mounts the full expedition (L1..L9). Older names are
-// aliased to the same value so any legacy imports keep working.
-export const PHASE_C_MAX_LEVEL = 9;
-export const PHASE_B_MAX_LEVEL = PHASE_C_MAX_LEVEL;
-export const PHASE_A_MAX_LEVEL = PHASE_C_MAX_LEVEL;
+// Phase E mounts L1..L12. Older names remain aliased so legacy
+// imports keep resolving.
+export const PHASE_E_MAX_LEVEL = 12;
+export const PHASE_D_MAX_LEVEL = PHASE_E_MAX_LEVEL;
+export const PHASE_C_MAX_LEVEL = PHASE_E_MAX_LEVEL;
+export const PHASE_B_MAX_LEVEL = PHASE_E_MAX_LEVEL;
+export const PHASE_A_MAX_LEVEL = PHASE_E_MAX_LEVEL;

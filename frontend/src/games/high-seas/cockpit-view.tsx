@@ -35,6 +35,7 @@ import Svg, {
 } from "react-native-svg";
 
 import type { MGCControlState } from "@/src/games/mgc/console";
+import Sonar, { type SonarBoat } from "./sonar";
 
 type Props = {
   width: number;
@@ -66,6 +67,18 @@ type Props = {
   // The game-loop raises this when the writer holds top speed on a
   // clear stretch and lowers it when they drop off.
   sailFurl?: number;
+  // Live knots readout painted under the speed gauge needle. The
+  // speed gauge itself is the normalized 0..1 `speed` prop — this
+  // is just the number we want written on the glass.
+  knotsNumeric?: number;
+  // Live world-scroll phase used to animate swells + foam flecks
+  // across the windshield. Updated 60fps by the parent game loop.
+  scroll?: number;
+  // Contacts to paint on the sonar ring (top-right of the dash).
+  sonarContacts?: readonly SonarBoat[];
+  // Hide sonar range entirely — L10 "Blind Water" sets this true
+  // so the ring only shows compass-arc segments, no exact bearings.
+  sonarBlind?: boolean;
 };
 
 export default function CockpitView({
@@ -82,6 +95,10 @@ export default function CockpitView({
   lives,
   maxLives,
   sailFurl = 0,
+  knotsNumeric,
+  scroll = 0,
+  sonarContacts,
+  sonarBlind = false,
 }: Props) {
   const speedAngle = -135 + Math.max(0, Math.min(1, speed)) * 270;
   const rpmAngle = -135 + Math.max(0, Math.min(1, rpm)) * 270;
@@ -114,7 +131,12 @@ export default function CockpitView({
           </LinearGradient>
           <LinearGradient id="hs-water" x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor="#0E7490" />
-            <Stop offset="1" stopColor="#164E63" />
+            <Stop offset="0.55" stopColor="#115E6F" />
+            <Stop offset="1" stopColor="#0C3B4A" />
+          </LinearGradient>
+          <LinearGradient id="hs-water-sheen" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#F8FAFC" stopOpacity="0.28" />
+            <Stop offset="1" stopColor="#F8FAFC" stopOpacity="0" />
           </LinearGradient>
         </Defs>
 
@@ -193,6 +215,20 @@ export default function CockpitView({
             <Line x1={0} y1={0} x2={0} y2={-30} stroke="#EF4444" strokeWidth={3} />
           </G>
           <Circle r={4} fill="#F3F4F6" />
+          {/* Numeric readout below the pivot */}
+          {typeof knotsNumeric === "number" ? (
+            <SvgText
+              x={0}
+              y={20}
+              fill="#F8FAFC"
+              fontSize={13}
+              fontWeight="900"
+              textAnchor="middle"
+              letterSpacing="1"
+            >
+              {Math.max(0, Math.min(99, Math.round(knotsNumeric)))}
+            </SvgText>
+          ) : null}
         </G>
 
         {/* ---- Throttle / RPM gauge (right) ---- */}
@@ -238,6 +274,14 @@ export default function CockpitView({
         {/* ---- Horizon through the windshield (top half) ---- */}
         <Rect x={0} y={0} width={width} height={height * 0.5} fill="#BAE6FD" />
         <Rect x={0} y={height * 0.33} width={width} height={height * 0.17} fill="url(#hs-water)" />
+        {/* Sheen on the top of the sea strip (sun catching the water) */}
+        <Rect
+          x={0}
+          y={height * 0.33}
+          width={width}
+          height={height * 0.09}
+          fill="url(#hs-water-sheen)"
+        />
         {/* Horizon line */}
         <Line
           x1={0}
@@ -247,12 +291,92 @@ export default function CockpitView({
           stroke="#1E3A5F"
           strokeWidth={1}
         />
-        {/* Distant whitecaps */}
+        {/* Distant whitecaps — gently bob on their own phase */}
         <G opacity={0.75}>
-          <Ellipse cx={width * 0.2} cy={height * 0.4} rx={10} ry={1.5} fill="#FFFFFF" />
-          <Ellipse cx={width * 0.45} cy={height * 0.44} rx={14} ry={2} fill="#FFFFFF" />
-          <Ellipse cx={width * 0.72} cy={height * 0.41} rx={12} ry={1.8} fill="#FFFFFF" />
+          {Array.from({ length: 5 }).map((_, i) => {
+            const ph = scroll * 0.005 + i * 1.3;
+            const cx = ((i + 0.5) / 5 + Math.sin(ph) * 0.02) * width;
+            const cy = height * 0.355 + Math.sin(ph * 1.4) * 1.6;
+            return (
+              <Ellipse
+                key={`dc-${i}`}
+                cx={cx}
+                cy={cy}
+                rx={9 + (i % 2) * 4}
+                ry={1.3}
+                fill="#FFFFFF"
+              />
+            );
+          })}
         </G>
+        {/* Animated swells — wavy sine paths that crawl down with
+             the scroll. Amplitude grows closer to the camera so the
+             sea reads as receding into the distance. */}
+        {(() => {
+          const seaTop = height * 0.33;
+          const seaBottom = height * 0.5;
+          const seaH = seaBottom - seaTop;
+          const BANDS = 5;
+          const nodes = [] as React.ReactNode[];
+          for (let i = 0; i < BANDS; i++) {
+            const t = (i + 0.5) / BANDS;
+            const bandSpacing = seaH / BANDS;
+            const crawl = (scroll * (0.3 + t * 1.6)) % bandSpacing;
+            const baseY = seaTop + i * bandSpacing + crawl;
+            if (baseY < seaTop + 2 || baseY > seaBottom - 1) continue;
+            const depth = t;
+            const amp = 0.8 + depth * 2.4;
+            const wl = Math.max(28, width * 0.17 - depth * 40);
+            const phase = scroll * 0.02 + i * 0.75;
+            const SAMPLES = 20;
+            let d = "";
+            for (let s = 0; s <= SAMPLES; s++) {
+              const x = (s / SAMPLES) * width;
+              const y = baseY + Math.sin(x / wl + phase) * amp;
+              d += s === 0 ? `M ${x.toFixed(1)} ${y.toFixed(1)}` : ` L ${x.toFixed(1)} ${y.toFixed(1)}`;
+            }
+            nodes.push(
+              <Path
+                key={`sw-${i}`}
+                d={d}
+                fill="none"
+                stroke="#F8FAFC"
+                strokeOpacity={0.22 + depth * 0.55}
+                strokeWidth={0.7 + depth * 1.2}
+                strokeLinecap="round"
+              />,
+            );
+          }
+          return nodes;
+        })()}
+        {/* Foam flecks — drift down with the scroll */}
+        {Array.from({ length: 14 }).map((_, i) => {
+          const seaTop = height * 0.33;
+          const seaBottom = height * 0.5;
+          const seaH = seaBottom - seaTop;
+          const seedX = ((i * 73) % 100) / 100;
+          const seedY = (i * 137) % 200;
+          const speedMul = 0.9 + (i % 4) * 0.35;
+          const yRaw = (scroll * speedMul + seedY * 5) % (seaH + 20);
+          const y = seaTop + yRaw;
+          if (y < seaTop + 4 || y > seaBottom - 1) return null;
+          const depth = (y - seaTop) / seaH;
+          const wobble = Math.sin(scroll * 0.012 + i * 1.7) * 3;
+          const x = seedX * width + wobble;
+          const rx = 1.4 + depth * 3.2;
+          const ry = 0.5 + depth * 1.0;
+          return (
+            <Ellipse
+              key={`fm-${i}`}
+              cx={x}
+              cy={y}
+              rx={rx}
+              ry={ry}
+              fill="#F8FAFC"
+              opacity={0.35 + depth * 0.5}
+            />
+          );
+        })}
 
         {/* ---- Ship in a bottle — the signature dashboard trinket.
              Tilts with the bank, masts bob with the pitch. ---- */}
@@ -423,6 +547,14 @@ export default function CockpitView({
         </View>
       ) : null}
 
+      {/* Sonar / proximity radar — top-right of the dashboard.
+          Replaces the mirrors entirely on L10 "Blind Water". */}
+      {sonarContacts ? (
+        <View style={styles.sonarWrap} pointerEvents="none" testID="hs-sonar">
+          <Sonar contacts={sonarContacts} blind={sonarBlind} />
+        </View>
+      ) : null}
+
       {/* Lives — heart pips sit above the wheel so the writer sees
           their remaining buffer without taking their eyes off the
           horizon. Only visible when maxLives > 1 (High forgiveness);
@@ -541,5 +673,10 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 0.4,
     textAlign: "center",
+  },
+  sonarWrap: {
+    position: "absolute",
+    top: "13%",
+    right: 10,
   },
 });

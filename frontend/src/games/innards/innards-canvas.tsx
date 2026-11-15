@@ -41,15 +41,30 @@ import InnardsCockpitView from "./cockpit-view";
 import InnardsSceneRouter from "./scene-router";
 import ThrottleFloorBrief from "@/src/games/common/throttle-floor-brief";
 import type { EndgameMode } from "./endgame-scene";
+import {
+  createRecorder,
+  getLastTelemetry,
+  saveTelemetry,
+  type SampleKind,
+  type TelemetryRecorder,
+  type TelemetryRun,
+} from "./telemetry";
+import type { ColonyGhost, ColonyMode } from "./colony-scene";
+import type { EscortHazard } from "./scene-router";
+import type { MirrorCaption } from "./mirror-scene";
+import ColonyPuzzleOverlay, {
+  type ForensicResult,
+} from "./colony-puzzle-overlay";
 
 // ----------------------------------------------------------------- //
 // Dev helper                                                        //
 // ----------------------------------------------------------------- //
-// Set to 1 for production. Raise 2..9 to jump straight into a scene
+// Set to 1 for production. Raise 2..10 to jump straight into a scene
 // for screenshot QA (does NOT alter gameplay after resetRun).
 const DEV_START_LEVEL = 1;
-// When DEV_START_LEVEL === 9, this decides which branch to boot
-// into: false → L9b rescue (win branch), true → L9a siege (loss).
+// When DEV_START_LEVEL === 9 or 10, this decides which branch to
+// boot into: false → L9b rescue/L10 foresight (win branch), true →
+// L9a siege/L10 forensic (loss branch).
 const DEV_START_L9_SIEGE = false;
 
 // ----------------------------------------------------------------- //
@@ -59,8 +74,11 @@ const DEV_START_L9_SIEGE = false;
 // L1 (plate scene) auto-advances after this many seconds.
 const INTRO_SEC = 8;
 // L2 (esophagus) beacon window — writer has this long after L2
-// begins to tap the HOMING BEACON button for a bonus.
-const BEACON_WINDOW_SEC = 5;
+// begins to tap the HOMING BEACON button for a bonus. Window kept
+// short enough (4s) to resolve BEFORE the WATER SURGE at 5s, so the
+// "BEACON MISSED" brief gets its own visibility slot (bug caught by
+// iter 68 where surge fired in the same frame and wiped it).
+const BEACON_WINDOW_SEC = 4;
 // Score bonus for dropping the beacon in time.
 const BEACON_BONUS = 150;
 // Score per auto-photo (reserved for L3+, declared here so Phase A
@@ -81,6 +99,25 @@ const WATER_SURGE_LEN = 2.4;
 const L3_FLASH_LEN = 0.35;
 // Clear bonus for surviving L3 (adds to score on L3 → L4 transition).
 const L3_CLEAR_BONUS = 300;
+// L3 sample pods (writer-tap collectibles). Two pods fade in during
+// the stomach pool; each tap awards SAMPLE_BONUS + records a sample
+// kind in telemetry. Timings are expressed as fraction of the level
+// duration so the pods arrive on the same beat regardless of tuning.
+const L3_SAMPLE_BONUS = 120;
+// Lanes (-1..+1) mapped from bank input — reserved for future
+// "swipe to grab" interaction; sample pods currently use tap only.
+// Stationary pods: two of them, appearing at these fractions of
+// level elapsed/max duration and disappearing at +1.7s after their
+// arrival window.
+const L3_SAMPLE_SCHEDULE: {
+  kind: SampleKind;
+  appearAt: number;
+  lane: number;
+  window: number;
+}[] = [
+  { kind: "mucosa",   appearAt: 0.22, lane: -0.4, window: 4.5 },
+  { kind: "chyme",    appearAt: 0.62, lane:  0.4, window: 4.5 },
+];
 
 // -------- L4 (Acid / Pressure Hull) tuning --------
 // Hull integrity starts at this (1 = pristine, 0 = breach).
@@ -144,6 +181,79 @@ const L9B_RESCUE_RATE = 0.065;
 const L9B_WIN_BONUS = 2000;
 const L9B_CONSOLATION_BONUS = 400;
 
+// -------- L10 (Flashback / The Colony) tuning --------
+// Mode is decided by the L9 branch:
+//   win (worm rescue) → "foresight" — Path A
+//   fail (siege)      → "forensic"  — Path B
+// Both paths are capped by the level duration. Immune shift happens
+// at this fraction of the duration (roughly halfway).
+const L10_SHIFT_FRACTION = 0.5;
+// Path A — foresight collision tuning. A ghost marker "clips" the
+// porthole when its 'at' time is within this window of elapsed AND
+// the bank is outside the ghost's lane. A clip = hull chip damage.
+const L10_CLIP_WINDOW = 0.35;      // seconds
+const L10_CLIP_DAMAGE = 0.15;      // fraction of 1.0 hull
+const L10_HULL_START = 1;
+// Clip tolerance — distance between bank and ghost lane under which
+// the writer is "on top of" the hazard and takes the clip.
+const L10_LANE_CLIP_TOL = 0.42;
+// Path A clear bonus — awarded when the writer reaches the end
+// without the hull breaching.
+const L10A_CLEAR_BONUS = 900;
+const L10A_HULL_BREACH_PENALTY = -200;
+// Path B — forensic quiz. Each correct card = bonus; each wrong
+// card = small penalty. Cards are generated from telemetry.
+const L10B_CORRECT_BONUS = 400;
+const L10B_WRONG_PENALTY = -100;
+const L10B_COMPLETE_BONUS = 600;
+// Default ghost set if telemetry is missing (first-ever run). Keeps
+// Path A playable even without a prior expedition.
+const L10_DEFAULT_GHOSTS: ColonyGhost[] = [
+  { lane: -0.5, at: 4,  kind: "waterSurge" },
+  { lane:  0.5, at: 8,  kind: "acidSplash" },
+  { lane: -0.4, at: 12, kind: "acidSplash" },
+  { lane:  0.6, at: 16, kind: "wallStuck" },
+  { lane: -0.3, at: 22, kind: "siegeFail" },
+  { lane:  0.5, at: 28, kind: "crestHot" },
+];
+
+// -------- L11 (The Grey Pill — Escort) tuning --------
+// Escort HP starts at 1.0. Each unshielded hit removes this much.
+const L11_HIT_DAMAGE = 0.34;
+// Hazard schedule — three incoming hits the writer must brace.
+const L11_HAZARDS: EscortHazard[] = [
+  { at: 9,  lane: -0.5 },
+  { at: 18, lane:  0.5 },
+  { at: 27, lane:  0.0 },
+];
+// BRACE window: tap the button and the shield holds for this many
+// seconds. Cooldown prevents spamming.
+const L11_BRACE_HOLD_SEC = 1.8;
+const L11_BRACE_COOLDOWN_SEC = 2.4;
+// Clear bonus awarded on escort survival (HP > 0 at end).
+const L11_CLEAR_BONUS = 800;
+// Per-hazard brace bonus.
+const L11_SHIELD_BONUS = 150;
+// Consolation if the escort dies — run continues to L12 (planned).
+const L11_CONSOLATION_BONUS = 250;
+// Lag constant — how fast the escort craft catches up to the
+// player's bank. Lower = laggier.
+const L11_ESCORT_FOLLOW_RATE = 1.6;
+
+// -------- L12 (Mirror Finale) tuning --------
+// L12 is a narrative scene — low throttle, static mirror reveal.
+// Each flag the player collected during the run adds a line to the
+// mirror's monologue + a bonus to the final score. Duration cap
+// drives the auto-end.
+const L12_BASE_BONUS = 400;
+const L12_FLAG_BONUS = 150;
+const L12_IDEAL_BONUS = 400;
+// When all three "core" flags are set (beacon dropped, both samples,
+// escort delivered) the writer earns the IDEAL ending bonus on top.
+// Captions begin at this offset so the mirror "wakes up" first.
+const L12_FIRST_CAPTION_SEC = 2.5;
+const L12_CAPTION_STEP_SEC = 2.0;
+
 // ----------------------------------------------------------------- //
 // Component                                                         //
 // ----------------------------------------------------------------- //
@@ -183,6 +293,36 @@ export default function InnardsCanvas({ state }: Props) {
   const l8SiegeRef = useRef<boolean | null>(null); // decided at end of L8
   const l9ProgressRef = useRef(0);             // L9b: rescue 0..1; L9a cosmetic
   const l9WbcProgressRef = useRef(0);          // L9a: 0..1 (cosmetic swarm advance)
+  // L10 refs — populated at L9→L10 advance.
+  const colonyModeRef = useRef<ColonyMode>("foresight");
+  const colonyGhostsRef = useRef<ColonyGhost[]>([]);
+  const colonyShiftAtRef = useRef(0);          // seconds into L10
+  const colonyClippedRef = useRef<number[]>([]);
+  const colonyShiftAnnouncedRef = useRef(false);
+  const colonyDoneRef = useRef(false);
+  const colonyCorrectRef = useRef(0);          // Path B tally
+  const colonyTotalRef = useRef(0);
+  const samplesCollectedRef = useRef<SampleKind[]>([]);
+  // L11 refs — populated at L10→L11 advance.
+  const escortLaneRef = useRef(0);        // lagged follow of player bank
+  const escortHpRef = useRef(1);          // 0..1
+  const escortHazardsRef = useRef<EscortHazard[]>([]);
+  const braceActiveRef = useRef(false);
+  const braceUntilRef = useRef(0);        // ts() ms
+  const braceReadyAtRef = useRef(0);      // ts() ms (cooldown ends)
+  const l11DoneRef = useRef(false);
+  // L12 refs — populated at L11→L12 advance.
+  const mirrorCaptionsRef = useRef<MirrorCaption[]>([]);
+  const mirrorGreyPillSurvivedRef = useRef(false);
+  const l12DoneRef = useRef(false);
+  // Telemetry recorder for the current run.
+  const telemetryRef = useRef<TelemetryRecorder>(createRecorder());
+  // Previous telemetry (loaded on mount) — seeds L10 Path A/B.
+  const prevTelemetryRef = useRef<TelemetryRun | null>(null);
+  // Live snapshot of THIS run, captured at the L9→L10 hand-off so
+  // the forensic quiz reads from the run that just ended (not the
+  // previous run loaded on mount).
+  const liveRunSnapRef = useRef<TelemetryRun | null>(null);
   const briefTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Second brief slot — holds the "delayed intro after clear bonus"
   // timer so a fast level transition can cancel the previous level's
@@ -207,6 +347,17 @@ export default function InnardsCanvas({ state }: Props) {
   const [recap, setRecap] = useState<InnardsRecap | null>(null);
   const [showBeacon, setShowBeacon] = useState(false);
   const [beaconProgress, setBeaconProgress] = useState(1); // 1..0 (shrinks)
+  // L3 — live set of pod ids currently visible on screen. Driven by
+  // the game loop; mutations use setSamplePods so the overlay can
+  // appear/disappear.
+  const [samplePods, setSamplePods] = useState<SampleKind[]>([]);
+  // L10 — show the forensic quiz when the colony level is active and
+  // the mode is forensic. Toggled from runTick / advanceLevel.
+  const [showForensicQuiz, setShowForensicQuiz] = useState(false);
+  // L11 — surfaced so the BRACE button + escort HP meter re-render.
+  const [braceVisible, setBraceVisible] = useState(false);
+  const [escortHpUI, setEscortHpUI] = useState(1);
+  const [braceCooldownLeft, setBraceCooldownLeft] = useState(0);
   const [box, setBox] = useState({ w: 0, h: 0 });
   // Pre-launch throttle-floor brief gate — holds the loop at zero
   // until the writer dismisses it the first time they swallow the
@@ -244,7 +395,7 @@ export default function InnardsCanvas({ state }: Props) {
       clearTimeout(introTimerRef.current);
       introTimerRef.current = null;
     }
-    const startLevel = Math.max(1, Math.min(9, DEV_START_LEVEL));
+    const startLevel = Math.max(1, Math.min(12, DEV_START_LEVEL));
     levelRef.current = startLevel;
     levelElapsedRef.current = 0;
     scoreRef.current = 0;
@@ -265,13 +416,43 @@ export default function InnardsCanvas({ state }: Props) {
     stabPctRef.current = 0;
     crestPctRef.current = 0;
     crestSamplesRef.current = [];
-    // When jumping straight to L9 for dev QA, pre-seed the branch
-    // decision so EndgameScene renders a deterministic mode instead
-    // of defaulting to rescue every time.
+    // When jumping straight to L9 or L10 for dev QA, pre-seed the
+    // branch decision so EndgameScene / ColonyScene render a
+    // deterministic mode instead of defaulting to rescue every time.
     l8SiegeRef.current =
-      startLevel === 9 ? DEV_START_L9_SIEGE : null;
+      startLevel === 9 || startLevel === 10 ? DEV_START_L9_SIEGE : null;
     l9ProgressRef.current = 0;
     l9WbcProgressRef.current = 0;
+    // L10 reset
+    colonyModeRef.current = l8SiegeRef.current ? "forensic" : "foresight";
+    colonyGhostsRef.current = [];
+    colonyShiftAtRef.current = 0;
+    colonyClippedRef.current = [];
+    colonyShiftAnnouncedRef.current = false;
+    colonyDoneRef.current = false;
+    colonyCorrectRef.current = 0;
+    colonyTotalRef.current = 0;
+    samplesCollectedRef.current = [];
+    setSamplePods([]);
+    setShowForensicQuiz(false);
+    // L11 reset
+    escortLaneRef.current = 0;
+    escortHpRef.current = 1;
+    escortHazardsRef.current = L11_HAZARDS.map((h) => ({ ...h }));
+    braceActiveRef.current = false;
+    braceUntilRef.current = 0;
+    braceReadyAtRef.current = 0;
+    l11DoneRef.current = false;
+    setBraceVisible(false);
+    setEscortHpUI(1);
+    setBraceCooldownLeft(0);
+    // L12 reset
+    mirrorCaptionsRef.current = [];
+    mirrorGreyPillSurvivedRef.current = false;
+    l12DoneRef.current = false;
+    // Fresh telemetry recorder for this run.
+    telemetryRef.current = createRecorder();
+    liveRunSnapRef.current = null;
     runStartMsRef.current = null;
     totalMsRef.current = 0;
     gameOverReasonRef.current = null;
@@ -287,9 +468,53 @@ export default function InnardsCanvas({ state }: Props) {
     setRecap(null);
     setShowBeacon(false);
     setBeaconProgress(1);
+    // If dev-booting straight into L10, seed Path A ghosts from
+    // previous telemetry (or defaults).
+    if (startLevel === 10) {
+      seedColonyGhosts();
+      if (colonyModeRef.current === "forensic") {
+        setShowForensicQuiz(true);
+      }
+    }
     mgcRef.current.setHud({ score: 0, lives: 3 });
     mgcRef.current.setLevel(startLevel);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [showBrief]);
+
+  // Load previous telemetry once on mount so L10 Path A / B have
+  // prior-run data available even if the user resets mid-session.
+  useEffect(() => {
+    getLastTelemetry()
+      .then((run) => {
+        prevTelemetryRef.current = run;
+      })
+      .catch(() => {
+        prevTelemetryRef.current = null;
+      });
+  }, []);
+
+  const seedColonyGhosts = useCallback(() => {
+    const prev = prevTelemetryRef.current;
+    const maxGhosts = 6;
+    const dur = innardsLevel(10).maxDurationSec;
+    let ghosts: ColonyGhost[] = [];
+    if (prev && prev.events.length > 0 && prev.totalMs > 0) {
+      // Distribute events over the L10 duration. Use event ordering
+      // to lay them out evenly; pick lane from event index parity
+      // with slight jitter so they look hand-placed.
+      const picks = prev.events.slice(0, maxGhosts);
+      picks.forEach((ev, i) => {
+        const t = ((i + 0.5) / picks.length) * dur * 0.9 + 1.5;
+        const lane = (i % 2 === 0 ? -1 : 1) * (0.3 + ((i * 7) % 5) * 0.08);
+        ghosts.push({ lane, at: t, kind: ev.kind, note: ev.note });
+      });
+    }
+    if (ghosts.length === 0) {
+      ghosts = L10_DEFAULT_GHOSTS.map((g) => ({ ...g }));
+    }
+    colonyGhostsRef.current = ghosts;
+    colonyShiftAtRef.current = dur * L10_SHIFT_FRACTION;
+  }, []);
 
   useEffect(() => {
     resetRun();
@@ -338,14 +563,24 @@ export default function InnardsCanvas({ state }: Props) {
 
     if (prev === 6) {
       scoreRef.current += L6_CLEAR_BONUS;
-      clearBrief = `GUT SPRINT CLEARED · +${L6_CLEAR_BONUS}`;
+      clearBrief = `SMALL INTESTINE CLEARED · +${L6_CLEAR_BONUS}`;
       beeps.play("chime");
+      telemetryRef.current.hazard(
+        "flushCarried",
+        6,
+        runStartMsRef.current ?? ts(),
+      );
     }
 
     if (prev === 7) {
       scoreRef.current += L7_CLEAR_BONUS;
-      clearBrief = `WALL BREACHED · +${L7_CLEAR_BONUS}`;
+      clearBrief = `VILLI WALL BREACHED · +${L7_CLEAR_BONUS}`;
       beeps.play("chime");
+      telemetryRef.current.hazard(
+        "wallBreached",
+        7,
+        runStartMsRef.current ?? ts(),
+      );
     }
 
     if (prev === 8) {
@@ -362,6 +597,20 @@ export default function InnardsCanvas({ state }: Props) {
       clearBrief = siege
         ? `CRESTED HOT · +${L8_CLEAR_BONUS} · routing to BLOODSTREAM`
         : `WAVE PASSED YOU · +${L8_CLEAR_BONUS} · routing to GUT EXIT`;
+      beeps.play("chime");
+      telemetryRef.current.hazard(
+        siege ? "crestHot" : "crestCool",
+        8,
+        runStartMsRef.current ?? ts(),
+      );
+    }
+
+    if (prev === 9) {
+      // L9 completion already fires its own outcome brief ("WORM'S
+      // GRACE · ...", "SWARM OVERWHELMED · ...", "SIEGE COST · ...")
+      // from runTick before calling advanceLevel. Don't overwrite it
+      // with FLASHBACK ENGAGED — just hold on-screen for a beat, THEN
+      // roll the L10 intro.
       beeps.play("chime");
     }
 
@@ -384,6 +633,14 @@ export default function InnardsCanvas({ state }: Props) {
         showBrief(intro, 2600);
         introTimerRef.current = null;
       }, 1800);
+    } else if (prev === 9 || prev === 10 || prev === 11) {
+      // L9/L10/L11 outcome briefs are already on-screen with a
+      // ~1800ms hold — let them breathe before the next intro rolls
+      // over them.
+      introTimerRef.current = setTimeout(() => {
+        showBrief(intro, 2600);
+        introTimerRef.current = null;
+      }, 1900);
     } else {
       showBrief(intro, 2600);
     }
@@ -403,6 +660,7 @@ export default function InnardsCanvas({ state }: Props) {
       const ops = Math.max(1, spec.hazards?.photoOps ?? 6);
       const interval = spec.maxDurationSec / ops;
       nextPhotoAtRef.current = interval * 0.5; // first snap arrives earlier
+      setSamplePods([]);
     }
     if (next === 4) {
       hullIntegrityRef.current = L4_HULL_START;
@@ -426,8 +684,92 @@ export default function InnardsCanvas({ state }: Props) {
         hullIntegrityRef.current = 1;
       }
     }
+    if (next === 10) {
+      // Mode is decided by the L9 branch: siege (L9a fail) → forensic.
+      // rescue (L9b win) → foresight.
+      const siege = l8SiegeRef.current === true;
+      colonyModeRef.current = siege ? "forensic" : "foresight";
+      colonyClippedRef.current = [];
+      colonyShiftAnnouncedRef.current = false;
+      colonyDoneRef.current = false;
+      colonyCorrectRef.current = 0;
+      colonyTotalRef.current = 0;
+      hullIntegrityRef.current = L10_HULL_START;
+      // Snapshot THIS run's telemetry so the forensic quiz is built
+      // from the events that just happened (sample collections,
+      // beacon miss, siege/rescue branch). Fallback to the previous
+      // run only if this snap is somehow empty — handled inside
+      // ColonyPuzzleOverlay.
+      const nowTs = ts();
+      liveRunSnapRef.current = telemetryRef.current.snapshot({
+        endedAt: new Date().toISOString(),
+        outcome: "paused",
+        reason: "flashback",
+        maxLevel: 9,
+        totalMs:
+          runStartMsRef.current !== null ? nowTs - runStartMsRef.current : 0,
+        finalScore: Math.max(0, Math.round(scoreRef.current)),
+        l9Branch: siege ? "siege" : "rescue",
+      });
+      seedColonyGhosts();
+      if (colonyModeRef.current === "forensic") {
+        setShowForensicQuiz(true);
+      } else {
+        setShowForensicQuiz(false);
+      }
+    }
+    if (next === 12) {
+      // L12 — mirror finale. Pull every flag the writer set during
+      // this run and compose a caption deck the mirror speaks back.
+      mirrorGreyPillSurvivedRef.current = escortHpRef.current > 0;
+      const captions: MirrorCaption[] = [];
+      let at = L12_FIRST_CAPTION_SEC;
+
+      // Opening — always.
+      captions.push({ at, text: "You came back." });
+      at += L12_CAPTION_STEP_SEC;
+
+      // Escort outcome — always surfaced.
+      if (mirrorGreyPillSurvivedRef.current) {
+        captions.push({ at, text: "I woke up because you stayed close." });
+      } else {
+        captions.push({ at, text: "I almost didn't wake up at all." });
+      }
+      at += L12_CAPTION_STEP_SEC;
+
+      // Beacon flag.
+      if (beaconDroppedRef.current) {
+        captions.push({ at, text: "Your beacon sang all the way down." });
+        at += L12_CAPTION_STEP_SEC;
+      }
+
+      // Sample collection.
+      const samples = samplesCollectedRef.current;
+      if (samples.length >= 2) {
+        captions.push({ at, text: "The archive is complete. Thank you." });
+        at += L12_CAPTION_STEP_SEC;
+      } else if (samples.length === 1) {
+        captions.push({ at, text: `One sample — ${samples[0]}. Enough to start.` });
+        at += L12_CAPTION_STEP_SEC;
+      }
+
+      // Colony outcome echo.
+      if (l8SiegeRef.current === true) {
+        captions.push({ at, text: "The swarm remembers your face." });
+        at += L12_CAPTION_STEP_SEC;
+      } else if (l8SiegeRef.current === false) {
+        captions.push({ at, text: "The worm let you go. That's rare." });
+        at += L12_CAPTION_STEP_SEC;
+      }
+
+      // Final line — always.
+      captions.push({ at, text: "Good night, doctor." });
+
+      mirrorCaptionsRef.current = captions;
+      l12DoneRef.current = false;
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [beeps, showBrief]);
+  }, [beeps, showBrief, seedColonyGhosts]);
 
   // ---- end run ---- //
   const endRun = useCallback(
@@ -489,6 +831,28 @@ export default function InnardsCanvas({ state }: Props) {
         rank,
         outcome,
       });
+
+      // Persist telemetry snapshot — fire-and-forget. Non-fatal on
+      // storage failures.
+      try {
+        const snapshot = telemetryRef.current.snapshot({
+          endedAt: new Date().toISOString(),
+          outcome,
+          reason,
+          maxLevel: level,
+          totalMs,
+          finalScore,
+          l9Branch:
+            l8SiegeRef.current === null
+              ? null
+              : l8SiegeRef.current
+              ? "siege"
+              : "rescue",
+        });
+        void saveTelemetry(snapshot);
+      } catch {
+        // telemetry write is best-effort
+      }
     },
     [],
   );
@@ -556,11 +920,21 @@ export default function InnardsCanvas({ state }: Props) {
       const pct = Math.max(0, Math.min(1, remainingMs / (BEACON_WINDOW_SEC * 1000)));
       setBeaconProgress(pct);
       if (remainingMs <= 0) {
-        // Window closed — Phase A: cosmetic only; just hide the pill
-        // and leave beaconDropped false. (L10–12 will attach fatal
-        // consequences to this.)
+        // Window closed — NOT fatal. We just hide the prompt, mark
+        // the miss in telemetry so a later level (L12) can branch
+        // on it, and move on. L10 Path A/B also uses this flag.
         setShowBeacon(false);
         beaconDeadlineRef.current = null;
+        if (!beaconDroppedRef.current) {
+          telemetryRef.current.markBeacon(false);
+          telemetryRef.current.hazard(
+            "beaconMissed",
+            2,
+            runStartMsRef.current ?? ts(),
+            "window closed",
+          );
+          showBrief("BEACON MISSED · logged for debrief", 1600);
+        }
       }
     }
 
@@ -591,12 +965,18 @@ export default function InnardsCanvas({ state }: Props) {
         surgeAnnouncedRef.current = true;
         showBrief("WATER SURGE — hold on!", 1500);
         beeps.play("warn");
+        telemetryRef.current.hazard(
+          "waterSurge",
+          2,
+          runStartMsRef.current ?? ts(),
+        );
       }
       if (levelElapsedRef.current >= spec.maxDurationSec) {
         advanceLevel();
       }
     } else if (n === 3) {
-      // L3: Stomach — calm pool, gentle scroll, auto-photo snaps.
+      // L3: Stomach — calm pool, gentle scroll, auto-photo snaps, +
+      // writer-tap sample pods (real objective, not just scenery).
       const effectiveThrottle = Math.max(throttleRef.current, spec.startThrottle);
       const speed = ESOPHAGUS_BASE_SPEED * 0.45 * effectiveThrottle;
       scrollRef.current += speed * dt;
@@ -624,6 +1004,28 @@ export default function InnardsCanvas({ state }: Props) {
         showBrief(`📸  AUTO-SNAP · +${PHOTO_BONUS}`, 900);
         beeps.play("chime");
       }
+
+      // Sample-pod window — pods appear/disappear based on their
+      // scheduled fraction of the level duration.
+      const activePods: SampleKind[] = [];
+      for (const pod of L3_SAMPLE_SCHEDULE) {
+        if (samplesCollectedRef.current.includes(pod.kind)) continue;
+        const appearSec = pod.appearAt * spec.maxDurationSec;
+        if (
+          levelElapsedRef.current >= appearSec &&
+          levelElapsedRef.current <= appearSec + pod.window
+        ) {
+          activePods.push(pod.kind);
+        }
+      }
+      // Only touch React state when the list changes — otherwise
+      // we burn a render per rAF frame.
+      setSamplePods((prev) =>
+        prev.length === activePods.length &&
+        prev.every((k, i) => k === activePods[i])
+          ? prev
+          : activePods,
+      );
 
       if (levelElapsedRef.current >= spec.maxDurationSec) {
         advanceLevel();
@@ -661,6 +1063,11 @@ export default function InnardsCanvas({ state }: Props) {
         nextSplashAtRef.current = levelElapsedRef.current + L4_SPLASH_EVERY;
         showBrief("ACID SPLASH — hull damage!", 1300);
         beeps.play("warn");
+        telemetryRef.current.hazard(
+          "acidSplash",
+          4,
+          runStartMsRef.current ?? ts(),
+        );
       }
 
       // Hull alert banner (dedicated channel — won't collide with
@@ -680,6 +1087,12 @@ export default function InnardsCanvas({ state }: Props) {
       // Breach — fail with consolation bonus
       if (hullIntegrityRef.current <= 0) {
         scoreRef.current += L4_CONSOLATION_BONUS;
+        telemetryRef.current.hazard(
+          "hullBreach",
+          4,
+          runStartMsRef.current ?? ts(),
+          "acid flood",
+        );
         void endRun(
           `Hull breached. Acid flood · +${L4_CONSOLATION_BONUS} salvage`,
           "fail",
@@ -732,6 +1145,11 @@ export default function InnardsCanvas({ state }: Props) {
       }
       if (levelElapsedRef.current >= spec.maxDurationSec) {
         scoreRef.current += L7_CONSOLATION_BONUS;
+        telemetryRef.current.hazard(
+          "wallStuck",
+          7,
+          runStartMsRef.current ?? ts(),
+        );
         void endRun(
           `Wall held you off. Expedition stalled · +${L7_CONSOLATION_BONUS} salvage`,
           "fail",
@@ -762,12 +1180,17 @@ export default function InnardsCanvas({ state }: Props) {
         advanceLevel();
       }
     } else if (n === 9) {
-      // L9: dual endgame driven by l8SiegeRef.
+      // L9: dual endgame driven by l8SiegeRef. In both branches the
+      // run NO LONGER terminates here — instead we advance to L10
+      // (Flashback / The Colony) with the path decided by the L9
+      // outcome:
+      //   siege-hullBreach / siege-timeout / rescue-timeout → forensic
+      //   rescue-complete                                   → foresight
       const effectiveThrottle = Math.max(throttleRef.current, spec.startThrottle);
       depthRef.current = Math.min(1, 0.92 + (levelElapsedRef.current / spec.maxDurationSec) * 0.08);
 
       if (l8SiegeRef.current) {
-        // L9a — Immune Siege (LOSS). Hull drains fast; swarm closes.
+        // L9a — Immune Siege. Hull drains fast; swarm closes.
         const drain = L9A_HULL_DRAIN * (1 - L9A_HULL_THROTTLE_SHIELD * effectiveThrottle) * dt;
         hullIntegrityRef.current = Math.max(0, hullIntegrityRef.current - drain);
         l9WbcProgressRef.current = Math.min(1, 1 - hullIntegrityRef.current);
@@ -789,25 +1212,32 @@ export default function InnardsCanvas({ state }: Props) {
         }
 
         if (hullIntegrityRef.current <= 0) {
+          // L9a death — but we log it and roll to L10 Path B.
           scoreRef.current += L9A_CONSOLATION_BONUS;
-          void endRun(
-            `Lost to the swarm · heroic failure · +${L9A_CONSOLATION_BONUS}`,
-            "fail",
+          telemetryRef.current.hazard(
+            "siegeFail",
+            9,
+            runStartMsRef.current ?? ts(),
+            "hull breach",
           );
+          showBrief(`SIEGE COST · +${L9A_CONSOLATION_BONUS} · FLASHBACK ENGAGED`, 1800);
+          advanceLevel();
           return;
         }
-        // Even if the writer survives the duration, the siege wins —
-        // that's the whole point of the twist. Fail at timeout.
         if (levelElapsedRef.current >= spec.maxDurationSec) {
           scoreRef.current += L9A_CONSOLATION_BONUS;
-          void endRun(
-            `Swarm overwhelmed the hull · +${L9A_CONSOLATION_BONUS}`,
-            "fail",
+          telemetryRef.current.hazard(
+            "siegeFail",
+            9,
+            runStartMsRef.current ?? ts(),
+            "overwhelmed",
           );
+          showBrief(`SWARM OVERWHELMED · +${L9A_CONSOLATION_BONUS}`, 1800);
+          advanceLevel();
           return;
         }
       } else {
-        // L9b — Worm's Rescue (WIN).
+        // L9b — Worm's Rescue.
         l9ProgressRef.current = Math.min(
           1,
           l9ProgressRef.current + effectiveThrottle * L9B_RESCUE_RATE * dt,
@@ -817,20 +1247,319 @@ export default function InnardsCanvas({ state }: Props) {
 
         if (l9ProgressRef.current >= 1) {
           scoreRef.current += L9B_WIN_BONUS;
-          void endRun(
-            `Worm's grace · expedition complete · +${L9B_WIN_BONUS}`,
-            "win",
+          telemetryRef.current.hazard(
+            "wormWin",
+            9,
+            runStartMsRef.current ?? ts(),
           );
+          showBrief(`WORM'S GRACE · +${L9B_WIN_BONUS} · FLASHBACK`, 1800);
+          // Advance to L10 Path A (foresight). We flip the siege
+          // ref off so colony mode routes to foresight even if the
+          // L8 branch says siege for some reason.
+          l8SiegeRef.current = false;
+          advanceLevel();
           return;
         }
         if (levelElapsedRef.current >= spec.maxDurationSec) {
           scoreRef.current += L9B_CONSOLATION_BONUS;
-          void endRun(
-            `Worm moved on without you · +${L9B_CONSOLATION_BONUS} salvage`,
-            "fail",
+          telemetryRef.current.hazard(
+            "siegeFail",
+            9,
+            runStartMsRef.current ?? ts(),
+            "worm moved on",
           );
+          showBrief(`WORM MOVED ON · +${L9B_CONSOLATION_BONUS}`, 1800);
+          // Timeout of Path B = forensic (something went wrong).
+          l8SiegeRef.current = true;
+          advanceLevel();
           return;
         }
+      }
+    } else if (n === 10) {
+      // L10 — Flashback / The Colony. Two divergent paths.
+      const t = levelElapsedRef.current;
+      const dur = spec.maxDurationSec;
+      depthRef.current = Math.min(1, 0.95 + (t / dur) * 0.05);
+      jostleRef.current += (0.12 - jostleRef.current) * dt * 1.6;
+
+      // Immune shift (both paths) — one-shot banner flare at half.
+      if (!colonyShiftAnnouncedRef.current && t >= colonyShiftAtRef.current) {
+        colonyShiftAnnouncedRef.current = true;
+        showBrief("IMMUNE SHIFT — colony remembers you", 1800);
+        beeps.play("warn");
+      }
+
+      if (colonyModeRef.current === "foresight") {
+        // Path A — bank-to-dodge ghost hazards. Collision ticks
+        // hullIntegrity down. If hull fails → end the run as fail;
+        // if the writer runs out the clock with hull intact → win.
+        const ghosts = colonyGhostsRef.current;
+        for (let i = 0; i < ghosts.length; i++) {
+          if (colonyClippedRef.current.includes(i)) continue;
+          const g = ghosts[i];
+          const dist = Math.abs(g.at - t);
+          if (dist <= L10_CLIP_WINDOW) {
+            // Mirror the lane AFTER the immune shift so the writer's
+            // muscle memory from the first half doesn't carry over.
+            const effectiveLane =
+              t >= colonyShiftAtRef.current ? -g.lane : g.lane;
+            const laneDelta = Math.abs(bankRef.current - effectiveLane);
+            if (laneDelta < L10_LANE_CLIP_TOL) {
+              colonyClippedRef.current = [...colonyClippedRef.current, i];
+              hullIntegrityRef.current = Math.max(
+                0,
+                hullIntegrityRef.current - L10_CLIP_DAMAGE,
+              );
+              showBrief("HAZARD CLIP · hull chip", 900);
+              beeps.play("warn");
+              telemetryRef.current.hazard(
+                "hullBreach",
+                10,
+                runStartMsRef.current ?? ts(),
+                "foresight clip",
+              );
+            }
+          }
+        }
+
+        // Hull alert mirrors L4 banding so the writer gets the same
+        // escalation language.
+        let nextAlert: string | null = null;
+        if (hullIntegrityRef.current < 0.25) {
+          nextAlert = "HULL CRITICAL · BREACH IMMINENT";
+        } else if (hullIntegrityRef.current < 0.5) {
+          nextAlert = "HULL AT 50% · PICK A LANE";
+        }
+        if (nextAlert !== hullAlertRef.current) {
+          hullAlertRef.current = nextAlert;
+          setHullAlert(nextAlert);
+          if (nextAlert) beeps.play("warn");
+        }
+
+        if (hullIntegrityRef.current <= 0) {
+          scoreRef.current += L10A_HULL_BREACH_PENALTY;
+          showBrief(
+            `FLASHBACK COLLAPSED · ${L10A_HULL_BREACH_PENALTY} · onward to the grey pill`,
+            1900,
+          );
+          advanceLevel();
+          return;
+        }
+        if (t >= dur) {
+          scoreRef.current += L10A_CLEAR_BONUS;
+          showBrief(
+            `FLASHBACK CLEARED · +${L10A_CLEAR_BONUS} · grey-pill craft inbound`,
+            1900,
+          );
+          advanceLevel();
+          return;
+        }
+      } else {
+        // Path B — forensic. The <ColonyPuzzleOverlay> owns the
+        // quiz; we just wait here until `colonyDoneRef` flips true
+        // or the duration elapses. Score is accumulated inside the
+        // overlay callbacks.
+        if (colonyDoneRef.current || t >= dur) {
+          const correct = colonyCorrectRef.current;
+          // Quiz always has 3 cards — timeouts should read e.g. 0/3
+          // instead of 0/1. If the overlay completed naturally it
+          // will have set total=3 itself via onComplete.
+          const total = Math.max(3, colonyTotalRef.current);
+          scoreRef.current += L10B_COMPLETE_BONUS;
+          const isWin = correct * 3 >= total * 2;
+          showBrief(
+            isWin
+              ? `CAUSE RECONSTRUCTED · ${correct}/${total} · +${L10B_COMPLETE_BONUS}`
+              : `CASE COLD · ${correct}/${total} · +${L10B_COMPLETE_BONUS} filing fee`,
+            1900,
+          );
+          advanceLevel();
+          return;
+        }
+      }
+    } else if (n === 11) {
+      // L11 — The Grey Pill (escort). Three timed hazards the
+      // writer must BRACE through. Escort HP depletes on unshielded
+      // hits. Survival to maxDurationSec with hp>0 awards the full
+      // clear bonus and advances to L12 (the finale). Escort death
+      // awards a consolation bonus but still advances to L12 so the
+      // writer always reaches the mirror.
+      const t = levelElapsedRef.current;
+      const dur = spec.maxDurationSec;
+      const effectiveThrottle = Math.max(throttleRef.current, spec.startThrottle);
+      scrollRef.current += ESOPHAGUS_BASE_SPEED * 0.9 * effectiveThrottle * dt;
+      depthRef.current = Math.min(1, 0.92 + (t / dur) * 0.08);
+      // Escort lane lags the player's bank.
+      escortLaneRef.current +=
+        (bankRef.current - escortLaneRef.current) * dt * L11_ESCORT_FOLLOW_RATE;
+      // Jostle idles low; spikes at hazard impact.
+      jostleRef.current += (0.08 - jostleRef.current) * dt * 1.2;
+
+      // BRACE window + cooldown bookkeeping.
+      const now = ts();
+      const braceOn = now < braceUntilRef.current;
+      if (braceOn !== braceActiveRef.current) {
+        braceActiveRef.current = braceOn;
+        setBraceVisible(braceOn);
+      }
+      // Cooldown countdown drives a thin UI bar.
+      const cdMs = Math.max(0, braceReadyAtRef.current - now);
+      setBraceCooldownLeft(cdMs / 1000);
+
+      // Resolve each hazard as it crosses the escort.
+      for (const hz of escortHazardsRef.current) {
+        if (hz.survived || hz.hit) continue;
+        if (t >= hz.at) {
+          // Resolution window — check if brace is active at impact.
+          if (braceActiveRef.current) {
+            hz.survived = true;
+            scoreRef.current += L11_SHIELD_BONUS;
+            showBrief(`BRACE HELD · escort shielded · +${L11_SHIELD_BONUS}`, 1400);
+            beeps.play("chime");
+          } else {
+            hz.hit = true;
+            escortHpRef.current = Math.max(0, escortHpRef.current - L11_HIT_DAMAGE);
+            setEscortHpUI(escortHpRef.current);
+            jostleRef.current = Math.max(jostleRef.current, 0.7);
+            showBrief("HAZARD HIT · escort hull compromised", 1500);
+            beeps.play("warn");
+          }
+        } else if (hz.at - t <= 1.5) {
+          // Pre-impact warning (one-shot per hazard).
+          if (!(hz as any)._warned) {
+            (hz as any)._warned = true;
+            showBrief("INCOMING · BRACE!", 1200);
+            beeps.play("warn");
+          }
+        }
+      }
+
+      // Hull escalation alerts.
+      let nextAlert: string | null = null;
+      if (escortHpRef.current <= 0.001) {
+        nextAlert = "ESCORT LOST";
+      } else if (escortHpRef.current < 0.35) {
+        nextAlert = "ESCORT CRITICAL · BRACE EVERY HAZARD";
+      }
+      if (nextAlert !== hullAlertRef.current) {
+        hullAlertRef.current = nextAlert;
+        setHullAlert(nextAlert);
+        if (nextAlert) beeps.play("warn");
+      }
+
+      // Completion: all hazards resolved AND time elapsed (or escort
+      // died early). Both outcomes advance to L12 (the mirror finale)
+      // so the writer always reaches the last beat — the ending just
+      // flavours differently.
+      const allResolved = escortHazardsRef.current.every(
+        (h) => h.survived || h.hit,
+      );
+      if (escortHpRef.current <= 0 && !l11DoneRef.current) {
+        l11DoneRef.current = true;
+        scoreRef.current += L11_CONSOLATION_BONUS;
+        // Force the HP UI to the final value so the meter visibly
+        // reaches 0% before we transition.
+        setEscortHpUI(0);
+        telemetryRef.current.hazard(
+          "escortLost",
+          11,
+          runStartMsRef.current ?? ts(),
+        );
+        showBrief(
+          `ESCORT LOST · +${L11_CONSOLATION_BONUS} · the grey pill drifts`,
+          1800,
+        );
+        // Delay advance so the brief + 0% HP + hull alert all show
+        // for ~1.4s before the next intro rolls in. Bug caught in
+        // iter 70: on the 3rd unshielded hit the transition was so
+        // quick that HAZARD HIT / ESCORT LOST / 0% HP never got a
+        // visible frame.
+        if (introTimerRef.current) {
+          clearTimeout(introTimerRef.current);
+          introTimerRef.current = null;
+        }
+        introTimerRef.current = setTimeout(() => {
+          introTimerRef.current = null;
+          advanceLevel();
+        }, 1400);
+        return;
+      }
+      if (allResolved && t >= dur && !l11DoneRef.current) {
+        l11DoneRef.current = true;
+        scoreRef.current += L11_CLEAR_BONUS;
+        telemetryRef.current.hazard(
+          "escortDelivered",
+          11,
+          runStartMsRef.current ?? ts(),
+        );
+        showBrief(
+          `ESCORT DELIVERED · +${L11_CLEAR_BONUS} · the grey pill is safe`,
+          1800,
+        );
+        advanceLevel();
+        return;
+      }
+      // Hard timeout safety — if hazards are late-stacked and time
+      // runs out before we flag done, still close cleanly.
+      if (t >= dur + 2 && !l11DoneRef.current) {
+        l11DoneRef.current = true;
+        scoreRef.current += L11_CLEAR_BONUS;
+        telemetryRef.current.hazard(
+          "escortDelivered",
+          11,
+          runStartMsRef.current ?? ts(),
+        );
+        advanceLevel();
+        return;
+      }
+    } else if (n === 12) {
+      // L12 — Mirror finale. Static narrative scene. Captions tick
+      // through automatically (MirrorScene reads mirrorCaptionsRef).
+      // At end of duration, compute the flag-weighted ending bonus
+      // and close the run with a tailored reason.
+      const t = levelElapsedRef.current;
+      const dur = spec.maxDurationSec;
+      depthRef.current = 1;
+      // Gentle breathing jostle so the cockpit doesn't look dead.
+      jostleRef.current += (0.04 - jostleRef.current) * dt * 1.4;
+
+      if (t >= dur && !l12DoneRef.current) {
+        l12DoneRef.current = true;
+        // Compute flag bonuses.
+        const flags: string[] = [];
+        let bonus = L12_BASE_BONUS;
+        if (beaconDroppedRef.current) {
+          bonus += L12_FLAG_BONUS;
+          flags.push("beacon");
+        }
+        const samples = samplesCollectedRef.current;
+        if (samples.length >= 2) {
+          bonus += L12_FLAG_BONUS;
+          flags.push("archive");
+        } else if (samples.length === 1) {
+          bonus += Math.round(L12_FLAG_BONUS * 0.5);
+          flags.push("partial-archive");
+        }
+        if (mirrorGreyPillSurvivedRef.current) {
+          bonus += L12_FLAG_BONUS;
+          flags.push("escort");
+        }
+        // Ideal ending — all three core flags set.
+        const ideal =
+          beaconDroppedRef.current &&
+          samples.length >= 2 &&
+          mirrorGreyPillSurvivedRef.current;
+        if (ideal) bonus += L12_IDEAL_BONUS;
+
+        scoreRef.current += bonus;
+
+        const reason = ideal
+          ? `IDEAL ENDING · he wakes · +${bonus}`
+          : mirrorGreyPillSurvivedRef.current
+          ? `BOTH SURVIVED · +${bonus}`
+          : `YOU ALONE · +${bonus}`;
+        void endRun(reason, "win");
+        return;
       }
     }
 
@@ -855,7 +1584,72 @@ export default function InnardsCanvas({ state }: Props) {
     setBrief(`BEACON DROPPED · +${BEACON_BONUS}`);
     setTimeout(() => setBrief(null), 1600);
     beeps.play("chime");
+    telemetryRef.current.markBeacon(true);
+    telemetryRef.current.hazard(
+      "beaconDropped",
+      2,
+      runStartMsRef.current ?? ts(),
+    );
   };
+
+  // ---- L3 sample pod tap ---- //
+  const onSampleTap = (kind: SampleKind) => {
+    if (levelRef.current !== 3) return;
+    if (samplesCollectedRef.current.includes(kind)) return;
+    samplesCollectedRef.current = [...samplesCollectedRef.current, kind];
+    telemetryRef.current.addSample(kind);
+    scoreRef.current += L3_SAMPLE_BONUS;
+    showBrief(`SAMPLE: ${kind.toUpperCase()} · +${L3_SAMPLE_BONUS}`, 1200);
+    beeps.play("chime");
+    // Drop it from the visible list.
+    setSamplePods((prev) => prev.filter((k) => k !== kind));
+  };
+
+  // ---- L11 BRACE tap ---- //
+  // Writer taps BRACE to activate a shield around the grey-pill escort
+  // for L11_BRACE_HOLD_SEC. Cooldown of L11_BRACE_COOLDOWN_SEC prevents
+  // spamming — the shield has to be timed to each hazard.
+  const onBraceTap = () => {
+    if (levelRef.current !== 11) return;
+    const now = ts();
+    if (now < braceReadyAtRef.current) return; // on cooldown
+    braceUntilRef.current = now + L11_BRACE_HOLD_SEC * 1000;
+    braceReadyAtRef.current =
+      braceUntilRef.current + L11_BRACE_COOLDOWN_SEC * 1000;
+    braceActiveRef.current = true;
+    setBraceVisible(true);
+    setBraceCooldownLeft(
+      (L11_BRACE_HOLD_SEC + L11_BRACE_COOLDOWN_SEC),
+    );
+    beeps.play("chime");
+    showBrief("BRACE ENGAGED", 900);
+  };
+
+  // ---- L10 forensic quiz callbacks ---- //
+  const onForensicAnswer = useCallback((correct: boolean) => {
+    // Update tally LIVE so an L10 timeout mid-quiz still reflects
+    // what the writer actually answered (bug caught by iter 68 —
+    // tally was only committed in onComplete, so a timed-out quiz
+    // read 0/0 and the debrief flagged Case Cold even after a
+    // correct Q1).
+    colonyTotalRef.current += 1;
+    if (correct) {
+      colonyCorrectRef.current += 1;
+      scoreRef.current += L10B_CORRECT_BONUS;
+    } else {
+      scoreRef.current += L10B_WRONG_PENALTY;
+    }
+    beeps.play(correct ? "chime" : "warn");
+  }, [beeps]);
+
+  const onForensicComplete = useCallback((result: ForensicResult) => {
+    // Overlay's final count is authoritative — overwrites the live
+    // tally in case something ever drifted (shouldn't, but defensive).
+    colonyCorrectRef.current = result.correct;
+    colonyTotalRef.current = result.total;
+    colonyDoneRef.current = true;
+    setShowForensicQuiz(false);
+  }, []);
 
   const onExit = () => {
     router.replace("/salihub/innards" as any);
@@ -894,11 +1688,24 @@ export default function InnardsCanvas({ state }: Props) {
               ? l9WbcProgressRef.current
               : l9ProgressRef.current
           }
+          colonyMode={colonyModeRef.current}
+          colonyGhosts={colonyGhostsRef.current}
+          colonyShiftAt={colonyShiftAtRef.current}
+          colonyClipped={colonyClippedRef.current}
+          escortLane={escortLaneRef.current}
+          escortHp={escortHpRef.current}
+          braceActive={braceActiveRef.current}
+          escortHazards={escortHazardsRef.current}
+          mirrorCaptions={mirrorCaptionsRef.current}
+          mirrorGreyPillSurvived={mirrorGreyPillSurvivedRef.current}
+          mirrorBeaconDropped={beaconDroppedRef.current}
         />
       ) : null}
 
-      {/* Cockpit chrome — only once the pill has been swallowed (L2+) */}
-      {level >= 2 && box.w > 0 && box.h > 0 ? (
+      {/* Cockpit chrome — only once the pill has been swallowed (L2+)
+          and before the finale (hidden on L12 since the pill is out
+          of the body by then and the mirror scene owns the frame). */}
+      {level >= 2 && level !== 12 && box.w > 0 && box.h > 0 ? (
         <InnardsCockpitView
           width={box.w}
           height={box.h}
@@ -907,7 +1714,9 @@ export default function InnardsCanvas({ state }: Props) {
           jostle={jostleRef.current}
           warning={warning}
           hullIntegrity={
-            level === 4 || (level === 9 && l8SiegeRef.current)
+            level === 4 ||
+            level === 10 ||
+            (level === 9 && l8SiegeRef.current)
               ? hullIntegrityRef.current
               : null
           }
@@ -920,6 +1729,12 @@ export default function InnardsCanvas({ state }: Props) {
               ? { label: "CREST", value: crestPctRef.current, tone: "purple" }
               : level === 9 && !l8SiegeRef.current
               ? { label: "RESCUE", value: l9ProgressRef.current, tone: "green" }
+              : level === 10 && colonyModeRef.current === "foresight"
+              ? {
+                  label: "RECALL",
+                  value: Math.min(1, levelElapsedRef.current / levelSpec.maxDurationSec),
+                  tone: "purple",
+                }
               : null
           }
         />
@@ -939,10 +1754,12 @@ export default function InnardsCanvas({ state }: Props) {
         </View>
       ) : null}
 
-      {/* Dedicated hull-alert banner (L4 + L9a siege). Renders
-          beneath the brief banner so it doesn't fight with
-          floor-stuck warnings or level-intro briefs. */}
-      {hullAlert && (level === 4 || level === 9) && !gameOverReason ? (
+      {/* Dedicated hull-alert banner (L4 + L9a siege + L10 foresight +
+          L11 escort). Renders beneath the brief banner so it doesn't
+          fight with floor-stuck warnings or level-intro briefs. */}
+      {hullAlert &&
+      (level === 4 || level === 9 || level === 10 || level === 11) &&
+      !gameOverReason ? (
         <View style={styles.hullAlert} pointerEvents="none" testID="innards-hull-alert">
           <Text style={styles.hullAlertText}>{hullAlert}</Text>
         </View>
@@ -975,9 +1792,85 @@ export default function InnardsCanvas({ state }: Props) {
         </Pressable>
       ) : null}
 
+      {/* Sample-pod tap buttons — L3 only. Each pod shows in the
+          lower-centre band with a kind label. Tapping records the
+          sample in telemetry and awards the bonus. */}
+      {level === 3 && samplePods.length > 0 && !gameOverReason ? (
+        <View style={styles.samplePodRow} pointerEvents="box-none">
+          {samplePods.map((kind) => (
+            <Pressable
+              key={kind}
+              onPress={() => onSampleTap(kind)}
+              style={styles.samplePod}
+              testID={`innards-sample-${kind}`}
+            >
+              <Text style={styles.samplePodKicker}>SAMPLE</Text>
+              <Text style={styles.samplePodLabel}>{kind.toUpperCase()}</Text>
+              <Text style={styles.samplePodBonus}>+{L3_SAMPLE_BONUS}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
+      {/* L11 Grey-pill escort — BRACE button + escort HP meter. */}
+      {level === 11 && !gameOverReason ? (
+        <View style={styles.escortHpWrap} pointerEvents="none" testID="innards-escort-hp">
+          <Text style={styles.escortHpKicker}>ESCORT HULL</Text>
+          <View style={styles.escortHpBar}>
+            <View
+              style={[
+                styles.escortHpFill,
+                {
+                  width: `${Math.round(Math.max(0, Math.min(1, escortHpUI)) * 100)}%`,
+                  backgroundColor:
+                    escortHpUI < 0.3
+                      ? "#DC2626"
+                      : escortHpUI < 0.6
+                      ? "#F59E0B"
+                      : "#10B981",
+                },
+              ]}
+            />
+          </View>
+        </View>
+      ) : null}
+      {level === 11 && !gameOverReason ? (
+        <Pressable
+          onPress={onBraceTap}
+          disabled={braceVisible || braceCooldownLeft > 0}
+          style={[
+            styles.braceBtn,
+            braceVisible ? styles.braceBtnActive : null,
+            !braceVisible && braceCooldownLeft > 0 ? styles.braceBtnCooling : null,
+          ]}
+          testID="innards-brace-btn"
+        >
+          <View style={styles.braceInner}>
+            <Text style={styles.braceKicker}>SHIELD</Text>
+            <Text style={styles.braceTitle}>
+              {braceVisible
+                ? "BRACING"
+                : braceCooldownLeft > 0
+                ? `CD ${braceCooldownLeft.toFixed(1)}s`
+                : "BRACE"}
+            </Text>
+          </View>
+        </Pressable>
+      ) : null}
+
+      {/* L10 Path B — forensic quiz overlay. */}
+      {level === 10 && showForensicQuiz && !gameOverReason ? (
+        <ColonyPuzzleOverlay
+          telemetry={liveRunSnapRef.current ?? prevTelemetryRef.current}
+          shifted={levelElapsedRef.current >= colonyShiftAtRef.current}
+          onAnswer={onForensicAnswer}
+          onComplete={onForensicComplete}
+        />
+      ) : null}
+
       {/* Mini HUD (level + depth) — always visible */}
       <View style={styles.hudStrip} pointerEvents="none" testID="innards-hud-strip">
-        <Text style={styles.hudItem}>L{level}/9 · {levelSpec.name.toUpperCase()}</Text>
+        <Text style={styles.hudItem}>L{level}/{INNARDS_LEVELS.length} · {levelSpec.name.toUpperCase()}</Text>
       </View>
 
       {/* Game-over debrief */}
@@ -1138,6 +2031,117 @@ const styles = StyleSheet.create({
   hudItem: {
     color: "#F9FAFB",
     fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1,
+  },
+  samplePodRow: {
+    position: "absolute",
+    left: 12,
+    right: 12,
+    bottom: 110,
+    flexDirection: "row",
+    justifyContent: "space-around",
+    gap: 12,
+  },
+  samplePod: {
+    flex: 1,
+    maxWidth: 160,
+    minHeight: 60,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 14,
+    backgroundColor: "rgba(185,28,28,0.92)",
+    borderWidth: 1,
+    borderColor: "#FCA5A5",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 2,
+  },
+  samplePodKicker: {
+    color: "#FEE2E2",
+    fontSize: 8,
+    fontWeight: "900",
+    letterSpacing: 1.6,
+  },
+  samplePodLabel: {
+    color: "#FFF1F2",
+    fontSize: 13,
+    fontWeight: "900",
+    letterSpacing: 0.6,
+  },
+  samplePodBonus: {
+    color: "#FDE68A",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1,
+  },
+  escortHpWrap: {
+    position: "absolute",
+    left: 12,
+    bottom: 180,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    backgroundColor: "rgba(15,23,42,0.86)",
+    borderWidth: 1,
+    borderColor: "#312E81",
+    alignItems: "flex-start",
+    gap: 3,
+    minWidth: 180,
+  },
+  escortHpKicker: {
+    color: "#C7D2FE",
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 1.6,
+  },
+  escortHpBar: {
+    height: 5,
+    width: 160,
+    borderRadius: 999,
+    backgroundColor: "rgba(0,0,0,0.5)",
+    overflow: "hidden",
+  },
+  escortHpFill: {
+    height: 5,
+    borderRadius: 999,
+  },
+  braceBtn: {
+    position: "absolute",
+    right: 14,
+    bottom: 110,
+    borderRadius: 14,
+    overflow: "hidden",
+  },
+  braceBtnActive: {
+    shadowColor: "#22D3EE",
+    shadowOpacity: 0.9,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 0 },
+  },
+  braceBtnCooling: {
+    opacity: 0.55,
+  },
+  braceInner: {
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderRadius: 14,
+    backgroundColor: "#0E7490",
+    borderWidth: 2,
+    borderColor: "#22D3EE",
+    alignItems: "center",
+    gap: 3,
+    minWidth: 120,
+  },
+  braceKicker: {
+    color: "#A5F3FC",
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 1.6,
+  },
+  braceTitle: {
+    color: "#ECFEFF",
+    fontSize: 14,
     fontWeight: "900",
     letterSpacing: 1,
   },

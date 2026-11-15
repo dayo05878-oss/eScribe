@@ -256,11 +256,112 @@ metadata:
 
 test_plan:
   current_focus:
-    - "Land game — Level 11 'The Grudge' (post-fix verification)"
-    - "Land game — Level 12 'The Championship' (initial verification)"
+    - "High Seas — Rules card + Coord-lock prompt overlay (Modal-wrapped) + realistic sea"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
+
+frontend_high_seas:
+  - task: "High Seas — Rules card + Coord-lock overlays (Modal)"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/games/high-seas/rules-card.tsx, /app/frontend/src/games/high-seas/coord-lock-prompt.tsx, /app/frontend/src/games/high-seas/high-seas-canvas.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "main"
+          comment: |
+            Verified via screenshot_tool at /salihub/high-seas/play (844x390):
+            CAST OFF (throttle brief) → START THE RACE (rules card) both
+            render as native Modals and dismiss cleanly. The race canvas
+            runs after both are dismissed. hs-rules-ok testID is clickable.
+  - task: "High Seas — Realistic sea (swells + foam + depth gradient + wake trail)"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/games/high-seas/cockpit-view.tsx, /app/frontend/src/games/high-seas/high-seas-canvas.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+        - working: true
+          agent: "main"
+          comment: |
+            Replaced the three static whitecap ellipses + flat teal strip with:
+             - Multi-stop water gradient (0E7490 → 115E6F → 0C3B4A) + sun sheen on top.
+             - 5 animated sine-wave swell paths with amplitude that grows closer to camera and phase driven by the parent scrollRef.
+             - 14 drifting foam flecks with per-fleck wobble + depth-scaled size.
+             - Distant whitecaps gently bob on their own phase.
+             - Wake trail: rolling buffer of up to ~24 foam puffs behind the player boat that age out over 1.1s, sampled every ~55ms while moving. Rendered in the under-dash canvas layer.
+            Screenshots at L1 idle vs moving show visible phase-shifted swells + foam between frames, confirming the animation ticks with scroll.
+
+frontend_innards_l10:
+  - task: "Innards game — Telemetry Recorder (AsyncStorage persistence across deaths)"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/games/innards/telemetry.ts, /app/frontend/src/games/innards/innards-canvas.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: |
+            New telemetry.ts persists a ring of up to 5 runs under AsyncStorage key
+            `mee.innards.telemetry.v1`. Innards-canvas calls createRecorder() per run and
+            captures hazards (waterSurge, beaconMissed/beaconDropped, acidSplash,
+            hullBreach, flushCarried, wallStuck/wallBreached, crestHot/crestCool,
+            siegeFail, wormWin), stomach samples, and the final snapshot. L10 reads
+            the last run to drive Path A/B.
+  - task: "Innards L2 — beacon no longer fatal (telemetry logged)"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/games/innards/innards-canvas.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Missed beacon window writes beaconMissed telemetry (surfaces harsher at L12 later), not a run-ender."
+  - task: "Innards L3 — Sample Pods objective"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/games/innards/innards-canvas.tsx, /app/frontend/src/games/innards/stomach-scene.tsx, /app/frontend/src/games/innards/levels.ts"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "Two sample pods drift by on L3; writer taps to collect (mucosa/chyme/bacteria). Score bonus + telemetry sample list for L10."
+  - task: "Innards L4-L7 — anatomical naming/flow progression"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/games/innards/levels.ts"
+    stuck_count: 0
+    priority: "medium"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: "L4 Acid Breach (stomach), L5 Pyloric Ledge (duodenum), L6 Small Intestine (flush), L7 Villi Boundary (wall) — consistent anatomy."
+  - task: "Innards L10 — The Colony (Path A Foresight + Path B Forensic)"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/games/innards/colony-scene.tsx, /app/frontend/src/games/innards/colony-puzzle-overlay.tsx, /app/frontend/src/games/innards/scene-router.tsx, /app/frontend/src/games/innards/innards-canvas.tsx, /app/frontend/app/salihub/[slug]/play.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: |
+            L10 auto-selects Path A (Foresight run) after L9b worm rescue, or Path B
+            (Forensic replay puzzle) after L9a siege. Both branches read the last
+            telemetry run to drive hazard markers (A) or multiple-choice replay cards
+            (B). maxLevel bumped to 10 for Innards in play.tsx.
 
 frontend_land_pass_d:
   - task: "Land game — Level 12 'The Championship'"
@@ -710,6 +811,78 @@ agent_communication:
           - Space, Air, Land games (unchanged this drop).
           - MGC console internals.
           - Dev mock tier rollback (deliberately still "studio" until SALIHUB ships all 7 games).
+    -agent: "main"
+    -message: |
+        INNARDS GAME — PASS D SHIPPED (Telemetry + 3 early-game fixes + L10 dual branches).
+        Max level is now 10.
+
+        Changes since last testing pass:
+          1. /app/frontend/src/games/innards/telemetry.ts (NEW) — Persists up to 5 runs
+             of hazard/sample/beacon/outcome data under `mee.innards.telemetry.v1`.
+             Consumed by L10 to drive Path A/B.
+          2. L2 fix — missing the homing beacon window no longer kills the run; it
+             writes a `beaconMissed` telemetry event that will surface harsher at L12.
+          3. L3 fix — Stomach Arrival now has a real objective: 2 sample pods drift
+             by and the writer taps to collect (mucosa/chyme/bacteria). Score bonus
+             + telemetry entry for L10.
+          4. L4-L7 anatomy pass — levels.ts now reads consistently:
+             L4 Acid Breach (stomach), L5 Pyloric Ledge (duodenum),
+             L6 Small Intestine (flush), L7 Villi Boundary (intestinal wall).
+          5. L10 "The Colony" (NEW) — dual branch based on L9 outcome:
+             * Path A (after L9b WIN / worm rescue) — Foresight run: re-entry with
+               telemetry-marked hazards. File: colony-scene.tsx.
+             * Path B (after L9a FAIL / siege) — Forensic replay puzzle: writer
+               picks the correct cause of death from multiple-choice cards.
+               File: colony-puzzle-overlay.tsx.
+          6. /app/frontend/app/salihub/[slug]/play.tsx — Innards maxLevel 9 → 10.
+          7. DEV flags in innards-canvas.tsx are RESTORED: DEV_START_LEVEL = 1,
+             DEV_START_L9_SIEGE = false. Game starts cleanly from L1.
+
+        PLEASE RUN A FULL FRONTEND REGRESSION on /salihub/innards/play. The game
+        should play itself end-to-end (every level auto-advances by time). No
+        manual MGC input required.
+
+        Critical checks:
+          1. Launch /salihub/innards and confirm Innards is unlocked (dev tier =
+             studio). Tap START (testID `salihub-play-innards`) — lands on
+             /salihub/innards/play.
+          2. Header reads "LEVEL 1 / 10" (NOT 1/9 and NOT 1/12).
+          3. L1 auto-advances at ~8s. No crashes.
+          4. L2 — let the HOMING BEACON window self-dismiss (do NOT tap). Game
+             MUST continue into L3 (no run-ending fail). Watch for a brief
+             "BEACON MISSED · logged for later" or equivalent telemetry note.
+          5. L3 Stomach Arrival — confirm two sample pods appear, tap each to
+             collect (testIDs `innards-sample-pod-0`, `innards-sample-pod-1` if
+             surfaced; otherwise tap the visible pods). Score + "SAMPLE COLLECTED"
+             briefs should fire. L3 auto-advances at ~22s.
+          6. L4 Acid Breach — HULL meter visible; name reads "Acid Breach".
+          7. L5 Pyloric Ledge — green scene; name reads "Pyloric Ledge".
+          8. L6 Small Intestine — blue scene; name reads "Small Intestine".
+          9. L7 Villi Boundary — pink capillary scene; name reads "Villi Boundary".
+         10. L8 Bloodstream Fork — purple wave scene with CREST meter.
+         11. L9 — passive play lands on siege (writer never pulls throttle down,
+             so L8's throttle average stays ≥ 0.85 → siege/loss). HULL meter drains.
+         12. L10 — because L9 ended in siege, Path B (Forensic replay puzzle)
+             should mount. Expect a puzzle overlay with multiple-choice cards
+             (testID `innards-colony-puzzle` if surfaced). Writer should be able
+             to see the cards even without tapping; after maxDurationSec=40 the
+             level auto-resolves.
+         13. The debrief card should show REACHED "L10 · The Colony" with a final
+             score reflecting telemetry bonuses.
+         14. REMATCH button restarts a clean run from L1 — DO NOT regress to L3.
+
+        Known non-issues:
+          - Writer never touches sliders → "THROTTLE FLOOR · STUCK AT LEVEL
+            MINIMUM" is expected to show throughout once the game has engaged.
+          - BEACON row of the debrief will read "—" or "MISSED" (untapped).
+          - AsyncStorage score is written under `mee.innards.scores.v1`.
+          - AsyncStorage telemetry is written under `mee.innards.telemetry.v1`.
+
+        Tests to skip:
+          - Space, Air, Land games (unchanged this drop).
+          - MGC console internals.
+          - Backend endpoints (unchanged; Innards is 100% offline).
+
 
     -agent: "main"
     -message: |

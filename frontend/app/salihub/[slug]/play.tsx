@@ -96,7 +96,9 @@ export default function SaliPlayScreen() {
               ? 12 /* Air Elite L10/L11/L12 shipped (L11 placeholder) */
               : game.slug === "land"
                 ? 12 /* Land Elite L10/L11/L12 shipping */
-                : 9 /* Others cap at 9 */
+                : game.slug === "innards"
+                  ? 12 /* Innards ships Flashback L10 + Escort L11 + Mirror L12 */
+                  : 9 /* Others cap at 9 */
         }
         onControlChange={setCtrl}
       >
