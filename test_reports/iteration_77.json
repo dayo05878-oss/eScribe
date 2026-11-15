@@ -1,0 +1,28 @@
+{
+  "summary": "Quick retest of the High Seas brief banner at 844x390, 3 Playwright runs. TRUNCATION FIXED: I measured all 12 level briefs through the DOM. 0 are cut off (scrollHeight equals clientHeight and scrollWidth equals clientWidth, no ellipsis). L2 'Horn in three. Lock the home course if you want a clean route back. Line is live.' and L6 render as 2 full lines, h 40px, w 415px. The other 10 briefs fit on 1 line, h 25px. L12 'Race is done. Dock's that way — somewhere. Watch the fuel.' fits in full on 1 line. FUEL OVERLAP: 0px. On L12 the brief spans y 68-93 and hs-fuel spans y 104-127, an 11px gap. The 2-line banner is really 40px tall, not the ~34px stated in the code comment (2×15 line height + 2×5 padding). If the L12 brief ever wrapped to 2 lines it would end at y 108 and overlap FUEL by 4px, since they overlap horizontally (brief x 214-630, fuel x 215-381). No current brief triggers this. REGRESSIONS: FIX5 PASS, L4 buoys and rivals are visible above the cowl before impact. FIX2b PASS, the L11 hull-breach DNF debrief shows 'You' at #4, 'DNF · lap 21', PLC '—', FL '—'. FIX4 PASS, 'FUEL DRY · DRIFTING TO DOCK' fires on L12 with coord-lock ON and the throttle at the floor, and hs-warn (y 136-162) does not overlap hs-fuel (y 104-127). FPS is about 57 rAF/s and there were 0 console or page errors in all 3 runs. No deprecated Expo packages.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "hs-brief placement (carried over)", "issue": "A 2-line brief (L2, L6) spans y 68-108 and covers the lives row (y 79-97), the LAP x/28 chip and the BEST LAP chip for about 3s. 1-line briefs still cover the top of the LAP chip and the lives dots. The code comment says this is an accepted trade-off.", "testID": "hs-brief", "priority": "LOW"},
+      {"component": "hs-brief height comment / latent FUEL overlap", "issue": "The 2-line banner is 40px tall, not ~34px. top 8 + 40 = 48, which is past FUEL top 44. There's no overlap today because the L12 intro and the 'Chequered buoy cleared' brief are both 1 line. But a longer L12 brief, or a narrower viewport that makes the L12 intro wrap, would overlap FUEL by 4px. Reference: high-seas-canvas.tsx:2086-2112", "testID": "hs-brief", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/i77_brief_L2.jpg", ".screenshots/i77_brief_L12.jpg", ".screenshots/i77_l4_0.jpg", ".screenshots/i77_l4_2.jpg", ".screenshots/i77_l11_dnf.jpg", ".screenshots/i77_l12_fueldry.jpg"],
+  "action_items": [
+    "Optional: correct the briefBanner comment (the real height is 40px for 2 lines). To guarantee no FUEL overlap on narrow screens, use paddingVertical 3 (2 lines = 36px, which ends at 44), or set numberOfLines=1 only on L12, or keep the L12 copy short.",
+    "Optional (carried over): the brief still covers the LAP, BEST LAP and lives chips during the level intro."
+  ],
+  "critical_code_review_comments": [
+    "The style change is minimal and correct: numberOfLines 2, ellipsizeMode tail, fontSize 11, lineHeight 15, maxWidth 94%. At this viewport the banner reaches its 415px width cap only for the 2 long briefs.",
+    "L11 DNF: the LAPS card reads 24/28, but the standings row reads 'DNF · lap 21'. That's because laps are capped at MAIN_RACE_END_LAP (line 527). It's by design, but it may confuse users. This was also seen in iteration 76."
+  ],
+  "updated_files": ["None. A temporary __HS_GOD guard in checkCollisions was used for the god-mode runs and then reverted from /tmp/hs-canvas.i77.bak; grep finds 0 occurrences."],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100% (6/6 checks pass: L2 brief, L12 brief, FUEL overlap, FIX5, FIX2b, FIX4, plus FPS and console checks)"},
+  "seed_data_creation": "None. Only local highscores were written to browser localStorage.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Viewport 844x390. Click throttle-brief-cta-high-seas, then hs-rules-ok. Full throttle: mouse.click(717,154); floor: mouse.click(717,331). Debug jump: hover hs-debug-next, mouse down, wait 760ms, mouse up. Wait 3.4s between jumps if you want to read hs-brief. On L2, click hs-coord-lock, otherwise the 'No lock' brief replaces the next brief. Variable time scale: an init script with window.__S that scales performance.now, Date.now and the rAF timestamp. God mode: temporarily add 'if ((globalThis as any).__HS_GOD) return;' at the top of checkCollisions and revert it afterwards. For L11 DNF: jump to L11 with god mode on, then set __HS_GOD=false and __S=2; the DNF arrives in about 6s. Screenshots land in /root/.emergent/.screenshots and were copied to /app/.screenshots."
+}

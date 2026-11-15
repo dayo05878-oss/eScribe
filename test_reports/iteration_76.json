@@ -1,0 +1,32 @@
+{
+  "summary": "Final retest of High Seas at 844x390 on /salihub/high-seas/play (5 Playwright runs, using natural play, 2x/3.5x time scaling, and a temporary god-mode guard that has since been reverted). FIX5 PASS: the nose is fully visible (top 171, bottom 193 vs cowl 197). Buoys and rivals are visible from the horizon to the hit zone. A buoy at logical y about 0.79 is still 87% visible, and the L4 buoy clip and rival ram were both visible before impact. FIX6 brief: PARTIAL. All 12 briefs are now 1 line (height 26, y 68-94) and none overlap hs-fuel (y 104), so the L12 overlap is fixed. But every brief is cut off with an ellipsis, and the banner still covers the LAP, BEST LAP and lives chips. FUEL DRY · DRIFTING TO DOCK still fires on L12 with coord-lock ON and the throttle at the floor; hs-warn (y 136-162) does not overlap hs-fuel (y 104-127). L11 hull-breach DNF PASS: the player is #4 with 'DNF · lap 21', PLC '—' and FL '—'. Rivals get +30/+20/+10, there is no PODIUM pill and no ribbon. Clean L1-L12 run PASS: a 'PODIUM +30' pill appears at lap 21, the player is #1 with 4m 34s and PLC +30, and the ribbon is shown. Standings header PASS: POS/DRIVER/TOTAL/PLC/FL sits 24px above row 1 in all 3 debriefs checked. FPS is 58-68 rAF/s with 0 console or page errors. No deprecated Expo packages.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "hs-brief truncation", "issue": "numberOfLines=1 with the current maxWidth (banner width 354, text clientWidth 326) cuts off ALL 12 level briefs; scrollWidth is 334-487. Lost content includes: L12 'Race is done. Dock's that way — somewhere. Watc…' (the fuel warning, which is the key L12 instruction, is cut), L2 'Horn in three. Lock the home course if you want a clean ro…' (the coord-lock hint is lost), L6 (435px), L11 (406px) and L1 (352px). Reference: high-seas-canvas.tsx:1951-1958 and styles.briefBanner at about line 2086", "testID": "hs-brief", "priority": "MEDIUM"},
+      {"component": "hs-brief placement (unchanged since iteration 75)", "issue": "The banner sits at top:8 (y 68-94 at this viewport) and still covers the LAP x/28 chip, the BEST LAP chip and the lives dots for about 3s on every level (seen in screenshots i76_brief_L4 and i76_brief_L12).", "testID": "hs-brief", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Gameplay windshield", "issues": ["Minor: at x≈0.5w a buoy at logical y ≥0.9 (the far end of the collision band) is only about 56% visible above the cowl. It is fully readable before that, so this does not block gameplay."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/i76_l4_10.jpg", ".screenshots/i76_l4_10_nodash.jpg", ".screenshots/i76_l4_25.jpg", ".screenshots/i76_brief_L4.jpg", ".screenshots/i76_brief_L12.jpg", ".screenshots/i76_l12_fueldry.jpg", ".screenshots/i76_l11_dnf.jpg", ".screenshots/i76_clean_win.jpg"],
+  "action_items": [
+    "hs-brief: stop truncating the briefs. Either widen maxWidth to about 420-440 and drop fontSize to 11, or allow 2 lines but move the banner to a slot where 2 lines don't collide (for example top ≥ 136 when no warning is showing, or under hs-warn). Or shorten the brief copy in levels.ts to ≤ about 45 chars. At a minimum, L12 must show 'Watch the fuel' and L2 must show the lock hint.",
+    "Optional: move hs-brief so it doesn't cover the LAP, BEST LAP and lives chips (carried over from iteration 75).",
+    "Optional (carried over): skip saving local highscores for debug-jumped runs. The L11 DNF still wrote 'Local slot #1'."
+  ],
+  "critical_code_review_comments": [
+    "The WIND_BOT change to 0.42 is correct. The nose dome at toScreenY(0.78)*1.6 scale ends at about 0.418h, below the cowl's minimum of 0.43h, so it clears at every x.",
+    "game-over-card.tsx: standHeadRow now precedes recap.standings.map, and the FL fallback '—' is correct.",
+    "In the clean run, the player got PLC +30 but no FL bonus, because rivals Ming and Singh had faster simulated best laps than the player's 0:12.0 (under 3.5x time scaling and god mode). In iteration 75 the player got FL +20, so this is run variance and not a regression."
+  ],
+  "updated_files": ["None. A temporary __HS_GOD guard in checkCollisions was added for the god-mode runs and then restored from /tmp/hs-canvas.i76.bak; grep finds 0 occurrences."],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "90% (6 verify items: 5 PASS, 1 PARTIAL — the brief no longer overlaps FUEL but is truncated)"},
+  "seed_data_creation": "None. Local highscores were written by the test runs in browser localStorage only.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Viewport 844x390. Click throttle-brief-cta-high-seas, then hs-rules-ok. Full throttle: mouse.click(717,154); floor: mouse.click(717,331). Debug jump: hover hs-debug-next, mouse down, wait 760ms, mouse up. Wait at least 3.3s between jumps if you want to read hs-brief, because the previous level's 3s setTimeout clears the next brief. hs-coord-lock appears right after the jump to L2. For time scaling, use an init script that scales performance.now, Date.now and the rAF timestamp (setTimeout is not scaled). For god mode, temporarily add 'if ((globalThis as any).__HS_GOD) return;' at the top of checkCollisions and revert it afterwards. The play box is x201 y60 w442 h319. Cowl top y = box.y + ((1-t)^2*0.5 + 2t(1-t)*0.36 + t^2*0.5)*h. Buoy fill is #F97316/#FBBF24 and the nose fill is #0F766E. To log hs-bonus pill texts, use the rAF wrapper."
+}

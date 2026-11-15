@@ -70,18 +70,25 @@ import {
   pushOvertake,
   type OvertakeSide,
 } from "./telemetry";
+import {
+  BASE_LAP_SEC,
+  HIT_RADIUS,
+  INVULN_SEC,
+  TOP_SPEED_THRESHOLD,
+  SAIL_UNFURL_SEC,
+  DODGE_SEC,
+  BUOY_PENALTY,
+  KNOTS_FULL_THROTTLE,
+  ts,
+  mixColor,
+  rollLapSec,
+  computeStandings,
+  type StandingsFinisher,
+} from "./helpers";
 
 // ----------------------------------------------------------------- //
-// Tunables                                                          //
+// Local types + rival seed data                                     //
 // ----------------------------------------------------------------- //
-
-const BASE_LAP_SEC = 11;
-const HIT_RADIUS = 20;
-const INVULN_SEC = 1.6;
-// How long (sec) the boat must sit above TOP_SPEED_THRESHOLD before
-// the ship-in-a-bottle fully unfurls.
-const TOP_SPEED_THRESHOLD = 0.9;
-const SAIL_UNFURL_SEC = 1.0;
 
 type Buoy = {
   id: number;
@@ -108,14 +115,6 @@ type BoxEvent = {
   leftId: number;
   rightId: number;
 };
-
-const DODGE_SEC = 1.6;
-
-// ---------- Scoring constants (podium / fastest lap / penalties) ---
-const PLACEMENT_POINTS = [30, 20, 10] as const;      // 1st / 2nd / 3rd
-const FASTEST_LAP_POINTS = [30, 20] as const;        // fastest / 2nd fastest
-const BUOY_PENALTY = 25;
-const KNOTS_FULL_THROTTLE = 80;                      // scale for KTS readout
 
 // Named lead rivals — three leaderboard contenders simulated for
 // the whole 21-lap race. Each has a base lap time, a noise band,
@@ -171,10 +170,6 @@ const RIVAL_SEED: readonly Omit<
   },
 ];
 
-function rollLapSec(r: Pick<RivalRacer, "baseLapSec" | "noiseSec">): number {
-  return r.baseLapSec + Math.random() * r.noiseSec;
-}
-
 export type HSFinalStanding = {
   rank: number;          // 1-based
   name: string;
@@ -189,29 +184,6 @@ export type HSFinalStanding = {
 type Props = {
   state: MGCControlState | null;
 };
-
-function ts() {
-  return typeof performance !== "undefined" ? performance.now() : Date.now();
-}
-
-// ----- Colour helper for the multi-stop sea gradient -----
-function mixColor(a: string, b: string, t: number): string {
-  const pa = parseInt(a.slice(1), 16);
-  const pb = parseInt(b.slice(1), 16);
-  const ar = (pa >> 16) & 0xff;
-  const ag = (pa >> 8) & 0xff;
-  const ab = pa & 0xff;
-  const br = (pb >> 16) & 0xff;
-  const bg = (pb >> 8) & 0xff;
-  const bb = pb & 0xff;
-  const r = Math.round(ar + (br - ar) * t);
-  const g = Math.round(ag + (bg - ag) * t);
-  const bl = Math.round(ab + (bb - ab) * t);
-  return `#${((r << 16) | (g << 8) | bl)
-    .toString(16)
-    .padStart(6, "0")
-    .toUpperCase()}`;
-}
 
 export default function HighSeasCanvas({ state }: Props) {
   const mgc = useMGC();
@@ -531,7 +503,9 @@ export default function HighSeasCanvas({ state }: Props) {
 
       // Standings may already have been computed at lap 21 (end of
       // main race). If so, we reuse them. Otherwise — player died
-      // early — we compute DNF standings now.
+      // early — we compute DNF standings now using the shared
+      // helper so the player-DNF-last + DNF-pad rules match the
+      // podium-at-lap-21 path exactly.
       let standings: HSFinalStanding[];
       if (finalStandingsRef.current) {
         standings = finalStandingsRef.current;
@@ -539,21 +513,16 @@ export default function HighSeasCanvas({ state }: Props) {
         const playerFinish = playerFinishMsRef.current;
         const allTotalRace = raceStartMsRef.current ? ts() - raceStartMsRef.current : 0;
         const rivals = rivalsFieldRef.current;
-        const DNF_PAD = 1_000_000;
-        type Finisher = {
-          key: string;
-          name: string;
-          isPlayer: boolean;
-          total: number | null;
-          best: number | null;
-          laps: number;
-        };
-        const finishers: Finisher[] = [
+        const finishers: StandingsFinisher[] = [
           {
             key: "player",
             name: "You",
             isPlayer: true,
-            total: playerFinish,
+            // Debug-jumped runs never produce a real finish time —
+            // the first few levels weren't actually played — so null
+            // the player's total out so the debrief reads
+            // "DNF · lap N" instead of a phony finish.
+            total: debugJumpedRef.current ? null : playerFinish,
             best: bestLapMsRef.current,
             laps: Math.min(MAIN_RACE_END_LAP, lapRef.current),
           },
@@ -566,64 +535,13 @@ export default function HighSeasCanvas({ state }: Props) {
             laps: r.lapsDone,
           })),
         ];
-        const playerDidFinishMain = playerFinish !== null;
-        const sorted = [...finishers].sort((a, b) => {
-          // Player-DNF rule: when the player didn't finish the main
-          // race, always sort the player below every rival. This
-          // keeps the podium column honest — rivals occupy P1/P2/P3
-          // and the player row sits at the bottom with "—" bonuses.
-          if (!playerDidFinishMain) {
-            if (a.isPlayer !== b.isPlayer) return a.isPlayer ? 1 : -1;
-          }
-          const aT = a.total ?? DNF_PAD + (MAIN_RACE_END_LAP - a.laps) * 20_000 + allTotalRace;
-          const bT = b.total ?? DNF_PAD + (MAIN_RACE_END_LAP - b.laps) * 20_000 + allTotalRace;
-          if (aT !== bT) return aT - bT;
-          // Tiebreakers matter when the player died mid-race: without
-          // them the DNF player stable-sorts to rank #1 (first in the
-          // input array) and walks away with the +30 podium. Rank
-          // finishers above DNFs → higher laps above lower laps →
-          // non-player above player on an exact tie.
-          const aDnf = a.total === null;
-          const bDnf = b.total === null;
-          if (aDnf !== bDnf) return aDnf ? 1 : -1;
-          if (a.laps !== b.laps) return b.laps - a.laps;
-          if (a.isPlayer !== b.isPlayer) return a.isPlayer ? 1 : -1;
-          return 0;
-        });
-        const fastestLaps = finishers
-          .filter((f) => f.best !== null)
-          .map((f) => ({ key: f.key, ms: f.best as number }))
-          .sort((a, b) => a.ms - b.ms);
-        const podiumBonusByKey = new Map<string, number>();
-        const fastestBonusByKey = new Map<string, number>();
-        sorted.forEach((f, i) => {
-          if (i < PLACEMENT_POINTS.length) podiumBonusByKey.set(f.key, PLACEMENT_POINTS[i]);
-        });
-        fastestLaps.forEach((entry, i) => {
-          if (i < FASTEST_LAP_POINTS.length) fastestBonusByKey.set(entry.key, FASTEST_LAP_POINTS[i]);
-        });
-        // A DNF player never gets a podium or fastest-lap bonus —
-        // those are reserved for runs that actually finished lap 21.
-        // Without this guard, dying on L3 still pays +30 PLC + +20 FL
-        // and triggers the "First time on the podium" ribbon.
-        // (playerDidFinishMain was computed above, reused by the sort.)
-        if (!playerDidFinishMain) {
-          podiumBonusByKey.delete("player");
-          fastestBonusByKey.delete("player");
-        }
-        const playerPodium = podiumBonusByKey.get("player") ?? 0;
-        const playerFastest = fastestBonusByKey.get("player") ?? 0;
-        scoreRef.current += playerPodium + playerFastest;
-        standings = sorted.map((f, i) => ({
-          rank: i + 1,
-          name: f.name,
-          isPlayer: f.isPlayer,
-          totalRaceMs: f.total,
-          bestLapMs: f.best,
-          podiumBonus: podiumBonusByKey.get(f.key) ?? 0,
-          fastestLapBonus: fastestBonusByKey.get(f.key) ?? 0,
-          laps: f.laps,
-        }));
+        const result = computeStandings(
+          finishers,
+          allTotalRace,
+          debugJumpedRef.current,
+        );
+        scoreRef.current += result.playerPodiumBonus + result.playerFastestBonus;
+        standings = result.rows;
       }
       const allTotalRace = raceStartMsRef.current
         ? ts() - raceStartMsRef.current
@@ -995,29 +913,20 @@ export default function HighSeasCanvas({ state }: Props) {
   // the writer debug-jumped at any point, in which case the "race"
   // wasn't actually run and the podium bonus must NOT pay out.
   const awardPodiumBonuses = () => {
-    if (debugJumpedRef.current) {
-      // Still compute standings so the debrief has them, but zero
-      // the player's podium + fastest-lap bonuses so the HUD
-      // doesn't award a win for a teleport.
-    }
     const playerFinish = playerFinishMsRef.current;
     const rivals = rivalsFieldRef.current;
     const allTotalRace = raceStartMsRef.current ? ts() - raceStartMsRef.current : 0;
-    const DNF_PAD = 1_000_000;
-    type Finisher = {
-      key: string;
-      name: string;
-      isPlayer: boolean;
-      total: number | null;
-      best: number | null;
-      laps: number;
-    };
-    const finishers: Finisher[] = [
+    const finishers: StandingsFinisher[] = [
       {
         key: "player",
         name: "You",
+        // Debug-jumped runs never produce a real total race time —
+        // the player teleported past L2-L9 — so we store the total
+        // as null so the debrief shows "DNF · lap N" instead of a
+        // phony finish time, and computeStandings sorts the row
+        // below every rival.
         isPlayer: true,
-        total: playerFinish,
+        total: debugJumpedRef.current ? null : playerFinish,
         best: bestLapMsRef.current,
         laps: Math.min(MAIN_RACE_END_LAP, lapRef.current),
       },
@@ -1030,66 +939,23 @@ export default function HighSeasCanvas({ state }: Props) {
         laps: r.lapsDone,
       })),
     ];
-    const playerDidFinishMain = playerFinish !== null;
-    const sorted = [...finishers].sort((a, b) => {
-      // Same player-DNF rule as triggerGameOver: if the player didn't
-      // finish lap 21 (e.g. debug-jumped to L10/L11/L12 and crashed),
-      // sort the player below every rival so the +30 never lands on a
-      // DNF row.
-      if (!playerDidFinishMain) {
-        if (a.isPlayer !== b.isPlayer) return a.isPlayer ? 1 : -1;
-      }
-      const aT = a.total ?? DNF_PAD + (MAIN_RACE_END_LAP - a.laps) * 20_000 + allTotalRace;
-      const bT = b.total ?? DNF_PAD + (MAIN_RACE_END_LAP - b.laps) * 20_000 + allTotalRace;
-      if (aT !== bT) return aT - bT;
-      // Shared tiebreaker with the fallback branch in
-      // triggerGameOver: non-DNF > DNF, more laps > fewer laps,
-      // non-player > player on an exact tie. Without this the DNF
-      // player stable-sorts to rank #1.
-      const aDnf = a.total === null;
-      const bDnf = b.total === null;
-      if (aDnf !== bDnf) return aDnf ? 1 : -1;
-      if (a.laps !== b.laps) return b.laps - a.laps;
-      if (a.isPlayer !== b.isPlayer) return a.isPlayer ? 1 : -1;
-      return 0;
-    });
-    const fastestLaps = finishers
-      .filter((f) => f.best !== null)
-      .map((f) => ({ key: f.key, ms: f.best as number }))
-      .sort((a, b) => a.ms - b.ms);
-
-    const podiumBonusByKey = new Map<string, number>();
-    const fastestBonusByKey = new Map<string, number>();
-    sorted.forEach((f, i) => {
-      if (i < PLACEMENT_POINTS.length) podiumBonusByKey.set(f.key, PLACEMENT_POINTS[i]);
-    });
-    fastestLaps.forEach((e, i) => {
-      if (i < FASTEST_LAP_POINTS.length) fastestBonusByKey.set(e.key, FASTEST_LAP_POINTS[i]);
-    });
-    // Debug-jumped runs and DNF players never pay out the podium
-    // or the fastest-lap bonus. The standings on the debrief still
-    // show the real ranks; it's just the score column that's zeroed.
-    if (debugJumpedRef.current || playerFinish === null) {
-      podiumBonusByKey.delete("player");
-      fastestBonusByKey.delete("player");
-    }
-    const playerPodium = podiumBonusByKey.get("player") ?? 0;
-    const playerFastest = fastestBonusByKey.get("player") ?? 0;
-    scoreRef.current += playerPodium + playerFastest;
-
-    const standings: HSFinalStanding[] = sorted.map((f, i) => ({
-      rank: i + 1,
-      name: f.name,
-      isPlayer: f.isPlayer,
-      totalRaceMs: f.total,
-      bestLapMs: f.best,
-      podiumBonus: podiumBonusByKey.get(f.key) ?? 0,
-      fastestLapBonus: fastestBonusByKey.get(f.key) ?? 0,
-      laps: f.laps,
-    }));
-    finalStandingsRef.current = standings;
-    if (playerPodium > 0) {
-      setLatestBonus(`PODIUM +${playerPodium}${playerFastest ? ` · FL +${playerFastest}` : ""}`);
+    // Shared helper enforces the player-DNF-last rule, the DNF
+    // padding, and the debug-jump / DNF bonus-zeroing. We just add
+    // the player's bonuses to the running score and stash the
+    // standings for the debrief card.
+    const result = computeStandings(
+      finishers,
+      allTotalRace,
+      debugJumpedRef.current,
+    );
+    scoreRef.current += result.playerPodiumBonus + result.playerFastestBonus;
+    finalStandingsRef.current = result.rows;
+    if (result.playerPodiumBonus > 0) {
+      setLatestBonus(
+        `PODIUM +${result.playerPodiumBonus}${
+          result.playerFastestBonus ? ` · FL +${result.playerFastestBonus}` : ""
+        }`,
+      );
       setTimeout(() => setLatestBonus(null), 2800);
     }
   };
@@ -1630,6 +1496,20 @@ export default function HighSeasCanvas({ state }: Props) {
   const horizonY = box.h * 0.32;
   const sailFurl = Math.max(0, Math.min(1, sailHoldRef.current / SAIL_UNFURL_SEC));
 
+  // ----- Windshield remap -----
+  // The cockpit paints a dashboard across the bottom half of the
+  // screen. Its top edge is a quadratic curve
+  // (M 0 0.5h · Q 0.5w 0.36h · 1w 0.5h) whose actual visual peak at
+  // mid-width lands at y ≈ 0.43h. So gameplay must stay ABOVE that
+  // peak at centre-screen. We compress logical y 0..1 into screen y
+  // 0.32..0.42 (horizon → just above the dash curve), leaving a
+  // narrow but fully visible windshield band for hazards. Collision
+  // math still uses logical y, so nothing downstream has to change.
+  const WIND_TOP = 0.32;
+  const WIND_BOT = 0.42;
+  const toScreenY = (logicalY: number) =>
+    (WIND_TOP + logicalY * (WIND_BOT - WIND_TOP)) * box.h;
+
   // ----- Sonar contacts — computed each render -----
   // We pin rivals to their LANE X (0..1) around the player on the
   // sonar ring, and encode the delta in laps-completed as range.
@@ -1880,7 +1760,7 @@ export default function HighSeasCanvas({ state }: Props) {
         {/* Buoys */}
         {buoysRef.current.map((b) => {
           const cx = b.x * box.w;
-          const cy = b.y * box.h;
+          const cy = toScreenY(b.y);
           const scale = 0.55 + b.y * 0.9;
           const fill =
             b.kind === "chequered"
@@ -1915,7 +1795,7 @@ export default function HighSeasCanvas({ state }: Props) {
         {/* Rivals */}
         {rivalsRef.current.map((r) => {
           const cx = r.x * box.w;
-          const cy = r.y * box.h;
+          const cy = toScreenY(r.y);
           const scale = 0.6 + r.y * 0.8;
           return (
             <G key={`rv-${r.id}`} transform={`translate(${cx} ${cy}) scale(${scale})`}>
@@ -1947,7 +1827,7 @@ export default function HighSeasCanvas({ state }: Props) {
             <Ellipse
               key={`wk-${i}`}
               cx={w.x * box.w}
-              cy={(w.y + (1 - a) * 0.09) * box.h}
+              cy={toScreenY(w.y + (1 - a) * 0.09)}
               rx={rx}
               ry={ry}
               fill="#F8FAFC"
@@ -1957,7 +1837,7 @@ export default function HighSeasCanvas({ state }: Props) {
         })}
 
         {/* Player wake (close spray + twin V-streaks behind the boat) */}
-        <G opacity={0.9} transform={`translate(${boatXRef.current * box.w} ${box.h * 0.84})`}>
+        <G opacity={0.9} transform={`translate(${boatXRef.current * box.w} ${toScreenY(0.84)})`}>
           {/* Twin V-streaks trailing from the nose — classic planing
               hull signature. Width grows with speed, so flat-out reads
               as "throwing a big wake". */}
@@ -2017,18 +1897,23 @@ export default function HighSeasCanvas({ state }: Props) {
         {/* Hull shadow — dark band at the very bottom of the sea
              that reads as "the boat's shadow on the water right in
              front of us". Deepens the depth gradient without
-             fighting the swells. */}
+             fighting the swells. Sits at the base of the windshield
+             gameplay band (just above the dash cowl) so it's
+             actually visible to the writer. */}
         <Rect
           x={0}
-          y={box.h * 0.9}
+          y={toScreenY(0.95)}
           width={box.w}
-          height={box.h * 0.1}
+          height={Math.max(4, box.h * (WIND_BOT - WIND_TOP) * 0.08)}
           fill="url(#hs-hull-shadow)"
           pointerEvents="none"
         />
 
-        {/* Nose silhouette of the player's boat (cockpit view's floor) */}
-        <G transform={`translate(${boatXRef.current * box.w} ${box.h * 0.78})`}>
+        {/* Nose silhouette of the player's boat (cockpit view's floor).
+             Scaled up ~1.6× so the hull reads clearly in the newly
+             compressed gameplay band (previously drawn 190px further
+             down, hidden behind the dashboard cowl). */}
+        <G transform={`translate(${boatXRef.current * box.w} ${toScreenY(0.78)}) scale(1.6)`}>
           <Path
             d="M -16 0 Q -12 -8 0 -10 Q 12 -8 16 0 L 14 4 L -14 4 Z"
             fill="#0F766E"
@@ -2064,7 +1949,13 @@ export default function HighSeasCanvas({ state }: Props) {
       {/* Brief banner */}
       {brief ? (
         <View style={styles.briefBanner} pointerEvents="none" testID="hs-brief">
-          <Text style={styles.briefBannerText}>{brief}</Text>
+          <Text
+            style={styles.briefBannerText}
+            numberOfLines={2}
+            ellipsizeMode="tail"
+          >
+            {brief}
+          </Text>
         </View>
       ) : null}
 
@@ -2194,25 +2085,38 @@ const styles = StyleSheet.create({
   wrap: { flex: 1, overflow: "hidden", position: "relative" },
   briefBanner: {
     position: "absolute",
-    top: 22,
+    // Sits ABOVE the fuel pill (top:44) and ABOVE the warn banner
+    // (top:76). With numberOfLines=2 and font 11, the banner is
+    // ~34px tall so it ends around y 42 — a 2px gap above FUEL.
+    // The LAP / BEST LAP chips get briefly covered during the 2.8s
+    // level intro, which is an acceptable trade for keeping the
+    // writer's eyes near the horizon when a new level starts.
+    top: 8,
     alignSelf: "center",
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    backgroundColor: "rgba(15,23,42,0.78)",
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    backgroundColor: "rgba(15,23,42,0.82)",
     borderRadius: 8,
-    maxWidth: "80%",
+    maxWidth: "94%",
     zIndex: 18,
   },
   briefBannerText: {
     color: "#CCFBF1",
     fontWeight: "900",
-    letterSpacing: 0.4,
-    fontSize: 12,
+    letterSpacing: 0.3,
+    // Slightly tighter than the 12pt we had before so a full-width
+    // brief (up to about 90 chars across two lines) fits without
+    // getting truncated to "…".
+    fontSize: 11,
+    lineHeight: 15,
     textAlign: "center",
   },
   warnBanner: {
     position: "absolute",
-    top: 58,
+    // Sits BELOW the fuel pill (which lives at top:44, height ~23 →
+    // ends around y 67). A ~10px gap keeps the red warning readable
+    // without the pill clipping its upper border.
+    top: 76,
     alignSelf: "center",
     paddingHorizontal: 14,
     paddingVertical: 6,

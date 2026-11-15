@@ -1,0 +1,42 @@
+{
+  "summary": "Retested High Seas at 844x390 on /salihub/high-seas/play to check the 6 fixes from iteration 73. FIX1 (fuel pill clear of sonar and lives row), FIX3 (L10 radio variety) and FIX4 (L12 ran-out with coord-lock at the throttle floor) PASS. The natural-crash part of FIX2 (L3) passes. FIX2b/c FAIL: after a debug jump, the player row still sorts #1. The podium bonus is correctly not paid. FIX5 PARTIAL: the opaque sky Rects are gone and the horizon band shows, but the cockpit dash still hides about 60% of the canvas. That covers the player hull, the V-wake, and every buoy inside the collision zone. FIX6 FAIL: hs-warn overlaps hs-fuel by 9px vertically, and hs-brief overlaps hs-fuel by 18px. Regressions PASS: L1 to L2 in about 10-12s, coord prompt fires once, FPS 55-58, no console or page errors. A clean L1-L12 run using the helpers.ts refactor works and pays PODIUM +30 at lap 21. No deprecated expo packages found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Final standings (debug-jump path, L11/L12)", "issue": "On L11 and L12 runs reached by debug jump, the player row is rank #1 with a finish time (0m 22s / 0m 28s), above the DNF rivals. This happens on hull-breach DNFs and on finishes alike. The rivals get only +20/+10 and nobody gets +30, because computeStandings gives slot 1 to the player and then deletes the player's bonus. RCA: advanceLevel(force) sets lapRef to the previous level's endLap (21 when jumping past L9). The next natural lap in onLapComplete (high-seas-canvas.tsx:890-903) then meets lapRef>=MAIN_RACE_END_LAP with playerFinishMsRef===null. It writes a finish time and calls awardPodiumBonuses, so computeStandings sees total!==null and treats the player as a finisher. Fix: skip setting playerFinishMsRef when debugJumpedRef.current is true, or make computeStandings treat debugJumped as a DNF for sorting.", "testID": "hs-gameover", "priority": "HIGH"},
+      {"component": "hs-warn vs hs-fuel (L12)", "issue": "FIX6 not landed. hs-fuel box is y 104-127, x 215-381. hs-warn box is y 118-144. The THROTTLE FLOOR banner (x 258-586) overlaps it by 123x9px, and the FUEL DRY banner (x 308-536) by 74x9px. Styles: fuel top:44 (fuel-gauge.tsx:43), warnBanner top:58 (high-seas-canvas.tsx:2072).", "testID": "hs-warn", "priority": "MEDIUM"},
+      {"component": "hs-brief vs hs-fuel (L12)", "issue": "The L12 entry brief 'Race is done. Dock's that way...' has box y 82-122, which overlaps the fuel pill by 136x18px. The pill covers the brief text (visible in the screenshot). briefBanner top:22, height 40.", "testID": "hs-brief", "priority": "MEDIUM"},
+      {"component": "Standings FL column, player row", "issue": "On a DNF the player's FL cell is an empty string, not '—'. game-over-card.tsx:177 renders '' when fastestLapBonus is 0, while PLC renders '—'. The request expected both to read '—'.", "testID": "hs-gameover", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "High Seas gameplay (FIX5)", "issues": [
+        "The cockpit dash Path (cockpit-view.tsx:147-149, filled from 0.36-0.5h downward) still hides everything below about 0.45h of the canvas. With the dash svg hidden, there is a yellow buoy at about 0.7h, a teal rival, crests, and the player's twin V-wake and hull at about 0.8h. With the dash shown, none of these are visible.",
+        "The buoy collision band is 0.65-0.9h (high-seas-canvas.tsx:1337) and the player boat sits at 0.78h. Both are entirely behind the dash, so the player cannot see the buoy that hits them. Buoys show only in a thin strip (about 40px) between the horizon at 0.32h and the dash lip.",
+        "An orange buoy or marker sprite sometimes draws above the horizon, in the sky area (screenshots from L1, L2 and L4)."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "FIX2b/c: in onLapComplete, do not set playerFinishMsRef or call awardPodiumBonuses as a finisher when debugJumpedRef.current is true. Alternatively, treat debugJumped as DNF in the computeStandings sort. Expected result after a debug jump: player sorts below the rivals and the rivals get +30/+20/+10.",
+    "FIX6: move hs-fuel clear of both hs-warn (top 58) and hs-brief (top 22, height about 40). For example, put the fuel pill at top >= 90 or bottom-left of the play area, or push warnBanner below the pill.",
+    "FIX5: shrink or lower the cockpit dash, or move the game's play band (boat y 0.78h, collision band 0.65-0.9h) up into the visible windshield area of about 0.32-0.5h, so buoys, wake and hull shadow can be seen.",
+    "Minor: render '—' in the FL column for a 0 value, to match PLC.",
+    "Minor: full-throttle no-lock L12 ends with 14% fuel, just under the requested 15-25% band. Lower the drain slightly if 15% or more is wanted."
+  ],
+  "critical_code_review_comments": [
+    "helpers.ts computeStandings is clean and pure. The player-DNF-last rule works whenever playerFinish is null. The remaining bug is upstream: playerFinishMsRef gets populated on debug paths.",
+    "triggerGameOver and awardPodiumBonuses still build the same finishers array twice (about 20 lines each, high-seas-canvas.tsx:516-533 and 915-932). Extract a buildFinishers() helper.",
+    "high-seas-canvas.tsx is 2159 lines, well above the 700-line guideline.",
+    "VictoryRibbon gate (game-over-card.tsx:140-141) works: hidden on a DNF and on a debug-jumped run, shown on a genuine podium."
+  ],
+  "updated_files": ["Temporarily added a globalThis.__HS_GOD guard on checkCollisions in high-seas-canvas.tsx for QA runs. REVERTED (grep shows 0 occurrences)."],
+  "success_rate": {"backend": "N/A", "frontend": "60% (FIX1, FIX3, FIX4, FIX2a and the regressions pass; FIX2b/c and FIX6 fail; FIX5 partial)"},
+  "seed_data_creation": "None. Local storage only, cleared before each run.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Viewport 844x390. Click throttle-brief-cta-high-seas, then hs-rules-ok. Full throttle: mouse.click(717,154) on the mgc-throttle track; floor: click(717,331). Dragging is unreliable. Debug jump: hover hs-debug-next, mouse down, wait 760ms, mouse up. For a fast full run, use add_init_script to scale performance.now and the rAF timestamps by 3.5x (dt caps at 64ms) and set window.__HS_GOD with a temporary guard on checkCollisions (revert afterwards). A 3.5x run reaches L12 in about 85s real. The bonus pill testID is hs-bonus (not hs-latest-bonus). To reveal the game canvas, set visibility:hidden on document.querySelector('#hs-dash').closest('svg').",
+  "rca_of_issue": "Player #1 on debug-jump runs: debug jump sets lapRef to 21 without setting playerFinishMsRef. The next natural lap then records a finish and awards the podium, so the player is treated as a main-race finisher. Banner overlaps: the absolute top offsets are fuel 44 (h23), warn 58 and brief 22 (h about 40), all in the same column. Hidden visuals: the opaque CockpitView dash covers the canvas from about 0.45h, and the game draws the boat and the buoy hit zone at 0.65-0.9h."
+}

@@ -1,0 +1,36 @@
+{
+  "summary": "Retested High Seas at 844x390 on /salihub/high-seas/play (5 Playwright runs, two with natural play and three at 3.5x time, two of those in god mode). FIX2b/c PASS. With a debug jump to L11 and a hull-breach DNF, the player row is #4 with 'DNF · lap 21', PLC '—' and FL '—'. Ming, Singh and King get +30/+20/+10, there is no PODIUM pill and no VictoryRibbon. Jumping to L9 and then crossing lap 21 naturally before finishing L12 gives the same result. FIX4 regression PASS: L12 with coord-lock ON and the throttle at the floor still fires 'FUEL DRY · DRIFTING TO DOCK'. Minor fix D PASS: the FL cell shows '—'. L3 natural-crash DNF PASS: the player sorts last and FL shows '—'. Clean L1-L12 run PASS: 'PODIUM +30 · FL +20' pill, player #1 at 3m 53s, ribbon shown. FIX6 warn PASS: hs-warn sits at y 136-162 and hs-fuel at y 104-127, with no intersection and a 9px gap. FIX6 brief FAIL: the L12 brief wraps to 2 lines (y 68-108) and overlaps hs-fuel by 4px. At top:8 the brief also covers the LAP chip, the BEST LAP chip and the lives dots on every level. FIX5 PARTIAL: buoys and rivals are now visible on the horizon while they approach. However, the cowl is a curve that peaks at 0.43h in the centre, not a flat line at 0.5h. Because of that, only 28% of the player's nose is visible (6px), and buoys and rivals are completely hidden once they enter the collision band (logical y >= 0.65). This was confirmed by screenshots with and without the dash. FPS is 64-93 rAF/s with no console or page errors. No deprecated Expo packages found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "FIX5 windshield band vs cowl curve", "issue": "toScreenY maps logical 0..1 to 0.32..0.50h, but the cockpit cowl path is 'M 0 0.5h Q 0.5w 0.36h w 0.5h', so its top edge is at 0.43h in the centre and 0.4475h at quarter-width. Player nose anchor toScreenY(0.78)=0.46h, and the scaled dome top is about 0.41h, so only the top 6px of the nose shows (visFrac 0.28). The collision band 0.65-0.9 maps to 0.437-0.482h, which is behind the cowl for most x. At L4, a buoy at x=446 (top 205, bottom 220, cowl at 197) beside the nose (x=422) and a rival cigar boat beside the nose were both fully hidden with the dash on and fully visible with the dash hidden (.screenshots t5_l4_1 vs t5_l4_1_nodash). Buoys vanish behind the cowl exactly as they enter the hit zone. Reference: frontend/src/games/high-seas/high-seas-canvas.tsx:1509-1512, cockpit-view.tsx:148-149", "testID": "hs-dash", "priority": "HIGH"},
+      {"component": "hs-brief (top:8)", "issue": "Most level briefs wrap to 2 lines (height 40), so the banner spans y 8-48 inside the play box. On L12 it overlaps hs-fuel (top 44) by 4px vertically and 136px horizontally. On every level it also covers the LAP x/28 chip, part of the BEST LAP chip and the lives dots for about 2.8s. Reference: high-seas-canvas.tsx:2081-2095", "testID": "hs-brief", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [
+      {"flow": "Debug-jump highscore", "issue": "Debug-jumped runs (both the L11 DNF and the L9→L12 finish) still write a local highscore ('Local slot #1'), which pollutes the real table. Consider skipping saveHighscore when debugJumpedRef is true.", "affected_testIDs": ["hs-gameover"]}
+    ],
+    "design_issues": [
+      {"screen": "Race Debrief standings", "issues": ["The POS/DRIVER/TOTAL/PLC/FL header row (standHeadRow) renders AFTER the standings rows, so it reads as a footer. Move it above recap.standings.map. Reference: game-over-card.tsx:181-187"]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/t5_l4_0.jpg", ".screenshots/t5_l4_0_nodash.jpg", ".screenshots/t5_l4_1.jpg", ".screenshots/t5_l4_1_nodash.jpg", ".screenshots/t6_warn.jpg", ".screenshots/t1_l11_dnf.jpg"],
+  "action_items": [
+    "FIX5: fit the gameplay band above the curved cowl. Either set WIND_BOT to about 0.42 (and WIND_TOP to about 0.26), or flatten the cowl (move the Q control point from 0.36h to about 0.5h, or lower the whole cowl). Then confirm that a buoy inside the collision band (logical 0.65-0.9) at x=0.5w has visFrac > 0.8, and that the full nose dome is visible.",
+    "FIX6 brief: stop the brief from wrapping to 2 lines (bigger maxWidth, numberOfLines=1 with a smaller font, or shorter copy), or move it to a slot that doesn't cover the LAP chip, BEST LAP chip, lives dots or hs-fuel (for example under the warn banner, top >= 110 when a warning isn't showing).",
+    "Minor: skip saving local highscores for debug-jumped runs.",
+    "Minor: move the standings header row above the rows in game-over-card.tsx."
+  ],
+  "critical_code_review_comments": [
+    "The computeStandings debug-jump guard (helpers.ts:117-158) is correct. It sorts the player last and deletes the player's PLC/FL.",
+    "In debug-jump runs, rivals are DNF too (lap 6 or 22), but they still get +30/+20/+10 because their PLACEMENT_POINTS come from sort index. This matches the spec, but rivals 'winning' while DNF may read oddly.",
+    "On clean runs, rivals show 'DNF · lap 19/20' because standings are frozen at the player's lap 21. That is expected, but a 'finished behind' label might read better than DNF."
+  ],
+  "updated_files": ["None (a temporary __HS_GOD guard was added to checkCollisions for the god-mode runs and then reverted from the backup; verified 0 occurrences)"],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "75% (6 of 8 checks pass; FIX5 partial and FIX6-brief fail)"},
+  "seed_data_creation": "None. Debug-jump runs did write local highscores to browser localStorage only.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Viewport 844x390. Click throttle-brief-cta-high-seas, then hs-rules-ok. Full throttle: mouse.click(717,154); floor: click(717,331). Debug jump: hover hs-debug-next, mouse down, wait 760ms, mouse up (10 jumps gets you to L11). hs-coord-lock is the LOCK button itself and appears at L2. For 3.5x time, add_init_script that scales performance.now, Date.now and the rAF timestamp. Add a __FREEZE flag in the rAF wrapper to freeze frames for screenshots. For god mode, temporarily add 'if ((globalThis as any).__HS_GOD) return;' at the top of checkCollisions and revert it afterwards. The cockpit SVG is document.querySelector('#hs-dash').closest('svg'), and the play box is about x201 y60 w442 h319. Cowl top y = box.y + ((1-t)^2*0.5 + 2t(1-t)*0.36 + t^2*0.5)*h with t=(x-box.x)/w. Buoy paths have fill #F97316/#FBBF24 and the nose has fill #0F766E; use these for visibility checks.",
+  "rca_of_issue": "FIX5: WIND_BOT=0.50 assumes the dash top is flat at 0.5h, but the cowl is a quadratic Bezier with its control point at 0.36h, so it rises to 0.43h in the centre where the player and the collision zone are. FIX6 brief: top:8 plus 2-line wrapping (about 40px tall) ends at y48, past the fuel pill top at 44. The pill also shares the top strip with the LAP and BEST LAP chips."
+}

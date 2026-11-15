@@ -147,6 +147,13 @@ export default function SeaGameOverCard({
           {recap?.standings && recap.standings.length > 0 ? (
             <>
               <Text style={styles.section}>Final standings</Text>
+              <View style={styles.standHeadRow}>
+                <Text style={styles.standHead}>POS</Text>
+                <Text style={[styles.standHead, { flex: 1 }]}>DRIVER</Text>
+                <Text style={styles.standHead}>TOTAL</Text>
+                <Text style={styles.standHead}>PLC</Text>
+                <Text style={styles.standHead}>FL</Text>
+              </View>
               {recap.standings.map((s) => (
                 <View
                   key={`st-${s.rank}`}
@@ -174,17 +181,10 @@ export default function SeaGameOverCard({
                     {s.podiumBonus > 0 ? `+${s.podiumBonus}` : "—"}
                   </Text>
                   <Text style={styles.standBonus}>
-                    {s.fastestLapBonus > 0 ? `+${s.fastestLapBonus} FL` : ""}
+                    {s.fastestLapBonus > 0 ? `+${s.fastestLapBonus} FL` : "—"}
                   </Text>
                 </View>
               ))}
-              <View style={styles.standHeadRow}>
-                <Text style={styles.standHead}>POS</Text>
-                <Text style={[styles.standHead, { flex: 1 }]}>DRIVER</Text>
-                <Text style={styles.standHead}>TOTAL</Text>
-                <Text style={styles.standHead}>PLC</Text>
-                <Text style={styles.standHead}>FL</Text>
-              </View>
             </>
           ) : null}
 

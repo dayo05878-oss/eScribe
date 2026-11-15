@@ -224,6 +224,26 @@ export default function SalihubScreen() {
       },
     }),
   ).current;
+  // Tap-to-jump on the track — tapping above or below the thumb
+  // scrolls the page so the thumb centres (approximately) on the
+  // tap y. We use locationY relative to the track, convert into the
+  // equivalent scroll offset, and animate for a gentle jump instead
+  // of a snap so the eye follows the move.
+  const handleTrackTap = useCallback(
+    (locationY: number) => {
+      if (maxThumbTranslate <= 0 || scrollViewportH <= 0) return;
+      // Centre the thumb on the tap: target translate = locationY - thumbH/2,
+      // clamped to the track travel range.
+      const targetTranslate = Math.max(
+        0,
+        Math.min(maxThumbTranslate, locationY - thumbH / 2),
+      );
+      const ratio = scrollable / maxThumbTranslate;
+      const nextY = targetTranslate * ratio;
+      scrollRef.current?.scrollTo({ y: nextY, animated: true });
+    },
+    [maxThumbTranslate, scrollViewportH, thumbH, scrollable],
+  );
 
   // Peg-click bookkeeping — track which peg bucket the rotation
   // was last in so we fire one click per boundary cross. Throttle
@@ -1116,9 +1136,9 @@ export default function SalihubScreen() {
           ScrollView but below the full-screen overlays
           (descriptor, spin result, confetti). */}
       {barOverflows ? (
-        <View
+        <Pressable
           style={styles.scrollbarTrack}
-          pointerEvents="box-none"
+          onPress={(e) => handleTrackTap(e.nativeEvent.locationY)}
           testID="salihub-scrollbar"
         >
           <Animated.View
@@ -1136,7 +1156,7 @@ export default function SalihubScreen() {
             <View style={styles.scrollbarGrip} />
             <View style={styles.scrollbarGrip} />
           </Animated.View>
-        </View>
+        </Pressable>
       ) : null}
 
       {/* Global top-right descriptor overlay — sits outside the

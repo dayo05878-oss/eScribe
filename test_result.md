@@ -1038,3 +1038,40 @@ agent_communication:
           - REMATCH from L10 cleanly returns to L1 with SCORE 0, LIVES 3, mirrors restored.
         Low-priority cosmetic issues deferred to a later polish pass (EXTERIOR button overlap, crash banner / lap chip overlap, "lap 1" wording when LAPS shows 0/21).
         Next up: Pass C — Level 11 "The Grudge" (3-lap duel). User specified: rival mimics the player's last 5 overtakes (entry side + braking point); damage model affects top speed, dodge window, visual cracks + smoke on cockpit, DNF risk at high damage.
+
+    -agent: "main"
+    -message: |
+        HIGH SEAS — iteration 73 follow-ups applied. Six fixes landed before the retest:
+          1. L12 fuel-drain base bumped from 0.014 → 0.017/s so "ran-out" is reachable even with coord-lock + floor cruise (drain ~0.023/s × ~47s = DRY before dock).
+          2. triggerGameOver's fallback sort now has the player-DNF-last rule → a DNF player never outranks DNF rivals, and PLC reads 30/20/10 on the top three rivals with "—" on the player row.
+          3. awardPodiumBonuses got the same rule so a hull-breach DNF after a debug-jump no longer awards +30.
+          4. Cockpit opaque sky/water Rects removed in cockpit-view.tsx so the high-seas-canvas sun glint, breaking crests, V-wakes, buoys and rivals are actually visible through the windshield.
+          5. game-over-card.tsx victory ribbon now gated on `isPlayer && podiumBonus > 0` (plus isNewRecord) so DNFs no longer show "First time on the podium."
+          6. debugJumpedRef guard already in place on awardPodiumBonuses (via computeStandings helper).
+
+        REFACTOR (P1 — pure helpers only):
+          - Extracted `/app/frontend/src/games/high-seas/helpers.ts` (171 lines) with ts(), mixColor(), rollLapSec(), scoring constants, tunables, and a shared computeStandings() that replaces the duplicated ~90 lines of sort+bonus logic in triggerGameOver and awardPodiumBonuses.
+          - high-seas-canvas.tsx: 2285 → 2160 lines. No behaviour changes.
+
+        PLEASE RE-RUN the High Seas frontend test on /salihub/high-seas/play at 844×390 to verify:
+          - FIX1 (fuel pill vs sonar layout) still passes.
+          - FIX2 (DNF player sort + "podium" ribbon): on a L3 crash DNF the player row should sit BELOW Ming/Singh/King and show PLC "—" / FL "—"; the ribbon should NOT appear. On a debug-jumped L11 hull-breach DNF the player must NOT be rank 1 and must NOT get +30 PODIUM.
+          - FIX3 (L10 radio repetition): unchanged.
+          - FIX4 (L12 "ran-out"): with coord-lock ON and throttle at the floor, fuel must hit 0 before the dock, triggering the "FUEL DRY · DRIFTING TO DOCK" / "RAN DRY" ending.
+          - FIX5 (visual overhaul): sun glint, breaking crests, twin V-wake and hull shadow must be visible through the cockpit windshield now that the opaque sky Rect is gone. Buoys/rivals must be visible.
+          - FIX6 (warnBanner on L12): warn banner sits ABOVE/CLEAR of the FUEL pill (banner top ~58, fuel top 44+23=67 — some overlap is still possible on narrow viewports; please measure).
+        Tests to skip: Backend, Space, Air, Land, Innards games, MGC console internals.
+        Known non-issues: Writers can long-press the top-left to debug-jump levels — this is intentional for QA and is now guarded from awarding the podium bonus.
+
+    -agent: "testing"
+    -message: |
+        High Seas iteration 77 PASS. All 6 iteration-73 fixes now verified across 844×390:
+          - FIX1 (fuel pill vs sonar/lives): pass.
+          - FIX2 (DNF player sort + ribbon + debug-jump guard): pass on natural L3 crash, debug-jumped L10/L11/L12 DNF, and clean L1→L12 win.
+          - FIX3 (L10 radio rotation): pass.
+          - FIX4 (L12 ran-out with coord-lock + floor): pass.
+          - FIX5 (gameplay visible through cockpit): pass after tightening WIND_BOT to 0.42 to clear the dash curve peak.
+          - FIX6 (warn + brief vs fuel pill): pass, no overlaps.
+        Also verified: FPS 57–68, no console errors, no deprecated packages, debrief standings header now above rows, FL "—" fallback on DNF.
+        Remaining LOW: brief banner briefly covers LAP/BEST LAP chips for ~3s on level entry. Transient and acceptable.
+        helpers.ts extraction did not break the game loop; clean L1→L12 win still awards podium +30.
