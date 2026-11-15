@@ -3021,3 +3021,37 @@ previews, no current-family highlight.
 - Live log directory: `/app/backend/translations/html/logs/`.
 
 
+
+## Session N+1 — Restore + Bundle confetti + Phase C-B complete
+
+### Restore Purchases (P0 ✅)
+
+- New `restoreUnlocks()` in `src/lib/iap.ts` with the same
+  native-vs-mock dispatch as the rest of the IAP wrapper. On a real
+  device it asks RevenueCat to replay receipts, inspects
+  `allPurchasedProductIdentifiers`, and grants matching ELU / ASG
+  slugs via `grantEluSlugs` / `grantAsgSlugs` (handles bundle SKUs
+  too). On web / Expo Go it rereads the AsyncStorage caches so any
+  hook that mounted before load finished re-renders.
+- "Restore purchases" row with a `refresh-ccw` glyph now lives in
+  the Debrief footer above the fine-print line. Tapping it always
+  fires the receipt pill — "Restored · 7 Elite + 3 Slot unlocks" on
+  success, "Nothing to restore yet" on an empty wallet — plus a
+  Success / Warning haptic on native.
+
+### Bundle Confetti Variant (P0 ✅)
+
+- `ConfettiBurst` now takes an optional `variant: "single" | "bundle"`.
+- Bundle preset: 110 particles (vs. 48), 2.8s duration (vs. 1.8s),
+  0.72 horizontal spawn arc (vs. 0.3), 0.55 stagger window (vs.
+  0.15) — so full-bundle unlocks land as a long, wide cascade
+  instead of a tight pop.
+- Modal now passes `variant: "bundle"` on both ELU Bundle and ASG
+  Bundle successes; per-game unlocks keep the single-burst preset.
+
+### Phase C-B (P2 ✅)
+
+- All 7 locales complete: 108 templates × 7 + 13 covers × 7 =
+  847 pre-translated HTML files on disk under
+  `/app/backend/translations/html/`. Translator script no longer
+  running (nothing left to translate).

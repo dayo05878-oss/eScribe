@@ -131,3 +131,21 @@ export function useSlotUnlock(): SlotUnlockApi {
 
   return { loaded, extraSlugs, extraCount, grant, grantRemaining, reset };
 }
+
+
+/** Non-hook accessor for places outside React. */
+export async function readAsgUnlocks(): Promise<readonly string[]> {
+  await ensureLoaded();
+  return cache ? Array.from(cache) : [];
+}
+
+/**
+ * Non-hook granter — see `grantEluSlugs` for rationale. Used by
+ * `iap.restoreUnlocks()` to replay ASG entitlements after a
+ * reinstall. Idempotent. Emits the listener bus.
+ */
+export async function grantAsgSlugs(slugs: readonly string[]): Promise<void> {
+  await ensureLoaded();
+  if (slugs.length === 0) return;
+  await grantInternal(slugs);
+}

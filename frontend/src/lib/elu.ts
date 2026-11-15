@@ -143,3 +143,16 @@ export async function readEluUnlocks(): Promise<readonly string[]> {
   await ensureLoaded();
   return cache ? Array.from(cache) : [];
 }
+
+/**
+ * Non-hook granter. Called from `iap.restoreUnlocks()` after
+ * RevenueCat replays the writer's non-consumable entitlements on a
+ * reinstall / new device. Idempotent — granting an already-owned
+ * slug is a no-op. Emits the shared listener bus so every mounted
+ * `useElu` consumer re-renders.
+ */
+export async function grantEluSlugs(slugs: readonly string[]): Promise<void> {
+  await ensureLoaded();
+  if (slugs.length === 0) return;
+  await grantInternal(slugs);
+}

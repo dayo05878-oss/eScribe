@@ -18,17 +18,22 @@
 import Constants from "expo-constants";
 import { Alert, Platform } from "react-native";
 
+import { SALIHUB_GAMES } from "@/src/games/registry";
 import {
   ELU_PRICE_BUNDLE_USD,
   ELU_PRICE_SINGLE_USD,
   ELU_PRODUCT_BUNDLE,
   ELU_PRODUCT_SINGLE_PREFIX,
+  grantEluSlugs,
+  readEluUnlocks,
 } from "./elu";
 import { iap as mockIap, TIER_ORDER, type Tier } from "./iap.mock";
 import {
   ASG_PRICE_SINGLE_USD,
   ASG_PRODUCT_BUNDLE,
   ASG_PRODUCT_SINGLE_PREFIX,
+  grantAsgSlugs,
+  readAsgUnlocks,
 } from "./slot-unlock";
 import { highestActiveTier, BASELINE_TIER } from "./tier";
 
@@ -318,4 +323,80 @@ export async function purchaseAsgBundle(): Promise<boolean> {
   // mode we show "variable" since the IAP wrapper doesn't know the
   // writer's current slot count.
   return simulateOneTimePurchase("SALIHUB Slot Top-Up", ASG_PRICE_SINGLE_USD * 5);
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Restore ELU / ASG unlocks
+// ─────────────────────────────────────────────────────────────────────
+// Writers who reinstall on a new device (or wipe the app) can pull
+// their non-consumable ELU / ASG purchases back by tapping "Restore
+// purchases" in the Debrief footer. On native, we ask RevenueCat to
+// replay the receipts and then grant the matching slug entitlements
+// locally. On web / Expo Go / mock, entitlements already live in
+// AsyncStorage on this device, so the call simply reloads the local
+// cache and reports whatever is already active.
+//
+// Returned shape: { elu, asg } = count of currently-held unlocks of
+// each kind after the restore completes. The modal uses these to
+// render a success toast like "Restored 7 Elite + 3 Slot unlocks".
+
+export type RestoreUnlocksResult = {
+  elu: number;
+  asg: number;
+};
+
+export async function restoreUnlocks(): Promise<RestoreUnlocksResult> {
+  if (await rcActive()) {
+    try {
+      const info = await Purchases.restorePurchases();
+      // RevenueCat returns every product the user has ever purchased
+      // on this Apple ID / Google account. We only care about the
+      // ELU / ASG SKUs defined above — anything else (tier SKUs) is
+      // handled by the `iap.restorePurchases` path.
+      const purchased: string[] =
+        info?.allPurchasedProductIdentifiers ??
+        info?.allPurchasedProductIds ??
+        [];
+      const eluSlugs: string[] = [];
+      const asgSlugs: string[] = [];
+      let eluBundle = false;
+      let asgBundle = false;
+      for (const pid of purchased) {
+        if (pid === ELU_PRODUCT_BUNDLE) {
+          eluBundle = true;
+        } else if (pid === ASG_PRODUCT_BUNDLE) {
+          asgBundle = true;
+        } else if (pid.startsWith(ELU_PRODUCT_SINGLE_PREFIX)) {
+          eluSlugs.push(
+            pid.slice(ELU_PRODUCT_SINGLE_PREFIX.length).replace(/_/g, "-"),
+          );
+        } else if (pid.startsWith(ASG_PRODUCT_SINGLE_PREFIX)) {
+          asgSlugs.push(
+            pid.slice(ASG_PRODUCT_SINGLE_PREFIX.length).replace(/_/g, "-"),
+          );
+        }
+      }
+      const allSlugs = SALIHUB_GAMES.map((g) => g.slug);
+      if (eluBundle) {
+        await grantEluSlugs(allSlugs);
+      } else if (eluSlugs.length) {
+        await grantEluSlugs(eluSlugs);
+      }
+      if (asgBundle) {
+        await grantAsgSlugs(allSlugs);
+      } else if (asgSlugs.length) {
+        await grantAsgSlugs(asgSlugs);
+      }
+      emit();
+    } catch (err) {
+      // Non-fatal: fall through to the local read so the UI still
+      // reflects whatever is already on disk.
+      console.warn("[iap] restoreUnlocks: RevenueCat restore failed.", err);
+    }
+  }
+  // Mock / web preview path (and the native fall-through above):
+  // reload the AsyncStorage-backed caches so any mounted hooks
+  // re-render against the freshly-rehydrated set.
+  const [elu, asg] = await Promise.all([readEluUnlocks(), readAsgUnlocks()]);
+  return { elu: elu.length, asg: asg.length };
 }

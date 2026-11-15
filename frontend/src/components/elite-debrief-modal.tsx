@@ -50,6 +50,7 @@ import {
   purchaseAsgSingle,
   purchaseEluBundle,
   purchaseEluSingle,
+  restoreUnlocks,
 } from "@/src/lib/iap";
 import { colors } from "@/src/theme";
 
@@ -75,8 +76,12 @@ export function EliteDebriefModal({ visible, onClose, slotCount, pickedSlugs }: 
   const [receipt, setReceipt] = useState<{ label: string; accent: string } | null>(null);
   // Nonce bumped on each new confetti burst so remounting the
   // component replays the animation even when the previous burst
-  // used the same colour. Null = no burst in flight.
-  const [burst, setBurst] = useState<{ accent: string; nonce: number } | null>(null);
+  // used the same colour. Null = no burst in flight. `variant`
+  // controls density: "single" for per-game unlocks, "bundle" for
+  // the longer / denser cascade on ELU-bundle and ASG-bundle buys.
+  const [burst, setBurst] = useState<
+    { accent: string; nonce: number; variant: "single" | "bundle" } | null
+  >(null);
 
   const allElu = useMemo(
     () => SALIHUB_GAMES.every((g) => elu.has(g.slug)),
@@ -104,15 +109,20 @@ export function EliteDebriefModal({ visible, onClose, slotCount, pickedSlugs }: 
   // Fire the receipt toast + a confetti burst in one call, tinted
   // with whichever accent fits the purchase (ELU → warm gold;
   // ASG → the specific game's registry accent; bundle → brand).
-  const celebrate = useCallback((label: string, accent: string) => {
-    setReceipt({ label, accent });
-    setBurst({ accent, nonce: Date.now() });
-    if (Platform.OS !== "web") {
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
-        () => {},
-      );
-    }
-  }, []);
+  // `variant` defaults to "single"; pass "bundle" on full-bundle
+  // unlocks for the longer, denser cascade.
+  const celebrate = useCallback(
+    (label: string, accent: string, variant: "single" | "bundle" = "single") => {
+      setReceipt({ label, accent });
+      setBurst({ accent, nonce: Date.now(), variant });
+      if (Platform.OS !== "web") {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+          () => {},
+        );
+      }
+    },
+    [],
+  );
 
   // Clear the receipt pill after a short display window. The
   // confetti burst clears itself via its `onComplete` callback.
@@ -127,7 +137,7 @@ export function EliteDebriefModal({ visible, onClose, slotCount, pickedSlugs }: 
       key: string,
       action: () => Promise<boolean>,
       onOk: () => Promise<void>,
-      success?: { label: string; accent: string },
+      success?: { label: string; accent: string; variant?: "single" | "bundle" },
     ) => {
       if (busy) return;
       setBusy(key);
@@ -135,7 +145,7 @@ export function EliteDebriefModal({ visible, onClose, slotCount, pickedSlugs }: 
         const ok = await action();
         if (ok) {
           await onOk();
-          if (success) celebrate(success.label, success.accent);
+          if (success) celebrate(success.label, success.accent, success.variant ?? "single");
         } else {
           Alert.alert(
             "Purchase cancelled",
@@ -162,7 +172,11 @@ export function EliteDebriefModal({ visible, onClose, slotCount, pickedSlugs }: 
         async () => {
           await elu.grantAll();
         },
-        { label: "Elite unlocked across all 7 games", accent: "#D4A24A" },
+        {
+          label: "Elite unlocked across all 7 games",
+          accent: "#D4A24A",
+          variant: "bundle",
+        },
       ),
     [runPurchase, elu],
   );
@@ -193,7 +207,11 @@ export function EliteDebriefModal({ visible, onClose, slotCount, pickedSlugs }: 
         async () => {
           await asg.grantRemaining([...pickedSlugs, ...asg.extraSlugs]);
         },
-        { label: "All remaining slots unlocked", accent: colors.brandPrimary },
+        {
+          label: "All remaining slots unlocked",
+          accent: colors.brandPrimary,
+          variant: "bundle",
+        },
       ),
     [runPurchase, asg, pickedSlugs],
   );
@@ -215,6 +233,57 @@ export function EliteDebriefModal({ visible, onClose, slotCount, pickedSlugs }: 
     },
     [runPurchase, asg],
   );
+
+  // Pull back ELU / ASG non-consumables after a reinstall or on a
+  // new device. On native builds this hits RevenueCat; on web /
+  // Expo Go / mock it rereads the local AsyncStorage so any hook
+  // that mounted before the cache finished loading refreshes.
+  // Always shows a receipt toast — either "Restored X unlocks" or
+  // "Nothing to restore" so the writer always gets feedback.
+  const onRestore = useCallback(async () => {
+    if (busy) return;
+    setBusy("restore");
+    try {
+      const { elu: eluCount, asg: asgCount } = await restoreUnlocks();
+      const total = eluCount + asgCount;
+      let label: string;
+      if (total === 0) {
+        label = "Nothing to restore yet";
+      } else {
+        const parts: string[] = [];
+        if (eluCount > 0) {
+          parts.push(`${eluCount} Elite`);
+        }
+        if (asgCount > 0) {
+          parts.push(`${asgCount} Slot`);
+        }
+        label = `Restored · ${parts.join(" + ")} unlock${total === 1 ? "" : "s"}`;
+      }
+      // Use the warm-gold ELU accent when Elite was restored,
+      // otherwise the brand blue, otherwise a neutral muted dot.
+      const accent =
+        eluCount > 0
+          ? "#D4A24A"
+          : asgCount > 0
+            ? colors.brandPrimary
+            : colors.textMuted;
+      setReceipt({ label, accent });
+      if (Platform.OS !== "web") {
+        Haptics.notificationAsync(
+          total > 0
+            ? Haptics.NotificationFeedbackType.Success
+            : Haptics.NotificationFeedbackType.Warning,
+        ).catch(() => {});
+      }
+    } catch (e) {
+      Alert.alert(
+        "Couldn't restore",
+        e instanceof Error ? e.message : "Something went wrong — please try again.",
+      );
+    } finally {
+      setBusy(null);
+    }
+  }, [busy]);
 
   return (
     <Modal
@@ -425,6 +494,34 @@ export function EliteDebriefModal({ visible, onClose, slotCount, pickedSlugs }: 
             </View>
           )}
 
+          <View style={styles.restoreWrap}>
+            <Pressable
+              onPress={onRestore}
+              disabled={!!busy}
+              style={({ pressed }) => [
+                styles.restoreRow,
+                { opacity: busy ? 0.55 : pressed ? 0.75 : 1 },
+              ]}
+              testID="elite-debrief-restore"
+              accessibilityRole="button"
+              accessibilityLabel="Restore purchases"
+            >
+              {busy === "restore" ? (
+                <ActivityIndicator color={colors.brandPrimary} size="small" />
+              ) : (
+                <Feather
+                  name="refresh-ccw"
+                  size={15}
+                  color={colors.brandPrimary}
+                />
+              )}
+              <Text style={styles.restoreLabel}>Restore purchases</Text>
+              <Text style={styles.restoreHint} numberOfLines={1}>
+                Reinstalled or new device? Pull your unlocks back.
+              </Text>
+            </Pressable>
+          </View>
+
           <View style={styles.footerNote}>
             <Feather name="info" size={13} color={colors.textMuted} />
             <Text style={styles.footerNoteText}>
@@ -438,8 +535,7 @@ export function EliteDebriefModal({ visible, onClose, slotCount, pickedSlugs }: 
           <ConfettiBurst
             key={burst.nonce}
             colors={[burst.accent, "#FFFFFF", "#F8D35A", colors.success]}
-            count={48}
-            duration={1800}
+            variant={burst.variant}
             onComplete={() => setBurst(null)}
             testID="elite-debrief-confetti"
           />
@@ -582,6 +678,31 @@ const styles = StyleSheet.create({
     borderColor: colors.success,
   },
   ownedPillLabel: { fontSize: 11, color: colors.success, fontWeight: "800" },
+  restoreWrap: {
+    paddingTop: 8,
+  },
+  restoreRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    backgroundColor: colors.surface,
+    borderRadius: 10,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  restoreLabel: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: colors.brandPrimary,
+  },
+  restoreHint: {
+    flex: 1,
+    textAlign: "right",
+    fontSize: 11,
+    color: colors.muted,
+  },
   footerNote: {
     flexDirection: "row",
     alignItems: "flex-start",
