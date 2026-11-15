@@ -16,9 +16,20 @@
 //      SDK keys) in frontend/.env, then rebuild via EAS.
 
 import Constants from "expo-constants";
-import { Platform } from "react-native";
+import { Alert, Platform } from "react-native";
 
+import {
+  ELU_PRICE_BUNDLE_USD,
+  ELU_PRICE_SINGLE_USD,
+  ELU_PRODUCT_BUNDLE,
+  ELU_PRODUCT_SINGLE_PREFIX,
+} from "./elu";
 import { iap as mockIap, TIER_ORDER, type Tier } from "./iap.mock";
+import {
+  ASG_PRICE_SINGLE_USD,
+  ASG_PRODUCT_BUNDLE,
+  ASG_PRODUCT_SINGLE_PREFIX,
+} from "./slot-unlock";
 import { highestActiveTier, BASELINE_TIER } from "./tier";
 
 export { TIER_INFO, TIER_ORDER } from "./iap.mock";
@@ -229,21 +240,22 @@ export const iap = {
 // (see `simulateOneTimePurchase`) so the UX is end-to-end exercisable
 // without the storefront.
 
-import { Alert } from "react-native";
-
-import {
-  ELU_PRICE_BUNDLE_USD,
-  ELU_PRICE_SINGLE_USD,
-  ELU_PRODUCT_BUNDLE,
-  ELU_PRODUCT_SINGLE_PREFIX,
-} from "./elu";
-import {
-  ASG_PRICE_SINGLE_USD,
-  ASG_PRODUCT_BUNDLE,
-  ASG_PRODUCT_SINGLE_PREFIX,
-} from "./slot-unlock";
-
 async function simulateOneTimePurchase(label: string, priceUsd: number): Promise<boolean> {
+  // On react-native-web, `Alert.alert`'s button callbacks are never
+  // invoked (RN-Web stubs them), so we route the preview path
+  // through the browser's native `window.confirm` which actually
+  // resolves. Native (iOS/Android) keeps the proper Alert dialog.
+  if (Platform.OS === "web") {
+    const message = `${label}\n\nSimulated purchase for preview — nothing will be charged.\nPrice: $${priceUsd.toFixed(
+      2,
+    )}`;
+    const ok =
+      typeof globalThis !== "undefined" &&
+      typeof (globalThis as any).confirm === "function"
+        ? (globalThis as any).confirm(message)
+        : true;
+    return Promise.resolve(Boolean(ok));
+  }
   return new Promise((resolve) => {
     Alert.alert(
       `Confirm: ${label}`,

@@ -14,7 +14,7 @@
 // Pricing is the single source of truth for the SALIHUB debrief UI.
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { SALIHUB_GAMES } from "@/src/games/registry";
 
@@ -111,7 +111,13 @@ export function useElu(): EluApi {
     };
   }, []);
 
-  const unlocks = useMemo(() => (cache ? Array.from(cache) : []), []);
+  // Snapshot of the live cache on every render — the module-level
+  // `cache` Set is mutated by `grantInternal`/`ensureLoaded`, and
+  // the `bump()` listener triggers a re-render whenever it changes.
+  // Memoising on `[]` would freeze this array at its first value
+  // (empty, before async load resolved), so we deliberately recompute
+  // on each render. Cheap: usually 0-7 entries.
+  const unlocks = cache ? Array.from(cache) : [];
 
   const has = useCallback((slug: string) => !!cache?.has(slug), []);
 

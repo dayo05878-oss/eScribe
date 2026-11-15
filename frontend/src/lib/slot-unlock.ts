@@ -17,7 +17,7 @@
 // each slot.
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import { SALIHUB_GAMES } from "@/src/games/registry";
 
@@ -103,7 +103,11 @@ export function useSlotUnlock(): SlotUnlockApi {
     };
   }, []);
 
-  const extraSlugs = useMemo(() => (cache ? Array.from(cache) : []), []);
+  // Snapshot of the live cache on every render — see note in
+  // `useElu`. `cache` is mutated in-place by `grantInternal`, and
+  // the `bump()` listener re-renders whenever it changes. Memoising
+  // with `[]` would freeze this array empty before async load lands.
+  const extraSlugs = cache ? Array.from(cache) : [];
   const extraCount = extraSlugs.length;
 
   const grant = useCallback(async (slug: string) => {

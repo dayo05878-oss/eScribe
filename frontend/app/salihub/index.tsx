@@ -45,6 +45,7 @@ import Svg, { Circle, Defs, G, Path, Text as SvgText } from "react-native-svg";
 import ForgivenessToggle from "@/src/components/forgiveness-toggle";
 import ConfettiBurst from "@/src/components/confetti-burst";
 import { EliteDebriefModal } from "@/src/components/elite-debrief-modal";
+import PulsingDot from "@/src/components/pulsing-dot";
 import { useSalihubSounds } from "@/src/games/salihub/sounds";
 import { SALIHUB_GAMES, SaliGame } from "@/src/games/registry";
 import { useElu } from "@/src/lib/elu";
@@ -148,6 +149,16 @@ export default function SalihubScreen() {
   // slots via paid tiers) buy remaining pick slots à la carte.
   const [debriefOpen, setDebriefOpen] = useState(false);
   const elu = useElu();
+  // ELU unlocks the writer has bought but hasn't yet slotted into a
+  // SALIHUB pick — those games are sitting unpicked, meaning the
+  // Elite tier can't actually be reached from the hub until they
+  // drop them into a slot. Drives the pulsing badge on the Debrief
+  // card so the writer notices the stranded purchase.
+  const unusedEluCount = useMemo(() => {
+    if (elu.unlocks.length === 0) return 0;
+    const picked = new Set(picksApi.picks);
+    return elu.unlocks.filter((slug) => !picked.has(slug)).length;
+  }, [elu.unlocks, picksApi.picks]);
   // Degrees. We never reset mid-flight — the wheel keeps its final
   // orientation after each spin so writers *see* the landed slice
   // sitting under the marker. When they dismiss the result card we
@@ -804,7 +815,10 @@ export default function SalihubScreen() {
             Elite Level Unlock (per-game $2.50 or $12.25 bundle)
             and, for writers under 7 slots, the tier-agnostic slot
             top-up ($4.25 each). Always visible so writers know the
-            top of the ladder exists even before they reach L9. */}
+            top of the ladder exists even before they reach L9.
+            A pulsing dot appears when the writer owns ELU unlocks
+            for games they haven't yet slotted — "you paid for Elite
+            on this game, go pick it so you can play it." */}
         <Pressable
           onPress={() => setDebriefOpen(true)}
           style={({ pressed }) => [
@@ -825,11 +839,22 @@ export default function SalihubScreen() {
                   : "Open SALIHUB Debrief"}
             </Text>
             <Text style={styles.debriefBody}>
-              {elu.unlocks.length === 7
-                ? "L10-L12 open across every game. Tap to review."
-                : "Unlock L10-L12 or top up pick slots — one tap."}
+              {unusedEluCount > 0
+                ? `${unusedEluCount} Elite unlock${unusedEluCount === 1 ? "" : "s"} waiting — pick to play`
+                : elu.unlocks.length === 7
+                  ? "L10-L12 open across every game. Tap to review."
+                  : "Unlock L10-L12 or top up pick slots — one tap."}
             </Text>
           </View>
+          {unusedEluCount > 0 ? (
+            <View style={styles.debriefBadgeWrap} pointerEvents="none">
+              <PulsingDot
+                color={colors.brandPrimary}
+                size={10}
+                testID="salihub-debrief-badge"
+              />
+            </View>
+          ) : null}
           <Feather name="chevron-right" size={18} color={colors.muted} />
         </Pressable>
 
@@ -2190,5 +2215,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: colors.muted,
     marginTop: 2,
+  },
+  debriefBadgeWrap: {
+    position: "absolute",
+    top: 10,
+    right: 10,
+    width: 10,
+    height: 10,
   },
 });

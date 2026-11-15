@@ -16,7 +16,8 @@
 // — rows flip to a ✓ "Unlocked" chip without a reload.
 
 import Feather from "@react-native-vector-icons/feather";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import * as Haptics from "expo-haptics";
 import {
   ActivityIndicator,
   Alert,
@@ -30,6 +31,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import ConfettiBurst from "@/src/components/confetti-burst";
 import { SALIHUB_GAMES } from "@/src/games/registry";
 import { ELITE_GAMES, eliteFor } from "@/src/games/elite-levels";
 import {
@@ -68,6 +70,13 @@ export function EliteDebriefModal({ visible, onClose, slotCount, pickedSlugs }: 
   const elu = useElu();
   const asg = useSlotUnlock();
   const [busy, setBusy] = useState<string | null>(null);
+  // Receipt banner shown at the top of the modal after a successful
+  // purchase. { label, accent }. Auto-clears in ~2.4s.
+  const [receipt, setReceipt] = useState<{ label: string; accent: string } | null>(null);
+  // Nonce bumped on each new confetti burst so remounting the
+  // component replays the animation even when the previous burst
+  // used the same colour. Null = no burst in flight.
+  const [burst, setBurst] = useState<{ accent: string; nonce: number } | null>(null);
 
   const allElu = useMemo(
     () => SALIHUB_GAMES.every((g) => elu.has(g.slug)),
@@ -92,14 +101,41 @@ export function EliteDebriefModal({ visible, onClose, slotCount, pickedSlugs }: 
     return SALIHUB_GAMES.filter((g) => !picked.has(g.slug) && !extra.has(g.slug));
   }, [pickedSlugs, asg.extraSlugs]);
 
+  // Fire the receipt toast + a confetti burst in one call, tinted
+  // with whichever accent fits the purchase (ELU → warm gold;
+  // ASG → the specific game's registry accent; bundle → brand).
+  const celebrate = useCallback((label: string, accent: string) => {
+    setReceipt({ label, accent });
+    setBurst({ accent, nonce: Date.now() });
+    if (Platform.OS !== "web") {
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+        () => {},
+      );
+    }
+  }, []);
+
+  // Clear the receipt pill after a short display window. The
+  // confetti burst clears itself via its `onComplete` callback.
+  useEffect(() => {
+    if (!receipt) return;
+    const t = setTimeout(() => setReceipt(null), 2600);
+    return () => clearTimeout(t);
+  }, [receipt]);
+
   const runPurchase = useCallback(
-    async (key: string, action: () => Promise<boolean>, onOk: () => Promise<void>) => {
+    async (
+      key: string,
+      action: () => Promise<boolean>,
+      onOk: () => Promise<void>,
+      success?: { label: string; accent: string },
+    ) => {
       if (busy) return;
       setBusy(key);
       try {
         const ok = await action();
         if (ok) {
           await onOk();
+          if (success) celebrate(success.label, success.accent);
         } else {
           Alert.alert(
             "Purchase cancelled",
@@ -115,46 +151,90 @@ export function EliteDebriefModal({ visible, onClose, slotCount, pickedSlugs }: 
         setBusy(null);
       }
     },
-    [busy],
+    [busy, celebrate],
   );
 
   const onBuyBundle = useCallback(
-    () => runPurchase("elu-bundle", purchaseEluBundle, async () => {
-      await elu.grantAll();
-    }),
+    () =>
+      runPurchase(
+        "elu-bundle",
+        purchaseEluBundle,
+        async () => {
+          await elu.grantAll();
+        },
+        { label: "Elite unlocked across all 7 games", accent: "#D4A24A" },
+      ),
     [runPurchase, elu],
   );
 
   const onBuySingle = useCallback(
-    (slug: string) =>
-      runPurchase(`elu-${slug}`, () => purchaseEluSingle(slug), async () => {
-        await elu.grant(slug);
-      }),
+    (slug: string) => {
+      const game = SALIHUB_GAMES.find((g) => g.slug === slug);
+      return runPurchase(
+        `elu-${slug}`,
+        () => purchaseEluSingle(slug),
+        async () => {
+          await elu.grant(slug);
+        },
+        {
+          label: `Elite unlocked · ${game?.title ?? slug}`,
+          accent: game?.accent ?? colors.brandPrimary,
+        },
+      );
+    },
     [runPurchase, elu],
   );
 
   const onBuySlotBundle = useCallback(
     () =>
-      runPurchase("asg-bundle", purchaseAsgBundle, async () => {
-        await asg.grantRemaining([...pickedSlugs, ...asg.extraSlugs]);
-      }),
+      runPurchase(
+        "asg-bundle",
+        purchaseAsgBundle,
+        async () => {
+          await asg.grantRemaining([...pickedSlugs, ...asg.extraSlugs]);
+        },
+        { label: "All remaining slots unlocked", accent: colors.brandPrimary },
+      ),
     [runPurchase, asg, pickedSlugs],
   );
 
   const onBuySlotSingle = useCallback(
-    (slug: string) =>
-      runPurchase(`asg-${slug}`, () => purchaseAsgSingle(slug), async () => {
-        await asg.grant(slug);
-      }),
+    (slug: string) => {
+      const game = SALIHUB_GAMES.find((g) => g.slug === slug);
+      return runPurchase(
+        `asg-${slug}`,
+        () => purchaseAsgSingle(slug),
+        async () => {
+          await asg.grant(slug);
+        },
+        {
+          label: `Slot unlocked · ${game?.title ?? slug}`,
+          accent: game?.accent ?? colors.brandPrimary,
+        },
+      );
+    },
     [runPurchase, asg],
   );
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onRequestClose={() => {
+        setReceipt(null);
+        setBurst(null);
+        onClose();
+      }}
+    >
       <SafeAreaView style={styles.root} edges={["top", "bottom"]}>
         <View style={styles.header}>
           <Pressable
-            onPress={onClose}
+            onPress={() => {
+              setReceipt(null);
+              setBurst(null);
+              onClose();
+            }}
             style={({ pressed }) => [styles.close, { opacity: pressed ? 0.6 : 1 }]}
             hitSlop={12}
             testID="elite-debrief-close"
@@ -164,6 +244,20 @@ export function EliteDebriefModal({ visible, onClose, slotCount, pickedSlugs }: 
           <Text style={styles.title}>SALIHUB Debrief</Text>
           <View style={{ width: 22 }} />
         </View>
+
+        {receipt ? (
+          <View
+            style={[styles.receipt, { borderColor: receipt.accent }]}
+            testID="elite-debrief-receipt"
+          >
+            <View style={[styles.receiptDot, { backgroundColor: receipt.accent }]}>
+              <Feather name="check" size={12} color="#fff" />
+            </View>
+            <Text style={styles.receiptLabel} numberOfLines={2}>
+              {receipt.label}
+            </Text>
+          </View>
+        ) : null}
 
         <ScrollView contentContainerStyle={styles.scroll}>
           {/* ---------- Elite Bundle ---------- */}
@@ -339,6 +433,17 @@ export function EliteDebriefModal({ visible, onClose, slotCount, pickedSlugs }: 
             </Text>
           </View>
         </ScrollView>
+
+        {burst ? (
+          <ConfettiBurst
+            key={burst.nonce}
+            colors={[burst.accent, "#FFFFFF", "#F8D35A", colors.success]}
+            count={48}
+            duration={1800}
+            onComplete={() => setBurst(null)}
+            testID="elite-debrief-confetti"
+          />
+        ) : null}
       </SafeAreaView>
     </Modal>
   );
@@ -358,6 +463,31 @@ const styles = StyleSheet.create({
   },
   close: { padding: 4 },
   title: { fontSize: 17, fontWeight: "800", color: colors.onSurface, letterSpacing: 0.3 },
+  receipt: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginHorizontal: 16,
+    marginTop: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    backgroundColor: colors.surface,
+    borderRadius: 12,
+    borderWidth: 1.5,
+  },
+  receiptDot: {
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  receiptLabel: {
+    flex: 1,
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.onSurface,
+  },
   scroll: { padding: 16, paddingBottom: 48, gap: 24 },
   section: { gap: 10 },
   sectionLabel: {
