@@ -256,10 +256,100 @@ metadata:
 
 test_plan:
   current_focus:
-    - "High Seas — Rules card + Coord-lock prompt overlay (Modal-wrapped) + realistic sea"
+    - "High Seas — L10 Blind Water (sonar blind + proximity arc + silent-overtake bonus + blind-spot radio calls)"
+    - "High Seas — L11 The Grudge (3-lap duel, grudge rival mirrors contact history, hull damage cracks)"
+    - "High Seas — L12 The Long Way Back (fuel drain as clock, 4 branching endings via coord-lock × damage)"
+    - "High Seas — Rival radio callouts (Ming/Singh/King overtake + passed lines)"
   stuck_tasks: []
   test_all: false
   test_priority: "high_first"
+
+frontend_high_seas_elite:
+  - task: "High Seas — L10 Blind Water (no mirrors + stereo sonar + blind-spot radio calls + silent-overtake bonus)"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/games/high-seas/high-seas-canvas.tsx, /app/frontend/src/games/high-seas/cockpit-view.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: |
+            L10 "Blind Water" drops mirrors from cockpit (sonarBlind prop → cockpit-view
+            renders the proximity arc instead), fires periodic blind-spot radio calls from
+            sonar rivals, and awards a silent-overtake bonus when the player passes a rival
+            with throttle < 0.6. To validate, long-press the testID `hs-debug-next` button
+            nine times from L1 to reach L10, then confirm: (1) cockpit has no mirrors +
+            proximity arc visible; (2) radio banner fires with Ming/Singh/King names and
+            blind-spot copy; (3) passing a rival at low throttle fires a "SILENT · +N" bonus.
+  - task: "High Seas — L11 The Grudge (3-lap duel, telemetry-mirroring rival, hull damage, cockpit cracks)"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/games/high-seas/high-seas-canvas.tsx, /app/frontend/src/games/high-seas/cockpit-view.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: |
+            L11 "The Grudge" spawns a single persistent rival that mirrors the player's
+            contact history (throttle aggression on straights, preferred overtake side,
+            late-braking into buoys). Each hit from the Grudge adds 0.25 to hullDamageRef
+            (capped at 1) which drives: (a) top-speed penalty up to -35% at full damage,
+            (b) cockpit windshield cracks (hullDamage prop on CockpitView). Entry fires one
+            "Been waiting for this one." grudge-callout radio banner. 3-lap race (endLap=26
+            on L11 spec). Reach via `hs-debug-next` long-press ×10 from L1.
+  - task: "High Seas — L12 The Long Way Back (fuel clock + 4 branching endings via L2 coord-lock × L11 damage)"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/games/high-seas/high-seas-canvas.tsx, /app/frontend/src/games/high-seas/fuel-gauge.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: |
+            L12 "The Long Way Back" renders a FuelGauge overlay (testID contents inside
+            fuel-gauge.tsx). Fuel drains with throttle (base 0.012/s at idle, up to 0.033/s
+            at full throttle); coord-lock = 0.85× drain multiplier. When fuel hits 0, speed
+            cap drops to 0.08 (drift to dock). Final-lap chequered-flag branches the ending
+            copy on (coordLocked, hullDamage >= 0.4, fuelDrained) into 4 variants plus a
+            fuelBonus = fuel% × {60/30/25/10}. Reach via `hs-debug-next` long-press ×11 from
+            L1 and confirm: (1) FuelGauge visible; (2) fuel decays while throttled;
+            (3) game-over card shows a branch-specific "Long Way Back" title with +fuelBonus.
+  - task: "High Seas — Rival radio callouts (Ming/Singh/King on overtake + passed)"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/games/high-seas/high-seas-canvas.tsx, /app/frontend/src/games/high-seas/radio-banner.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: |
+            Rival radio phrasebook maps three sonar rivals (Ming, Singh, King) × three
+            situations (overtake, passed, grudge, grudge-lost, blindSpot) to short radio
+            lines. RadioBanner overlay renders bottom-left for ~3s, auto-dismiss via ts()
+            + expiresAt. Validate during any level with a sonar contact pass that the
+            banner shows the rival name + line + colour tag.
+  - task: "High Seas — Debug-next long-press helper"
+    implemented: true
+    working: "NA"
+    file: "/app/frontend/src/games/high-seas/high-seas-canvas.tsx"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+        - working: "NA"
+          agent: "main"
+          comment: |
+            Added `testID="hs-debug-next"` Pressable (top-left, cyan DBG pill). 600ms
+            long-press jumps one level, bumping lapRef to the previous level's endLap so
+            lap-indexed scripts for the new level are reachable. Hidden on game-over or L12.
 
 frontend_high_seas:
   - task: "High Seas — Rules card + Coord-lock overlays (Modal)"

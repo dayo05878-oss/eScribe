@@ -1,0 +1,37 @@
+{
+  "summary": "Frontend-only re-test of High Seas L10-L12 fixes at 844x390 (/salihub/high-seas/play), 7 Playwright runs, 0 page errors. ALL 5 FIXES VERIFIED: (1) radio auto-dismisses after about 2.3-2.6s on L10 (KING blind-spot shown 2.2s→4.8s, then again at 5.7s→8.3s and 9.2s→11.8s) and on L11 (SINGH 'You and me, three laps.' 0.4s→2.7s). (2) L10 shows 'SONAR · BLIND', and a blind-spot radio ('KING · Astern — brake and I ram you.') fires within 2.2s, repeating every 3.5s. (3) L12 FUEL pill (hs-fuel) now sits top-right at x465-631,y132-155, no longer over KNOTS. At full throttle (slider held at max) it drained about 2.6%/s, which works out to roughly 36-38s for a full tank. At the 0.45 floor with coord-lock it drained about 1.5%/s. (4) A full L12 run reached lap 28 with 'Guided homecoming… HERO'S WELCOME', and the card showed 'FUEL BONUS (L12) · 30% left · +18' (0.30×60 = 18, correct). (5) DNF rows render 'DNF · lap 23' and 'DNF · lap 26'. L11 REGRESSION PASS: rams and buoy clips add 25% hull each ('HULL 25%/50%/75% · RAMMED…/CLIPPED…'), the lives pips and header LIVES stay at 3, and the 4th hit ends the run with 'DNF — hull breach. Grudge wins.' plus 'HULL DAMAGE (L11) 100%'. Cracks appear at >0.15 (#FEF3C7), >0.40 (#FECACA) and >0.65 (#FCA5A5); a red tint rect (#B91C1C, opacity 0.19, top 42%) appears at 75%. L1-L9 REGRESSION PASS: L1→L2 auto-advanced at 10.3s and L2→L3 at 21.5s with throttle held; the coord-lock prompt fired exactly once; all debug long-presses step one level each and the pill hides on L12. NEW ISSUES: the fuel pill now overlaps the SONAR ring; the podium bonus and 'First time on the podium' banner are awarded on DNF/crash runs; the 'ran-out' ending is mathematically unreachable at the L12 floor unless engines are knocked out; prevDeltasRef is not reset when rivals are re-seeded. The fuel-out 0.22 crawl cap is verified in code only (high-seas-canvas.tsx:693); it was not reached at runtime because fuel never hit 0. No deprecated Expo packages.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "FuelGauge (L12)", "issue": "Moving the fuel pill top-right made it overlap the sonar ring. Measured hs-fuel box [465,132,166,23] against hs-sonar box [547,101,86,86], so the pill covers the middle of the sonar (rival contacts are hidden behind it). Reference: high-seas/fuel-gauge.tsx styles.wrap", "testID": "hs-fuel", "priority": "MEDIUM"},
+      {"component": "Game-over standings / podium bonus", "issue": "On early-death or DNF runs the player is ranked #1 and gets the +30 PLC (plus FL) bonus, and the banner says 'First time on the podium.' Seen after an L3 crash ('1 You · DNF · lap 3 · +30 · +20 FL'), an L11 hull breach and an L12 crash. Cause: rivals and player tie on laps with total=null and the stable sort keeps the player first. In the debug path playerFinishMs is also 0, because raceStart is set on the same tick lap 21+ is first counted. Reference: high-seas-canvas.tsx:553-557, 931-933", "testID": "hs-gameover", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "L12 balance", "issues": ["The 'ran-out' ending can only be reached by driving below about 0.31 speed. Drain is 0.008+0.020·s per second, and the 2 laps take 22/s seconds, so the break-even speed is s≈0.314. The L12 floor is 0.45, so fuel never runs out unless 2+ engines are dead (engineCap). Fuel-out (and the 0.22 crawl) is therefore practically unreachable for a careful player. Confirm this is intended."]},
+      {"screen": "L10 radio", "issues": ["The blind-spot call repeats the same line from the same rival every 3.5s (KING 'Astern — brake and I ram you.' 3 times in 12s). Add a per-rival cooldown or rotate lines."]},
+      {"screen": "L10/L11/L12 difficulty", "issues": ["With no steering input, L10 costs all 3 lives in about 14s (3 rams), L11 hull-breaches in about 8-14s, and L12 loses about 3 lives to buoys in about 30s. Each L12 hit also kills an engine, which cuts speed (engineCap), so lap 28 slips out of reach. Probably intended, but harsh."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/test_reports/iteration_72.json"],
+  "action_items": [
+    "MEDIUM: Move the L12 FUEL pill (fuel-gauge.tsx) so it doesn't cover hs-sonar. Put it below the sonar (top ≥ ~190px within the play surface), or to the left of BEST LAP.",
+    "MEDIUM: Don't award the podium bonus or the 'First time on the podium' banner when the player DNFs (lives=0 or hull breach). In triggerGameOver's fallback sort, break ties with the player last, or skip PLACEMENT_POINTS for a DNF player.",
+    "LOW: Reset prevDeltasRef.current = {} inside advanceLevel's L10+ rival re-seed. Otherwise the teleport makes a fake lead-flip on the next tick, firing spurious 'passed'/'overtook' radio and calling pushOvertake(), which pollutes the grudge's preferredSide data. Also consider re-seeding only on L10 entry, not on every level ≥10.",
+    "LOW: Decide whether the L12 'ran-out' ending should be reachable at the 0.45 floor. Currently it needs <0.31 effective speed.",
+    "LOW: Add a per-rival cooldown to L10 blind-spot radio calls."
+  ],
+  "critical_code_review_comments": [
+    "high-seas-canvas.tsx is 2027 lines and cockpit-view.tsx is 740, both over the 700-line guideline. Split them into level-logic, rival-field and standings modules.",
+    "The standings/podium computation is duplicated between triggerGameOver (lines 519-583) and awardPodiumBonuses (lines 947-1010), about 60 lines each. Extract one shared function.",
+    "There are two warning testIDs: hs-warn (canvas) and hs-hud-warning (cockpit-view). The canvas one is the one that renders.",
+    "In the debug-jump path, raceStartMsRef stays null until the first natural lap, so stepRivalField returns early and rivals stay frozen (sonar positions don't move). This only affects debug, but it masks rival behaviour during QA."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "92% (all 5 fixes + L11/L1-L9 regressions pass; 2 new medium UI/scoring issues)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Viewport 844x390, page http://localhost:3000/salihub/high-seas/play. Dismiss throttle-brief-cta-high-seas, then hs-rules-ok. Debug: mouse down/up on hs-debug-next held 740ms advances one level. Read text with page.evaluate(querySelector) instead of locator.inner_text, because transient banners (hs-radio, hs-warn) vanish and make inner_text hang for 30s. Throttle: mouse down near the bottom of mgc-throttle, move up in 8px steps and KEEP the mouse held (a quick drag doesn't register). react-native-svg on web does not expose the g transforms the way you'd expect, so a buoy-dodging bot via DOM didn't work. Reaching lap 28 on L12 is luck-based without steering (1 of 3 runs completed). Lives: L10 kills you in about 14s, so jump through without waiting. L11 never costs lives now."
+}

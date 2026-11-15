@@ -24,7 +24,6 @@ import { StyleSheet, Text, View } from "react-native";
 import Svg, {
   Circle,
   Defs,
-  Ellipse,
   G,
   Line,
   LinearGradient,
@@ -79,6 +78,9 @@ type Props = {
   // Hide sonar range entirely — L10 "Blind Water" sets this true
   // so the ring only shows compass-arc segments, no exact bearings.
   sonarBlind?: boolean;
+  // Hull damage 0..1 — L11 "The Grudge" accumulates hits that
+  // visually crack the windshield and desaturate the dash.
+  hullDamage?: number;
 };
 
 export default function CockpitView({
@@ -99,6 +101,7 @@ export default function CockpitView({
   scroll = 0,
   sonarContacts,
   sonarBlind = false,
+  hullDamage = 0,
 }: Props) {
   const speedAngle = -135 + Math.max(0, Math.min(1, speed)) * 270;
   const rpmAngle = -135 + Math.max(0, Math.min(1, rpm)) * 270;
@@ -271,112 +274,23 @@ export default function CockpitView({
           </G>
         </G>
 
-        {/* ---- Horizon through the windshield (top half) ---- */}
-        <Rect x={0} y={0} width={width} height={height * 0.5} fill="#BAE6FD" />
-        <Rect x={0} y={height * 0.33} width={width} height={height * 0.17} fill="url(#hs-water)" />
-        {/* Sheen on the top of the sea strip (sun catching the water) */}
-        <Rect
-          x={0}
-          y={height * 0.33}
-          width={width}
-          height={height * 0.09}
-          fill="url(#hs-water-sheen)"
-        />
-        {/* Horizon line */}
+        {/* ---- Windshield is now a cutout — the underlying
+             HighSeasCanvas paints the sky, sea, swells, buoys,
+             rival boats and the player's own wake trail through
+             the opening. All we draw here is a thin bank-tilted
+             HORIZON line so the writer still feels the boat heel
+             with the bars. The sky/sea rects, whitecaps, swells and
+             foam flecks that used to live here were hiding every
+             hazard in the game. */}
         <Line
           x1={0}
           y1={height * 0.33 + bank * 6}
           x2={width}
           y2={height * 0.33 - bank * 6}
           stroke="#1E3A5F"
+          strokeOpacity={0.35}
           strokeWidth={1}
         />
-        {/* Distant whitecaps — gently bob on their own phase */}
-        <G opacity={0.75}>
-          {Array.from({ length: 5 }).map((_, i) => {
-            const ph = scroll * 0.005 + i * 1.3;
-            const cx = ((i + 0.5) / 5 + Math.sin(ph) * 0.02) * width;
-            const cy = height * 0.355 + Math.sin(ph * 1.4) * 1.6;
-            return (
-              <Ellipse
-                key={`dc-${i}`}
-                cx={cx}
-                cy={cy}
-                rx={9 + (i % 2) * 4}
-                ry={1.3}
-                fill="#FFFFFF"
-              />
-            );
-          })}
-        </G>
-        {/* Animated swells — wavy sine paths that crawl down with
-             the scroll. Amplitude grows closer to the camera so the
-             sea reads as receding into the distance. */}
-        {(() => {
-          const seaTop = height * 0.33;
-          const seaBottom = height * 0.5;
-          const seaH = seaBottom - seaTop;
-          const BANDS = 5;
-          const nodes = [] as React.ReactNode[];
-          for (let i = 0; i < BANDS; i++) {
-            const t = (i + 0.5) / BANDS;
-            const bandSpacing = seaH / BANDS;
-            const crawl = (scroll * (0.3 + t * 1.6)) % bandSpacing;
-            const baseY = seaTop + i * bandSpacing + crawl;
-            if (baseY < seaTop + 2 || baseY > seaBottom - 1) continue;
-            const depth = t;
-            const amp = 0.8 + depth * 2.4;
-            const wl = Math.max(28, width * 0.17 - depth * 40);
-            const phase = scroll * 0.02 + i * 0.75;
-            const SAMPLES = 20;
-            let d = "";
-            for (let s = 0; s <= SAMPLES; s++) {
-              const x = (s / SAMPLES) * width;
-              const y = baseY + Math.sin(x / wl + phase) * amp;
-              d += s === 0 ? `M ${x.toFixed(1)} ${y.toFixed(1)}` : ` L ${x.toFixed(1)} ${y.toFixed(1)}`;
-            }
-            nodes.push(
-              <Path
-                key={`sw-${i}`}
-                d={d}
-                fill="none"
-                stroke="#F8FAFC"
-                strokeOpacity={0.22 + depth * 0.55}
-                strokeWidth={0.7 + depth * 1.2}
-                strokeLinecap="round"
-              />,
-            );
-          }
-          return nodes;
-        })()}
-        {/* Foam flecks — drift down with the scroll */}
-        {Array.from({ length: 14 }).map((_, i) => {
-          const seaTop = height * 0.33;
-          const seaBottom = height * 0.5;
-          const seaH = seaBottom - seaTop;
-          const seedX = ((i * 73) % 100) / 100;
-          const seedY = (i * 137) % 200;
-          const speedMul = 0.9 + (i % 4) * 0.35;
-          const yRaw = (scroll * speedMul + seedY * 5) % (seaH + 20);
-          const y = seaTop + yRaw;
-          if (y < seaTop + 4 || y > seaBottom - 1) return null;
-          const depth = (y - seaTop) / seaH;
-          const wobble = Math.sin(scroll * 0.012 + i * 1.7) * 3;
-          const x = seedX * width + wobble;
-          const rx = 1.4 + depth * 3.2;
-          const ry = 0.5 + depth * 1.0;
-          return (
-            <Ellipse
-              key={`fm-${i}`}
-              cx={x}
-              cy={y}
-              rx={rx}
-              ry={ry}
-              fill="#F8FAFC"
-              opacity={0.35 + depth * 0.5}
-            />
-          );
-        })}
 
         {/* ---- Ship in a bottle — the signature dashboard trinket.
              Tilts with the bank, masts bob with the pitch. ---- */}
@@ -529,6 +443,60 @@ export default function CockpitView({
             SALIHUB
           </SvgText>
         </G>
+
+        {/* ---- Hull damage cracks — appear on L11 as hits land.
+             Three jagged fractures across the windshield at
+             damage>0.15, >0.40, >0.65 so each Grudge hit (+0.25) is
+             visible. A red/amber tint overlays the glass at >0.5
+             so the danger reads from across the dash. Pure cosmetic
+             — the speed penalty is applied upstream. ---- */}
+        {hullDamage > 0.5 ? (
+          <Rect
+            x={0}
+            y={0}
+            width={width}
+            height={height * 0.42}
+            fill="#B91C1C"
+            opacity={Math.min(0.22, (hullDamage - 0.5) * 0.44 + 0.08)}
+          />
+        ) : null}
+        {hullDamage > 0.15 ? (
+          <Path
+            d={`M ${width * 0.15} ${height * 0.08}
+                L ${width * 0.3} ${height * 0.18}
+                L ${width * 0.27} ${height * 0.22}
+                L ${width * 0.42} ${height * 0.3}`}
+            fill="none"
+            stroke="#FEF3C7"
+            strokeWidth={1.8}
+            opacity={0.92}
+          />
+        ) : null}
+        {hullDamage > 0.4 ? (
+          <Path
+            d={`M ${width * 0.72} ${height * 0.06}
+                L ${width * 0.6} ${height * 0.14}
+                L ${width * 0.65} ${height * 0.2}
+                L ${width * 0.52} ${height * 0.28}`}
+            fill="none"
+            stroke="#FECACA"
+            strokeWidth={1.8}
+            opacity={0.95}
+          />
+        ) : null}
+        {hullDamage > 0.65 ? (
+          <Path
+            d={`M ${width * 0.45} ${height * 0.04}
+                L ${width * 0.5} ${height * 0.14}
+                L ${width * 0.47} ${height * 0.2}
+                L ${width * 0.53} ${height * 0.3}
+                L ${width * 0.48} ${height * 0.38}`}
+            fill="none"
+            stroke="#FCA5A5"
+            strokeWidth={2.2}
+            opacity={1}
+          />
+        ) : null}
       </Svg>
 
       {/* ---- Lap / warning / lives read-outs overlaid as RN text ---- */}

@@ -1,0 +1,50 @@
+{
+  "summary": "Frontend-only re-test of the High Seas L10-L12 fixes and the sea visual overhaul at 844x390 (/salihub/high-seas/play). 10 Playwright runs, 0 page errors, no deprecated Expo packages. To get through full runs on L10 and L12, a TEMPORARY god-mode guard was added around checkCollisions and then REVERTED; 0 occurrences remain. Results: FIX1 PASS. FIX3 PASS. FIX4 PASS when coord-lock is off; with coord-lock on, the run finishes at 1% fuel, so 'ran-out' is still unreachable. FIX5 PASS. FIX2 is a PARTIAL PASS: on a DNF the player's PLC and FL bonuses are removed, but the 'First time on the podium.' ribbon still appears on every DNF, a DNF player can still be ranked #1, and the debug path to L11/L12 still pays +30 PODIUM on a hull-breach DNF. VISUAL POLISH: frame rate does not regress (p50 16.7ms on L1, L6 and L12; 56-58fps headless; at most 1 frame over 33ms in 4s). But the sun glint, breaking crests, twin V-wake and hull shadow are all INVISIBLE in play. CockpitView, which is 'always on', paints an opaque windshield sky and water plus the dashboard cowl over the entire game SVG. That also hides the buoys, rival boats and the player's nose, so players are hit by hazards they cannot see. Regression: all pass.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "CockpitView covers the whole game canvas", "issue": "In cockpit-view.tsx:279-280, opaque Rects (sky #BAE6FD over 0..0.5h, and hs-water) and the dashboard cowl at :147-155 (0.43h..h) are drawn over the entire high-seas-canvas SVG. When the cockpit SVG is hidden via DOM, the canvas underneath shows buoys, the golden sun glint, white crests, the twin V-wake and the player's nose (screenshot game_canvas_revealed). None of these are visible in normal play. Collisions are checked at 0.65-0.9h, which is behind the dashboard, so buoys and rivals hit the player invisibly. This is likely why L10 kills in 6-14s.", "testID": "mgc-play-surface", "priority": "CRITICAL"},
+      {"component": "VictoryRibbon on DNF", "issue": "The ribbon is gated on recap.rank.isNewRecord (local highscore) at game-over-card.tsx:140-141, not on podium position. 'First time on the podium.' (victory-ribbon.tsx:134) appeared on the L3 crash DNF, the L10 crash DNF, the L11 hull-breach DNF and the L12 buoy DNF in a fresh browser.", "testID": "hs-victory-ribbon", "priority": "HIGH"},
+      {"component": "DNF standings order", "issue": "On the L3 DNF the player row was rank 1 (lap 2), above Ming, Singh and King (all 'DNF · lap 1'). The sort puts higher laps first, so a DNF player outranks DNF rivals with fewer laps. PLC shows '—' for P1 but +20 and +10 for P2 and P3, so nobody shows +30, which is inconsistent. On the L12 crash, the player was correctly last ('DNF · lap 21').", "testID": "", "priority": "MEDIUM"},
+      {"component": "awardPodiumBonuses after debug jump", "issue": "After force-jumping to L10+, the first natural lap at or above 21 calls awardPodiumBonuses (high-seas-canvas.tsx:960-973). All rivals have finishMs reset to null on L10 entry (:1542), so the player is always P1 and gets +30. Seen on an L11 hull-breach DNF ('1 You · 0m 32s +30') and an L12 buoy-crash DNF ('PODIUM +30'). The new DNF tiebreakers and bonus guard were only added to the triggerGameOver fallback, not to awardPodiumBonuses (:1010-1014).", "testID": "", "priority": "MEDIUM"},
+      {"component": "hs-warn over FUEL pill and sonar", "issue": "On L12 the CRASH warning banner (about y118-143) sits on top of the FUEL pill (y104-127) and the sonar ring (y101-187).", "testID": "hs-warn", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "L12 ran-out with coord-lock", "issue": "Coord-locked at the 0.45 floor, the run finishes 'Guided homecoming' with 1% fuel ('1% left · +1'). Drain is 0.0239 × 0.85 ≈ 0.0203/s, so the tank lasts about 49s, but the 2 laps take about 47s. 'ran-out' is only reachable without the lock (dry at 41.3s on lap 27, finish at 53s). Persisted coord-lock users can never see the ran-out ending.", "affected_testIDs": ["hs-fuel", "hs-coord-lock"]}
+    ],
+    "design_issues": [
+      {"screen": "L12 HUD", "issues": ["The MG/SG/KG sonar tag chips cluster on top of the 'SONAR' caption under the ring."]}
+    ],
+    "react_native_issues": []
+  },
+  "verified_passes": [
+    "FIX1: hs-fuel {x215,y104,w166,h23}, hs-sonar {x547,y101,w86,h86}, hs-lives-row {x215,y79,w54,h18}. Fuel does not intersect sonar or lives.",
+    "FIX3: in 4 separate L10 entries, no passed/overtook radio fired. The first radio is always a blind-spot call at about 2.1-3.2s.",
+    "FIX4: no lock + floor gave 'FUEL DRY · DRIFTING TO DOCK' at 41.3s on lap 27, and the card read 'Ran dry mid-channel. Coasted in on momentum and reputation alone.' / RAN DRY. Full throttle with no lock finished with 20% left, FUEL BONUS +5. Full throttle with lock finished with 33% left, +20.",
+    "FIX5: over 24s on L10 the lines rotated SINGH 'On your starboard' → 'Three boat-lengths back' → 'Shadow on your right', and KING 'Astern' → 'On your six' → 'Breathing down your exhaust'. Rivals alternated, and each rival's gap was about 7s (6s or more).",
+    "FIX2 partial: a DNF player row shows PLC '—' and FL '—'.",
+    "Regression: L1→L2 auto-advanced at 12.3s and L2→L3 at 24s; the coord-lock prompt fired once. L11 hull went 25/50/75% then 'DNF — hull breach. Grudge wins.' with HULL DAMAGE (L11) 100% and no lives lost on L11. DNF rows show 'DNF · lap N'. 'SONAR · BLIND' shows on L10. Radio auto-dismisses after about 2.4s.",
+    "FPS: L1 57fps, L6 58fps, L12 56fps (headless). p50 16.7ms everywhere, p95 about 23ms, 0-1 long frames. No console or page errors."
+  ],
+  "test_report_links": [".screenshots/game_canvas_revealed.jpg", ".screenshots/l12_start.jpg", ".screenshots/dnf_l3.jpg"],
+  "action_items": [
+    "CRITICAL: Make the game canvas visible through the cockpit. Either drop the opaque sky and water Rects in cockpit-view.tsx:279-288 (let high-seas-canvas show through the windshield), or move the horizon and gameplay band (buoys, rivals, crests, wake, player nose) into the visible windshield area (0.32h-0.45h). Collision y (0.65-0.9h) must match what the user can see.",
+    "HIGH: Gate VictoryRibbon on a real podium (player finished the main race and rank ≤ 3), or change the 'First time on the podium.' copy for DNF and non-podium new records (game-over-card.tsx:140, victory-ribbon.tsx:134).",
+    "MEDIUM: In awardPodiumBonuses, apply the same DNF tiebreakers. Don't award it after a debug force-jump, or snapshot the rivals' finish state before the L10 reset. Extract the duplicated standings sort and bonus logic (about 40 lines repeated at :531-611 and :979-1047) into one helper.",
+    "MEDIUM: For a DNF player, always sort the player below every rival (or below finishers plus equal-lap DNFs), so the 'player at bottom' expectation holds and the PLC column reads 30/20/10 for the top 3 rivals.",
+    "LOW: Make 'ran-out' reachable with coord-lock at the floor, e.g. drop the 0.85 multiplier at speed ≤ 0.5 or raise base drain to about 0.017.",
+    "LOW: Offset hs-warn below the FUEL pill and sonar on L12."
+  ],
+  "critical_code_review_comments": [
+    "high-seas-canvas.tsx is 2252 lines and cockpit-view.tsx is 740 (over the 700 limit). Split render layers (sea, wake, sprites) and race scoring into modules.",
+    "setTick on every rAF re-renders the whole canvas plus cockpit (about 250 SVG nodes). It holds 60fps now, but more layers will eat that headroom.",
+    "advanceLevel(force) teleports lapRef on every debug jump while rivals keep racing from raceStart, so the overtake detector can fire passed/overtook radio and pushOvertake telemetry on L2-L9 jumps. This pollutes preferredSide for L11. prevDeltasRef is only reset on L10 entry."
+  ],
+  "updated_files": ["None (temporary god-mode guard in high-seas-canvas.tsx checkCollisions was added for QA and fully reverted)"],
+  "success_rate": {"backend": "N/A", "frontend": "70% (FIX1, FIX3, FIX5 and regression pass; FIX4 passes without lock; FIX2 partial; visual polish renders but is invisible to the user)"},
+  "seed_data_creation": "None. Local highscores and telemetry were written only in Playwright's ephemeral browser storage.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Viewport 844x390. Dismiss throttle-brief-cta-high-seas, then hs-rules-ok. The hs-debug-next long-press (760ms) steps one level. Without god mode, L10 kills in 6-14s and L12 floor runs die to buoys, because the buoys are hidden behind the CockpitView overlay. For full runs, temporarily guard checkCollisions with a globalThis flag and revert afterwards. The throttle slider value persists across REPLAY, so drag it back down for floor runs. To reveal the game canvas, set visibility:hidden on the svg that contains #hs-dash. Use setInterval recorders in page.evaluate for hs-radio and hs-warn.",
+  "rca_of_issue": "Invisible visuals and buoys: CockpitView is rendered after the game Svg as an 'always on' overlay, and its windshield draws an opaque sky Rect (0..0.5h) and its own water strip, so nothing in high-seas-canvas shows through. Ribbon on DNF: the VictoryRibbon condition is rank.isNewRecord from local highscores, which is true on the first run in fresh storage regardless of outcome. Podium on debug-path DNF: playerFinishMsRef is null after force jumps, so the first natural lap at or above 21 runs awardPodiumBonuses against rivals already reset to DNF on L10 entry."
+}

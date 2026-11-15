@@ -1,0 +1,43 @@
+{
+  "summary": "Frontend-only test of High Seas L10-L12 + rival radio at 844x390 via /salihub/high-seas/play, using the hs-debug-next long-press. 5 Playwright runs. WORKING: the CAST OFF and RULES dismissals; the header shows LEVEL 1/12 and the DBG ▸ L2 pill; all 11 debug jumps move one level each (L1→L12, header and DBG label correct, the pill hides on L12); the L2 coord-lock prompt fires once and tapping LOCK HOME COURSE closes it; L10 sonar switches to 'SONAR · BLIND' arc mode; the L11 grudge radio fires about 0.5s after entry ('Been waiting for this one.' / 'You and me, three laps.' / 'This buoy's got your name on it.'); grudge rams register and the windshield crack overlay shows; the L12 FUEL gauge (hs-fuel) shows and drains steadily (99%→0% in about 37s at the throttle floor); the 'FUEL DRY · DRIFTING TO DOCK' warning (hs-warn) appears at 0%; the game-over card renders. There were zero console errors or page errors across every L1→L12 run, and the rAF loop never crashed. FAILING: (1) The radio banner never auto-dismisses because of a stale closure (an L11 line was still on screen at L12, more than 30s later). (2) On L10 no radio and no blind-spot call fires at all after a debug jump, and rivals stop racing at lap 21, so they can't pass or be passed on L10-L12. (3) Four of the five L12 endings can't be reached: fuel always runs out before lap 28. (4) The game-over card shows no fuelBonus line, and the rival DNF row reads 'DNF · lap ' with no number. The 'Long Way Back' ending banner never rendered in testing because no run reached lap 28. No side mirrors exist in cockpit-view at all, so 'no mirrors on L10' is satisfied trivially. No deprecated Expo packages were found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "RadioBanner (stale closure)", "issue": "Radio banners never auto-dismiss. The rAF loop is created once in useEffect([]) and calls the first render's tickGame, so `radio` inside tickGame is always null and `if (radio && ts() > radio.expiresAt) setRadio(null)` never runs. Seen: KING/MING grudge line still on screen at 8s+, and SINGH 'You and me, three laps.' still on screen at L12 when fuel hit 0%, more than 30s later. Reference: high-seas-canvas.tsx:750. Fix: keep a radioRef, or call setRadio(prev => prev && ts() > prev.expiresAt ? null : prev).", "testID": "hs-radio", "priority": "HIGH"},
+      {"component": "GameOverCard fuelBonus", "issue": "fuelBonus is calculated and added to the score (high-seas-canvas.tsx:829-856) but never passed into recap or shown on the card, so the score breakdown has no fuel bonus line. Reference: high-seas-canvas.tsx:600-619, game-over-card.tsx", "testID": "hs-gameover", "priority": "MEDIUM"},
+      {"component": "GameOverCard standings DNF", "issue": "Rival rows read 'DNF · lap ' with an empty lap number (placeholder string). Reference: game-over-card.tsx:168", "testID": "hs-gameover", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "L10 Blind Water radio and blind-spot calls", "issue": "No radio banner fired in 10s on L10 after a debug jump. Blind-spot calls need a rival within 0.3 laps (high-seas-canvas.tsx:1110), but rival progress is time-based (a few laps) while the player jumps to lap 21. Also, rivals stop at MAIN_RACE_END_LAP=21 (levels.ts:246; high-seas-canvas.tsx:1218), so on L10-L12 (laps 21-28) the player is always ahead: no 'passed', 'overtook' or 'silent-pass' events can happen, and blind-spot calls can only fire in the first ~0.3 lap of L10 even in natural play. So the L10 silent-overtake bonus can't be earned.", "affected_testIDs": ["hs-radio", "hs-debug-next"]},
+      {"flow": "L12 endings (fuel vs distance)", "issue": "Fuel can't last the 2 L12 laps (26→28). At full throttle with coord-lock, drain is 0.055×0.85 ≈ 0.047/s, so fuel lasts about 21.4s; 2 laps at speed 1.0 take 22s (BASE_LAP_SEC=11), and real speed is lower because it eases toward the target and is capped by engines and damage. At the throttle floor, fuel ran out in about 37s while only about 1 lap was done. So guided-clean, guided-battered, found-clean and found-battered are effectively unreachable and every finish is 'ran-out' (fuelBonus 0). After fuel runs out the speed cap of 0.08 means about 137s per lap, so in testing the player always died from collisions before the dock. Reference: high-seas-canvas.tsx:736-747, 682, 814-857", "affected_testIDs": ["hs-fuel", "hs-gameover"]},
+      {"flow": "L11 grudge difficulty with no input", "issue": "With no steering, the player lost 2 lives within about 4.5s of entering L11 (buoy clip, then grudge ram), and lives carry over, so L12 often ended within 5-10s. Worth reviewing invulnerability and spawn placement on level entry.", "affected_testIDs": ["hs-warn"]}
+    ],
+    "design_issues": [
+      {"screen": "Cockpit HUD (L12)", "issues": ["The FUEL pill (bottom:76, left:14) sits on top of the KNOTS gauge.", "The radio banner (bottom:110, full width) covers the dashboard and gauges. Combined with the stale-dismiss bug, it covers the dash permanently.", "On the sonar ring, the rival tag chips overlap the 'SONAR' label at the bottom of the ring."]},
+      {"screen": "Cockpit L10/L11", "issues": ["cockpit-view.tsx has no side-mirror elements at all, so L10 'no mirrors' gives no visible change except the sonar label and arc mode.", "Hull damage shows only thin white crack lines. There is no red tint/overlay, so increasing damage is subtle."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/l1.jpg", ".screenshots/l2.jpg", ".screenshots/l10.jpg", ".screenshots/l11.jpg", ".screenshots/l11b.jpg", ".screenshots/fueldry.jpg", ".screenshots/go.jpg"],
+  "action_items": [
+    "HIGH: Fix the stale `radio` closure in tickGame (high-seas-canvas.tsx:750). Use a ref or a functional setRadio so banners dismiss after 2.4s.",
+    "HIGH: Rebalance L12 fuel against distance so the non-ran-out endings can be reached (e.g. lower the drain to about 0.006 + 0.02×speed, or make fuel apply to a fixed time window), then confirm all 4 branches can actually happen.",
+    "HIGH: Keep the rival field racing past lap 21 on L10-L12, or reposition rivals near the player on L10 entry (including on debug jump), so blind-spot calls, overtakes and silent-pass bonuses can fire.",
+    "MEDIUM: Pass fuelBonus into the recap and show it as a line in the SeaGameOverCard score breakdown, with 'Long Way Back' branding on the ending banner.",
+    "LOW: Fill in the lap number in 'DNF · lap ' (game-over-card.tsx:168).",
+    "LOW: Move the FUEL pill and radio banner so they don't cover the gauges. Consider a red damage tint for L11 hull damage."
+  ],
+  "critical_code_review_comments": [
+    "high-seas-canvas.tsx is 1972 lines (limit 700). Split level logic (L10/L11/L12), the radio phrasebook and the rival field into modules or hooks.",
+    "The game loop closes over the first render's functions. Any React state read inside tickGame is stale (radio confirmed). Keep everything the loop reads in refs.",
+    "Ending threshold mismatch: battered means hullDamage >= 0.4 in the canvas, but the card colours it red only at >= 0.5.",
+    "triggerGameOver(msg, ending !== 'ran-out'): ran-out is treated as not completed, even though the player reached the dock."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "~60% (5 of 8 requested checks fully passed; L10 radio, radio auto-dismiss and L12 ending/fuelBonus failed)"},
+  "seed_data_creation": "None. Game runs saved local high scores only.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Viewport 844x390. Dismiss throttle-brief-cta-high-seas, then hs-rules-ok. Long-press hs-debug-next for 700ms (mouse down/up) to move one level per press; after the L1→L2 jump, tap hs-coord-lock. Warning banner testID is hs-warn (not hs-hud-warning). Radio is hs-radio, fuel is hs-fuel, game over is hs-gameover. Lives carry over between levels, and L11 often costs 2 lives quickly. Jump straight to L12 with no waits to keep 3 lives.",
+  "rca_of_issue": "Radio persistence: useEffect(() => requestAnimationFrame(loop), []) captures the first render's tickGame, which in turn captures radio=null, so the expiry check never runs. L10 silence: rivals finish at lap 21 and the blind-spot filter needs |delta| < 0.3 laps. L12 endings: fuel drain is faster than the distance needs at any speed of 1.0 or below."
+}

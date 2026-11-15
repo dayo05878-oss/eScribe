@@ -22,7 +22,7 @@ export default function RulesCard({ onReady }: Props) {
           showsVerticalScrollIndicator={false}
         >
           <Text style={styles.kicker}>RACE RULES</Text>
-          <Text style={styles.title}>Twenty-one laps. Three ways to score.</Text>
+          <Text style={styles.title}>Twenty-one laps. Three ways to score. Home leg follows.</Text>
 
           <View style={styles.block}>
             <Text style={styles.blockHead}>PODIUM</Text>
@@ -50,6 +50,22 @@ export default function RulesCard({ onReady }: Props) {
           </View>
 
           <View style={styles.block}>
+            <Text style={styles.blockHead}>HOME LEG</Text>
+            <Rule
+              bullet="L10"
+              text="Blind Water — no mirrors, sonar only. Silent passes (throttle under 60%) pay +40."
+            />
+            <Rule
+              bullet="L11"
+              text="The Grudge — three-lap duel. Hits accumulate as hull damage."
+            />
+            <Rule
+              bullet="L12"
+              text="Long Way Back — fuel is the clock. Course-lock gives a straight route."
+            />
+          </View>
+
+          <View style={styles.block}>
             <Text style={styles.blockHead}>ON THE DASH</Text>
             <Rule
               bullet="KTS"
@@ -57,7 +73,7 @@ export default function RulesCard({ onReady }: Props) {
             />
             <Rule
               bullet="SNR"
-              text="Sonar ring top-right shows nearby boats — direction only."
+              text="Sonar ring top-right shows Ming, Singh, King — direction only on L10."
             />
           </View>
         </ScrollView>

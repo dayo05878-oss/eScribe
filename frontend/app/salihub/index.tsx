@@ -30,6 +30,7 @@ import {
   Alert,
   Animated,
   Easing,
+  PanResponder,
   Platform,
   Pressable,
   ScrollView,
@@ -165,6 +166,64 @@ export default function SalihubScreen() {
   // snap back to 0 for the next spin.
   const spinRot = useRef(new Animated.Value(0)).current;
   const spinRotValueRef = useRef(0);
+
+  // ---- Chunky side scrollbar ---------------------------------------------
+  // The SALIHUB landing is a long scroll (hero → rules → wheel →
+  // slice list → tier card → unlock stack). On web/tablet the native
+  // scrollbar is invisible by design, which makes it easy to miss
+  // just how much content sits below the fold. A thick, always-on
+  // right-rail bar gives writers a glanceable progress indicator and
+  // doubles as a draggable scrubber.
+  const scrollRef = useRef<ScrollView>(null);
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const scrollYValueRef = useRef(0);
+  const [scrollViewportH, setScrollViewportH] = useState(0);
+  const [scrollContentH, setScrollContentH] = useState(0);
+  useEffect(() => {
+    const id = scrollY.addListener(({ value }) => {
+      scrollYValueRef.current = value;
+    });
+    return () => scrollY.removeListener(id);
+  }, [scrollY]);
+  const scrollable = Math.max(1, scrollContentH - scrollViewportH);
+  const barOverflows = scrollContentH > scrollViewportH + 2;
+  // Thumb height follows the classic viewport/content ratio, clamped
+  // so it never shrinks to a hairline on very long pages.
+  const thumbH =
+    scrollViewportH > 0 && scrollContentH > 0
+      ? Math.max(48, (scrollViewportH / scrollContentH) * scrollViewportH)
+      : 48;
+  const maxThumbTranslate = Math.max(0, scrollViewportH - thumbH);
+  const thumbTranslateY = scrollY.interpolate({
+    inputRange: [0, scrollable],
+    outputRange: [0, maxThumbTranslate],
+    extrapolateLeft: "clamp",
+    extrapolateRight: "clamp",
+  });
+  // PanResponder lets the thumb be grabbed and scrubbed up/down. We
+  // convert the gesture's dy into a content offset using the ratio
+  // of scrollable content to thumb travel, then imperatively
+  // scrollTo on the ScrollView without animation so the bar tracks
+  // the finger 1:1.
+  const dragStartScrollYRef = useRef(0);
+  const scrollbarPan = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onMoveShouldSetPanResponder: () => true,
+      onPanResponderGrant: () => {
+        dragStartScrollYRef.current = scrollYValueRef.current;
+      },
+      onPanResponderMove: (_, gesture) => {
+        if (maxThumbTranslate <= 0) return;
+        const ratio = scrollable / maxThumbTranslate;
+        const nextY = Math.max(
+          0,
+          Math.min(scrollable, dragStartScrollYRef.current + gesture.dy * ratio),
+        );
+        scrollRef.current?.scrollTo({ y: nextY, animated: false });
+      },
+    }),
+  ).current;
 
   // Peg-click bookkeeping — track which peg bucket the rotation
   // was last in so we fire one click per boundary cross. Throttle
@@ -496,8 +555,16 @@ export default function SalihubScreen() {
       />
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={styles.body}
         showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+          { useNativeDriver: false },
+        )}
+        onLayout={(e) => setScrollViewportH(e.nativeEvent.layout.height)}
+        onContentSizeChange={(_w, h) => setScrollContentH(h)}
       >
         {/* Hero copy — short intro; the full rules sit in their
             own card below so writers can read them at a glance
@@ -1043,6 +1110,35 @@ export default function SalihubScreen() {
         </View>
       </ScrollView>
 
+      {/* Thick right-rail scrollbar — mirrors a desktop-style
+          gutter so writers can see at a glance how far they are
+          down the hub and scrub via drag. Draws above the
+          ScrollView but below the full-screen overlays
+          (descriptor, spin result, confetti). */}
+      {barOverflows ? (
+        <View
+          style={styles.scrollbarTrack}
+          pointerEvents="box-none"
+          testID="salihub-scrollbar"
+        >
+          <Animated.View
+            style={[
+              styles.scrollbarThumb,
+              {
+                height: thumbH,
+                transform: [{ translateY: thumbTranslateY }],
+              },
+            ]}
+            {...scrollbarPan.panHandlers}
+          >
+            {/* Grip dots — visually read as a grabbable handle. */}
+            <View style={styles.scrollbarGrip} />
+            <View style={styles.scrollbarGrip} />
+            <View style={styles.scrollbarGrip} />
+          </Animated.View>
+        </View>
+      ) : null}
+
       {/* Global top-right descriptor overlay — sits outside the
           ScrollView so it stays pinned to the corner of the screen
           and never obscures the carousel on open. */}
@@ -1506,6 +1602,51 @@ const styles = StyleSheet.create({
   },
   body: {
     paddingBottom: 32,
+    // Keep content clear of the right-rail scrollbar so long lines
+    // (e.g. slice names, rule copy) never slide underneath the thumb.
+    paddingRight: 18,
+  },
+  // ---- Right-rail chunky scrollbar ---------------------------------
+  scrollbarTrack: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    right: 4,
+    width: 14,
+    borderRadius: 7,
+    backgroundColor: "rgba(15,23,42,0.08)",
+    borderWidth: 1,
+    borderColor: "rgba(15,23,42,0.08)",
+    // Sits above the ScrollView content but below full-screen
+    // overlays; descriptorOverlay / SpinResultCard mount later in
+    // the tree so they naturally paint on top.
+    zIndex: 5,
+  },
+  scrollbarThumb: {
+    position: "absolute",
+    left: 1,
+    right: 1,
+    borderRadius: 6,
+    backgroundColor: colors.brandPrimary,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 3,
+    // A subtle stroke keeps the thumb legible on both the light
+    // card background and the darker rules panel behind it.
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.35)",
+    // iOS shadow + Android elevation for a lifted, grabbable feel.
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.18,
+    shadowRadius: 2,
+    elevation: 2,
+  },
+  scrollbarGrip: {
+    width: 4,
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: "rgba(255,255,255,0.75)",
   },
   hero: {
     paddingHorizontal: 20,

@@ -30,6 +30,13 @@ export type SeaLocalRank = {
   previousBest: number | null;
 };
 
+export type SeaEnding =
+  | "guided-clean"
+  | "guided-battered"
+  | "found-clean"
+  | "found-battered"
+  | "ran-out";
+
 export type SeaRecap = {
   stats: SeaLevelStat[];
   finalScore: number;
@@ -43,6 +50,12 @@ export type SeaRecap = {
   buoyHits?: number;
   sevenLapBonuses?: { atLap: number; knots: number }[];
   coordLocked?: boolean;
+  // L10/L11/L12 additions
+  silentOvertakes?: number;
+  hullDamage?: number;
+  ending?: SeaEnding | null;
+  fuelBonus?: number;
+  fuelRemaining?: number;
 };
 
 type Props = {
@@ -94,6 +107,18 @@ export default function SeaGameOverCard({
           <Text style={styles.title}>Race Debrief</Text>
           <Text style={styles.reason}>{reason}</Text>
 
+          {recap?.ending ? (
+            <View
+              style={[
+                styles.endingBanner,
+                { backgroundColor: endingTint(recap.ending) },
+              ]}
+            >
+              <Text style={styles.endingTitle}>{endingTitle(recap.ending)}</Text>
+              <Text style={styles.endingBlurb}>{endingBlurb(recap.ending)}</Text>
+            </View>
+          ) : null}
+
           <View style={styles.topRow}>
             <Stat label="SCORE" value={String(recap?.finalScore ?? fallbackScore)} />
             <Stat
@@ -112,7 +137,8 @@ export default function SeaGameOverCard({
             <Stat label="RACE TIME" value={fmtRace(recap?.totalRaceMs ?? 0)} />
           </View>
 
-          {recap?.rank?.isNewRecord ? (
+          {recap?.rank?.isNewRecord &&
+          recap.standings?.some((s) => s.isPlayer && s.podiumBonus > 0) ? (
             <VictoryRibbon previousBest={recap.rank.previousBest} />
           ) : recap?.rank?.slot ? (
             <Text style={styles.rank}>Local slot #{recap.rank.slot}</Text>
@@ -142,7 +168,7 @@ export default function SeaGameOverCard({
                   <Text style={styles.standTime}>
                     {s.totalRaceMs !== null
                       ? fmtRace(s.totalRaceMs)
-                      : `DNF · lap ${/* best effort */ ""}`}
+                      : `DNF · lap ${typeof s.laps === "number" ? s.laps : "—"}`}
                   </Text>
                   <Text style={styles.standBonus}>
                     {s.podiumBonus > 0 ? `+${s.podiumBonus}` : "—"}
@@ -196,6 +222,41 @@ export default function SeaGameOverCard({
                 ]}
               >
                 {recap.coordLocked ? "LOCKED" : "NOT LOCKED"}
+              </Text>
+            </View>
+          ) : null}
+
+          {typeof recap?.silentOvertakes === "number" && recap.silentOvertakes > 0 ? (
+            <View style={styles.coordRow}>
+              <Text style={styles.coordLabel}>SILENT PASSES (L10)</Text>
+              <Text style={[styles.coordValue, { color: "#0F766E" }]}>
+                {recap.silentOvertakes} × +40 = +{recap.silentOvertakes * 40}
+              </Text>
+            </View>
+          ) : null}
+
+          {typeof recap?.hullDamage === "number" && recap.hullDamage > 0 ? (
+            <View style={styles.coordRow}>
+              <Text style={styles.coordLabel}>HULL DAMAGE (L11)</Text>
+              <Text
+                style={[
+                  styles.coordValue,
+                  { color: recap.hullDamage >= 0.5 ? "#B91C1C" : "#B45309" },
+                ]}
+              >
+                {Math.round(recap.hullDamage * 100)}%
+              </Text>
+            </View>
+          ) : null}
+
+          {typeof recap?.fuelBonus === "number" && recap.fuelBonus > 0 ? (
+            <View style={styles.coordRow}>
+              <Text style={styles.coordLabel}>FUEL BONUS (L12)</Text>
+              <Text style={[styles.coordValue, { color: "#0F766E" }]}>
+                {typeof recap.fuelRemaining === "number"
+                  ? `${Math.round(recap.fuelRemaining * 100)}% left · `
+                  : ""}
+                +{recap.fuelBonus}
               </Text>
             </View>
           ) : null}
@@ -255,6 +316,49 @@ function Stat({
       {sub ? <Text style={styles.statSub}>{sub}</Text> : null}
     </View>
   );
+}
+
+function endingTitle(e: SeaEnding): string {
+  switch (e) {
+    case "guided-clean":
+      return "HERO'S WELCOME";
+    case "guided-battered":
+      return "LIMPED HOME";
+    case "found-clean":
+      return "OWN WAY BACK";
+    case "found-battered":
+      return "SCRAPED HOME";
+    case "ran-out":
+      return "RAN DRY";
+  }
+}
+function endingBlurb(e: SeaEnding): string {
+  switch (e) {
+    case "guided-clean":
+      return "Coord-lock + clean hull. The dock crew saw you coming an hour out.";
+    case "guided-battered":
+      return "Coord-lock saved the route. The hull took every tap. You made it.";
+    case "found-clean":
+      return "No course lock, no damage. Longer route, taken on your terms.";
+    case "found-battered":
+      return "No course, bent hull, fumes left. Pure bloody-mindedness.";
+    case "ran-out":
+      return "Fuel gone mid-channel. Coasted in on reputation alone.";
+  }
+}
+function endingTint(e: SeaEnding): string {
+  switch (e) {
+    case "guided-clean":
+      return "#CCFBF1";
+    case "guided-battered":
+      return "#FEF3C7";
+    case "found-clean":
+      return "#E0F2FE";
+    case "found-battered":
+      return "#FED7AA";
+    case "ran-out":
+      return "#FECACA";
+  }
 }
 
 const styles = StyleSheet.create({
@@ -502,5 +606,25 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "900",
     letterSpacing: 0.8,
+  },
+  endingBanner: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: "#0F172A",
+    gap: 4,
+  },
+  endingTitle: {
+    fontSize: 13,
+    fontWeight: "900",
+    letterSpacing: 1.6,
+    color: "#0F172A",
+  },
+  endingBlurb: {
+    fontSize: 11,
+    color: "#1E293B",
+    lineHeight: 15,
+    fontWeight: "600",
   },
 });

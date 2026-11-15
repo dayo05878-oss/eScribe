@@ -21,7 +21,10 @@ export type SeaTheme =
   | "swell"        // L6 bigger swells, buoys harder to read
   | "narrow"       // L7 narrows, box-in attempts
   | "squall"       // L8 driving spray, both bumper + buoys
-  | "final";       // L9 final sprint to the chequered buoy
+  | "final"        // L9 final sprint to the chequered buoy
+  | "blind"        // L10 Blind Water — no mirrors, sonar only
+  | "grudge"       // L11 The Grudge — 3-lap duel
+  | "homeward";    // L12 The Long Way Back — return leg
 
 export type SeaLevelSpec = {
   n: number;
@@ -175,6 +178,48 @@ export const SEA_LEVELS: readonly SeaLevelSpec[] = [
     sprites: { buoy: 1.6, rival: 1.5 },
     intro: "Last stretch. Chequered buoy ahead. Full canvas — go.",
   },
+  {
+    n: 10,
+    theme: "blind",
+    name: "Blind Water",
+    blurb: "Dark leg, no mirrors. Sonar is your only read on the pack.",
+    startThrottle: 0.96,
+    scoreRate: 12,
+    endLap: 23,
+    seaTop: "#0F172A",
+    seaBottom: "#020617",
+    skyTop: "#111827",
+    sprites: { buoy: 1.1, rival: 0.9 },
+    intro: "Lights off. No mirrors. Listen for the ping — pass them quiet.",
+  },
+  {
+    n: 11,
+    theme: "grudge",
+    name: "The Grudge",
+    blurb: "Three laps, one rival. He's been watching how you race.",
+    startThrottle: 0.96,
+    scoreRate: 14,
+    endLap: 26,
+    seaTop: "#450A0A",
+    seaBottom: "#020617",
+    skyTop: "#7F1D1D",
+    sprites: { buoy: 0.8, rival: 0.4 },
+    intro: "He knows your side, your brake point, your habits. Beat him clean.",
+  },
+  {
+    n: 12,
+    theme: "homeward",
+    name: "The Long Way Back",
+    blurb: "Fuel is the clock. Course is yours to find — or follow.",
+    startThrottle: 0.45,
+    scoreRate: 8,
+    endLap: 28,
+    seaTop: "#1E293B",
+    seaBottom: "#0F172A",
+    skyTop: "#334155",
+    sprites: { buoy: 0.5 },
+    intro: "Race is done. Dock's that way — somewhere. Watch the fuel.",
+  },
 ] as const;
 
 export function seaLevel(n: number): SeaLevelSpec {
@@ -185,9 +230,17 @@ export function seaLevel(n: number): SeaLevelSpec {
 // Floor for a level is the PREVIOUS level's start throttle — this
 // is the "stuck throttle" that the writer can't drop below.
 // L1's floor is its own start throttle (idle hover is the minimum).
+// Exception: L12 "The Long Way Back" is the fuel-management return
+// leg — the throttle must be freely droppable so the writer can
+// conserve fuel, so its own startThrottle is also its floor.
 export function seaThrottleFloor(n: number): number {
   if (n <= 1) return SEA_LEVELS[0].startThrottle;
+  if (n === 12) return SEA_LEVELS[11].startThrottle;
   return SEA_LEVELS[n - 2].startThrottle;
 }
 
 export const TOTAL_LAPS = SEA_LEVELS[SEA_LEVELS.length - 1].endLap;
+// Main race ends at the chequered buoy (end of L9). Podium +
+// fastest-lap bonuses are calculated against this boundary; L10-12
+// are the "home leg" that plays out after the podium is settled.
+export const MAIN_RACE_END_LAP = 21;

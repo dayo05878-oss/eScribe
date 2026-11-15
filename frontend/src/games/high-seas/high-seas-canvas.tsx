@@ -29,6 +29,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { router } from "expo-router";
 import {
   LayoutChangeEvent,
+  Pressable,
   StyleSheet,
   Text,
   View,
@@ -46,7 +47,7 @@ import Svg, {
 
 import { useMGC, type MGCControlState } from "@/src/games/mgc/console";
 import { readForgivenessFor, livesForMode } from "@/src/lib/forgiveness";
-import { SEA_LEVELS, seaLevel, seaThrottleFloor, TOTAL_LAPS } from "./levels";
+import { SEA_LEVELS, seaLevel, seaThrottleFloor, TOTAL_LAPS, MAIN_RACE_END_LAP } from "./levels";
 import { recordRun } from "./highscores";
 import SeaGameOverCard, {
   fmtLap,
@@ -59,11 +60,15 @@ import ThrottleFloorBrief from "@/src/games/common/throttle-floor-brief";
 import { useBoatSounds } from "./sounds";
 import RulesCard from "./rules-card";
 import CoordLockPrompt from "./coord-lock-prompt";
+import RadioBanner from "./radio-banner";
+import FuelGauge from "./fuel-gauge";
 import type { SonarBoat } from "./sonar";
 import {
   loadTelemetry,
   setCoordLocked,
   setLastRunBuoyHits,
+  pushOvertake,
+  type OvertakeSide,
 } from "./telemetry";
 
 // ----------------------------------------------------------------- //
@@ -138,27 +143,27 @@ const RIVAL_SEED: readonly Omit<
   "lapsDone" | "lapProgress" | "rolledLapSec" | "lapTimesMs" | "finishMs" | "totalRaceMs"
 >[] = [
   {
-    id: "rossi",
-    name: "Rossi",
-    tag: "RS",
+    id: "ming",
+    name: "Ming",
+    tag: "MG",
     color: "#DC2626",
     baseLapSec: 10.6,
     noiseSec: 0.9,
     laneX: 0.28,
   },
   {
-    id: "vance",
-    name: "Vance",
-    tag: "VN",
+    id: "singh",
+    name: "Singh",
+    tag: "SG",
     color: "#F59E0B",
     baseLapSec: 11.0,
     noiseSec: 1.0,
     laneX: 0.5,
   },
   {
-    id: "kato",
-    name: "Kato",
-    tag: "KT",
+    id: "king",
+    name: "King",
+    tag: "KG",
     color: "#2563EB",
     baseLapSec: 11.4,
     noiseSec: 1.2,
@@ -178,6 +183,7 @@ export type HSFinalStanding = {
   bestLapMs: number | null;
   podiumBonus: number;
   fastestLapBonus: number;
+  laps?: number;         // Laps completed at race end (for DNF labels)
 };
 
 type Props = {
@@ -308,9 +314,66 @@ export default function HighSeasCanvas({ state }: Props) {
   const coordPromptShownRef = useRef(false);
   const coordLockedRef = useRef(false);
 
+  // Whether the writer debug-jumped at any point in this run. The
+  // podium + fastest-lap bonus pays out when the player crosses
+  // lap 21; if they teleported there via long-press, the "race"
+  // was never actually run, and the rivals are seeded in sync. Do
+  // NOT pay the bonus in that case — it would otherwise auto-win
+  // every debug QA session.
+  const debugJumpedRef = useRef(false);
+  // ---------- L10 / L11 / L12 state ----------
+  // Track the previous frame's delta (ahead/behind) for each named
+  // rival so we can detect lead-changes → overtakes.
+  const prevDeltasRef = useRef<Record<string, number>>({});
+  // Per-rival cooldown on L10 blind-spot calls so the same voice
+  // doesn't repeat the same line every 3.5s. Rivals get a ~6s
+  // gap between their own transmissions; the blindspot pool also
+  // rotates lines so even back-to-back calls read as varied.
+  const lastRadioByRivalRef = useRef<Record<string, number>>({});
+  const nextBlindspotIdxRef = useRef<Record<string, number>>({});
+  // Silent-overtake bonus counter (L10) — pass a rival while at
+  // low throttle (<0.6) and we award +40 points.
+  const silentOvertakesRef = useRef(0);
+  // Hull damage 0..1 — rises with rival hits on L11. 0.5 = −10%
+  // top speed; 1.0 = −35% top speed.
+  const hullDamageRef = useRef(0);
+  // Fuel 0..1 — L12 drains this at a throttle-scaled rate.
+  const fuelRef = useRef(1);
+  const fuelDrainedRef = useRef(false);
+  const fuelBonusRef = useRef(0);
+  // Radio message queue — shows one at a time, auto-dismisses.
+  const [radio, setRadio] = useState<
+    | { from: string; line: string; color: string; expiresAt: number }
+    | null
+  >(null);
+  // Mirror of radio in a ref so the game loop (closed over the
+  // initial `radio` value) can still check expiry each tick.
+  const radioRef = useRef<typeof radio>(null);
+  // Final L12 ending key so the debrief card can bind narrative.
+  const endingRef = useRef<
+    "guided-clean" | "guided-battered" | "found-clean" | "found-battered" | "ran-out" | null
+  >(null);
+
+  // Rival callout palette — keyed by rival id → the chip colour on
+  // the radio banner mirrors the sonar tag.
+  const RIVAL_META: Record<string, { name: string; color: string }> = {
+    ming: { name: "MING", color: "#FCA5A5" },
+    singh: { name: "SINGH", color: "#FCD34D" },
+    king: { name: "KING", color: "#93C5FD" },
+  };
+
   // Latest MGC state in a ref
   const stateRef = useRef<MGCControlState | null>(state);
   stateRef.current = state;
+
+  // Player's historical overtake side preference (loaded once from
+  // telemetry at mount). L11's grudge rival defends this side.
+  const preferredSideRef = useRef<OvertakeSide>("outside");
+  // Whether the grudge rival has been spawned on L11 this run.
+  const grudgeSpawnedRef = useRef(false);
+  // Did the player lead the grudge rival at the end of L11's three
+  // laps? Used to fire the win/loss radio callout.
+  const grudgeResultRef = useRef<"won" | "lost" | null>(null);
 
   // Forgiveness → lives. Loads once per mount.
   useEffect(() => {
@@ -329,6 +392,12 @@ export default function HighSeasCanvas({ state }: Props) {
     void loadTelemetry().then((t) => {
       if (!alive) return;
       coordLockedRef.current = !!t.coordLocked;
+      // Majority side across the last few overtakes determines what
+      // L11's grudge rival will defend. Default "outside".
+      const insideCount = t.overtakes.filter((o) => o.side === "inside").length;
+      const outsideCount = t.overtakes.filter((o) => o.side === "outside").length;
+      preferredSideRef.current =
+        insideCount > outsideCount ? "inside" : "outside";
     });
     return () => {
       alive = false;
@@ -362,12 +431,16 @@ export default function HighSeasCanvas({ state }: Props) {
     boxEventRef.current = null;
     l7BoxFiredRef.current = false;
     hornFiredRef.current = false;
+    // Reset L11 grudge spawn flag
+    grudgeSpawnedRef.current = false;
+    grudgeResultRef.current = null;
     statsRef.current = new Map();
     levelScoreStartRef.current = new Map();
     floorStuckRef.current = false;
     sailHoldRef.current = 0;
     wakeTrailRef.current = [];
     wakeSampleAccumRef.current = 0;
+    debugJumpedRef.current = false;
     // Rival field reset
     rivalsFieldRef.current = RIVAL_SEED.map((r) => ({
       ...r,
@@ -391,10 +464,23 @@ export default function HighSeasCanvas({ state }: Props) {
     // L2 prompt state
     setCoordPrompt(false);
     coordPromptShownRef.current = false;
-    coordLockedRef.current = false;
-    // Clear persisted coord lock for this fresh run — the writer
-    // gets a new chance to answer it on L2.
-    void setCoordLocked(false);
+    // Persistent coord-lock: once it's EVER been locked (any prior
+    // session) we keep it locked on subsequent runs. The L2 prompt
+    // still fires per-run so the writer can re-affirm; dismissing
+    // without tapping LOCK does NOT clear a prior lock.
+    // (coordLockedRef is seeded from loadTelemetry in mount effect.)
+    // L10/11/12 state
+    prevDeltasRef.current = {};
+    lastRadioByRivalRef.current = {};
+    nextBlindspotIdxRef.current = {};
+    silentOvertakesRef.current = 0;
+    hullDamageRef.current = 0;
+    fuelRef.current = 1;
+    fuelDrainedRef.current = false;
+    fuelBonusRef.current = 0;
+    endingRef.current = null;
+    radioRef.current = null;
+    setRadio(null);
     setFloorStuck(false);
     setBrief(seaLevel(1).intro);
     setWarning(null);
@@ -443,83 +529,105 @@ export default function HighSeasCanvas({ state }: Props) {
       sounds.silence();
       if (victory) sounds.play("victory");
 
-      // ---- Compute final standings + podium / fastest-lap points
-      const playerFinish = playerFinishMsRef.current;
+      // Standings may already have been computed at lap 21 (end of
+      // main race). If so, we reuse them. Otherwise — player died
+      // early — we compute DNF standings now.
+      let standings: HSFinalStanding[];
+      if (finalStandingsRef.current) {
+        standings = finalStandingsRef.current;
+      } else {
+        const playerFinish = playerFinishMsRef.current;
+        const allTotalRace = raceStartMsRef.current ? ts() - raceStartMsRef.current : 0;
+        const rivals = rivalsFieldRef.current;
+        const DNF_PAD = 1_000_000;
+        type Finisher = {
+          key: string;
+          name: string;
+          isPlayer: boolean;
+          total: number | null;
+          best: number | null;
+          laps: number;
+        };
+        const finishers: Finisher[] = [
+          {
+            key: "player",
+            name: "You",
+            isPlayer: true,
+            total: playerFinish,
+            best: bestLapMsRef.current,
+            laps: Math.min(MAIN_RACE_END_LAP, lapRef.current),
+          },
+          ...rivals.map((r) => ({
+            key: r.id,
+            name: r.name,
+            isPlayer: false,
+            total: r.finishMs,
+            best: r.lapTimesMs.length > 0 ? Math.min(...r.lapTimesMs) : null,
+            laps: r.lapsDone,
+          })),
+        ];
+        const playerDidFinishMain = playerFinish !== null;
+        const sorted = [...finishers].sort((a, b) => {
+          // Player-DNF rule: when the player didn't finish the main
+          // race, always sort the player below every rival. This
+          // keeps the podium column honest — rivals occupy P1/P2/P3
+          // and the player row sits at the bottom with "—" bonuses.
+          if (!playerDidFinishMain) {
+            if (a.isPlayer !== b.isPlayer) return a.isPlayer ? 1 : -1;
+          }
+          const aT = a.total ?? DNF_PAD + (MAIN_RACE_END_LAP - a.laps) * 20_000 + allTotalRace;
+          const bT = b.total ?? DNF_PAD + (MAIN_RACE_END_LAP - b.laps) * 20_000 + allTotalRace;
+          if (aT !== bT) return aT - bT;
+          // Tiebreakers matter when the player died mid-race: without
+          // them the DNF player stable-sorts to rank #1 (first in the
+          // input array) and walks away with the +30 podium. Rank
+          // finishers above DNFs → higher laps above lower laps →
+          // non-player above player on an exact tie.
+          const aDnf = a.total === null;
+          const bDnf = b.total === null;
+          if (aDnf !== bDnf) return aDnf ? 1 : -1;
+          if (a.laps !== b.laps) return b.laps - a.laps;
+          if (a.isPlayer !== b.isPlayer) return a.isPlayer ? 1 : -1;
+          return 0;
+        });
+        const fastestLaps = finishers
+          .filter((f) => f.best !== null)
+          .map((f) => ({ key: f.key, ms: f.best as number }))
+          .sort((a, b) => a.ms - b.ms);
+        const podiumBonusByKey = new Map<string, number>();
+        const fastestBonusByKey = new Map<string, number>();
+        sorted.forEach((f, i) => {
+          if (i < PLACEMENT_POINTS.length) podiumBonusByKey.set(f.key, PLACEMENT_POINTS[i]);
+        });
+        fastestLaps.forEach((entry, i) => {
+          if (i < FASTEST_LAP_POINTS.length) fastestBonusByKey.set(entry.key, FASTEST_LAP_POINTS[i]);
+        });
+        // A DNF player never gets a podium or fastest-lap bonus —
+        // those are reserved for runs that actually finished lap 21.
+        // Without this guard, dying on L3 still pays +30 PLC + +20 FL
+        // and triggers the "First time on the podium" ribbon.
+        // (playerDidFinishMain was computed above, reused by the sort.)
+        if (!playerDidFinishMain) {
+          podiumBonusByKey.delete("player");
+          fastestBonusByKey.delete("player");
+        }
+        const playerPodium = podiumBonusByKey.get("player") ?? 0;
+        const playerFastest = fastestBonusByKey.get("player") ?? 0;
+        scoreRef.current += playerPodium + playerFastest;
+        standings = sorted.map((f, i) => ({
+          rank: i + 1,
+          name: f.name,
+          isPlayer: f.isPlayer,
+          totalRaceMs: f.total,
+          bestLapMs: f.best,
+          podiumBonus: podiumBonusByKey.get(f.key) ?? 0,
+          fastestLapBonus: fastestBonusByKey.get(f.key) ?? 0,
+          laps: f.laps,
+        }));
+      }
       const allTotalRace = raceStartMsRef.current
         ? ts() - raceStartMsRef.current
         : 0;
-      const rivals = rivalsFieldRef.current;
-      type Finisher = {
-        key: string;
-        name: string;
-        isPlayer: boolean;
-        total: number | null;
-        best: number | null;
-        laps: number;
-      };
-      const finishers: Finisher[] = [
-        {
-          key: "player",
-          name: "You",
-          isPlayer: true,
-          total: playerFinish,
-          best: bestLapMsRef.current,
-          laps: lapRef.current,
-        },
-        ...rivals.map((r) => ({
-          key: r.id,
-          name: r.name,
-          isPlayer: false,
-          total: r.finishMs,
-          best:
-            r.lapTimesMs.length > 0 ? Math.min(...r.lapTimesMs) : null,
-          laps: r.lapsDone,
-        })),
-      ];
-      // DNF tie-breaker: anyone who didn't cross the line gets a
-      // projected total based on laps completed. More laps =
-      // better place; we add a penalty so finishers always win.
-      const DNF_PAD = 1_000_000;
-      const sorted = [...finishers].sort((a, b) => {
-        const aT = a.total ?? DNF_PAD + (TOTAL_LAPS - a.laps) * 20_000 + allTotalRace;
-        const bT = b.total ?? DNF_PAD + (TOTAL_LAPS - b.laps) * 20_000 + allTotalRace;
-        return aT - bT;
-      });
-      // Fastest lap across the field — podium bonus
-      type LapEntry = { key: string; ms: number };
-      const fastestLaps: LapEntry[] = finishers
-        .filter((f) => f.best !== null)
-        .map((f) => ({ key: f.key, ms: f.best as number }))
-        .sort((a, b) => a.ms - b.ms);
-
-      const podiumBonusByKey = new Map<string, number>();
-      const fastestBonusByKey = new Map<string, number>();
-      sorted.forEach((f, i) => {
-        if (i < PLACEMENT_POINTS.length) {
-          podiumBonusByKey.set(f.key, PLACEMENT_POINTS[i]);
-        }
-      });
-      fastestLaps.forEach((entry, i) => {
-        if (i < FASTEST_LAP_POINTS.length) {
-          fastestBonusByKey.set(entry.key, FASTEST_LAP_POINTS[i]);
-        }
-      });
-
-      // Award the player's bonuses into the running score
-      const playerPodium = podiumBonusByKey.get("player") ?? 0;
-      const playerFastest = fastestBonusByKey.get("player") ?? 0;
-      scoreRef.current += playerPodium + playerFastest;
-
-      const standings: HSFinalStanding[] = sorted.map((f, i) => ({
-        rank: i + 1,
-        name: f.name,
-        isPlayer: f.isPlayer,
-        totalRaceMs: f.total,
-        bestLapMs: f.best,
-        podiumBonus: podiumBonusByKey.get(f.key) ?? 0,
-        fastestLapBonus: fastestBonusByKey.get(f.key) ?? 0,
-      }));
-      finalStandingsRef.current = standings;
 
       // Persist last-run buoy hits for the next session's debrief
       void setLastRunBuoyHits(buoyHitsRef.current);
@@ -557,6 +665,11 @@ export default function HighSeasCanvas({ state }: Props) {
         buoyHits: buoyHitsRef.current,
         sevenLapBonuses: [...sevenLapBonusesRef.current],
         coordLocked: coordLockedRef.current,
+        silentOvertakes: silentOvertakesRef.current,
+        hullDamage: hullDamageRef.current,
+        ending: endingRef.current,
+        fuelBonus: fuelBonusRef.current,
+        fuelRemaining: fuelRef.current,
       });
     },
     [sounds],
@@ -616,7 +729,13 @@ export default function HighSeasCanvas({ state }: Props) {
     // Engines-out penalty — speed caps at liveCount/4
     const liveCount = enginesRef.current.filter(Boolean).length;
     const engineCap = Math.max(0.25, liveCount / 4);
-    const targetSpeed = Math.min(effThrottle, engineCap);
+    // L11 hull damage — each hit chips a bit off top speed.
+    // damage=0 → 1.0 cap, damage=1 → 0.65 cap.
+    const damageCap = 1 - hullDamageRef.current * 0.35;
+    // L12 fuel-out — if the tank is dry, speed decays to a limp
+    // but we still crawl to the dock within a reasonable window.
+    const fuelCap = n === 12 && fuelRef.current <= 0 ? 0.22 : 1;
+    const targetSpeed = Math.min(effThrottle, engineCap, damageCap, fuelCap);
     speedRef.current += (targetSpeed - speedRef.current) * dt * 1.7;
     rpmRef.current = Math.max(
       0,
@@ -665,6 +784,33 @@ export default function HighSeasCanvas({ state }: Props) {
     if (n === 2 && !coordPromptShownRef.current && levelElapsedRef.current > 0.2) {
       coordPromptShownRef.current = true;
       setCoordPrompt(true);
+    }
+
+    // L12 — fuel drains with throttle. Base drain 0.017/s at idle
+    // plus 0.022/s × speed so a wide-open throttle burns ~0.039/s.
+    // A clean full-throttle run (22 s for 2 laps) leaves ~14% in the
+    // tank. Cruising on the 0.45 floor WITH coord-lock drains ~0.023/s
+    // → the tank runs dry a couple of seconds before the dock,
+    // unlocking the "ran-out" ending for coord-locked writers too.
+    // Coord-locked guided route still shaves 15% off drain, so the
+    // writer gets credit for the L2 lock on the home leg.
+    if (n === 12) {
+      const drain =
+        (0.017 + speedRef.current * 0.022) *
+        (coordLockedRef.current ? 0.85 : 1) *
+        dt;
+      fuelRef.current = Math.max(0, fuelRef.current - drain);
+      if (fuelRef.current <= 0 && !fuelDrainedRef.current) {
+        fuelDrainedRef.current = true;
+        setWarning("FUEL DRY · DRIFTING TO DOCK");
+        sounds.play("splash");
+      }
+    }
+
+    // Dismiss expired radio banners.
+    if (radioRef.current && ts() > radioRef.current.expiresAt) {
+      radioRef.current = null;
+      setRadio(null);
     }
 
     // Lap counter advances outside idle lap
@@ -725,16 +871,53 @@ export default function HighSeasCanvas({ state }: Props) {
       advanceLevel();
     }
 
-    // Race complete
+    // Race complete — landed at the dock. Pick the ending based on
+    // L2 coord-lock + L11 hull damage + L12 fuel.
     if (lapRef.current >= TOTAL_LAPS && !gameOverReasonRef.current) {
       mgc.setHud({
         score: Math.max(0, Math.round(scoreRef.current)),
         lives: livesRef.current,
       });
-      void triggerGameOver(
-        "Chequered buoy cleared. You finished the race.",
-        true,
-      );
+      const locked = coordLockedRef.current;
+      const battered = hullDamageRef.current >= 0.4;
+      const outOfFuel = fuelDrainedRef.current;
+      let ending:
+        | "guided-clean"
+        | "guided-battered"
+        | "found-clean"
+        | "found-battered"
+        | "ran-out";
+      let msg: string;
+      let fuelBonus = 0;
+      if (outOfFuel) {
+        ending = "ran-out";
+        msg =
+          "Ran dry mid-channel. Coasted in on momentum and reputation alone.";
+      } else if (locked && !battered) {
+        ending = "guided-clean";
+        msg =
+          "Guided homecoming. Course plotted, hull clean. Hero's welcome at the dock.";
+        fuelBonus = Math.round(fuelRef.current * 60);
+      } else if (locked && battered) {
+        ending = "guided-battered";
+        msg =
+          "Limped home with the map. The course saved you — the hull didn't.";
+        fuelBonus = Math.round(fuelRef.current * 30);
+      } else if (!locked && !battered) {
+        ending = "found-clean";
+        msg =
+          "Found your own way back. Longer route, but you handled it clean.";
+        fuelBonus = Math.round(fuelRef.current * 25);
+      } else {
+        ending = "found-battered";
+        msg =
+          "Scraped home on fumes. No map, bent hull, pure stubbornness.";
+        fuelBonus = Math.round(fuelRef.current * 10);
+      }
+      endingRef.current = ending;
+      fuelBonusRef.current = fuelBonus;
+      scoreRef.current += fuelBonus;
+      void triggerGameOver(msg, ending !== "ran-out");
       return;
     }
 
@@ -786,10 +969,128 @@ export default function HighSeasCanvas({ state }: Props) {
       setTimeout(() => setLatestBonus(null), 2400);
     }
 
-    // ---- Player finished the race? Freeze the finish time.
-    if (lapRef.current >= TOTAL_LAPS && playerFinishMsRef.current === null) {
+    // ---- Player finished the MAIN race (L1-L9 = lap 21)?
+    // Freeze the main-race finish time so podium + fastest-lap
+    // bonuses can be awarded regardless of what happens after
+    // in the home leg (L10-12).
+    if (
+      lapRef.current >= MAIN_RACE_END_LAP &&
+      playerFinishMsRef.current === null
+    ) {
       playerFinishMsRef.current =
         raceStartMsRef.current !== null ? nowMs - raceStartMsRef.current : 0;
+      // Award podium + fastest-lap bonuses mid-flight so the score
+      // shown on the HUD reflects the writer's achievement BEFORE
+      // L10-12 add their own fallout. We still show the full
+      // standings on the debrief card at the end.
+      awardPodiumBonuses();
+      setBrief("Chequered buoy cleared. Home leg begins.");
+      setTimeout(() => setBrief(null), 2800);
+    }
+  };
+
+  // Compute podium standings against the main race, award player's
+  // bonuses into the running score, and stash the standings for
+  // the debrief card. Called once when lap 21 is reached — unless
+  // the writer debug-jumped at any point, in which case the "race"
+  // wasn't actually run and the podium bonus must NOT pay out.
+  const awardPodiumBonuses = () => {
+    if (debugJumpedRef.current) {
+      // Still compute standings so the debrief has them, but zero
+      // the player's podium + fastest-lap bonuses so the HUD
+      // doesn't award a win for a teleport.
+    }
+    const playerFinish = playerFinishMsRef.current;
+    const rivals = rivalsFieldRef.current;
+    const allTotalRace = raceStartMsRef.current ? ts() - raceStartMsRef.current : 0;
+    const DNF_PAD = 1_000_000;
+    type Finisher = {
+      key: string;
+      name: string;
+      isPlayer: boolean;
+      total: number | null;
+      best: number | null;
+      laps: number;
+    };
+    const finishers: Finisher[] = [
+      {
+        key: "player",
+        name: "You",
+        isPlayer: true,
+        total: playerFinish,
+        best: bestLapMsRef.current,
+        laps: Math.min(MAIN_RACE_END_LAP, lapRef.current),
+      },
+      ...rivals.map((r) => ({
+        key: r.id,
+        name: r.name,
+        isPlayer: false,
+        total: r.finishMs,
+        best: r.lapTimesMs.length > 0 ? Math.min(...r.lapTimesMs) : null,
+        laps: r.lapsDone,
+      })),
+    ];
+    const playerDidFinishMain = playerFinish !== null;
+    const sorted = [...finishers].sort((a, b) => {
+      // Same player-DNF rule as triggerGameOver: if the player didn't
+      // finish lap 21 (e.g. debug-jumped to L10/L11/L12 and crashed),
+      // sort the player below every rival so the +30 never lands on a
+      // DNF row.
+      if (!playerDidFinishMain) {
+        if (a.isPlayer !== b.isPlayer) return a.isPlayer ? 1 : -1;
+      }
+      const aT = a.total ?? DNF_PAD + (MAIN_RACE_END_LAP - a.laps) * 20_000 + allTotalRace;
+      const bT = b.total ?? DNF_PAD + (MAIN_RACE_END_LAP - b.laps) * 20_000 + allTotalRace;
+      if (aT !== bT) return aT - bT;
+      // Shared tiebreaker with the fallback branch in
+      // triggerGameOver: non-DNF > DNF, more laps > fewer laps,
+      // non-player > player on an exact tie. Without this the DNF
+      // player stable-sorts to rank #1.
+      const aDnf = a.total === null;
+      const bDnf = b.total === null;
+      if (aDnf !== bDnf) return aDnf ? 1 : -1;
+      if (a.laps !== b.laps) return b.laps - a.laps;
+      if (a.isPlayer !== b.isPlayer) return a.isPlayer ? 1 : -1;
+      return 0;
+    });
+    const fastestLaps = finishers
+      .filter((f) => f.best !== null)
+      .map((f) => ({ key: f.key, ms: f.best as number }))
+      .sort((a, b) => a.ms - b.ms);
+
+    const podiumBonusByKey = new Map<string, number>();
+    const fastestBonusByKey = new Map<string, number>();
+    sorted.forEach((f, i) => {
+      if (i < PLACEMENT_POINTS.length) podiumBonusByKey.set(f.key, PLACEMENT_POINTS[i]);
+    });
+    fastestLaps.forEach((e, i) => {
+      if (i < FASTEST_LAP_POINTS.length) fastestBonusByKey.set(e.key, FASTEST_LAP_POINTS[i]);
+    });
+    // Debug-jumped runs and DNF players never pay out the podium
+    // or the fastest-lap bonus. The standings on the debrief still
+    // show the real ranks; it's just the score column that's zeroed.
+    if (debugJumpedRef.current || playerFinish === null) {
+      podiumBonusByKey.delete("player");
+      fastestBonusByKey.delete("player");
+    }
+    const playerPodium = podiumBonusByKey.get("player") ?? 0;
+    const playerFastest = fastestBonusByKey.get("player") ?? 0;
+    scoreRef.current += playerPodium + playerFastest;
+
+    const standings: HSFinalStanding[] = sorted.map((f, i) => ({
+      rank: i + 1,
+      name: f.name,
+      isPlayer: f.isPlayer,
+      totalRaceMs: f.total,
+      bestLapMs: f.best,
+      podiumBonus: podiumBonusByKey.get(f.key) ?? 0,
+      fastestLapBonus: fastestBonusByKey.get(f.key) ?? 0,
+      laps: f.laps,
+    }));
+    finalStandingsRef.current = standings;
+    if (playerPodium > 0) {
+      setLatestBonus(`PODIUM +${playerPodium}${playerFastest ? ` · FL +${playerFastest}` : ""}`);
+      setTimeout(() => setLatestBonus(null), 2800);
     }
   };
 
@@ -887,6 +1188,63 @@ export default function HighSeasCanvas({ state }: Props) {
         sounds.play("splash");
       }
     }
+
+    // L10 Blind Water — periodic blind-spot radio calls from the
+    // nearest rival. Fire every ~3.5s but enforce a ~6s per-rival
+    // cooldown so the same voice doesn't stack. Rotates among a
+    // small pool of lines per rival so even consecutive calls from
+    // the same voice read as varied. Range widened to 0.6 laps so
+    // the call fires reliably even if the pack is spread out.
+    if (n === 10) {
+      bumpTimerRef.current += dt;
+      if (bumpTimerRef.current > 3.5) {
+        bumpTimerRef.current = 0;
+        const nowMs = ts();
+        const nearby = [...rivalsFieldRef.current]
+          .map((r) => ({
+            id: r.id,
+            d: Math.abs(
+              r.lapsDone + r.lapProgress - (lapRef.current + lapAccumRef.current),
+            ),
+          }))
+          .filter((x) => x.d < 0.6)
+          .sort((a, b) => a.d - b.d);
+        // Walk the nearby list and take the first rival that's off
+        // their 6s cooldown. If everyone is on cooldown, skip this
+        // tick — silence is better than spam.
+        const pick = nearby.find(
+          (x) => nowMs - (lastRadioByRivalRef.current[x.id] ?? 0) > 6000,
+        );
+        if (pick) {
+          lastRadioByRivalRef.current[pick.id] = nowMs;
+          pushRadioBlindspot(pick.id);
+        }
+      }
+    }
+
+    // L11 The Grudge — spawn ONE persistent rival boat that mirrors
+    // the player's saved overtake style. Appears at the start and
+    // sticks to the preferred side.
+    if (n === 11 && !grudgeSpawnedRef.current && levelElapsedRef.current > 0.6) {
+      grudgeSpawnedRef.current = true;
+      const side = preferredSideRef.current;
+      // "Inside" = same lateral side as the player's majority pass.
+      // Place him on the opposite side initially so he can defend.
+      const startX = side === "inside"
+        ? Math.max(0.12, boatXRef.current - 0.22)
+        : Math.min(0.88, boatXRef.current + 0.22);
+      rivalsRef.current.push({
+        id: nextIdRef.current++,
+        x: startX,
+        y: 0.58,
+        vy: 0.03,
+        color: "#991B1B",
+        aggressive: true,
+      });
+      // Opening taunt — pick a random rival voice.
+      const voices = ["ming", "singh", "king"] as const;
+      pushRadio(voices[Math.floor(Math.random() * voices.length)], "grudge");
+    }
   };
 
   const stepBuoys = (dt: number) => {
@@ -950,28 +1308,165 @@ export default function HighSeasCanvas({ state }: Props) {
     if (raceStartMsRef.current === null) return;
     const field = rivalsFieldRef.current;
     const nowMs = ts();
+    const s = stateRef.current;
+    const playerTotal = lapRef.current + lapAccumRef.current;
     for (const r of field) {
-      if (r.finishMs !== null) continue;
-      r.totalRaceMs = nowMs - raceStartMsRef.current;
-      // Progress per second = 1 / lapSec (lap units per second).
-      const rate = 1 / r.rolledLapSec;
-      r.lapProgress += rate * dt;
-      while (r.lapProgress >= 1) {
-        r.lapProgress -= 1;
-        // The lap time for the one just completed is the ROLLED
-        // value (± tiny jitter). Store as ms.
-        const lapMs = r.rolledLapSec * 1000;
-        r.lapTimesMs.push(lapMs);
-        r.lapsDone += 1;
-        if (r.lapsDone >= TOTAL_LAPS) {
-          r.finishMs = nowMs - raceStartMsRef.current!;
-          r.lapProgress = 0;
-          break;
+      const prevLapsDone = r.lapsDone;
+      if (r.finishMs === null) {
+        r.totalRaceMs = nowMs - raceStartMsRef.current;
+        // Progress per second = 1 / lapSec (lap units per second).
+        const rate = 1 / r.rolledLapSec;
+        r.lapProgress += rate * dt;
+        while (r.lapProgress >= 1) {
+          r.lapProgress -= 1;
+          // The lap time for the one just completed is the ROLLED
+          // value (± tiny jitter). Store as ms.
+          const lapMs = r.rolledLapSec * 1000;
+          r.lapTimesMs.push(lapMs);
+          r.lapsDone += 1;
+          // On L10+ the "main race" is done and we're now in the
+          // home-leg scenarios. Let rivals keep racing past lap 21
+          // so sonar + overtake flips still work. Normal race (L1-L9)
+          // keeps the lap-21 finish cap for the standings panel.
+          if (r.lapsDone >= MAIN_RACE_END_LAP && levelRef.current < 10) {
+            r.finishMs = nowMs - raceStartMsRef.current!;
+            r.lapProgress = 0;
+            break;
+          }
+          // Reroll for the new lap
+          r.rolledLapSec = rollLapSec(r);
         }
-        // Reroll for the new lap
-        r.rolledLapSec = rollLapSec(r);
       }
+
+      // ---- Overtake detection — lead flip sign change.
+      const rivalTotal = r.lapsDone + r.lapProgress;
+      const delta = rivalTotal - playerTotal; // + = rival ahead
+      const prev = prevDeltasRef.current[r.id];
+      if (typeof prev === "number") {
+        const flippedToBehind = prev > 0.02 && delta < -0.02;
+        const flippedToAhead = prev < -0.02 && delta > 0.02;
+        if (flippedToBehind) {
+          // PLAYER overtook this rival.
+          const throttleAtPass = s?.throttle ?? 0;
+          const bankAtPass = s?.bank ?? 0;
+          const side: OvertakeSide = bankAtPass < 0 ? "inside" : "outside";
+          void pushOvertake({
+            lap: Math.max(1, lapRef.current),
+            side,
+            throttleOn: throttleAtPass,
+            throttleOff: throttleAtPass,
+          });
+          // L10 silent-overtake bonus — pass with throttle < 0.6
+          if (levelRef.current === 10 && throttleAtPass < 0.6) {
+            silentOvertakesRef.current += 1;
+            scoreRef.current += 40;
+            pushRadio(r.id, "silent-pass");
+          } else {
+            pushRadio(r.id, "passed");
+          }
+        } else if (flippedToAhead) {
+          // Rival overtook the player.
+          pushRadio(r.id, "overtook");
+        }
+      }
+      prevDeltasRef.current[r.id] = delta;
+
+      void prevLapsDone;
     }
+  };
+
+  // Short radio phrasebook — three rivals × three situations.
+  const radioLines = useRef({
+    ming: {
+      passed: "Clean pass. Didn't see the line.",
+      overtook: "That's how it's done, mate.",
+      "silent-pass": "Where'd you come from?",
+      blindspot: "Watch your port quarter — I'm close.",
+      grudge: "Been waiting for this one.",
+      "grudge-lost": "You won it. This time.",
+    },
+    singh: {
+      passed: "Nice work. That lane was mine.",
+      overtook: "Keep up or go home.",
+      "silent-pass": "Ghost on the water, you.",
+      blindspot: "On your starboard — don't close.",
+      grudge: "You and me, three laps.",
+      "grudge-lost": "Respect. Properly beaten.",
+    },
+    king: {
+      passed: "Taken. Won't happen twice.",
+      overtook: "Say goodnight.",
+      "silent-pass": "Who switched off the engines?",
+      blindspot: "Astern — brake and I ram you.",
+      grudge: "This buoy's got your name on it.",
+      "grudge-lost": "Earned it. Beers at the dock.",
+    },
+  }).current;
+
+  // Rotating blind-spot line pool for L10. Each rival has a short
+  // deck of 3 lines that cycles every call so the same voice doesn't
+  // repeat verbatim when it fires back-to-back. Kept separate from
+  // `radioLines` so the rest of the phrasebook stays single-line.
+  const blindspotPool = useRef<Record<string, readonly string[]>>({
+    ming: [
+      "Watch your port quarter — I'm close.",
+      "Hugging your wake. Don't lift.",
+      "Right behind you. Hold your line.",
+    ],
+    singh: [
+      "On your starboard — don't close.",
+      "Three boat-lengths back. Steady.",
+      "Shadow on your right. Keep it clean.",
+    ],
+    king: [
+      "Astern — brake and I ram you.",
+      "On your six. Don't blink.",
+      "Breathing down your exhaust.",
+    ],
+  }).current;
+
+  const pushRadio = (rivalId: string, situation: keyof typeof radioLines.ming) => {
+    const meta = RIVAL_META[rivalId];
+    const pack = (radioLines as any)[rivalId];
+    if (!meta || !pack) return;
+    const line = pack[situation];
+    if (!line) return;
+    const payload = {
+      from: meta.name,
+      line,
+      color: meta.color,
+      expiresAt: ts() + 2400,
+    };
+    radioRef.current = payload;
+    setRadio(payload);
+  };
+
+  // L10 blind-spot helper — picks the next line out of the rival's
+  // rotating pool so the same voice never says the same line twice
+  // in a row. Falls back to the stock `blindspot` string if the
+  // rival isn't in the pool.
+  const pushRadioBlindspot = (rivalId: string) => {
+    const meta = RIVAL_META[rivalId];
+    const pool = blindspotPool[rivalId];
+    if (!meta) return;
+    let line: string;
+    if (pool && pool.length > 0) {
+      const idx = (nextBlindspotIdxRef.current[rivalId] ?? 0) % pool.length;
+      line = pool[idx];
+      nextBlindspotIdxRef.current[rivalId] = idx + 1;
+    } else {
+      const pack = (radioLines as any)[rivalId];
+      line = pack?.blindspot;
+    }
+    if (!line) return;
+    const payload = {
+      from: meta.name,
+      line,
+      color: meta.color,
+      expiresAt: ts() + 2400,
+    };
+    radioRef.current = payload;
+    setRadio(payload);
   };
 
   const checkCollisions = () => {
@@ -1018,6 +1513,23 @@ export default function HighSeasCanvas({ state }: Props) {
 
   const hitPlayer = (reason: string) => {
     if (ts() < invulnUntilRef.current) return;
+    // L11 — the Grudge mechanic replaces life-loss with hull damage.
+    // Each hit adds 25% to the hull (capped at 1). At 100% the race
+    // ends with a DNF. No life is consumed and no engine is killed.
+    if (levelRef.current === 11) {
+      invulnUntilRef.current = ts() + INVULN_SEC * 1000;
+      hullDamageRef.current = Math.min(1, hullDamageRef.current + 0.25);
+      if (hullDamageRef.current >= 1) {
+        void triggerGameOver(
+          `DNF — hull breach. Grudge wins.`,
+          false,
+        );
+      } else {
+        const pct = Math.round(hullDamageRef.current * 100);
+        setWarning(`HULL ${pct}% · ${reason.toUpperCase()}`);
+      }
+      return;
+    }
     livesRef.current -= 1;
     invulnUntilRef.current = ts() + INVULN_SEC * 1000;
     // Kill a random live engine on each hit for visual damage
@@ -1042,13 +1554,54 @@ export default function HighSeasCanvas({ state }: Props) {
     }
   };
 
-  const advanceLevel = useCallback(() => {
+  const advanceLevel = useCallback((force = false) => {
     const prev = levelRef.current;
     const next = Math.min(SEA_LEVELS.length, prev + 1);
     if (next === prev) return;
     levelRef.current = next;
     levelElapsedRef.current = 0;
     invulnUntilRef.current = ts() + INVULN_SEC * 1000;
+    // When force-jumping via debug long-press, bump the lap counter
+    // to the entry lap of the new level so lap-indexed scripts +
+    // chequered-flag detection line up with the jumped-to level.
+    if (force) {
+      debugJumpedRef.current = true;
+      const prevSpec = seaLevel(prev);
+      lapRef.current = Math.max(lapRef.current, prevSpec.endLap);
+      lapAccumRef.current = 0;
+      // On a debug jump before the first natural lap, `raceStartMsRef`
+      // is still null — which keeps `stepRivalField` returning early
+      // and freezes rivals on the sonar. Seed it now so QA can see
+      // rival behaviour (overtakes, sonar bearings) from the jumped
+      // level onward.
+      if (raceStartMsRef.current === null) {
+        raceStartMsRef.current = ts();
+        lapStartMsRef.current = ts();
+      }
+    }
+    // Entering L10: re-seed rivals so they're near the player and
+    // reset prevDeltasRef so the teleport can't fake a lead-flip on
+    // the next tick. Prior implementation re-seeded on EVERY level
+    // ≥10, which clobbered the home-leg race state between L11 and
+    // L12. L10 is the only boundary where rivals may have frozen at
+    // the lap-21 finish cap (L1–L9) and need to resume racing.
+    if (next === 10) {
+      const playerTotal = lapRef.current + lapAccumRef.current;
+      for (const r of rivalsFieldRef.current) {
+        r.finishMs = null;
+        // Scatter a bit: ±0.4 laps around player so overtake flips
+        // actually happen while on L10-L12.
+        const offset = (Math.random() - 0.5) * 0.8;
+        const target = Math.max(0, playerTotal + offset);
+        r.lapsDone = Math.floor(target);
+        r.lapProgress = target - r.lapsDone;
+        r.rolledLapSec = rollLapSec(r);
+      }
+      // Without this, the first stepRivalField tick after the teleport
+      // reads the old delta and fires a spurious "passed"/"overtook"
+      // radio call (polluting the grudge's preferredSide data too).
+      prevDeltasRef.current = {};
+    }
     // Repair ONE dead engine on level-up so the writer isn't
     // compounding damage across 9 levels.
     const next4 = enginesRef.current.slice() as [
@@ -1130,6 +1683,20 @@ export default function HighSeasCanvas({ state }: Props) {
             <Stop offset="0" stopColor="#F8FAFC" stopOpacity="0.35" />
             <Stop offset="1" stopColor="#F8FAFC" stopOpacity="0" />
           </LinearGradient>
+          {/* Sun glint — a soft golden band on the horizon that
+              catches the eye and sells "light on water". */}
+          <LinearGradient id="hs-sun-glint" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#FEF3C7" stopOpacity="0.9" />
+            <Stop offset="0.5" stopColor="#FBBF24" stopOpacity="0.55" />
+            <Stop offset="1" stopColor="#FBBF24" stopOpacity="0" />
+          </LinearGradient>
+          {/* Hull shadow at the very foreground — a subtle dark band
+              that reads as "the boat's shadow on the water right in
+              front of us". Pulls the eye forward and adds depth. */}
+          <LinearGradient id="hs-hull-shadow" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#020617" stopOpacity="0" />
+            <Stop offset="1" stopColor="#020617" stopOpacity="0.35" />
+          </LinearGradient>
         </Defs>
 
         {/* Sky */}
@@ -1161,6 +1728,27 @@ export default function HighSeasCanvas({ state }: Props) {
           pointerEvents="none"
         />
 
+        {/* Sun glint — a soft golden band that sits just under the
+             horizon and pulses with the scroll. Width breathes so it
+             looks like sunlight catching the swell. */}
+        {(() => {
+          const pulse = 0.5 + 0.5 * Math.sin(scrollRef.current * 0.008);
+          const bandW = box.w * (0.48 + 0.08 * pulse);
+          const bandH = 10 + 4 * pulse;
+          const bandX = (box.w - bandW) / 2;
+          return (
+            <Rect
+              x={bandX}
+              y={horizonY + 1}
+              width={bandW}
+              height={bandH}
+              fill="url(#hs-sun-glint)"
+              opacity={0.7 + 0.2 * pulse}
+              pointerEvents="none"
+            />
+          );
+        })()}
+
         {/* Horizon line */}
         <Line
           x1={0}
@@ -1191,7 +1779,9 @@ export default function HighSeasCanvas({ state }: Props) {
 
         {/* Animated swells — wavy sine paths, denser & bigger closer
              to the camera. Phase is driven by scrollRef so swells
-             crawl at the right speed. */}
+             crawl at the right speed. The nearest two bands also get
+             breaking white crests drawn as short filled slabs on the
+             upward peaks — reads as whitecaps collapsing toward us. */}
         {(() => {
           const seaH = box.h - horizonY;
           const BANDS = 6;
@@ -1226,6 +1816,33 @@ export default function HighSeasCanvas({ state }: Props) {
                 strokeLinecap="round"
               />,
             );
+            // Breaking crests — on the nearest three bands, sample the
+            // wave and paint little white slabs where the sine is near
+            // its peak. These read as foaming whitecaps instead of
+            // just bright strokes.
+            if (depth > 0.45) {
+              const CRESTS = 7;
+              for (let k = 0; k < CRESTS; k++) {
+                const x = ((k + 0.5) / CRESTS + Math.sin(phase + k) * 0.03) * box.w;
+                const wave = Math.sin(x / wl + phase);
+                // Only crest the upper 25% of the sine
+                if (wave < 0.72) continue;
+                const y = baseY + wave * amp;
+                const crestW = 6 + depth * 10;
+                const crestH = 1.4 + depth * 1.6;
+                nodes.push(
+                  <Ellipse
+                    key={`cr-${i}-${k}`}
+                    cx={x}
+                    cy={y - crestH * 0.4}
+                    rx={crestW}
+                    ry={crestH}
+                    fill="#F8FAFC"
+                    opacity={0.55 + depth * 0.4}
+                  />,
+                );
+              }
+            }
           }
           return nodes;
         })()}
@@ -1339,8 +1956,49 @@ export default function HighSeasCanvas({ state }: Props) {
           );
         })}
 
-        {/* Player wake (close spray behind the boat nose) */}
-        <G opacity={0.85} transform={`translate(${boatXRef.current * box.w} ${box.h * 0.84})`}>
+        {/* Player wake (close spray + twin V-streaks behind the boat) */}
+        <G opacity={0.9} transform={`translate(${boatXRef.current * box.w} ${box.h * 0.84})`}>
+          {/* Twin V-streaks trailing from the nose — classic planing
+              hull signature. Width grows with speed, so flat-out reads
+              as "throwing a big wake". */}
+          {(() => {
+            const sp = speedRef.current;
+            const streakLen = 36 + sp * 44;
+            const streakSpread = 14 + sp * 10;
+            return (
+              <G opacity={0.55 + sp * 0.3}>
+                <Path
+                  d={`M -8 0 L ${-streakSpread} ${streakLen}`}
+                  stroke="#F8FAFC"
+                  strokeOpacity={0.8}
+                  strokeWidth={2.4}
+                  strokeLinecap="round"
+                />
+                <Path
+                  d={`M 8 0 L ${streakSpread} ${streakLen}`}
+                  stroke="#F8FAFC"
+                  strokeOpacity={0.8}
+                  strokeWidth={2.4}
+                  strokeLinecap="round"
+                />
+                {/* Inner softer streaks for layered foam */}
+                <Path
+                  d={`M -4 2 L ${-streakSpread * 0.55} ${streakLen * 0.75}`}
+                  stroke="#F8FAFC"
+                  strokeOpacity={0.45}
+                  strokeWidth={1.4}
+                  strokeLinecap="round"
+                />
+                <Path
+                  d={`M 4 2 L ${streakSpread * 0.55} ${streakLen * 0.75}`}
+                  stroke="#F8FAFC"
+                  strokeOpacity={0.45}
+                  strokeWidth={1.4}
+                  strokeLinecap="round"
+                />
+              </G>
+            );
+          })()}
           <Path
             d={`M -22 0 Q 0 ${10 + speedRef.current * 12} 22 0`}
             fill="none"
@@ -1355,6 +2013,19 @@ export default function HighSeasCanvas({ state }: Props) {
             strokeWidth={1.4}
           />
         </G>
+
+        {/* Hull shadow — dark band at the very bottom of the sea
+             that reads as "the boat's shadow on the water right in
+             front of us". Deepens the depth gradient without
+             fighting the swells. */}
+        <Rect
+          x={0}
+          y={box.h * 0.9}
+          width={box.w}
+          height={box.h * 0.1}
+          fill="url(#hs-hull-shadow)"
+          pointerEvents="none"
+        />
 
         {/* Nose silhouette of the player's boat (cockpit view's floor) */}
         <G transform={`translate(${boatXRef.current * box.w} ${box.h * 0.78})`}>
@@ -1386,6 +2057,8 @@ export default function HighSeasCanvas({ state }: Props) {
         knotsNumeric={knotsNumeric}
         scroll={scrollRef.current}
         sonarContacts={sonarContacts}
+        sonarBlind={levelRef.current === 10}
+        hullDamage={hullDamageRef.current}
       />
 
       {/* Brief banner */}
@@ -1486,6 +2159,33 @@ export default function HighSeasCanvas({ state }: Props) {
           <Text style={styles.bonusPillText}>{latestBonus}</Text>
         </View>
       ) : null}
+
+      {/* Fuel gauge — only visible on L12 "The Long Way Back". */}
+      {levelRef.current === 12 ? <FuelGauge fuel={fuelRef.current} /> : null}
+
+      {/* Radio banner — a single-line transmission from a named
+          rival. Auto-dismisses once its expiry passes (see tickGame). */}
+      {radio ? (
+        <RadioBanner from={radio.from} line={radio.line} color={radio.color} />
+      ) : null}
+
+      {/* Debug-next long-press — QA / testing helper. Long-press
+          (600ms) to jump to the next level, bumping the lap counter
+          so lap-indexed scripts for the new level are reachable.
+          Hidden once the race is over or we're on the final level. */}
+      {!gameOverReasonRef.current && levelRef.current < SEA_LEVELS.length ? (
+        <Pressable
+          style={styles.debugJump}
+          onLongPress={() => advanceLevel(true)}
+          delayLongPress={600}
+          hitSlop={8}
+          testID="hs-debug-next"
+        >
+          <Text style={styles.debugJumpText}>
+            DBG ▸ L{Math.min(SEA_LEVELS.length, levelRef.current + 1)}
+          </Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -1579,5 +2279,23 @@ const styles = StyleSheet.create({
     letterSpacing: 1.2,
     fontSize: 11,
     textAlign: "center",
+  },
+  debugJump: {
+    position: "absolute",
+    top: 42,
+    left: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: "rgba(15,23,42,0.85)",
+    borderWidth: 1,
+    borderColor: "#38BDF8",
+    zIndex: 40,
+  },
+  debugJumpText: {
+    color: "#38BDF8",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1.1,
   },
 });
