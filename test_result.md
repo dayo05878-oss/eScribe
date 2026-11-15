@@ -1106,3 +1106,11 @@ agent_communication:
         Remaining LOW:
           - L3/L6/L9 boss fights feel short (2.4-5.5s); horizontal-only hit test speeds kills. Writers earned them.
           - bonus-canvas.tsx is 2758 lines — split candidate.
+
+    -agent: "testing"
+    -message: |
+        Iteration 87 PASS. Three polish features landed cleanly:
+          - Lord Influenza homing sneeze every 10s. Writers get a red cloud + crosshair ring + "HOMING SNEEZE · dodge or clip!" brief. Max 1 life per homer (germ now despawns on hit).
+          - Boss HP refreshed: L3 Dust Bunny King 6→12 HP (clear ~14s), L6 Sir Spills 8→16 HP (clear ~11s, heal loop matters).
+          - Pure-helpers extraction: /src/games/bonus/helpers.ts ships 165 lines of constants + germSpeedFor/germHpFor/fluCrownColor. bonus-canvas.tsx dropped 2758 → 2716.
+        Also fixed: "blip" sound name on 4 sites, borderBottomStyle TS error, L6 + L12 HP pip HUD-pill clipping.

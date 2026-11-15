@@ -14,3 +14,10 @@ High Seas minigame expansion (Levels 1–12):
 Scoring + overlays + realistic sea are shipped and screenshot-verified. L10–L12 are the next phases.
 
 Older product goals (unchanged): FreeType document editor, SALIHUB vehicle minigame hub (Space ✅, Air ✅, Land ✅, Innards ✅, High Seas IN PROGRESS, Fire / Flight / Fight pending).
+
+App-wide chunky scrollbar (Iteration 90):
+
+1. Unmissable orange 20px-wide track on the right rail with a draggable orange thumb carrying grip dots, used app-wide.
+2. Tap-to-jump on the track centres the thumb on the tap; thumb-drag scrubs 1:1; thumb-drag-release no longer snaps to top.
+3. Fix is centralised in `src/components/scrollbar-overlay.tsx` so both `AppScrollView` and `AppFlatList` wrappers inherit it, which covers Documents library, Fonts, Templates picker, Settings, Licences, Editor meta sheets, Covers, Home templates list, Environment list, and every other list in the app.
+4. SALIHUB landing page reuses the same visual language inline (same orange, same thickness, same grip dots).

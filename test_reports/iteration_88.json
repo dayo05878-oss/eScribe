@@ -1,0 +1,34 @@
+{
+  "summary": "FRONTEND-only smoke and regression pass on the iteration-87 patches. SALIHUB landing: the scrollbar renders and the thumb follows wheel/scroll position, and the wheel and descriptor show no layout regressions. However, tap-to-jump and thumb-drag are BROKEN on web: every tap or drag on the track scrolls the page to the top (scrollTop goes 200 -> 0 for taps at 300/500/700/760px). High Seas at 844x390: hs-debug-next is visible (__DEV__ is true in web preview), and long-press reaches L10, L11 and L12 at 60-61 fps with 0 page errors. L10 shows 'SONAR · BLIND' with the proximity arc and no mirrors (M1-M4 are engine tell-tales). L11 PASS: hull went 25 -> 50 -> 75% over 3 hits while lives stayed at 3, and the windshield cracks are visible. L12 PASS: the FuelGauge drains about 2.7%/s at low throttle and about 3.9%/s at full throttle. A full-throttle finish gave the 'OWN WAY BACK' ending and a FUEL BONUS (L12) row; a low-throttle run gave the 'RAN DRY' branch. Save Named Run PASS: 'TEST_i88_longway' was saved (the '✓ saved' pill appeared) and shows in the /salihub/high-seas HIGH SCORES list. BBG on /salihub/bonus/play: bbg-debug-next is visible and L10 Sandbox Siege, L11 Patio Jungle and L12 Lord Influenza are all reachable. Boss HP at runtime: L3=12, L6=16, L9=10, L12=12. In L12, homing sneezes spawned at t=10.07s and 20.07s, came in from the side away from the boss, and despawned on the same frame as the life loss. Toybox shop scrolls (0 -> 174 of 175px) and NEXT ROOM continues. L12 pips: all 12 render in the right place, but the middle 4 blend into the gold crown (same colour, no stroke). Deprecated packages: none checked or flagged in scope.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SALIHUB scrollbar tap-to-jump", "issue": "On web, any tap on the track scrolls to y=0. Pressable's onPress event on react-native-web 0.21 has no nativeEvent.locationY, so it is undefined. handleTrackTap then computes NaN, and scrollTo({y:NaN}) lands on 0. Reference: app/salihub/index.tsx:1141 and :232-246", "testID": "salihub-scrollbar", "priority": "HIGH"},
+      {"component": "SALIHUB scrollbar thumb drag", "issue": "The PanResponder is created once inside useRef(...).current, so it keeps the first-render values (scrollViewportH=0, so maxThumbTranslate=0). onPanResponderMove therefore always returns early and the drag never scrolls, on all platforms. On web the parent Pressable's onPress also fires on release and jumps to the top. Reference: app/salihub/index.tsx:209-226", "testID": "salihub-scrollbar", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "BBG L12 Lord Influenza", "issues": ["The HP pip row (y=0.18h) crosses the crown (0.10h-0.20h). The pips are #FBBF24 with no stroke, and the crown is gold at full HP, so the middle ~4 of 12 pips can't be seen against it. Add a dark stroke to the pips or move the row above the crown. Reference: src/games/bonus/bonus-canvas.tsx:2032-2047"]},
+      {"screen": "SALIHUB landing", "issues": ["The scrollbar track is only 14px wide (thumb 10px), well under the 44pt touch target. Add hitSlop or widen the touch area.", "The descriptor card's right edge (x~378) overlaps the scrollbar track (x 372-386).", "The 'Open SALIHUB Debrief' card is full-bleed from x=0 while the other cards have a 16px inset (low priority, may be pre-existing)."]},
+      {"screen": "High Seas debrief", "issues": ["After the L12 finish, the HUD SCORE showed 436 while the debrief card showed 439. The HUD is not refreshed after fuelBonus is added (minor)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/tmp/sb5.jpg", "/tmp/hs_l10.jpg", "/tmp/hs_l11b.jpg", "/tmp/hs_go5.jpg", "/tmp/hs_lb.jpg", "/tmp/bbg2_l12_homer.jpg", "/tmp/shop1.jpg", "/tmp/pips0.jpg"],
+  "action_items": [
+    "HIGH: Fix scrollbar tap-to-jump on web. Measure the track's pageY (onLayout + measureInWindow, or a ref) and use e.nativeEvent.pageY - trackPageY instead of locationY. Guard against NaN.",
+    "HIGH: Fix the stale PanResponder closure. Keep maxThumbTranslate and scrollable in refs that update every render (or rebuild with useMemo on those deps), and read the refs inside onPanResponderMove. Stop the thumb gesture from also firing the track Pressable's onPress (e.g. make the thumb a sibling of the track, or check that the tap is outside the thumb's bounds).",
+    "LOW: Add a stroke to the L12 HP pips (or move the row above the crown) so the pips over the crown stay visible.",
+    "LOW: Add hitSlop to the scrollbar so it is a usable touch target."
+  ],
+  "critical_code_review_comments": [
+    "app/salihub/index.tsx (2388 lines), high-seas-canvas.tsx (2214) and bonus-canvas.tsx (2760) are all well over 700 lines. The helpers split is a good start, but more decomposition is needed."
+  ],
+  "updated_files": ["None (temporary __HS/__BBG instrumentation added to the two canvas files for state reads, then reverted; md5 matches the pre-test backups: high-seas-canvas 7d0c6f91..., bonus-canvas 90aa6d40...)"],
+  "success_rate": {"backend": "N/A", "frontend": "~85% (10/11 items pass; scrollbar tap and drag fail)"},
+  "seed_data_creation": "High Seas runs named TEST_i88run / TEST_i88_longway, stored only in ephemeral Playwright localStorage",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use 844x390 for the games (play.tsx locks landscape; portrait shows a blank cockpit). HS full throttle: click near the top of [data-testid=mgc-throttle] (the up arrow is 'Forward', not throttle). HS debug long-press: hs-debug-next, 800ms. To make the player invulnerable, add (globalThis as any).__HS = { livesRef, invulnUntilRef, lapRef, fuelRef }; before '// ----- Game loop -----' and keep setting invulnUntilRef high. BBG: add __BBG after 'const s = stateRef.current;' in runTick. Setting germsThisLevelRef.current=999 forces the Toybox shop to open. Scrollbar check: compare the inner ScrollView div's scrollTop before and after taps.",
+  "rca_of_issue": "Scrollbar: (1) RNW Pressable passes the DOM event, which has no locationY, so the calculation becomes NaN and scrollTo goes to 0. (2) useRef(PanResponder.create) keeps the first-render maxThumbTranslate=0, so the move handler never acts. Reproduce: /salihub at 390x844, scroll 200px with the wheel, tap the track at y=700, and scrollTop becomes 0."
+}

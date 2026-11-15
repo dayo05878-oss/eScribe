@@ -432,7 +432,12 @@ const styles = StyleSheet.create({
   },
   lockedRow: {
     opacity: 0.55,
-    borderBottomStyle: "dashed",
+    // React Native uses `borderStyle` (applies to all sides);
+    // `borderBottomStyle` is a web-only shorthand and errors in
+    // Metro's TS checker. The visual read of "locked" is already
+    // carried by the 0.55 opacity + lockedText grey, so leaving a
+    // dashed border off is fine.
+    borderStyle: "dashed",
   },
   lockedText: {
     color: "#64748B",

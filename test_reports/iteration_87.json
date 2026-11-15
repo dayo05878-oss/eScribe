@@ -1,0 +1,29 @@
+{
+  "summary": "TINY RETEST at 844x390 on /salihub/bonus/play using temporary __BBG instrumentation, now reverted (md5 matches the pre-test backup; 0 __BBG matches). I checked pip geometry with rect intersection between pip circles and every opaque HUD box (pills, trophy chips, Rush meter). (1) L6 HP pips: FIXED. In a forced sweep of bossRef.x from -20 to 462 (41 positions), all 16 pips rendered at every position with 0 overlaps. The row is clamped to page x 227-590 and sits at y 114.4-120.4; the trophy chip starts at x=591, so there is a 1px gap. In natural play the boss ranged over x 118-362 across 21 samples with 0 overlaps. L6 cleared in 14.2s with 0 lives lost. (2) L12 HP pips: FIXED. In the forced sweep (41 positions) all 12 pips rendered with 0 overlaps. The row is at y 113.4-121.4, below the LORD INFLUENZA and COMBO pills, which end at y=106. The right clamp puts the last pip's edge at x=591.0, exactly touching the trophy chip's left edge (0px gap, no overlap). In natural play the boss ranged over x 98-345 across 170 samples with 0 overlaps. (3) TS: tsc --noEmit reports 0 errors in bonus/bonus-canvas.tsx and bonus/game-over-card.tsx. Four TS2551 'absoluteFillObject' errors remain in the air/innards/land/space game-over cards, which are out of scope. Regression: L12 WIN twice. Run 1 (aim bot): KO at 64.8s level time, HP 12->8->4, 'whole house' debrief. Run 2 (homer-ignore bot): KO at 63.0s, 5 homers spawned, 2 lives lost, 1 each to homers #56 and #82, and still_in_zone=[] after each hit, so no homer hit twice. FPS was 61 in all 5 samples. There were 0 page errors and 0 console errors across 3 runs. Not re-run this iteration: L1-L5 and L7-L11 (the changes only touch L6/L12 pip render code and one style key).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "L12 Lord Influenza", "issues": ["With the boss at the far right, the right clamp (box.w - 56 - rowWidth) puts the last pip's right edge (r=4) at arena x 390, exactly touching the trophy chip (0px gap). It does not overlap but looks cramped. Using box.w - 60 would leave a 4px breathing gap. L6 has a 1px gap. Reference: bonus-canvas.tsx:2034 / 1862.", "Still there from iteration 86: at y=0.18h the pip row runs across the gold crown spikes. Gold pips on the gold crown merge, so about 3-4 of the 12 centre pips are hard to count; grey lost-HP pips are still readable. Possible fixes: a dark stroke on the pips, or drawing a small dark backing pill behind the row."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/bbg_i87_pip_clamp.py", "/app/tests/bbg_i86_homer_pips.py"],
+  "action_items": [
+    "LOW (optional): Change the right clamp padding from 56 to 60 in both the L6 and L12 pip rows, so the last pip doesn't touch the x5 trophy chip.",
+    "LOW (optional): Give the L12 HP pips a dark stroke (e.g. stroke='#0F172A' strokeWidth=1) so the gold pips stay distinguishable where they cross the gold crown.",
+    "INFO: The game-over-card.tsx:435-440 comment says 'leaving a dashed border off is fine', but the code sets borderStyle:'dashed'. Align the comment with the code. Note that on iOS, dashed borderStyle with a bottom-only border width may render solid or not at all."
+  ],
+  "critical_code_review_comments": [
+    "The pip clamp is correct: left = max(16, min(box.w - 56 - rowWidth, bossX - offset)). Since rowWidth (L6 105, L12 132) is far less than box.w - 72, min and max never invert at 442w. On very narrow arenas (box.w < 72 + rowWidth, i.e. under ~204px for L12) the left clamp wins and the row would run under the chip. That is not reachable at the current breakpoints.",
+    "The clamp logic is duplicated across L6 and L12. A small pipRowLeft(bossX, count, spacing, offset) helper would keep them in sync.",
+    "bonus-canvas.tsx is ~2760 lines, still far above the 700-line guideline."
+  ],
+  "updated_files": ["/app/tests/bbg_i87_pip_clamp.py (new: forced boss-x sweep + natural-play geometric pip/HUD overlap check)", "/app/frontend/src/games/bonus/bonus-canvas.tsx (temporary __BBG instrumentation only, reverted from backup; md5 verified, net no change)"],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100% (3/3 checks pass; regression green)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Instrumentation: back up the file first, then add `(globalThis as any).__BBG = { box, germsRef, levelRef, livesRef, levelElapsedRef, rushChargeRef, rushActiveRef, bossRef };` after `const s = stateRef.current;` in runTick (~line 607). Restore afterwards. Writing bossRef.current.x directly allows a deterministic pip sweep, because tick clamps the boss x into its lane. GEO_JS in bbg_i87_pip_clamp.py does the geometric overlap check (needed because HUD overlays are pointer-events:none). At 844x390 the arena svg is at page (201,60), 442x319. HUD boxes are: level pill 211-343 x 70-106, combo 351-412 x 70-106, trophy chips 591-633 at y 114-150 and 156-192, and the Rush meter 205-219 at y 120-339. Replace __LEVEL__/__URL__ before pasting."
+}

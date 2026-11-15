@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend re-check of the iteration-88 SALIHUB scrollbar fix and the BBG L12 pip outline. Viewport was 390x844 for SALIHUB and 844x390 for BBG. Tap-to-jump PASS: low taps scroll down and high taps scroll up (80% -> 708/708, 15% -> 0, 50% -> 354, bottom -> 708, top -> 0). Releasing a drag no longer snaps the page to the top. The SPACE descriptor (right edge 366px) now clears the track (left edge 372px). L12 pips PASS: 12 pips, each with a 1.5px #1E1B4B outline, clearly visible against the crown. REGRESSION FOUND AND FIXED: on web with a mouse, only the FIRST thumb drag worked. Every later drag stopped after one move event because the responder was terminated. RCA: the thumb allowed text selection, so a mouse drag left a Range selection behind. On the next drag, react-native-web's responder system ended the PanResponder on `selectionchange`, even though onPanResponderTerminationRequest returns false. Fix: added userSelect:'none' to styles.scrollbarTrack. After the fix, five drags in a row worked and stayed proportional (191, 382, 96, 668, 0 against expected 191, 382, 96, 668, 0 clamped). Not fixed: hitSlop does not widen the hit area on web (a tap 8px left of the track did nothing). It should work on native.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "SALIHUB scrollbar thumb drag (web)", "issue": "FIXED BY T1: 2nd and later mouse drags were terminated after 1 move because of a leftover text selection (RNW terminates the responder on selectionchange). Added userSelect:'none' to scrollbarTrack.", "testID": "salihub-scrollbar", "priority": "HIGH (resolved)"},
+      {"component": "SALIHUB scrollbar hitSlop", "issue": "hitSlop={{left:10,right:6}} has no effect on react-native-web: a tap 8px left of the track did not scroll. The visual hit target is still 14px wide on web, below the 44px minimum.", "testID": "salihub-scrollbar", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/.screenshots/sh_desc.png", "/app/.screenshots/bbg_pips_zoom.png"],
+  "action_items": [
+    "Keep userSelect:'none' on styles.scrollbarTrack (app/salihub/index.tsx ~L1690). Without it, repeated mouse drags of the thumb break on web.",
+    "Optional: if a wider grab area is needed on web, widen the track's actual layout (for example, a transparent ~24px wrapper) instead of relying on hitSlop.",
+    "Optional: fix the tsc errors in salihub/index.tsx. Use useRef<React.ElementRef<typeof View>> and useRef<React.ElementRef<typeof ScrollView>> for trackRef and scrollRef. colors.background does not exist (line ~1667), so that style resolves to undefined."
+  ],
+  "critical_code_review_comments": [
+    "measureTrack runs only on onLayout. That is fine because the track is absolutely positioned, but if a header ever animates the track's page Y will be stale.",
+    "colors.background is referenced at index.tsx ~L1667 but is not in the colors palette, so the value is undefined."
+  ],
+  "updated_files": ["/app/frontend/app/salihub/index.tsx (added userSelect:'none' to scrollbarTrack style)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% after T1 one-line fix (5/6 checks passed before the fix)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Scrollbar checks: read the scrollTop of the largest overflow:auto div. Find the thumb with document.querySelector('[data-testid=salihub-scrollbar]').firstElementChild. Repeat drags several times in one session; that is how the selection bug shows up. BBG L12: dismiss the 'BASH' intro first, then long-press bbg-debug-next (800ms) 11 times. The button disappears at L12. The pips are circle elements with r=4 and stroke #1E1B4B.",
+  "rca_of_issue": "Reproduce (before the fix): /salihub at 390x844. Drag the thumb +100px and scrollTop becomes 191 (OK). Drag again +100px: scrollTop moves only to about 210 and the logs show grant, one move, then terminate. Cause: the mouse drag creates a Range selection (thumb has userSelect: auto). RNW's ResponderSystem terminates the active responder on selectionchange when a valid selection exists, which bypasses onPanResponderTerminationRequest. Clearing the selection before the drag made it work again. Mitigation: userSelect:'none' on the track and its subtree."
+}

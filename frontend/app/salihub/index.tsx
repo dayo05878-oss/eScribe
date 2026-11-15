@@ -25,7 +25,7 @@
 import Feather from "@react-native-vector-icons/feather";
 import { Stack, router } from "expo-router";
 import * as Haptics from "expo-haptics";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Animated,
@@ -174,7 +174,7 @@ export default function SalihubScreen() {
   // just how much content sits below the fold. A thick, always-on
   // right-rail bar gives writers a glanceable progress indicator and
   // doubles as a draggable scrubber.
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const scrollY = useRef(new Animated.Value(0)).current;
   const scrollYValueRef = useRef(0);
   const [scrollViewportH, setScrollViewportH] = useState(0);
@@ -200,49 +200,94 @@ export default function SalihubScreen() {
     extrapolateLeft: "clamp",
     extrapolateRight: "clamp",
   });
-  // PanResponder lets the thumb be grabbed and scrubbed up/down. We
-  // convert the gesture's dy into a content offset using the ratio
-  // of scrollable content to thumb travel, then imperatively
-  // scrollTo on the ScrollView without animation so the bar tracks
-  // the finger 1:1.
+  // Keep every scroll-math input in a ref so the PanResponder (built
+  // once in `useRef` on first render when the layout isn't measured
+  // yet) can read the current values on every drag frame instead of
+  // the all-zero snapshot it captured at mount.
+  const scrollableRef = useRef(scrollable);
+  const maxThumbTranslateRef = useRef(maxThumbTranslate);
+  const thumbHRef = useRef(thumbH);
+  const viewportHRef = useRef(scrollViewportH);
+  scrollableRef.current = scrollable;
+  maxThumbTranslateRef.current = maxThumbTranslate;
+  thumbHRef.current = thumbH;
+  viewportHRef.current = scrollViewportH;
+  // Where the track sits on the page — measured on layout so a tap's
+  // `pageY` can be converted into a local track offset without
+  // relying on `nativeEvent.locationY`, which react-native-web's
+  // Pressable doesn't populate reliably.
+  const trackRef = useRef<React.ComponentRef<typeof View>>(null);
+  const trackPageYRef = useRef(0);
+  const trackHeightRef = useRef(0);
+  const measureTrack = useCallback(() => {
+    trackRef.current?.measureInWindow?.(
+      (_x: number, y: number, _w: number, h: number) => {
+        trackPageYRef.current = y;
+        trackHeightRef.current = h;
+      },
+    );
+  }, []);
+  // Dragging the thumb MUST NOT also count as a tap-to-jump when the
+  // finger lifts. We flip this ref when a drag moves meaningfully and
+  // clear it on the next animation frame AFTER release so the
+  // Pressable's trailing onPress is suppressed.
+  const draggingRef = useRef(false);
   const dragStartScrollYRef = useRef(0);
   const scrollbarPan = useRef(
     PanResponder.create({
       onStartShouldSetPanResponder: () => true,
       onMoveShouldSetPanResponder: () => true,
+      onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         dragStartScrollYRef.current = scrollYValueRef.current;
+        draggingRef.current = false;
       },
       onPanResponderMove: (_, gesture) => {
-        if (maxThumbTranslate <= 0) return;
-        const ratio = scrollable / maxThumbTranslate;
+        const maxT = maxThumbTranslateRef.current;
+        if (maxT <= 0) return;
+        if (Math.abs(gesture.dy) > 2) draggingRef.current = true;
+        const ratio = scrollableRef.current / maxT;
         const nextY = Math.max(
           0,
-          Math.min(scrollable, dragStartScrollYRef.current + gesture.dy * ratio),
+          Math.min(
+            scrollableRef.current,
+            dragStartScrollYRef.current + gesture.dy * ratio,
+          ),
         );
         scrollRef.current?.scrollTo({ y: nextY, animated: false });
+      },
+      onPanResponderRelease: () => {
+        // Keep draggingRef `true` long enough that the Pressable's
+        // onPress (fired after release on web) sees it and bails out.
+        if (draggingRef.current) {
+          setTimeout(() => {
+            draggingRef.current = false;
+          }, 120);
+        }
       },
     }),
   ).current;
   // Tap-to-jump on the track — tapping above or below the thumb
   // scrolls the page so the thumb centres (approximately) on the
-  // tap y. We use locationY relative to the track, convert into the
-  // equivalent scroll offset, and animate for a gentle jump instead
-  // of a snap so the eye follows the move.
+  // tap y. We derive a local y from `pageY` minus the track's
+  // measured page position so it works on native and web alike.
   const handleTrackTap = useCallback(
-    (locationY: number) => {
-      if (maxThumbTranslate <= 0 || scrollViewportH <= 0) return;
-      // Centre the thumb on the tap: target translate = locationY - thumbH/2,
+    (pageY: number) => {
+      if (draggingRef.current) return;
+      const maxT = maxThumbTranslateRef.current;
+      if (maxT <= 0 || viewportHRef.current <= 0) return;
+      const localY = pageY - trackPageYRef.current;
+      // Centre the thumb on the tap: target translate = localY - thumbH/2,
       // clamped to the track travel range.
       const targetTranslate = Math.max(
         0,
-        Math.min(maxThumbTranslate, locationY - thumbH / 2),
+        Math.min(maxT, localY - thumbHRef.current / 2),
       );
-      const ratio = scrollable / maxThumbTranslate;
+      const ratio = scrollableRef.current / maxT;
       const nextY = targetTranslate * ratio;
       scrollRef.current?.scrollTo({ y: nextY, animated: true });
     },
-    [maxThumbTranslate, scrollViewportH, thumbH, scrollable],
+    [],
   );
 
   // Peg-click bookkeeping — track which peg bucket the rotation
@@ -1137,8 +1182,11 @@ export default function SalihubScreen() {
           (descriptor, spin result, confetti). */}
       {barOverflows ? (
         <Pressable
+          ref={trackRef}
           style={styles.scrollbarTrack}
-          onPress={(e) => handleTrackTap(e.nativeEvent.locationY)}
+          onLayout={measureTrack}
+          onPress={(e) => handleTrackTap(e.nativeEvent.pageY)}
+          hitSlop={{ left: 10, right: 6, top: 0, bottom: 0 }}
           testID="salihub-scrollbar"
         >
           <Animated.View
@@ -1618,13 +1666,13 @@ function PickSlot({ index, game, armedForSlice, onPress }: PickSlotProps) {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.surface,
   },
   body: {
     paddingBottom: 32,
     // Keep content clear of the right-rail scrollbar so long lines
     // (e.g. slice names, rule copy) never slide underneath the thumb.
-    paddingRight: 18,
+    paddingRight: 28,
   },
   // ---- Right-rail chunky scrollbar ---------------------------------
   scrollbarTrack: {
@@ -1632,41 +1680,45 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     right: 4,
-    width: 14,
-    borderRadius: 7,
-    backgroundColor: "rgba(15,23,42,0.08)",
-    borderWidth: 1,
-    borderColor: "rgba(15,23,42,0.08)",
+    width: 20,
+    borderRadius: 10,
+    backgroundColor: "rgba(234,88,12,0.22)",
+    borderWidth: 1.5,
+    borderColor: "rgba(234,88,12,0.45)",
     // Sits above the ScrollView content but below full-screen
     // overlays; descriptorOverlay / SpinResultCard mount later in
     // the tree so they naturally paint on top.
     zIndex: 5,
+    // Web: block text selection so a mouse drag on the thumb doesn't
+    // leave a Range selection behind — RNW's responder system
+    // terminates the next PanResponder gesture on `selectionchange`.
+    userSelect: "none",
   },
   scrollbarThumb: {
     position: "absolute",
-    left: 1,
-    right: 1,
-    borderRadius: 6,
-    backgroundColor: colors.brandPrimary,
+    left: 2,
+    right: 2,
+    borderRadius: 9,
+    backgroundColor: "#EA580C",
     alignItems: "center",
     justifyContent: "center",
-    gap: 3,
+    gap: 4,
     // A subtle stroke keeps the thumb legible on both the light
     // card background and the darker rules panel behind it.
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.35)",
+    borderColor: "rgba(255,255,255,0.45)",
     // iOS shadow + Android elevation for a lifted, grabbable feel.
     shadowColor: "#000",
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.18,
-    shadowRadius: 2,
-    elevation: 2,
+    shadowOpacity: 0.28,
+    shadowRadius: 3,
+    elevation: 3,
   },
   scrollbarGrip: {
-    width: 4,
+    width: 7,
     height: 2,
     borderRadius: 1,
-    backgroundColor: "rgba(255,255,255,0.75)",
+    backgroundColor: "rgba(255,255,255,0.9)",
   },
   hero: {
     paddingHorizontal: 20,
@@ -1699,10 +1751,12 @@ const styles = StyleSheet.create({
   },
 
   // Descriptor popup — anchored at top-right of the wheel box.
+  // Right inset clears the scrollbar track (right: 4 + width: 20 = 24)
+  // plus a 6-pixel breathing gap so the card never sits on the thumb.
   descriptorOverlay: {
     position: "absolute",
     top: 8,
-    right: 8,
+    right: 30,
     // leave the body tap-through; only the card itself catches taps
   },
   descriptorAnchor: {

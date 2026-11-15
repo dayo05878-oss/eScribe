@@ -43,7 +43,7 @@ function AppFlatListInner<ItemT>(
 
   const innerRef = useRef<FlatList<ItemT>>(null);
   useImperativeHandle(ref, () => innerRef.current as FlatList<ItemT>);
-  const bar = useScrollbarThumb();
+  const bar = useScrollbarThumb(innerRef);
 
   const flat = StyleSheet.flatten(style) as
     | {
@@ -126,6 +126,7 @@ function AppFlatListInner<ItemT>(
           thumbHeight={bar.thumbHeight}
           thumbTop={bar.thumbTop}
           thick={thickScrollbar}
+          interactive={bar._refs}
         />
       ) : null}
     </View>

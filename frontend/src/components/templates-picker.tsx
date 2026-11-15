@@ -13,6 +13,7 @@ import { tierRank, tierVersion, useEntitlements } from "@/src/lib/entitlements";
 import { TIER_INFO, type Tier } from "@/src/lib/iap";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
+import ChunkyScrollView from "@/src/components/chunky-scrollbar";
 
 const CATEGORY_ORDER = [
   "Agility & Plans",
@@ -185,10 +186,9 @@ export function TemplatesPicker({
             </Text>
           </View>
         ) : (
-          <ScrollView
+          <ChunkyScrollView
             style={{ flex: 1 }}
             contentContainerStyle={{ paddingBottom: spacing.xxl }}
-            showsVerticalScrollIndicator
             nestedScrollEnabled
           >
             {CATEGORY_ORDER.map((cat) => {
@@ -319,7 +319,7 @@ export function TemplatesPicker({
                 </View>
               );
             })}
-          </ScrollView>
+          </ChunkyScrollView>
         )}
       </Pressable>
     </Pressable>

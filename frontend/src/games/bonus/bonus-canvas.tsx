@@ -57,75 +57,59 @@ import ToyboxShop, {
 } from "./toybox-shop";
 import { MILESTONES, type MilestoneKey } from "./milestones";
 import { readForgivenessFor, livesForMode } from "@/src/lib/forgiveness";
+import {
+  BASH_COOLDOWN_SEC,
+  BASH_RADIUS,
+  BASH_REARM,
+  BASH_TRIGGER,
+  BOSS_HP_L3,
+  BOSS_HP_L6,
+  BOSS_HP_L9,
+  BOSS_HP_L12,
+  BOSS_INHALE_SEC,
+  BOSS_MINION_EVERY,
+  COMBO_DECAY_SEC,
+  CRIB_TIERS,
+  CRUMB_HOP_HEIGHT,
+  CRUMB_HOP_PERIOD,
+  FLEA_HOP_HEIGHT,
+  FLEA_HOP_PERIOD,
+  FLU_CLOUD_CHARGE_BONUS,
+  FLU_CLOUD_SPAWN_EVERY,
+  FLU_EYE_REOPEN_SEC,
+  FLU_EYES,
+  FLU_HOMING_EVERY,
+  FLU_HOMING_SPEED_FACTOR,
+  FLU_SHATTER_DMG,
+  GERM_BASE_SCORE,
+  REAPER_EXPOSED_SEC,
+  REAPER_REFORM_SEC,
+  REAPER_SHIELD_HP,
+  SNEEZE_CLOUD_SPEED,
+  SNEEZE_DODGE_COOLDOWN,
+  SNEEZE_DODGE_DIST,
+  SNEEZE_DODGE_SEC,
+  SNEEZE_DODGE_TRIGGER_PX,
+  SNEEZE_INVULN_SEC,
+  SPILL_BOB_AMP,
+  SPILL_BOB_PERIOD,
+  SPILLS_HEAL_AFTER,
+  TOY_BLOCK_COLORS,
+  fluCrownColor,
+  germHpFor,
+  germSpeedFor,
+} from "./helpers";
+import type { GermKind } from "./helpers";
 
 // ----------------------------------------------------------------- //
-// Tunables                                                          //
+// Local types + rival seed data                                     //
 // ----------------------------------------------------------------- //
 
-// Throttle crosses this → bash fires. Must drop back under to re-arm.
-const BASH_TRIGGER = 0.80;
-const BASH_REARM = 0.55;
-// After a bash the rattle is on cooldown even if throttle is held.
-const BASH_COOLDOWN_SEC = 0.22;
-// Hit radius (in screen px) around the crosshair at which a germ
-// counts as bashed.
-const BASH_RADIUS = 46;
-// Multiplier timer — a combo decays if the writer goes this long
-// between bashes.
-const COMBO_DECAY_SEC = 2.2;
-// Score per germ at combo x1 (scales with multiplier).
-const GERM_BASE_SCORE = 20;
-// A sneeze hit from a germ docks a life and resets the combo.
-const SNEEZE_INVULN_SEC = 1.0;
-
-// L2 crib climb — vertical tiers the toddler can stand on.
-const CRIB_TIERS = 3;
-
-// L3 boss — inhale pause duration where the nose is vulnerable.
-const BOSS_INHALE_SEC = 1.6;
-// Interval between minion spawns while boss is "active" (non-inhale).
-const BOSS_MINION_EVERY = 1.8;
-// Damage required to K.O. the Dust Bunny King.
-const BOSS_HP_L3 = 6;
-
-// L6 Sir Spills-a-Lot — bash him directly for damage, but each hit
-// also sheds a Crumb Creep. If that crumb survives long enough it
-// flies back and heals him by 1 HP.
-const BOSS_HP_L6 = 8;
-const SPILLS_HEAL_AFTER = 4.0;      // seconds before crumb flies home
-
-// L9 Grime Reaper — hides inside a soap bubble shield. The writer
-// cracks the shield (SHIELD_HP taps), then has a short "exposed"
-// window to bash his crown before the shield reforms.
-const BOSS_HP_L9 = 10;
-const REAPER_SHIELD_HP = 3;
-// Exposed window is intentionally tight — with horizontal-only
-// boss hits, writers can land ~4-5 bashes per second during the
-// window, so a 1.3s window caps a single-window drain at ~6
-// damage and typically needs 2 windows to KO.
-const REAPER_EXPOSED_SEC = 1.3;
-const REAPER_REFORM_SEC = 1.2;
-
-// L12 Lord Influenza — multi-eyed swamp king. The crown has
-// BOSS_HP_L12 hit points sealed behind an armoured shell. Direct
-// bashes bounce; the writer only cracks the shell during a NAPTIME
-// RUSH window. Each one of Lord Influenza's four eyes has its own
-// dim/lit state; a bash on a lit eye blinks it out, and when all
-// four are dark the Naptime Rush ends in a "shatter" that deals
-// FLU_SHATTER_DMG damage to the HP bar. Between Rushes the eyes
-// slowly re-open, and the boss fires a sneeze-wave of Sneeze Clouds
-// to keep the writer basiting.
-const BOSS_HP_L12 = 12;
-const FLU_EYES = 4;
-const FLU_EYE_REOPEN_SEC = 4.0;         // dim eye re-lights after this
-const FLU_CLOUD_SPAWN_EVERY = 0.8;      // boss sneezes every 0.8s
-const FLU_SHATTER_DMG = 4;              // damage per shattered volley
-// On L12 the shell blocks every direct bash, so the writer's only
-// Rush fuel is clipping the boss's sneeze-clouds. Bumping each
-// cloud bash to 2 charges means a full meter lands in ~24s of
-// aggressive bashing — three Rushes will KO the boss (HP 12 ÷
-// FLU_SHATTER_DMG 4) inside the 130-second clock.
-const FLU_CLOUD_CHARGE_BONUS = 2;
+// ----------------------------------------------------------------- //
+// Local game-loop tunables — the pure constants live in helpers.ts; //
+// anything that stays here needed to touch the loop itself or had   //
+// no obvious home outside the canvas.                               //
+// ----------------------------------------------------------------- //
 
 // Naptime Rush — fills from bashes, triggers invincibility phase.
 // Full meter = 60 germs bashed worth of charge. During Rush every
@@ -156,63 +140,13 @@ function comboDecayFor(tier: number): number {
   return COMBO_DECAY_SEC + tier * 0.8;
 }
 
-// Germ walking speed on L1 (x/sec, normalised 0..1 lateral).
-const DUST_MITE_SPEED = 0.11;
-const DROOL_BLOB_SPEED = 0.16;
-// Kitchen zone germ speeds.
-const CRUMB_CREEP_SPEED = 0.22;     // bouncy, fast
-const SPILL_SLIME_SPEED = 0.13;     // slow but splits when hit
-const SPILL_MINI_SPEED = 0.26;      // the fragments are fast
-
-// Bathroom zone germ speeds.
-const SOAP_SCUM_SPEED = 0.34;       // very fast skater — lead your aim
-const MOLD_SPORE_SPEED = 0.09;      // slow but armored (3 HP shell)
-
-// Backyard zone germ speeds + motion.
-// L10 Mutant Flea — hops aggressively across the sand. Faster than
-// crumb-creep, with a taller/snappier arc so the writer has to lead
-// the shot. 2 HP so a single clip doesn't drop it.
-const FLEA_SPEED = 0.28;
-const FLEA_HOP_HEIGHT = 68;
-const FLEA_HOP_PERIOD = 0.72;
-const FLEA_HP = 2;
-
-// L11 Sneeze Cloud — floats across the garden at a medium pace but
-// dodges perpendicular to the crosshair when the writer gets close.
-// The dodge snaps the cloud up or down by SNEEZE_DODGE_DIST over
-// SNEEZE_DODGE_SEC and then settles back. Still 1 HP (one clean
-// clip kills), but the writer has to commit faster than the
-// evasion window.
-const SNEEZE_CLOUD_SPEED = 0.19;
-const SNEEZE_DODGE_TRIGGER_PX = 120;   // crosshair proximity that triggers a dodge
-const SNEEZE_DODGE_DIST = 48;          // px the cloud drifts aside
-const SNEEZE_DODGE_SEC = 0.45;         // dodge dash duration
-const SNEEZE_DODGE_COOLDOWN = 1.3;     // sec between dodges
-
-// L5 spill-slime vertical bob amplitude + period
-const SPILL_BOB_AMP = 14;
-const SPILL_BOB_PERIOD = 1.2;
-
-// L4 crumb-creep bounce arc
-const CRUMB_HOP_HEIGHT = 46;
-const CRUMB_HOP_PERIOD = 0.9;
+const SPILL_MINI_SPEED = 0.26;      // the fragments are fast — kept local
+                                    // since only the spill-slime split uses it.
 
 // Minimum germ spawn interval scales down with level.
 function germSpawnInterval(level: number): number {
   return Math.max(0.5, 1.9 - (level - 1) * 0.15);
 }
-
-type GermKind =
-  | "dust-mite"
-  | "drool-blob"
-  | "lint-minion"
-  | "crumb-creep"     // L4/L6 bouncing germ
-  | "spill-slime"     // L5 splits into 2 mini-slimes on hit
-  | "spill-mini"      // fragment from a spill-slime
-  | "soap-scum"       // L7 fast horizontal skater
-  | "mold-spore"      // L8 armored — 3 taps to crack the shell
-  | "mutant-flea"     // L10 backyard — hops hard, 2 HP
-  | "sneeze-cloud";   // L11 backyard — dodges the crosshair
 
 type Germ = {
   id: number;
@@ -264,6 +198,10 @@ type BossState = {
   // Cloud-sneeze timer so the boss fires one Sneeze Cloud roughly
   // every FLU_CLOUD_SPAWN_EVERY seconds.
   fluCloudTimer?: number;
+  // Homing-sneeze timer — fires an inward, slow cloud aimed at the
+  // baby every FLU_HOMING_EVERY seconds. Gives the fight real
+  // damage threat instead of just a clock.
+  fluHomingTimer?: number;
 };
 
 type Props = { state: MGCControlState | null };
@@ -914,17 +852,16 @@ export default function BBGCanvas({ state }: Props) {
       const by = box.h * 0.82;
       for (const g of germsRef.current) {
         // Freshly-spawned germs (age < 0.5s) can't hurt the baby.
-        // Without this grace window, Lord Influenza's sneeze-clouds
-        // sometimes spawn directly on top of the baby while the
-        // boss is crossing centre and kill a life on frame 1.
-        // (Combined with the "fire away from baby" spawn rule in
-        // the Lord Influenza boss branch, this guarantees a
-        // fair opening on L12 even for slower players.)
         if (g.age < 0.5) continue;
         const dx = g.x - bx;
         const dy = g.y - by;
         if (dx * dx + dy * dy < 36 * 36) {
           takeSneeze();
+          // Remove the germ that landed the hit. Without this, a
+          // slow cloud (L12 homing sneeze) sits inside the hit
+          // radius for ~1.6s and can claim a second life as soon
+          // as the 1s invuln ends.
+          germsRef.current = germsRef.current.filter((x) => x !== g);
           break;
         }
       }
@@ -956,7 +893,7 @@ export default function BBGCanvas({ state }: Props) {
       g.dodgeT = SNEEZE_DODGE_SEC;
       g.dodgeDir = Math.random() < 0.6 ? -1 : 1;
       g.dodgeCooldown = SNEEZE_DODGE_COOLDOWN;
-      bbgSfx.play("blip");
+      bbgSfx.play("squeak");
     }
     let dodgeOffset = 0;
     if ((g.dodgeT ?? 0) > 0) {
@@ -1013,25 +950,11 @@ export default function BBGCanvas({ state }: Props) {
       }
     }
 
-    const speed =
-      kind === "crumb-creep"
-        ? CRUMB_CREEP_SPEED
-        : kind === "spill-slime"
-        ? SPILL_SLIME_SPEED
-        : kind === "soap-scum"
-        ? SOAP_SCUM_SPEED
-        : kind === "mold-spore"
-        ? MOLD_SPORE_SPEED
-        : kind === "mutant-flea"
-        ? FLEA_SPEED
-        : kind === "sneeze-cloud"
-        ? SNEEZE_CLOUD_SPEED
-        : kind === "drool-blob"
-        ? DROOL_BLOB_SPEED
-        : DUST_MITE_SPEED;
+    // Pure lookups live in helpers.ts — kind-to-speed / kind-to-hp
+    // switchboards are shared with any future callers.
+    const speed = germSpeedFor(kind);
     const vx = speed * w * (fromLeft ? 1 : -1);
-    const hp =
-      kind === "mold-spore" ? 3 : kind === "mutant-flea" ? FLEA_HP : 1;
+    const hp = germHpFor(kind);
     germsRef.current.push({
       id: nextGermIdRef.current++,
       x: fromLeft ? -20 : w + 20,
@@ -1213,7 +1136,7 @@ export default function BBGCanvas({ state }: Props) {
           } else if (boss.phase === "shielded") {
             // Crack the shield
             boss.shieldHp = Math.max(0, (boss.shieldHp ?? 0) - 1);
-            beeps.play("blip");
+            beeps.play("chime");
             if (boss.shieldHp <= 0) {
               boss.phase = "exposed";
               boss.phaseElapsed = 0;
@@ -1338,6 +1261,11 @@ export default function BBGCanvas({ state }: Props) {
               }))
             : undefined,
         fluCloudTimer: kind === "lord-influenza" ? FLU_CLOUD_SPAWN_EVERY : undefined,
+        // Start the homing timer at the full interval so the FIRST
+        // homing sneeze fires at ~10s — after the writer has had
+        // time to see the normal sneezes and understand the Rush
+        // mechanic. Later homers land every 10s.
+        fluHomingTimer: kind === "lord-influenza" ? FLU_HOMING_EVERY : undefined,
       };
     }
     const boss = bossRef.current;
@@ -1547,12 +1475,44 @@ export default function BBGCanvas({ state }: Props) {
           age: 0,
           baseY: box.h * 0.78,
         });
-        bbgSfx.play("blip");
+        bbgSfx.play("squeak");
       }
       // Advance clouds through the shared helper — gives them the
       // same bob + dodge they have on L11, so the Rush meter is
       // actually reachable while fighting the boss.
       const stateForDodge = stateRef.current;
+      // Homing sneeze — fires every FLU_HOMING_EVERY seconds. The
+      // cloud spawns from the side closer to the boss edge (so the
+      // writer sees it crossing the arena toward the baby) and
+      // flies at half speed. The 0.5s sneeze-grace still applies,
+      // so even a direct spawn can't kill on frame 1; writers can
+      // still clip it for +2 Rush charge like any other cloud.
+      boss.fluHomingTimer = (boss.fluHomingTimer ?? FLU_HOMING_EVERY) - dt;
+      if (boss.fluHomingTimer <= 0) {
+        boss.fluHomingTimer = FLU_HOMING_EVERY;
+        const babyX = box.w / 2;
+        // Spawn to the side OPPOSITE the boss (so the inward
+        // sweep covers the whole arena) and head toward centre.
+        const fromLeft = boss.x >= babyX;
+        const spawnX = fromLeft ? box.w * 0.08 : box.w * 0.92;
+        const toward = babyX > spawnX ? 1 : -1;
+        germsRef.current.push({
+          id: nextGermIdRef.current++,
+          x: spawnX,
+          y: box.h * 0.78,
+          vx: toward * box.w * SNEEZE_CLOUD_SPEED * FLU_HOMING_SPEED_FACTOR,
+          tier: 1, // tier=1 doubles as our "this is a homing sneeze" flag;
+                   // the GermGlyph reads it to paint the cloud red
+          kind: "sneeze-cloud",
+          hp: 1,
+          maxHp: 1,
+          age: 0,
+          baseY: box.h * 0.78,
+        });
+        setBrief("HOMING SNEEZE · dodge or clip!");
+        setTimeout(() => setBrief(null), 1400);
+        bbgSfx.play("squeak");
+      }
       for (const g of germsRef.current) {
         g.age += dt;
         g.x += g.vx * dt;
@@ -1665,7 +1625,7 @@ export default function BBGCanvas({ state }: Props) {
                     width={20}
                     height={16}
                     rx={2}
-                    fill={["#FDE68A", "#BFDBFE", "#FCA5A5", "#A7F3D0", "#DDD6FE"][i % 5]}
+                    fill={TOY_BLOCK_COLORS[i % TOY_BLOCK_COLORS.length]}
                     stroke="#1F2937"
                     strokeWidth={1}
                   />
@@ -1890,15 +1850,27 @@ export default function BBGCanvas({ state }: Props) {
                   fill="none"
                 />
                 {/* HP pips */}
-                {Array.from({ length: BOSS_HP_L6 }).map((_, i) => (
-                  <Circle
-                    key={`hp-${i}`}
-                    cx={bossSpec.x - 40 + i * 12}
-                    cy={box.h * 0.10}
-                    r={4}
-                    fill={i < bossSpec.hp ? "#FBBF24" : "#4B5563"}
-                  />
-                ))}
+                {Array.from({ length: BOSS_HP_L6 }).map((_, i) => {
+                  // Clamp the pip row's left edge so when the boss
+                  // drifts to the far right, the trailing pips
+                  // don't slide behind the x5-trophy chip. 16px
+                  // minimum on the left, 56px min padding on the
+                  // right.
+                  const rowWidth = (BOSS_HP_L6 - 1) * 7;
+                  const left = Math.max(
+                    16,
+                    Math.min(box.w - 56 - rowWidth, bossSpec.x - 52),
+                  );
+                  return (
+                    <Circle
+                      key={`hp-${i}`}
+                      cx={left + i * 7}
+                      cy={box.h * 0.18}
+                      r={3}
+                      fill={i < bossSpec.hp ? "#FBBF24" : "#4B5563"}
+                    />
+                  );
+                })}
               </G>
             ) : spec.boss === "grime-reaper" ? (
               <G>
@@ -2000,7 +1972,7 @@ export default function BBGCanvas({ state }: Props) {
                      amber when half-dead, muddy-red when near KO. */}
                 <Path
                   d={`M${bossSpec.x - 22} ${box.h * 0.20} L${bossSpec.x - 14} ${box.h * 0.12} L${bossSpec.x - 4} ${box.h * 0.16} L${bossSpec.x} ${box.h * 0.10} L${bossSpec.x + 4} ${box.h * 0.16} L${bossSpec.x + 14} ${box.h * 0.12} L${bossSpec.x + 22} ${box.h * 0.20} Z`}
-                  fill={bossSpec.hp > 8 ? "#FBBF24" : bossSpec.hp > 4 ? "#F97316" : "#DC2626"}
+                  fill={fluCrownColor(bossSpec.hp)}
                   stroke="#78350F"
                   strokeWidth={1.8}
                 />
@@ -2050,16 +2022,29 @@ export default function BBGCanvas({ state }: Props) {
                   stroke="#F8FAFC"
                   strokeWidth={2}
                 />
-                {/* HP pips */}
-                {Array.from({ length: BOSS_HP_L12 }).map((_, i) => (
-                  <Circle
-                    key={`hp-${i}`}
-                    cx={bossSpec.x - 66 + i * 12}
-                    cy={box.h * 0.06}
-                    r={4}
-                    fill={i < bossSpec.hp ? "#FBBF24" : "#4B5563"}
-                  />
-                ))}
+                {/* HP pips — row sits at y=0.18h (matching L6) so
+                     it fully clears the HUD chips at the top of
+                     the arena, and clamps horizontally so the
+                     trailing pips never slide behind the x-trophy
+                     chip on the right edge when the boss drifts. */}
+                {Array.from({ length: BOSS_HP_L12 }).map((_, i) => {
+                  const rowWidth = (BOSS_HP_L12 - 1) * 12;
+                  const left = Math.max(
+                    16,
+                    Math.min(box.w - 56 - rowWidth, bossSpec.x - 66),
+                  );
+                  return (
+                    <Circle
+                      key={`hp-${i}`}
+                      cx={left + i * 12}
+                      cy={box.h * 0.18}
+                      r={4}
+                      fill={i < bossSpec.hp ? "#FBBF24" : "#4B5563"}
+                      stroke="#1E1B4B"
+                      strokeWidth={1.5}
+                    />
+                  );
+                })}
                 {/* Shell-shatter hint — thin ring pulsing out when
                      the writer is close to a full Rush meter so
                      the shatter mechanic reads for first-timers. */}
@@ -2109,9 +2094,9 @@ export default function BBGCanvas({ state }: Props) {
                 {Array.from({ length: BOSS_HP_L3 }).map((_, i) => (
                   <Circle
                     key={`hp-${i}`}
-                    cx={bossSpec.x - 30 + i * 12}
+                    cx={bossSpec.x - 44 + i * 8}
                     cy={box.h * 0.22}
-                    r={4}
+                    r={3}
                     fill={i < bossSpec.hp ? "#FBBF24" : "#4B5563"}
                   />
                 ))}
@@ -2472,19 +2457,25 @@ function GermGlyph({ g }: { g: Germ }) {
     // A puffy cloud with a mean little face. Tilts in the direction
     // of its dodge dash so the writer *sees* it veer off at the
     // moment of evasion. Pale-green mucous tint — the kind of
-    // cloud a toddler sneezes into a tissue.
+    // cloud a toddler sneezes into a tissue. Lord Influenza's
+    // HOMING clouds (tier=1) swap the tint to red so writers can
+    // tell them apart at a glance.
     const dir = g.vx >= 0 ? 1 : -1;
     const dodging = (g.dodgeT ?? 0) > 0;
     const tilt = dodging ? 6 * (g.dodgeDir === -1 ? -1 : 1) : 0;
+    const homing = g.tier === 1;
+    const puffFill = homing ? "#FECACA" : "#D1FAE5";
+    const puffStroke = homing ? "#991B1B" : "#065F46";
+    const trailFill = homing ? "#FCA5A5" : "#A5B4FC";
     return (
       <G transform={`rotate(${tilt} ${g.x} ${g.y})`}>
         {/* Sneeze-droplet trail behind the cloud */}
-        <Circle cx={g.x - 22 * dir} cy={g.y + 6} r={1.6} fill="#A5B4FC" opacity={0.7} />
-        <Circle cx={g.x - 28 * dir} cy={g.y - 4} r={1.2} fill="#A5B4FC" opacity={0.6} />
+        <Circle cx={g.x - 22 * dir} cy={g.y + 6} r={1.6} fill={trailFill} opacity={0.7} />
+        <Circle cx={g.x - 28 * dir} cy={g.y - 4} r={1.2} fill={trailFill} opacity={0.6} />
         {/* Puff lobes */}
-        <Circle cx={g.x - 10} cy={g.y + 2} r={10} fill="#D1FAE5" stroke="#065F46" strokeWidth={1.4} />
-        <Circle cx={g.x + 2} cy={g.y - 6} r={12} fill="#D1FAE5" stroke="#065F46" strokeWidth={1.4} />
-        <Circle cx={g.x + 12} cy={g.y + 2} r={10} fill="#D1FAE5" stroke="#065F46" strokeWidth={1.4} />
+        <Circle cx={g.x - 10} cy={g.y + 2} r={10} fill={puffFill} stroke={puffStroke} strokeWidth={1.4} />
+        <Circle cx={g.x + 2} cy={g.y - 6} r={12} fill={puffFill} stroke={puffStroke} strokeWidth={1.4} />
+        <Circle cx={g.x + 12} cy={g.y + 2} r={10} fill={puffFill} stroke={puffStroke} strokeWidth={1.4} />
         {/* Mucus highlight */}
         <Circle cx={g.x + 4} cy={g.y - 8} r={3} fill="#FFFFFF" opacity={0.7} />
         {/* Eyes */}
@@ -2497,6 +2488,19 @@ function GermGlyph({ g }: { g: Germ }) {
           strokeWidth={1.4}
           fill="none"
         />
+        {/* Homing marker — small crosshair ring above the cloud so
+             writers connect the "HOMING SNEEZE" brief to the
+             matching red cloud at a glance. */}
+        {homing ? (
+          <Circle
+            cx={g.x}
+            cy={g.y - 18}
+            r={4}
+            fill="none"
+            stroke="#DC2626"
+            strokeWidth={1.4}
+          />
+        ) : null}
       </G>
     );
   }
