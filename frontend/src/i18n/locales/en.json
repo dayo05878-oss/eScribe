@@ -1,0 +1,65 @@
+{
+  "common": {
+    "cancel": "Cancel",
+    "back": "Back",
+    "close": "Close",
+    "done": "Done",
+    "active": "Active",
+    "activate": "Activate",
+    "openDeviceSettings": "Open device settings"
+  },
+  "settings": {
+    "sectionSecurity": "SECURITY",
+    "languagesRow": {
+      "label": "Languages",
+      "subtitle": "10 profiles · 8 live offline dictionaries · 2 reserved"
+    }
+  },
+  "languages": {
+    "screenTitle": "Languages",
+    "eyebrow": "SETUP · LANGUAGES",
+    "title": "Pick the language you write in",
+    "subtitle": "Ten language profiles — eight live and two reserved for future languages. Picking a live profile loads its offline dictionary so MEE spellchecks your writing in that language. Everything runs on-device; nothing is sent anywhere.",
+    "statLive": "{{count}} live",
+    "statReserved": "{{count}} reserved",
+    "activeEyebrow": "ACTIVE PROFILE",
+    "activeHint": "Spellcheck is loading this language's dictionary for every scan.",
+    "noneActive": "No profile active yet. Pick one below to set your spellcheck language.",
+    "statusLive": "Live",
+    "statusReserved": "Reserved",
+    "chipSpecialKeyboard": "Special keyboard",
+    "chipKeyboardReady": "Keyboard ready",
+    "readyHint": "Your device already has a {{language}} keyboard installed — you're ready to type in {{endonym}}.",
+    "reservedBody": "Reserved for a future language. Once a dictionary lands here, this slot promotes to a live profile automatically.",
+    "footer": "The two reserved slots hold space for future languages. Tier badges show which paid tier each profile is slated to open at — for now every live profile is freely selectable so you can pick your setup language before upgrading.",
+    "cantOpenSettingsTitle": "Can't open settings",
+    "cantOpenSettingsBody": "Open your device's Settings app and look for Language & Input (Android) or General › Keyboard (iOS) to add a new keyboard.",
+    "keyboardHint": {
+      "es": "Your default Latin keyboard works. Switch to a Spanish layout if you want ñ and accented vowels under a long-press.",
+      "fr": "Your default Latin keyboard works. A French (AZERTY) layout speeds up ç, œ and the accent grave.",
+      "de": "Your default Latin keyboard works. A German (QWERTZ) layout puts ä, ö, ü and ß on the top row.",
+      "pt": "Your default Latin keyboard works. A Portuguese layout surfaces ã, ç and the acute accent directly.",
+      "ru": "Russian uses Cyrillic. Add the free \"Russian\" keyboard from your device's Language & Input settings, then switch to it when you write.",
+      "hi": "Hindi uses the Devanagari script. Add the free \"Hindi\" keyboard (iOS and Google Gboard both ship one) from your device's Language & Input settings.",
+      "zh": "Chinese uses Han characters. Add a free Pinyin or Zhuyin keyboard from your device's Language & Input settings and switch to it to type."
+    },
+    "tier": {
+      "blueprint": "Blueprint",
+      "author": "Author",
+      "studio": "Studio",
+      "carpet": "Carpet"
+    },
+    "name": {
+      "en": "English",
+      "es": "Spanish",
+      "fr": "French",
+      "de": "German",
+      "pt": "Portuguese",
+      "ru": "Russian",
+      "hi": "Hindi",
+      "zh": "Chinese",
+      "__A": "Reserved A",
+      "__B": "Reserved B"
+    }
+  }
+}

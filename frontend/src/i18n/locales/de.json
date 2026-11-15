@@ -1,0 +1,65 @@
+{
+  "common": {
+    "cancel": "Abbrechen",
+    "back": "Zurück",
+    "close": "Schließen",
+    "done": "Fertig",
+    "active": "Aktiv",
+    "activate": "Aktivieren",
+    "openDeviceSettings": "Geräteeinstellungen öffnen"
+  },
+  "settings": {
+    "sectionSecurity": "SICHERHEIT",
+    "languagesRow": {
+      "label": "Sprachen",
+      "subtitle": "10 Profile · 8 live Offline-Wörterbücher · 2 reserviert"
+    }
+  },
+  "languages": {
+    "screenTitle": "Sprachen",
+    "eyebrow": "EINRICHTUNG · SPRACHEN",
+    "title": "Wähle die Sprache, in der du schreibst",
+    "subtitle": "Zehn Sprachprofile — acht live und zwei für zukünftige Sprachen reserviert. Wenn du ein Live-Profil auswählst, wird sein Offline-Wörterbuch geladen, damit MEE deine Texte in dieser Sprache auf Rechtschreibung prüft. Alles läuft auf deinem Gerät; nichts wird irgendwohin gesendet.",
+    "statLive": "{{count}} live",
+    "statReserved": "{{count}} reserviert",
+    "activeEyebrow": "AKTIVES PROFIL",
+    "activeHint": "Die Rechtschreibprüfung lädt bei jedem Scan das Wörterbuch dieser Sprache.",
+    "noneActive": "Noch kein Profil aktiv. Wähle unten eines aus, um deine Sprache für die Rechtschreibprüfung festzulegen.",
+    "statusLive": "Live",
+    "statusReserved": "Reserviert",
+    "chipSpecialKeyboard": "Spezielle Tastatur",
+    "chipKeyboardReady": "Tastatur bereit",
+    "readyHint": "Auf deinem Gerät ist bereits eine {{language}}-Tastatur installiert — du kannst in {{endonym}} schreiben.",
+    "reservedBody": "Für eine zukünftige Sprache reserviert. Sobald hier ein Wörterbuch verfügbar ist, wird dieser Platz automatisch zu einem Live-Profil.",
+    "footer": "Die zwei reservierten Plätze halten Raum für zukünftige Sprachen frei. Tier-Abzeichen zeigen, mit welchem kostenpflichtigen Tier jedes Profil verfügbar sein wird — derzeit ist jedes Live-Profil frei auswählbar, damit du deine Einrichtungssprache vor dem Upgrade wählen kannst.",
+    "cantOpenSettingsTitle": "Einstellungen können nicht geöffnet werden",
+    "cantOpenSettingsBody": "Öffne die Einstellungen deines Geräts und suche nach Sprache & Eingabe (Android) oder Allgemein › Tastatur (iOS), um eine neue Tastatur hinzuzufügen.",
+    "keyboardHint": {
+      "es": "Deine Standard-Lateintastatur funktioniert. Wechsle zu einem spanischen Layout, wenn du ñ und Vokale mit Akzent per langem Druck eingeben möchtest.",
+      "fr": "Deine Standard-Lateintastatur funktioniert. Ein französisches (AZERTY-)Layout beschleunigt die Eingabe von ç, œ und dem Gravis-Akzent.",
+      "de": "Deine Standard-Lateintastatur funktioniert. Ein deutsches (QWERTZ-)Layout platziert ä, ö, ü und ß in der oberen Reihe.",
+      "pt": "Deine Standard-Lateintastatur funktioniert. Ein portugiesisches Layout bietet ã, ç und den Akut-Akzent direkt an.",
+      "ru": "Russisch verwendet Kyrillisch. Füge in den Einstellungen für Sprache & Eingabe deines Geräts die kostenlose Tastatur „Russisch“ hinzu und wechsle beim Schreiben zu ihr.",
+      "hi": "Hindi verwendet die Devanagari-Schrift. Füge in den Einstellungen für Sprache & Eingabe deines Geräts die kostenlose Tastatur „Hindi“ hinzu (sowohl iOS als auch Google Gboard bieten eine an).",
+      "zh": "Chinesisch verwendet Han-Zeichen. Füge in den Einstellungen für Sprache & Eingabe deines Geräts eine kostenlose Pinyin- oder Zhuyin-Tastatur hinzu und wechsle zum Tippen zu ihr."
+    },
+    "tier": {
+      "blueprint": "Blueprint",
+      "author": "Author",
+      "studio": "Studio",
+      "carpet": "Carpet"
+    },
+    "name": {
+      "en": "Englisch",
+      "es": "Spanisch",
+      "fr": "Französisch",
+      "de": "Deutsch",
+      "pt": "Portugiesisch",
+      "ru": "Russisch",
+      "hi": "Hindi",
+      "zh": "Chinesisch",
+      "__A": "Reserviert A",
+      "__B": "Reserviert B"
+    }
+  }
+}

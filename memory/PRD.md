@@ -2727,3 +2727,50 @@ previews, no current-family highlight.
   `navigator.languages = ['en-US','ru-RU','hi-IN']`, Russian and
   Hindi flip to green "Keyboard ready" and their "Open device
   settings" buttons disappear; Chinese stays amber.
+
+### i18n Phase A — foundation + pilot (Nov 2026)
+- Installed `i18n-js` v4 (lightweight RN-friendly runtime; no code-mod required to flip locales).
+- New `/app/frontend/src/i18n/`:
+  - `index.ts` — exposes `i18n`, `setAppLocale(code)`, `getAppLocale()`,
+    `useT()` hook. All 8 catalogs are bundled at build time via
+    static `import` so Metro resolves them into the app and zero
+    network reads happen at runtime.
+  - `locales/en.json` (source of truth) plus `es/fr/de/pt/ru/hi/zh.json`
+    (generated).
+  - Internal pub/sub so every `useT()` consumer re-renders in
+    lock-step when `setAppLocale` is called.
+- `src/lib/language-profiles.ts` now also calls `setAppLocale(code)`
+  on both initial hydration and on `setActive(id)`, so flipping a
+  language profile swaps the UI copy instantly across every
+  screen that consumes `useT()`.
+- Pilot migration (in this phase, per owner's request):
+  - `/app/languages/index.tsx` — every hard-coded string replaced
+    with `t()` keys including per-profile `keyboardHint` and
+    `readyHint` interpolation.
+  - `/app/(tabs)/settings.tsx` — the SECURITY → Languages row.
+- `/app/scripts/translate_strings.py`:
+  - One-shot Python translator. Reads `en.json`, streams it
+    through `gpt-5.6-terra` via `emergentintegrations.llm.chat`
+    using the `EMERGENT_LLM_KEY`, emits parsed JSON for the 7
+    target locales.
+  - Prompt rules: preserve nested JSON structure, preserve
+    `{{...}}` interpolation tokens verbatim, DO NOT translate
+    brand / tier proper nouns (MEE, SALIHUB, Blueprint, Author,
+    Studio, Carpet), keep typographic characters (— … ·) intact.
+  - Rerunnable after any `en.json` edit — just re-execute the
+    script, 7 fresh catalogs ship.
+- EULA screen is intentionally excluded from the i18n pipeline
+  per owner's request ("Skip the EULA, as I will rewrite it").
+- Verified via screenshots: activating Spanish / Hindi / Chinese
+  flips every string on the Languages screen + the Settings row
+  in real time with no reload. Devanagari and Han glyphs render
+  via the OS fallback font chain.
+### Phases B+ still outstanding
+- Phase B: migrate the remaining 20+ screens + components to `t()`
+  keys, grow `en.json`, re-run the translator.
+- Phase C: translate the 19 document templates + 13 hand-authored
+  cover templates + 89 procedurally-generated cover variants
+  (placeholder text only — HTML layout preserved).
+- Phase D: bundle Noto Sans Devanagari and Noto Sans CJK via
+  `expo-font` so Hindi and Chinese look crisp on every device.
+- Phase D+: plurals, date / number formatting per locale.

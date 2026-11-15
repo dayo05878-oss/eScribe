@@ -1,0 +1,65 @@
+{
+  "common": {
+    "cancel": "Cancelar",
+    "back": "Voltar",
+    "close": "Fechar",
+    "done": "Concluído",
+    "active": "Ativo",
+    "activate": "Ativar",
+    "openDeviceSettings": "Abrir definições do dispositivo"
+  },
+  "settings": {
+    "sectionSecurity": "SEGURANÇA",
+    "languagesRow": {
+      "label": "Idiomas",
+      "subtitle": "10 perfis · 8 dicionários offline ativos · 2 reservados"
+    }
+  },
+  "languages": {
+    "screenTitle": "Idiomas",
+    "eyebrow": "CONFIGURAÇÃO · IDIOMAS",
+    "title": "Escolha o idioma em que escreve",
+    "subtitle": "Dez perfis de idioma — oito ativos e dois reservados para futuros idiomas. Ao escolher um perfil ativo, é carregado o respetivo dicionário offline para que o MEE verifique a ortografia da sua escrita nesse idioma. Tudo funciona no dispositivo; nada é enviado para lado nenhum.",
+    "statLive": "{{count}} ativos",
+    "statReserved": "{{count}} reservados",
+    "activeEyebrow": "PERFIL ATIVO",
+    "activeHint": "A verificação ortográfica está a carregar o dicionário deste idioma para cada análise.",
+    "noneActive": "Ainda não há nenhum perfil ativo. Escolha um abaixo para definir o idioma da verificação ortográfica.",
+    "statusLive": "Ativo",
+    "statusReserved": "Reservado",
+    "chipSpecialKeyboard": "Teclado especial",
+    "chipKeyboardReady": "Teclado pronto",
+    "readyHint": "O seu dispositivo já tem um teclado de {{language}} instalado — está pronto para escrever em {{endonym}}.",
+    "reservedBody": "Reservado para um futuro idioma. Assim que um dicionário estiver disponível aqui, esta vaga passa automaticamente a ser um perfil ativo.",
+    "footer": "As duas vagas reservadas guardam espaço para futuros idiomas. Os emblemas de nível mostram em que nível pago está previsto abrir cada perfil — por agora, todos os perfis ativos podem ser selecionados gratuitamente, para que possa escolher o idioma de configuração antes de atualizar.",
+    "cantOpenSettingsTitle": "Não é possível abrir as definições",
+    "cantOpenSettingsBody": "Abra a aplicação Definições do seu dispositivo e procure Idioma e introdução (Android) ou Geral › Teclado (iOS) para adicionar um novo teclado.",
+    "keyboardHint": {
+      "es": "O seu teclado latino predefinido funciona. Mude para uma disposição espanhola se quiser ñ e vogais acentuadas através de pressão longa.",
+      "fr": "O seu teclado latino predefinido funciona. Uma disposição francesa (AZERTY) torna mais rápido escrever ç, œ e o acento grave.",
+      "de": "O seu teclado latino predefinido funciona. Uma disposição alemã (QWERTZ) coloca ä, ö, ü e ß na fila superior.",
+      "pt": "O seu teclado latino predefinido funciona. Uma disposição portuguesa apresenta diretamente ã, ç e o acento agudo.",
+      "ru": "O russo usa o alfabeto cirílico. Adicione o teclado gratuito \"Russo\" nas definições de Idioma e introdução do seu dispositivo e mude para ele quando escrever.",
+      "hi": "O hindi usa a escrita devanágari. Adicione o teclado gratuito \"Hindi\" (tanto o iOS como o Google Gboard incluem um) nas definições de Idioma e introdução do seu dispositivo.",
+      "zh": "O chinês usa caracteres Han. Adicione um teclado Pinyin ou Zhuyin gratuito nas definições de Idioma e introdução do seu dispositivo e mude para ele para escrever."
+    },
+    "tier": {
+      "blueprint": "Blueprint",
+      "author": "Author",
+      "studio": "Studio",
+      "carpet": "Carpet"
+    },
+    "name": {
+      "en": "Inglês",
+      "es": "Espanhol",
+      "fr": "Francês",
+      "de": "Alemão",
+      "pt": "Português",
+      "ru": "Russo",
+      "hi": "Hindi",
+      "zh": "Chinês",
+      "__A": "Reservado A",
+      "__B": "Reservado B"
+    }
+  }
+}

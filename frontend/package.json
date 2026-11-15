@@ -55,6 +55,7 @@
     "expo-system-ui": "~58.0.7",
     "expo-updates": "~58.0.22",
     "expo-web-browser": "~58.0.8",
+    "i18n-js": "4.5.4",
     "jszip": "3.10.2",
     "nspell": "2.1.5",
     "react": "19.3.0",

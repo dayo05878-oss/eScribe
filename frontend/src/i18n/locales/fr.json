@@ -1,0 +1,65 @@
+{
+  "common": {
+    "cancel": "Annuler",
+    "back": "Retour",
+    "close": "Fermer",
+    "done": "Terminé",
+    "active": "Actif",
+    "activate": "Activer",
+    "openDeviceSettings": "Ouvrir les réglages de l’appareil"
+  },
+  "settings": {
+    "sectionSecurity": "SÉCURITÉ",
+    "languagesRow": {
+      "label": "Langues",
+      "subtitle": "10 profils · 8 dictionnaires hors ligne actifs · 2 réservés"
+    }
+  },
+  "languages": {
+    "screenTitle": "Langues",
+    "eyebrow": "CONFIGURATION · LANGUES",
+    "title": "Choisissez la langue dans laquelle vous écrivez",
+    "subtitle": "Dix profils linguistiques — huit actifs et deux réservés pour de futures langues. Choisir un profil actif charge son dictionnaire hors ligne afin que MEE vérifie l’orthographe de vos textes dans cette langue. Tout fonctionne sur l’appareil ; rien n’est envoyé nulle part.",
+    "statLive": "{{count}} actifs",
+    "statReserved": "{{count}} réservés",
+    "activeEyebrow": "PROFIL ACTIF",
+    "activeHint": "La vérification orthographique charge le dictionnaire de cette langue à chaque analyse.",
+    "noneActive": "Aucun profil n’est encore actif. Choisissez-en un ci-dessous pour définir votre langue de vérification orthographique.",
+    "statusLive": "Actif",
+    "statusReserved": "Réservé",
+    "chipSpecialKeyboard": "Clavier spécial",
+    "chipKeyboardReady": "Clavier prêt",
+    "readyHint": "Votre appareil dispose déjà d’un clavier {{language}} — vous êtes prêt à écrire en {{endonym}}.",
+    "reservedBody": "Réservé pour une future langue. Dès qu’un dictionnaire y sera disponible, cet emplacement deviendra automatiquement un profil actif.",
+    "footer": "Les deux emplacements réservés gardent de la place pour de futures langues. Les badges de niveau indiquent à quel niveau payant chaque profil est prévu — pour l’instant, chaque profil actif est librement sélectionnable afin que vous puissiez choisir votre langue de configuration avant de passer à la version supérieure.",
+    "cantOpenSettingsTitle": "Impossible d’ouvrir les réglages",
+    "cantOpenSettingsBody": "Ouvrez l’app Réglages de votre appareil et recherchez Langue et saisie (Android) ou Général › Clavier (iOS) pour ajouter un nouveau clavier.",
+    "keyboardHint": {
+      "es": "Votre clavier latin par défaut convient. Passez à une disposition espagnole si vous voulez accéder à ñ et aux voyelles accentuées par appui long.",
+      "fr": "Votre clavier latin par défaut convient. Une disposition française (AZERTY) accélère la saisie de ç, œ et de l’accent grave.",
+      "de": "Votre clavier latin par défaut convient. Une disposition allemande (QWERTZ) place ä, ö, ü et ß sur la rangée supérieure.",
+      "pt": "Votre clavier latin par défaut convient. Une disposition portugaise affiche directement ã, ç et l’accent aigu.",
+      "ru": "Le russe utilise l’alphabet cyrillique. Ajoutez le clavier gratuit « Russian » dans les réglages Langue et saisie de votre appareil, puis passez-y lorsque vous écrivez.",
+      "hi": "L’hindi utilise l’écriture devanagari. Ajoutez le clavier gratuit « Hindi » (iOS et Google Gboard en proposent tous deux un) dans les réglages Langue et saisie de votre appareil.",
+      "zh": "Le chinois utilise des caractères han. Ajoutez un clavier Pinyin ou Zhuyin gratuit dans les réglages Langue et saisie de votre appareil, puis passez-y pour écrire."
+    },
+    "tier": {
+      "blueprint": "Blueprint",
+      "author": "Author",
+      "studio": "Studio",
+      "carpet": "Carpet"
+    },
+    "name": {
+      "en": "Anglais",
+      "es": "Espagnol",
+      "fr": "Français",
+      "de": "Allemand",
+      "pt": "Portugais",
+      "ru": "Russe",
+      "hi": "Hindi",
+      "zh": "Chinois",
+      "__A": "Réservé A",
+      "__B": "Réservé B"
+    }
+  }
+}

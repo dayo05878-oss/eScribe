@@ -22,6 +22,7 @@ import * as Localization from "expo-localization";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppState } from "react-native";
 
+import { Locale, setAppLocale, SUPPORTED_LOCALES } from "../i18n";
 import {
   setLanguage,
   SpellcheckLanguage,
@@ -261,6 +262,12 @@ export function useActiveLanguageProfile(): ActiveLanguageApi {
         const match = LANGUAGE_PROFILES.find((p) => p.id === id);
         if (match && match.spellcheckCode) {
           void setLanguage(match.spellcheckCode);
+          // Also swap the app-wide UI locale if we have a catalog
+          // for this language. Reserved profiles never reach this
+          // branch because they are filtered out by readFromDisk.
+          if (SUPPORTED_LOCALES.includes(match.spellcheckCode as Locale)) {
+            setAppLocale(match.spellcheckCode as Locale);
+          }
         }
       }
     });
@@ -281,6 +288,11 @@ export function useActiveLanguageProfile(): ActiveLanguageApi {
     await writeToDisk(match.id);
     if (match.spellcheckCode) {
       await setLanguage(match.spellcheckCode);
+      // Flip the app-wide UI locale so every consumer of useT()
+      // re-renders in the new language in lock-step.
+      if (SUPPORTED_LOCALES.includes(match.spellcheckCode as Locale)) {
+        setAppLocale(match.spellcheckCode as Locale);
+      }
     }
   }, []);
 

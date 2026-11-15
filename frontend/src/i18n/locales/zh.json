@@ -1,0 +1,65 @@
+{
+  "common": {
+    "cancel": "取消",
+    "back": "返回",
+    "close": "关闭",
+    "done": "完成",
+    "active": "已启用",
+    "activate": "启用",
+    "openDeviceSettings": "打开设备设置"
+  },
+  "settings": {
+    "sectionSecurity": "安全",
+    "languagesRow": {
+      "label": "语言",
+      "subtitle": "10 个配置文件 · 8 个可用离线词典 · 2 个预留"
+    }
+  },
+  "languages": {
+    "screenTitle": "语言",
+    "eyebrow": "设置 · 语言",
+    "title": "选择你的写作语言",
+    "subtitle": "十个语言配置文件——八个可用，两个为未来语言预留。选择可用配置文件后，将加载其离线词典，让 MEE 以该语言检查你的拼写。所有内容均在设备上运行；不会发送到任何地方。",
+    "statLive": "{{count}} 个可用",
+    "statReserved": "{{count}} 个预留",
+    "activeEyebrow": "当前配置文件",
+    "activeHint": "每次扫描时，拼写检查都会加载该语言的词典。",
+    "noneActive": "尚未启用任何配置文件。请在下方选择一个以设置拼写检查语言。",
+    "statusLive": "可用",
+    "statusReserved": "预留",
+    "chipSpecialKeyboard": "专用键盘",
+    "chipKeyboardReady": "键盘已就绪",
+    "readyHint": "你的设备已安装 {{language}} 键盘——可以用 {{endonym}} 输入了。",
+    "reservedBody": "为未来语言预留。词典上线后，此位置会自动升级为可用配置文件。",
+    "footer": "两个预留位置为未来语言留出空间。等级徽章显示每个配置文件计划在哪个付费等级开放——目前所有可用配置文件都可自由选择，方便你在升级前选择设置语言。",
+    "cantOpenSettingsTitle": "无法打开设置",
+    "cantOpenSettingsBody": "请打开设备的“设置”应用，然后查找“语言和输入法”(Android) 或“通用 › 键盘”(iOS)，以添加新键盘。",
+    "keyboardHint": {
+      "es": "默认拉丁键盘即可使用。若想通过长按输入 ñ 和带重音的元音，请切换到西班牙语布局。",
+      "fr": "默认拉丁键盘即可使用。法语（AZERTY）布局可更快输入 ç、œ 和抑音符。",
+      "de": "默认拉丁键盘即可使用。德语（QWERTZ）布局会将 ä、ö、ü 和 ß 放在顶排。",
+      "pt": "默认拉丁键盘即可使用。葡萄牙语布局可直接输入 ã、ç 和尖音符。",
+      "ru": "俄语使用西里尔字母。在设备的“语言和输入法”设置中添加免费的“俄语”键盘，然后在写作时切换使用。",
+      "hi": "印地语使用天城文。在设备的“语言和输入法”设置中添加免费的“印地语”键盘（iOS 和 Google Gboard 都提供），然后切换使用。",
+      "zh": "中文使用汉字。在设备的“语言和输入法”设置中添加免费的拼音或注音键盘，然后切换使用以输入文字。"
+    },
+    "tier": {
+      "blueprint": "Blueprint",
+      "author": "Author",
+      "studio": "Studio",
+      "carpet": "Carpet"
+    },
+    "name": {
+      "en": "英语",
+      "es": "西班牙语",
+      "fr": "法语",
+      "de": "德语",
+      "pt": "葡萄牙语",
+      "ru": "俄语",
+      "hi": "印地语",
+      "zh": "中文",
+      "__A": "预留 A",
+      "__B": "预留 B"
+    }
+  }
+}

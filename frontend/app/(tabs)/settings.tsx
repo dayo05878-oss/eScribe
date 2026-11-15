@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppHeader } from "@/src/components/app-header";
 import { Paywall } from "@/src/components/paywall";
+import { useT } from "@/src/i18n";
 import { useBackground } from "@/src/lib/background";
 import { useEntitlements } from "@/src/lib/entitlements";
 import { iap, TIER_INFO } from "@/src/lib/iap";
@@ -28,6 +29,7 @@ export default function SettingsScreen() {
   const router = useRouter();
   const ent = useEntitlements();
   const { bg } = useBackground();
+  const t = useT();
   const [showPaywall, setShowPaywall] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const updateReady = useUpdateReady();
@@ -236,9 +238,11 @@ export default function SettingsScreen() {
           >
             <Feather name="globe" size={16} color={colors.brandPrimary} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.rowLabel}>Languages</Text>
+              <Text style={styles.rowLabel}>
+                {t("settings.languagesRow.label")}
+              </Text>
               <Text style={styles.rowValue}>
-                10 profiles · 8 live offline dictionaries · 2 reserved
+                {t("settings.languagesRow.subtitle")}
               </Text>
             </View>
             <Feather name="chevron-right" size={18} color={colors.muted} />

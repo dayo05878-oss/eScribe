@@ -24,6 +24,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { useT } from "@/src/i18n";
 import {
   LANGUAGE_PROFILES,
   LanguageProfile,
@@ -33,8 +34,9 @@ import {
 import { tierVersion } from "@/src/lib/tier";
 import { colors } from "@/src/theme";
 
-// Short, non-technical copy for each tier shown on the card.
-const TIER_LABEL: Record<string, string> = {
+// Legacy static tier label map — keeps acting as a fallback when a
+// catalog is missing a specific tier. i18n `t()` takes precedence.
+const TIER_LABEL_FALLBACK: Record<string, string> = {
   blueprint: "Blueprint",
   author: "Author",
   studio: "Studio",
@@ -42,6 +44,7 @@ const TIER_LABEL: Record<string, string> = {
 };
 
 export default function LanguagesScreen() {
+  const t = useT();
   const api = useActiveLanguageProfile();
   const kb = useKeyboardAvailability();
 
@@ -66,31 +69,22 @@ export default function LanguagesScreen() {
 
   const openDeviceSettings = useCallback(async () => {
     try {
-      // On both platforms this opens the app's settings page; from
-      // there the writer is one tap away from the system Language
-      // & Input / Keyboard settings. We'd love to deep-link
-      // straight to the keyboard page but neither iOS nor Android
-      // expose a stable URI for third-party apps.
       await Linking.openSettings();
-      // When they come back the AppState listener on
-      // useKeyboardAvailability re-reads locales automatically;
-      // call refresh too so the chip flips immediately if the
-      // AppState event doesn't fire (web preview).
       setTimeout(kb.refresh, 1000);
     } catch {
       Alert.alert(
-        "Can't open settings",
-        "Open your device's Settings app and look for Language & Input (Android) or General › Keyboard (iOS) to add a new keyboard.",
+        t("languages.cantOpenSettingsTitle"),
+        t("languages.cantOpenSettingsBody"),
       );
     }
-  }, [kb]);
+  }, [kb, t]);
 
   return (
     <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
       <Stack.Screen
         options={{
           headerShown: true,
-          title: "Languages",
+          title: t("languages.screenTitle"),
           headerStyle: { backgroundColor: colors.surface },
           headerTitleStyle: { color: colors.onSurface, fontWeight: "800" },
           headerTintColor: colors.brandPrimary,
@@ -103,27 +97,25 @@ export default function LanguagesScreen() {
       >
         {/* Hero */}
         <View style={styles.hero}>
-          <Text style={styles.eyebrow}>SETUP · LANGUAGES</Text>
-          <Text style={styles.title}>Pick the language you write in</Text>
-          <Text style={styles.subtitle}>
-            Ten language profiles — eight live and two reserved for
-            future languages. Picking a live profile loads its
-            offline dictionary so MEE spellchecks your writing in
-            that language. Everything runs on-device; nothing is
-            sent anywhere.
-          </Text>
+          <Text style={styles.eyebrow}>{t("languages.eyebrow")}</Text>
+          <Text style={styles.title}>{t("languages.title")}</Text>
+          <Text style={styles.subtitle}>{t("languages.subtitle")}</Text>
           <View style={styles.statsRow}>
             <View style={styles.statChip}>
               <View
                 style={[styles.statDot, { backgroundColor: colors.success }]}
               />
-              <Text style={styles.statText}>{liveCount} live</Text>
+              <Text style={styles.statText}>
+                {t("languages.statLive", { count: liveCount })}
+              </Text>
             </View>
             <View style={styles.statChip}>
               <View
                 style={[styles.statDot, { backgroundColor: colors.muted }]}
               />
-              <Text style={styles.statText}>{blankCount} reserved</Text>
+              <Text style={styles.statText}>
+                {t("languages.statReserved", { count: blankCount })}
+              </Text>
             </View>
           </View>
         </View>
@@ -133,14 +125,13 @@ export default function LanguagesScreen() {
           <View style={styles.activeBanner} testID="language-active-banner">
             <Text style={styles.activeGlyph}>{api.activeProfile.glyph}</Text>
             <View style={{ flex: 1 }}>
-              <Text style={styles.activeEyebrow}>ACTIVE PROFILE</Text>
+              <Text style={styles.activeEyebrow}>
+                {t("languages.activeEyebrow")}
+              </Text>
               <Text style={styles.activeName}>
-                {api.activeProfile.name} · {api.activeProfile.endonym}
+                {t(`languages.name.${api.activeProfile.id}`)} · {api.activeProfile.endonym}
               </Text>
-              <Text style={styles.activeHint}>
-                Spellcheck is loading this language&apos;s dictionary
-                for every scan.
-              </Text>
+              <Text style={styles.activeHint}>{t("languages.activeHint")}</Text>
             </View>
             <Feather name="check-circle" size={22} color={colors.success} />
           </View>
@@ -148,8 +139,7 @@ export default function LanguagesScreen() {
           <View style={styles.activeBannerEmpty} testID="language-no-active">
             <Feather name="flag" size={14} color={colors.muted} />
             <Text style={styles.activeEmptyText}>
-              No profile active yet. Pick one below to set your
-              spellcheck language.
+              {t("languages.noneActive")}
             </Text>
           </View>
         ) : null}
@@ -157,9 +147,6 @@ export default function LanguagesScreen() {
         {/* Profile cards */}
         <View style={styles.grid}>
           {LANGUAGE_PROFILES.map((profile) => {
-            // Live profiles only — "ready" when we see the device
-            // has a locale with the matching language code. Blank
-            // / Latin-only profiles are always "not applicable".
             const keyboardReady =
               profile.needsSpecialKeyboard &&
               profile.spellcheckCode != null &&
@@ -172,6 +159,7 @@ export default function LanguagesScreen() {
                 keyboardReady={keyboardReady}
                 onActivate={() => handleActivate(profile)}
                 onOpenKeyboardSettings={openDeviceSettings}
+                t={t}
               />
             );
           })}
@@ -180,13 +168,7 @@ export default function LanguagesScreen() {
         {/* Footer explainer */}
         <View style={styles.footer}>
           <Feather name="info" size={11} color={colors.muted} />
-          <Text style={styles.footerText}>
-            The two reserved slots hold space for future languages.
-            Tier badges show which paid tier each profile is slated
-            to open at — for now every live profile is freely
-            selectable so you can pick your setup language before
-            upgrading.
-          </Text>
+          <Text style={styles.footerText}>{t("languages.footer")}</Text>
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -206,6 +188,7 @@ type ProfileCardProps = {
   keyboardReady: boolean;
   onActivate: () => void;
   onOpenKeyboardSettings: () => void;
+  t: (key: string, options?: object) => string;
 };
 
 function ProfileCard({
@@ -214,6 +197,7 @@ function ProfileCard({
   keyboardReady,
   onActivate,
   onOpenKeyboardSettings,
+  t,
 }: ProfileCardProps) {
   const [expanded, setExpanded] = useState(false);
 
@@ -248,7 +232,7 @@ function ProfileCard({
         <View style={{ flex: 1 }}>
           <View style={styles.cardTitleRow}>
             <Text style={styles.cardName} numberOfLines={1}>
-              {profile.name}
+              {t(`languages.name.${profile.id}`)}
             </Text>
             {!isBlank ? (
               <Text style={styles.cardEndonym} numberOfLines={1}>
@@ -281,13 +265,19 @@ function ProfileCard({
                   { color: isBlank ? colors.muted : colors.success },
                 ]}
               >
-                {isBlank ? "Reserved" : "Live"}
+                {isBlank
+                  ? t("languages.statusReserved")
+                  : t("languages.statusLive")}
               </Text>
             </View>
             <View style={styles.tierChip}>
               <Feather name="award" size={9} color={colors.brandPrimary} />
               <Text style={styles.tierChipText}>
-                {TIER_LABEL[profile.slatedTier] ?? profile.slatedTier}
+                {t(`languages.tier.${profile.slatedTier}`, {
+                  defaultValue:
+                    TIER_LABEL_FALLBACK[profile.slatedTier] ??
+                    profile.slatedTier,
+                })}
                 {" · "}
                 {tierVersion(profile.slatedTier as any)}
               </Text>
@@ -296,12 +286,16 @@ function ProfileCard({
               keyboardReady ? (
                 <View style={styles.readyChip} testID={`language-${profile.id}-ready`}>
                   <Feather name="check" size={9} color={colors.success} />
-                  <Text style={styles.readyChipText}>Keyboard ready</Text>
+                  <Text style={styles.readyChipText}>
+                    {t("languages.chipKeyboardReady")}
+                  </Text>
                 </View>
               ) : (
                 <View style={styles.scriptChip} testID={`language-${profile.id}-needs-kb`}>
                   <Feather name="type" size={9} color={colors.warning} />
-                  <Text style={styles.scriptChipText}>Special keyboard</Text>
+                  <Text style={styles.scriptChipText}>
+                    {t("languages.chipSpecialKeyboard")}
+                  </Text>
                 </View>
               )
             ) : null}
@@ -324,14 +318,20 @@ function ProfileCard({
             <View style={[styles.hintBlock, styles.hintBlockReady]}>
               <Feather name="check-circle" size={12} color={colors.success} />
               <Text style={[styles.hintText, { color: colors.success }]}>
-                Your device already has a {profile.name} keyboard
-                installed — you&apos;re ready to type in {profile.endonym}.
+                {t("languages.readyHint", {
+                  language: t(`languages.name.${profile.id}`),
+                  endonym: profile.endonym,
+                })}
               </Text>
             </View>
           ) : profile.keyboardHint ? (
             <View style={styles.hintBlock}>
               <Feather name="info" size={11} color={colors.muted} />
-              <Text style={styles.hintText}>{profile.keyboardHint}</Text>
+              <Text style={styles.hintText}>
+                {t(`languages.keyboardHint.${profile.id}`, {
+                  defaultValue: profile.keyboardHint,
+                })}
+              </Text>
             </View>
           ) : null}
 
@@ -347,7 +347,7 @@ function ProfileCard({
               >
                 <Feather name="external-link" size={12} color={colors.brandPrimary} />
                 <Text style={styles.secondaryBtnText}>
-                  Open device settings
+                  {t("common.openDeviceSettings")}
                 </Text>
               </Pressable>
             ) : null}
@@ -369,7 +369,7 @@ function ProfileCard({
                 color="#fff"
               />
               <Text style={styles.primaryBtnText}>
-                {isActive ? "Active" : "Activate"}
+                {isActive ? t("common.active") : t("common.activate")}
               </Text>
             </Pressable>
           </View>
@@ -378,10 +378,7 @@ function ProfileCard({
 
       {isBlank ? (
         <View style={styles.blankBody}>
-          <Text style={styles.blankText}>
-            Reserved for a future language. Once a dictionary lands
-            here, this slot promotes to a live profile automatically.
-          </Text>
+          <Text style={styles.blankText}>{t("languages.reservedBody")}</Text>
         </View>
       ) : null}
     </View>
