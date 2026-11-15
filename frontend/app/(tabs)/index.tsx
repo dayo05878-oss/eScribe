@@ -18,6 +18,7 @@ import { customiseCoverHtml } from "@/src/lib/cover-customize";
 import { combineCoverAndBody } from "@/src/lib/cover-frame";
 import { tierRank, tierVersion, useEntitlements } from "@/src/lib/entitlements";
 import { TIER_INFO, type Tier } from "@/src/lib/iap";
+import { useT } from "@/src/i18n";
 import {
   deleteUserTemplate,
   listUserTemplates,
@@ -43,6 +44,7 @@ export default function HomeScreen() {
   const { bg } = useBackground();
   const ent = useEntitlements();
   const prefs = useWriterPrefs();
+  const t = useT();
   const [busy, setBusy] = useState(false);
   const [userTemplates, setUserTemplates] = useState<UserTemplate[]>([]);
   // Bulk-delete state. `selectionMode` toggles checkbox UI; `selectedIds`
@@ -68,14 +70,15 @@ export default function HomeScreen() {
   const bulkDeleteUserTemplates = useCallback(() => {
     const ids = Array.from(selectedIds);
     if (!ids.length) return;
-    const noun = ids.length === 1 ? "template" : "templates";
     Alert.alert(
-      `Delete ${ids.length} ${noun}?`,
-      "This removes them from your local saved templates. Existing documents created from them are not affected.",
+      ids.length === 1
+        ? t("home.alerts.deleteTemplatesTitle", { count: ids.length })
+        : t("home.alerts.deleteTemplatesTitleMany", { count: ids.length }),
+      t("home.alerts.deleteTemplatesBody"),
       [
-        { text: "Cancel", style: "cancel" },
+        { text: t("common.cancel"), style: "cancel" },
         {
-          text: "Delete all",
+          text: t("home.alerts.deleteAll"),
           style: "destructive",
           onPress: async () => {
             // Delete sequentially — AsyncStorage write-after-write is
@@ -99,7 +102,7 @@ export default function HomeScreen() {
         },
       ],
     );
-  }, [selectedIds, prefs, exitSelectionMode]);
+  }, [selectedIds, prefs, exitSelectionMode, t]);
 
   // Open the full-page /versions picker any time the writer wants to
   // compare tiers or upgrade — from the header pill, the parked-tier
@@ -389,7 +392,7 @@ export default function HomeScreen() {
           },
         },
         {
-          text: "Save as template",
+          text: t("home.alerts.saveAsTemplateBtn"),
           onPress: async () => {
             try {
               const tpl = await saveDocAsUserTemplate({
@@ -398,20 +401,20 @@ export default function HomeScreen() {
                 html: r.html,
               });
               Alert.alert(
-                "Template saved",
-                `“${tpl.name}” is now under My Templates.`,
+                t("home.alerts.savedTitle"),
+                t("home.alerts.savedBody", { name: tpl.name }),
               );
             } catch (e: any) {
               Alert.alert(
-                "Couldn't save",
-                e?.message ?? "Failed to save the template.",
+                t("home.alerts.saveFailedTitle"),
+                e?.message ?? t("home.alerts.saveFailedBody"),
               );
             }
           },
         },
       ],
     );
-  }, [ent, openVersions, prefs.fontFamily, prefs.fontSize, qc, router]);
+  }, [ent, openVersions, prefs.fontFamily, prefs.fontSize, qc, router, t]);
 
   const renderTemplate = ({ item, index }: { item: any; index: number }) => {
     const selected = prefs.templateId === item.id;
@@ -467,7 +470,7 @@ export default function HomeScreen() {
                   size={9}
                   color={colors.onSuccess}
                 />
-                <Text style={styles.ownedMiniText}>OWNED</Text>
+                <Text style={styles.ownedMiniText}>{t("home.ownedMini")}</Text>
               </View>
             ) : (
               <View style={styles.lockedMini}>
@@ -480,7 +483,7 @@ export default function HomeScreen() {
             {item.orientation === "landscape" ? (
               <View style={styles.landscapeChip}>
                 <View style={styles.landscapeMini} />
-                <Text style={styles.landscapeChipText}>LANDSCAPE</Text>
+                <Text style={styles.landscapeChipText}>{t("home.landscape")}</Text>
               </View>
             ) : null}
             <Text style={styles.tplCategory}>{item.category}</Text>
@@ -520,12 +523,13 @@ export default function HomeScreen() {
               <View>
                 <View style={styles.hero}>
                   <Text style={styles.heroEyebrow}>
-                    MY ESCRIBE ENGINE · {TIER_INFO[ent.effectiveTier].name.toUpperCase()}
+                    {t("home.heroEyebrow", { tier: TIER_INFO[ent.effectiveTier].name.toUpperCase() })}
                   </Text>
-                  <Text style={styles.heroTitle}>Pick a template to launch</Text>
+                  <Text style={styles.heroTitle}>{t("home.heroTitle")}</Text>
                   <Text style={styles.heroSubtitle}>
-                    {availableTemplates.length} template
-                    {availableTemplates.length === 1 ? "" : "s"} at your tier. Tap one, then follow the 2, 3, 4, 5, 6 steps to Go.
+                    {availableTemplates.length === 1
+                      ? t("home.heroSubtitleOne", { count: availableTemplates.length })
+                      : t("home.heroSubtitle", { count: availableTemplates.length })}
                   </Text>
                   <View style={styles.heroPillRow}>
                     <TouchableOpacity
@@ -540,7 +544,7 @@ export default function HomeScreen() {
                         color={colors.onBrandPrimary}
                       />
                       <Text style={styles.versionsPillText}>
-                        Versions · {TIER_INFO[ent.tier].name}
+                        {t("home.versionsPill", { tier: TIER_INFO[ent.tier].name })}
                       </Text>
                       <Feather
                         name="chevron-right"
@@ -556,7 +560,7 @@ export default function HomeScreen() {
                       >
                         <Feather name="bookmark" size={12} color={colors.onBrandPrimary} />
                         <Text style={styles.coverPillText}>
-                          Cover · {coverLabel}
+                          {t("home.coverPill", { label: coverLabel })}
                         </Text>
                         <Feather name="edit-2" size={11} color={colors.onBrandPrimary} />
                       </TouchableOpacity>
@@ -603,7 +607,7 @@ export default function HomeScreen() {
                         color={colors.brandPrimary}
                       />
                       <Text style={styles.userTplHeadText}>
-                        MY TEMPLATES · {userTemplates.length}
+                        {t("home.myTemplatesHead", { count: userTemplates.length })}
                       </Text>
                       <View style={{ flex: 1 }} />
                       {selectionMode ? (
@@ -621,7 +625,7 @@ export default function HomeScreen() {
                                 color={colors.onBrandPrimary}
                               />
                               <Text style={styles.userTplBulkDeleteText}>
-                                Delete {selectedIds.size}
+                                {t("home.deleteCount", { count: selectedIds.size })}
                               </Text>
                             </TouchableOpacity>
                           ) : null}
@@ -631,7 +635,7 @@ export default function HomeScreen() {
                             testID="home-user-templates-cancel-select"
                           >
                             <Text style={styles.userTplSelectBtnText}>
-                              Done
+                              {t("common.done")}
                             </Text>
                           </TouchableOpacity>
                         </>
@@ -650,7 +654,7 @@ export default function HomeScreen() {
                                 color={colors.brandPrimary}
                               />
                               <Text style={styles.userTplSelectBtnText}>
-                                Select
+                                {t("home.selectBtn")}
                               </Text>
                             </TouchableOpacity>
                           ) : null}
@@ -667,8 +671,8 @@ export default function HomeScreen() {
                             />
                             <Text style={styles.userTplImportPillText}>
                               {ent.has("docx_import")
-                                ? "Import .docx / .md / .txt"
-                                : "Import .md / .txt / .rtf"}
+                                ? t("home.importDocx")
+                                : t("home.importBasic")}
                             </Text>
                           </TouchableOpacity>
                         </>
@@ -682,13 +686,13 @@ export default function HomeScreen() {
                           color={colors.muted}
                         />
                         <Text style={styles.userTplEmptyText}>
-                          No saved templates yet. Tap{" "}
-                          <Text style={{ fontWeight: "700" }}>Import</Text> above
-                          to pick a file, or open the editor and use{" "}
+                          {t("home.emptyUserTemplatesPrefix")}
+                          <Text style={{ fontWeight: "700" }}>{t("home.importWord")}</Text>
+                          {t("home.emptyUserTemplatesMid")}
                           <Text style={{ fontWeight: "700" }}>
-                            Save as Template
-                          </Text>{" "}
-                          in the more menu.
+                            {t("home.saveAsTemplateWord")}
+                          </Text>
+                          {t("home.emptyUserTemplatesSuffix")}
                         </Text>
                       </View>
                     ) : (
@@ -714,12 +718,12 @@ export default function HomeScreen() {
                             onLongPress={() => {
                               if (selectionMode) return;
                               Alert.alert(
-                                "Delete template?",
-                                `Remove “${tpl.name}” from your local templates. This won't touch documents you've already created from it.`,
+                                t("home.alerts.deleteTemplateTitle"),
+                                t("home.alerts.deleteTemplateBody", { name: tpl.name }),
                                 [
-                                  { text: "Cancel", style: "cancel" },
+                                  { text: t("common.cancel"), style: "cancel" },
                                   {
-                                    text: "Delete",
+                                    text: t("home.alerts.deleteOne"),
                                     style: "destructive",
                                     onPress: async () => {
                                       await deleteUserTemplate(tpl.id);
@@ -769,8 +773,11 @@ export default function HomeScreen() {
                                 style={styles.userTplHint}
                                 numberOfLines={1}
                               >
-                                {tpl.wordCount} word
-                                {tpl.wordCount === 1 ? "" : "s"} · {tpl.category}
+                                {tpl.wordCount === 1
+                                  ? t("home.wordOne", { count: tpl.wordCount })
+                                  : t("home.wordMany", { count: tpl.wordCount })}
+                                {" · "}
+                                {tpl.category}
                               </Text>
                             </View>
                             {selectionMode ? null : selected ? (
@@ -795,8 +802,8 @@ export default function HomeScreen() {
                     {userTemplates.length > 0 ? (
                       <Text style={styles.userTplFoot}>
                         {selectionMode
-                          ? "Tap rows to add them to the delete list. Hit Done to leave select mode."
-                          : "Long-press a template to delete it, or tap Select above to delete several at once. Save more from the editor's more menu."}
+                          ? t("home.selectModeFoot")
+                          : t("home.normalModeFoot")}
                       </Text>
                     ) : null}
                   </View>
@@ -817,14 +824,13 @@ export default function HomeScreen() {
                         color={colors.brandPrimary}
                       />
                       <Text style={styles.monogramHeadText}>
-                        {monogramPapers.length} MONOGRAM PAPER MOTIF
-                        {monogramPapers.length === 1 ? "" : "S"} INCLUDED
+                        {monogramPapers.length === 1
+                          ? t("home.monogramHeadOne", { count: monogramPapers.length })
+                          : t("home.monogramHead", { count: monogramPapers.length })}
                       </Text>
                     </View>
                     <Text style={styles.monogramHint}>
-                      Decorative paper to layer under any template.
-                      Open a document → left-rail Aa → Monogram Paper
-                      → pick a position.
+                      {t("home.monogramHint")}
                     </Text>
                     <View style={styles.monogramGrid}>
                       {monogramPapers.map((mp) => (
@@ -876,15 +882,13 @@ export default function HomeScreen() {
                   <Text style={styles.step5Text}>
                     {prefs.coverStepDone ? (
                       <>
-                        Resume your chosen template — tap{" "}
-                        <Text style={{ fontWeight: "800" }}>Go</Text>{" "}
-                        below (step 6).
+                        {t("home.step5Done")}
+                        <Text style={{ fontWeight: "800" }}>{t("home.step5Go")}</Text>
+                        {t("home.step5DoneSuffix")}
                       </>
                     ) : (
                       <>
-                        Pick (or skip) a Cover Option on the Covers
-                        tab first — then this will light up as your
-                        next step.
+                        {t("home.step5Pending")}
                       </>
                     )}
                   </Text>
@@ -895,11 +899,12 @@ export default function HomeScreen() {
                     <Feather name="archive" size={16} color={colors.muted} />
                     <View style={{ flex: 1 }}>
                       <Text style={styles.footerTitle}>
-                        {parkedCount} template{parkedCount === 1 ? "" : "s"} parked
+                        {parkedCount === 1
+                          ? t("home.parkedCountOne", { count: parkedCount })
+                          : t("home.parkedCount", { count: parkedCount })}
                       </Text>
                       <Text style={styles.footerHint}>
-                        Higher tiers unlock more templates. Peek at everything under Documents ›
-                        Parked, or upgrade to bring them home.
+                        {t("home.parkedHint")}
                       </Text>
                     </View>
                     <TouchableOpacity
@@ -907,7 +912,7 @@ export default function HomeScreen() {
                       onPress={openVersions}
                       testID="home-parked-upgrade"
                     >
-                      <Text style={styles.footerBtnText}>See versions</Text>
+                      <Text style={styles.footerBtnText}>{t("home.seeVersions")}</Text>
                     </TouchableOpacity>
                   </View>
                 ) : null}
@@ -932,7 +937,7 @@ export default function HomeScreen() {
                 </View>
                 <Feather name="play" size={16} color={colors.onBrandPrimary} />
                 <Text style={styles.goFabText}>
-                  Go
+                  {t("home.goButton")}
                   {selectedTpl ? ` · ${selectedTpl.name}` : ""}
                 </Text>
               </>

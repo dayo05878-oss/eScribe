@@ -2914,3 +2914,39 @@ previews, no current-family highlight.
   background pipeline for the remaining 6 locales.
 - Phase C-B retranslate Spanish cover_book.html after prompt
   fix.
+
+
+### i18n Phase B Wave 3 (Nov 2026) — Editor + high-value screens
+
+**Screens migrated this wave**
+- `/app/frontend/app/versions.tsx` — tier bullets + template names
+- `/app/frontend/app/(tabs)/index.tsx` — Home
+- `/app/frontend/app/(tabs)/documents.tsx` — Documents
+- `/app/frontend/app/salihub/index.tsx` — SALIHUB
+- `/app/frontend/app/editor/[id].tsx` — Rich text Editor
+  (title placeholder, save-status pills, find/replace bar,
+  all 20+ alerts, more-menu toggles, planner summary,
+  web preview notice, zoom pill, table button, cover studio
+  guards, import-as-template chooser)
+
+**Mechanics**
+- New namespace `editor` in `/app/frontend/src/i18n/locales/en.json`
+  with ~130 keys (saveStatus, find, moreMenu, guards, toasts,
+  alerts, pills, toolbar).
+- Editor keeps an untranslated English sentinel `"Untitled document"`
+  for the `canExportOrPrint` guard so the "no-title" rule survives
+  across languages — only the visible placeholder is translated.
+- `translate_strings.py` hardened with 3-attempt retry per locale
+  so network hiccups no longer halt the whole run.
+
+**Parity**
+- 442 keys per catalog, perfect key parity across en/es/fr/de/pt/ru/hi/zh.
+- 72 interpolation tokens (`{{count}}`, `{{name}}`, …) preserved
+  byte-exact across all 7 translated locales.
+- Visual verification in English and Hindi confirms editor renders
+  with translated strings (Hindi sample: "5 शब्द · 29 वर्ण",
+  "सहेजा गया · अभी", "प्रीव्यू और हल्का संपादन…").
+
+**Still parked (per user request)**
+- Phase C-B: running `translate_template_html.py` for the remaining
+  6 locales + retranslating Spanish `cover_book.html`.

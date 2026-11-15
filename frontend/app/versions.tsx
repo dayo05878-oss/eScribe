@@ -21,7 +21,6 @@ import { useT } from "@/src/i18n";
 
 import { iap, TIER_INFO, type Tier } from "@/src/lib/iap";
 import {
-  FEATURE_LABEL,
   useEntitlements,
   type FeatureKey,
 } from "@/src/lib/entitlements";
@@ -30,8 +29,10 @@ import { colors, TIER_PALETTES } from "@/src/theme";
 import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
 
 // ─────────────────────────────────────────────────────────────────────
-// COPY MAPS (mirrored from the retired bottom-sheet paywall so the
-// tier bullets and templates line up with what was already shipped).
+// COPY MAPS — keys only. Rendered text now flows through the i18n
+// catalog so tier bullets, templates and taglines translate alongside
+// the rest of the UI. Order within each tier matches the shipped
+// English copy.
 // ─────────────────────────────────────────────────────────────────────
 
 const TIER_FEATURES: Partial<Record<Tier, FeatureKey[]>> = {
@@ -74,70 +75,67 @@ const TIER_FEATURES: Partial<Record<Tier, FeatureKey[]>> = {
   ],
 };
 
-const TIER_TAGLINE: Record<Tier, string> = {
-  blueprint: "English writer's kit. Paper theme, custom sizing, offline.",
-  author: "Adds French/Spanish/Portuguese, app lock, tables & user templates.",
-  studio: "Adds Russian/Hindi, .docx import, print-ready PDF, 3 more themes.",
-  carpet: "Adds German/Chinese, auto-lock, handwriting, custom fonts.",
+const TIER_TAGLINE_KEY: Record<Tier, string> = {
+  blueprint: "versions.tagline.blueprint",
+  author: "versions.tagline.author",
+  studio: "versions.tagline.studio",
+  carpet: "versions.tagline.carpet",
 };
 
 // Plain-text bullets for every tier — the Blueprint card spells out
 // the baseline, and the paid tiers describe what each version *adds*
 // on top (same "+N" style used by the templates library bullets).
-const TIER_BASELINE_BULLETS: Partial<Record<Tier, string[]>> = {
+const TIER_BASELINE_KEYS: Partial<Record<Tier, string[]>> = {
   blueprint: [
-    "English spellcheck (offline)",
-    "30 open-source fonts",
-    "Paper theme + custom page sizing",
-    "10 free Cover Options (portrait & landscape)",
-    "5 Monogram Paper Motifs included",
-    "7 starter templates included",
-    "Full catalog previews available in Settings → Preview Gallery",
+    "versions.baseline.blueprint1",
+    "versions.baseline.blueprint2",
+    "versions.baseline.blueprint3",
+    "versions.baseline.blueprint4",
+    "versions.baseline.blueprint5",
+    "versions.baseline.blueprint6",
+    "versions.baseline.blueprint7",
   ],
   author: [
-    "+8 Covers (18 total) — a signature cover for every theme",
-    "+5 Monogram Paper Motifs (10 total)",
+    "versions.baseline.author1",
+    "versions.baseline.author2",
   ],
   studio: [
-    "+8 Covers (26 total) — the Studio palette drop",
-    "+5 Monogram Paper Motifs (15 total)",
+    "versions.baseline.studio1",
+    "versions.baseline.studio2",
   ],
   carpet: [
-    "+8 Covers (34 total) — unlocks every shipping cover",
-    "+5 Monogram Paper Motifs (20 total) — complete motif set",
+    "versions.baseline.carpet1",
+    "versions.baseline.carpet2",
   ],
 };
 
-const TIER_TEMPLATES: Record<Tier, string[]> = {
+const TIER_TEMPLATE_KEYS: Record<Tier, string[]> = {
   blueprint: [
-    "Freestyle Document",
-    "Meeting Agenda",
-    "Memo",
-    // The Order Form / Purchase Order and Time Sheet entries are
-    // hand-offs to GCA's sister apps; the "(*alternate*)" marker
-    // matches the label on the Home template list.
-    "Order Form / Purchase Order (*alternate*)",
-    "Time Sheet (*alternate*)",
-    "Resume",
-    "Grant or Funding Application",
+    "versions.templates.blueprint1",
+    "versions.templates.blueprint2",
+    "versions.templates.blueprint3",
+    "versions.templates.blueprint4",
+    "versions.templates.blueprint5",
+    "versions.templates.blueprint6",
+    "versions.templates.blueprint7",
   ],
   author: [
-    "Daily & Weekly Task Planner",
-    "Meeting Minutes",
-    "Cover Letter",
-    "Project Risk Register",
+    "versions.templates.author1",
+    "versions.templates.author2",
+    "versions.templates.author3",
+    "versions.templates.author4",
   ],
   studio: [
-    "Daily/Weekly Meal Planner",
-    "Business Case with Executive Summary",
-    "Behavioural Interview Questions",
-    "Online Community Code of Conduct",
+    "versions.templates.studio1",
+    "versions.templates.studio2",
+    "versions.templates.studio3",
+    "versions.templates.studio4",
   ],
   carpet: [
-    "Corporate Crisis Management: A Checklist",
-    "Board Resolution",
-    "Employee Onboarding Checklist",
-    "Project Organization, Provisioning, and Sequencing Checklist",
+    "versions.templates.carpet1",
+    "versions.templates.carpet2",
+    "versions.templates.carpet3",
+    "versions.templates.carpet4",
   ],
 };
 
@@ -183,10 +181,16 @@ export default function VersionsScreen() {
       }
       const r = await iap.purchaseTier(selected);
       if (!r.ok) {
-        Alert.alert("Purchase failed", r.reason ?? "Please try again.");
+        Alert.alert(
+          t("versions.alerts.purchaseFailedTitle"),
+          r.reason ?? t("versions.alerts.purchaseFailedBody"),
+        );
         return;
       }
-      Alert.alert("Unlocked", `${TIER_INFO[selected].name} is now active.`);
+      Alert.alert(
+        t("versions.alerts.unlockedTitle"),
+        t("versions.alerts.unlockedBody", { tier: TIER_INFO[selected].name }),
+      );
       if (isFirstRun) {
         router.replace({ pathname: "/eula", params: { mode: "gate" } });
       } else {
@@ -195,7 +199,7 @@ export default function VersionsScreen() {
     } finally {
       setBusy(false);
     }
-  }, [selected, selectionOwned, isFirstRun, busy]);
+  }, [selected, selectionOwned, isFirstRun, busy, t]);
 
   const restore = useCallback(async () => {
     if (busy) return;
@@ -203,10 +207,10 @@ export default function VersionsScreen() {
     try {
       const r = await iap.restorePurchases();
       Alert.alert(
-        "Restored",
+        t("versions.alerts.restoredTitle"),
         r.tier === "blueprint"
-          ? "No previous purchases were found on this account."
-          : `Restored ${TIER_INFO[r.tier].name}.`,
+          ? t("versions.alerts.restoredNone")
+          : t("versions.alerts.restoredTier", { tier: TIER_INFO[r.tier].name }),
       );
       if (r.tier !== "blueprint" && isFirstRun) {
         // Restored a real purchase during first run — carry on to EULA.
@@ -215,7 +219,7 @@ export default function VersionsScreen() {
     } finally {
       setBusy(false);
     }
-  }, [busy, isFirstRun]);
+  }, [busy, isFirstRun, t]);
 
   const back = () => {
     if (isFirstRun) {
@@ -230,11 +234,11 @@ export default function VersionsScreen() {
   };
 
   const ctaLabel = (() => {
-    if (!selected) return "Pick a version to continue";
+    if (!selected) return t("versions.ctaPick");
     const tierName = TIER_INFO[selected].name;
-    if (selectionOwned) return `Continue with ${tierName}`;
+    if (selectionOwned) return t("versions.ctaContinue", { tier: tierName });
     const price = TIER_INFO[selected].priceUSD?.toFixed(2) ?? "";
-    return `Buy ${tierName} · $${price}`;
+    return t("versions.ctaBuy", { tier: tierName, price });
   })();
 
   return (
@@ -275,8 +279,11 @@ export default function VersionsScreen() {
         </Text>
         <Text style={styles.subtitle}>
           {isFirstRun
-            ? "Each version is a one-time payment — no subscriptions, ever. You can upgrade later from Home › Versions."
-            : `You're on ${TIER_INFO[ent.tier].name} (${tierVersion(ent.tier)}). Tap a card to compare or upgrade.`}
+            ? t("versions.subtitleFirstRun")
+            : t("versions.subtitleReturning", {
+                tier: TIER_INFO[ent.tier].name,
+                version: tierVersion(ent.tier),
+              })}
         </Text>
       </View>
 
@@ -289,8 +296,8 @@ export default function VersionsScreen() {
           const owned = tierRank(ownedTier) >= tierRank(tier);
           const isSelected = selected === tier;
           const bullets = TIER_FEATURES[tier] ?? [];
-          const baseline = TIER_BASELINE_BULLETS[tier] ?? [];
-          const templates = TIER_TEMPLATES[tier] ?? [];
+          const baselineKeys = TIER_BASELINE_KEYS[tier] ?? [];
+          const templateKeys = TIER_TEMPLATE_KEYS[tier] ?? [];
           const version = tierVersion(tier);
           const price = TIER_INFO[tier].priceUSD?.toFixed(2) ?? "";
           // Per-tier palette drives every accent on this card — the
@@ -333,17 +340,17 @@ export default function VersionsScreen() {
                     </View>
                     {tier === "blueprint" ? (
                       <View style={styles.starterChip}>
-                        <Text style={styles.starterChipText}>STARTER</Text>
+                        <Text style={styles.starterChipText}>{t("versions.starterChip")}</Text>
                       </View>
                     ) : null}
                     {owned ? (
                       <View style={styles.ownedChip}>
                         <Feather name="check" size={9} color={colors.onSuccess} />
-                        <Text style={styles.ownedChipText}>OWNED</Text>
+                        <Text style={styles.ownedChipText}>{t("versions.ownedChip")}</Text>
                       </View>
                     ) : null}
                   </View>
-                  <Text style={styles.tagline}>{TIER_TAGLINE[tier]}</Text>
+                  <Text style={styles.tagline}>{t(TIER_TAGLINE_KEY[tier])}</Text>
                 </View>
                 <View style={styles.priceBox}>
                   <Text
@@ -351,23 +358,23 @@ export default function VersionsScreen() {
                   >
                     ${price}
                   </Text>
-                  <Text style={styles.priceHint}>one-time</Text>
+                  <Text style={styles.priceHint}>{t("versions.oneTime")}</Text>
                 </View>
               </View>
 
-              {baseline.length > 0 ? (
+              {baselineKeys.length > 0 ? (
                 <View style={styles.bulletBox}>
-                  {baseline.map((b) => {
+                  {baselineKeys.map((bKey) => {
+                    const b = t(bKey);
+                    const previewLinkLabel = t("versions.previewGalleryLinkText");
                     // Special-case the Preview Gallery bullet: tap the
-                    // "Preview Gallery" words to jump straight into the
-                    // version-grouped gallery (opens with Blueprint
-                    // highlighted because this bullet lives on the
-                    // Blueprint card).
-                    const previewLink = b.includes("Preview Gallery");
+                    // translated "Preview Gallery" words to jump
+                    // straight into the version-grouped gallery.
+                    const previewLink = b.includes(previewLinkLabel);
                     if (previewLink) {
-                      const [prefix] = b.split("Preview Gallery");
+                      const [prefix] = b.split(previewLinkLabel);
                       return (
-                        <View key={b} style={styles.bulletRow}>
+                        <View key={bKey} style={styles.bulletRow}>
                           <Feather
                             name="check"
                             size={13}
@@ -387,14 +394,14 @@ export default function VersionsScreen() {
                               }
                               testID={`versions-${tier}-open-gallery`}
                             >
-                              Preview Gallery
+                              {previewLinkLabel}
                             </Text>
                           </Text>
                         </View>
                       );
                     }
                     return (
-                      <View key={b} style={styles.bulletRow}>
+                      <View key={bKey} style={styles.bulletRow}>
                         <Feather
                           name="check"
                           size={13}
@@ -416,13 +423,13 @@ export default function VersionsScreen() {
                         size={13}
                         color={palette.brandPrimary}
                       />
-                      <Text style={styles.bulletText}>{FEATURE_LABEL[f]}</Text>
+                      <Text style={styles.bulletText}>{t(`features.${f}`)}</Text>
                     </View>
                   ))}
                 </View>
               ) : null}
 
-              {templates.length > 0 ? (
+              {templateKeys.length > 0 ? (
                 <View style={styles.templatesBox}>
                   <Text
                     style={[
@@ -431,17 +438,17 @@ export default function VersionsScreen() {
                     ]}
                   >
                     {tier === "blueprint"
-                      ? `TEMPLATES INCLUDED IN ${version.toUpperCase()}`
-                      : `NEW TEMPLATES IN ${version.toUpperCase()}`}
+                      ? t("versions.templatesIncluded", { version: version.toUpperCase() })
+                      : t("versions.newTemplates", { version: version.toUpperCase() })}
                   </Text>
-                  {templates.map((name) => (
-                    <View key={name} style={styles.templateRow}>
+                  {templateKeys.map((nameKey) => (
+                    <View key={nameKey} style={styles.templateRow}>
                       <Feather
                         name={owned ? "check-circle" : "lock"}
                         size={11}
                         color={owned ? palette.brandPrimary : colors.muted}
                       />
-                      <Text style={styles.templateText}>{name}</Text>
+                      <Text style={styles.templateText}>{t(nameKey)}</Text>
                     </View>
                   ))}
                 </View>
@@ -475,7 +482,7 @@ export default function VersionsScreen() {
           </TouchableOpacity>
         </View>
         <Text style={styles.footNote}>
-          One-time payments · No subscriptions · No refunds
+          {t("versions.footNote")}
         </Text>
       </ScrollView>
 
@@ -548,29 +555,24 @@ export default function VersionsScreen() {
             </View>
             <Text style={infoStyles.title}>{t("versions.restoreExplainerTitle")}</Text>
             <Text style={infoStyles.body}>
-              Restore Purchases asks the App Store or Google Play
-              whether your Apple ID or Google Account has already paid
-              for MEE somewhere before — on an old phone, a
-              factory-reset device, or a re-install. If it finds a
-              receipt, your version unlocks again at no extra cost.
+              {t("versions.restoreExplainerBody")}
             </Text>
             <View style={infoStyles.bulletRow}>
               <Feather name="check" size={13} color={colors.brandPrimary} />
               <Text style={infoStyles.bulletText}>
-                Free to tap — never charges you again
+                {t("versions.restoreExplainerBullet1")}
               </Text>
             </View>
             <View style={infoStyles.bulletRow}>
               <Feather name="check" size={13} color={colors.brandPrimary} />
               <Text style={infoStyles.bulletText}>
-                Signed in with the same store account? You’re covered.
+                {t("versions.restoreExplainerBullet2")}
               </Text>
             </View>
             <View style={infoStyles.bulletRow}>
               <Feather name="check" size={13} color={colors.brandPrimary} />
               <Text style={infoStyles.bulletText}>
-                Nothing to restore? You’ll just see a &ldquo;no
-                purchases found&rdquo; note — safe to try.
+                {t("versions.restoreExplainerBullet3")}
               </Text>
             </View>
             <TouchableOpacity

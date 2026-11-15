@@ -24,17 +24,18 @@ import { useBackground } from "@/src/lib/background";
 import { tierRank, useEntitlements } from "@/src/lib/entitlements";
 import { TIER_INFO, type Tier } from "@/src/lib/iap";
 import { usesNativeTabs } from "@/src/navigation";
+import { useT } from "@/src/i18n";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
 import { AppFlatList as FlatList } from "@/src/components/app-flat-list";
 
 type Filter = "new-here" | "saved" | "import" | "view-others";
 
-const FILTERS: { key: Filter; label: string }[] = [
-  { key: "new-here", label: "New here" },
-  { key: "saved", label: "Saved" },
-  { key: "import", label: "Import" },
-  { key: "view-others", label: "View others" },
+const FILTERS: { key: Filter; i18nKey: string }[] = [
+  { key: "new-here", i18nKey: "documents.filters.newHere" },
+  { key: "saved", i18nKey: "documents.filters.saved" },
+  { key: "import", i18nKey: "documents.filters.import" },
+  { key: "view-others", i18nKey: "documents.filters.viewOthers" },
 ];
 
 const NUMBERS = "abcdefghijklmnopqrstuvwxyz";
@@ -63,6 +64,7 @@ export default function DocumentsScreen() {
   const router = useRouter();
   const qc = useQueryClient();
   const insets = useSafeAreaInsets();
+  const t = useT();
   const tabBarHeight = useBottomTabBarHeight() ?? 0;
   const bottomChrome = usesNativeTabs ? insets.bottom : 0;
   // Auth retired Sep 2026 — documents are always local, keyed only
@@ -541,7 +543,7 @@ export default function DocumentsScreen() {
                 testID={`docs-filter-${f.key}`}
               >
                 <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                  {f.label}
+                  {t(f.i18nKey)}
                   {count !== null ? ` · ${count}` : ""}
                 </Text>
               </TouchableOpacity>

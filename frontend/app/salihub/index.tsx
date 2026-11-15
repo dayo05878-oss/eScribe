@@ -48,6 +48,7 @@ import { SALIHUB_GAMES, SaliGame } from "@/src/games/registry";
 import { useEntitlements } from "@/src/lib/entitlements";
 import { useGlobalForgiveness } from "@/src/lib/forgiveness";
 import { useSalihubPicks } from "@/src/lib/salihub-picks";
+import { useT } from "@/src/i18n";
 import { colors } from "@/src/theme";
 
 const AnimatedPath = Animated.createAnimatedComponent(Path);
@@ -106,6 +107,7 @@ export default function SalihubScreen() {
   const { width } = useWindowDimensions();
   const picksApi = useSalihubPicks(ent.effectiveTier);
   const forgivenessApi = useGlobalForgiveness(ALL_SLUGS);
+  const t = useT();
 
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
 
@@ -257,12 +259,16 @@ export default function SalihubScreen() {
   const confirmLockIn = useCallback(
     (g: SaliGame) => {
       Alert.alert(
-        "Lock in this pick?",
-        `Add "${g.title}" as pick #${picksApi.picks.length + 1} of ${picksApi.slotCount}. Once locked, this choice is permanent — you can't swap it later.`,
+        t("salihub.lockInTitle"),
+        t("salihub.lockInBody", {
+          title: g.title,
+          index: picksApi.picks.length + 1,
+          total: picksApi.slotCount,
+        }),
         [
-          { text: "Cancel", style: "cancel" },
+          { text: t("common.cancel"), style: "cancel" },
           {
-            text: "Lock in",
+            text: t("salihub.lockIn"),
             style: "default",
             onPress: () => {
               picksApi.lockIn(g.slug);
@@ -272,7 +278,7 @@ export default function SalihubScreen() {
         ],
       );
     },
-    [picksApi],
+    [picksApi, t],
   );
 
   // ------------------------------------------------------------
@@ -422,21 +428,21 @@ export default function SalihubScreen() {
       }
       if (!selectedGame) {
         Alert.alert(
-          "Pick a slice first",
-          "Tap any slice on the wheel to see its description, then come back here to lock it into this slot.",
+          t("salihub.pickSliceFirstTitle"),
+          t("salihub.pickSliceFirstBody"),
         );
         return;
       }
       if (picksApi.isPicked(selectedGame.slug)) {
         Alert.alert(
-          "Already picked",
-          `"${selectedGame.title}" is already locked into one of your slots.`,
+          t("salihub.alreadyPickedTitle"),
+          t("salihub.alreadyPickedBody", { title: selectedGame.title }),
         );
         return;
       }
       confirmLockIn(selectedGame);
     },
-    [picksApi, selectedGame, openPickedGame, confirmLockIn],
+    [picksApi, selectedGame, openPickedGame, confirmLockIn, t],
   );
 
   return (
@@ -752,16 +758,16 @@ export default function SalihubScreen() {
               />
               <Text style={styles.spinButtonText}>
                 {spinPhase === "spinning"
-                  ? "Spinning…"
+                  ? t("salihub.spinning")
                   : picksApi.picks.length === 0
-                    ? "Spin to pick a game"
-                    : "Spin again for another"}
+                    ? t("salihub.spinToPick")
+                    : t("salihub.spinAgain")}
               </Text>
             </Pressable>
             <Text style={styles.spinHint}>
               {slotsRemaining > 1
-                ? `Lands on a random unpicked doodle. You have ${slotsRemaining} picks left.`
-                : "One pick remaining. The wheel lands and locks it in — no take-backs."}
+                ? t("salihub.spinHintPlural", { count: slotsRemaining })
+                : t("salihub.spinHintLast")}
             </Text>
           </View>
         ) : null}
@@ -773,7 +779,7 @@ export default function SalihubScreen() {
           <View style={styles.tickerBlock} testID="salihub-spin-history">
             <View style={styles.tickerHeaderRow}>
               <Feather name="rotate-ccw" size={10} color={colors.muted} />
-              <Text style={styles.tickerHeader}>You passed on</Text>
+              <Text style={styles.tickerHeader}>{t("salihub.passedOn")}</Text>
             </View>
             <View style={styles.tickerRow}>
               {rejectedHistory.slice(-3).map((slug, idx, arr) => {
@@ -822,14 +828,17 @@ export default function SalihubScreen() {
         <View style={styles.slotsWrap} testID="salihub-slots">
           <View style={styles.slotsHeaderRow}>
             <Text style={styles.slotsHeader}>
-              Your picks · {picksApi.picks.length} / {picksApi.slotCount}
+              {t("salihub.slotsHeader", {
+                current: picksApi.picks.length,
+                total: picksApi.slotCount,
+              })}
             </Text>
             <Text style={styles.slotsHint}>
               {picksApi.picks.length >= picksApi.slotCount
-                ? "All slots locked in — tap a slot to play."
+                ? t("salihub.slotsHintFull")
                 : selectedGame
-                  ? `Tap an empty slot to lock in "${selectedGame.title}".`
-                  : "Tap a pie slice, then tap a slot."}
+                  ? t("salihub.slotsHintPending", { title: selectedGame.title })
+                  : t("salihub.slotsHintEmpty")}
             </Text>
           </View>
 
@@ -1233,6 +1242,7 @@ function DescriptorCard({
   onOpen,
   onLockIn,
 }: DescriptorCardProps) {
+  const t = useT();
   // Card width tuned to feel attached to the wheel without
   // overflowing it horizontally. On small phones the pie itself
   // is ~260pt wide so we cap the card at 180pt.
@@ -1245,9 +1255,9 @@ function DescriptorCard({
   // isn't one of their picks.
   let cta: { label: string; onPress: () => void; icon: string } | null = null;
   if (picked) {
-    cta = { label: "Play", onPress: onOpen, icon: "play" };
+    cta = { label: t("salihub.play"), onPress: onOpen, icon: "play" };
   } else if (canPick) {
-    cta = { label: "Lock into a slot", onPress: onLockIn, icon: "bookmark" };
+    cta = { label: t("salihub.lockIntoSlot"), onPress: onLockIn, icon: "bookmark" };
   }
 
   return (
@@ -1309,7 +1319,7 @@ function DescriptorCard({
             </Pressable>
           ) : slotsFull ? (
             <Text style={styles.descriptorInfoLine}>
-              All your pick slots are full.
+              {t("salihub.slotsFullInfo")}
             </Text>
           ) : null}
         </View>
@@ -1329,6 +1339,7 @@ type PickSlotProps = {
 };
 
 function PickSlot({ index, game, armedForSlice, onPress }: PickSlotProps) {
+  const t = useT();
   if (game) {
     return (
       <Pressable
@@ -1388,7 +1399,7 @@ function PickSlot({ index, game, armedForSlice, onPress }: PickSlotProps) {
         ]}
         numberOfLines={1}
       >
-        {armedForSlice ? "Tap to lock" : "Empty"}
+        {armedForSlice ? t("salihub.tapToLock") : t("salihub.slotEmpty")}
       </Text>
     </Pressable>
   );

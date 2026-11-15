@@ -66,41 +66,53 @@ SYSTEM = (
 async def translate_catalog(
     source_catalog: dict, target_label: str, target_code: str
 ) -> dict:
-    chat = (
-        LlmChat(
-            api_key=EMERGENT_LLM_KEY,
-            session_id=f"translate-{target_code}",
-            system_message=SYSTEM,
-        )
-        .with_model("openai", "gpt-5.6-terra")
-    )
+    last_err = None
+    for attempt in range(1, 4):
+        try:
+            chat = (
+                LlmChat(
+                    api_key=EMERGENT_LLM_KEY,
+                    session_id=f"translate-{target_code}-{attempt}",
+                    system_message=SYSTEM,
+                )
+                .with_model("openai", "gpt-5.6-terra")
+            )
 
-    prompt = (
-        f"Target language: {target_label}\n"
-        f"Target locale code: {target_code}\n\n"
-        "Translate the following JSON catalog. Return ONLY the JSON:\n\n"
-        + json.dumps(source_catalog, ensure_ascii=False, indent=2)
-    )
+            prompt = (
+                f"Target language: {target_label}\n"
+                f"Target locale code: {target_code}\n\n"
+                "Translate the following JSON catalog. Return ONLY the JSON:\n\n"
+                + json.dumps(source_catalog, ensure_ascii=False, indent=2)
+            )
 
-    out = []
-    async for ev in chat.stream_message(UserMessage(text=prompt)):
-        if isinstance(ev, TextDelta):
-            out.append(ev.content)
-        elif isinstance(ev, StreamDone):
-            break
-    raw = "".join(out).strip()
+            out = []
+            async for ev in chat.stream_message(UserMessage(text=prompt)):
+                if isinstance(ev, TextDelta):
+                    out.append(ev.content)
+                elif isinstance(ev, StreamDone):
+                    break
+            raw = "".join(out).strip()
 
-    # Strip accidental code fences if the model wraps the output.
-    if raw.startswith("```"):
-        lines = raw.splitlines()
-        # Drop the opening fence and any trailing one.
-        if lines and lines[0].startswith("```"):
-            lines = lines[1:]
-        if lines and lines[-1].startswith("```"):
-            lines = lines[:-1]
-        raw = "\n".join(lines).strip()
+            # Strip accidental code fences if the model wraps the output.
+            if raw.startswith("```"):
+                lines = raw.splitlines()
+                # Drop the opening fence and any trailing one.
+                if lines and lines[0].startswith("```"):
+                    lines = lines[1:]
+                if lines and lines[-1].startswith("```"):
+                    lines = lines[:-1]
+                raw = "\n".join(lines).strip()
 
-    return json.loads(raw)
+            return json.loads(raw)
+        except Exception as e:
+            last_err = e
+            print(
+                f"  attempt {attempt} failed for {target_code}: {e!r}",
+                file=sys.stderr,
+            )
+            if attempt < 3:
+                await asyncio.sleep(3 * attempt)
+    raise last_err  # noqa: B904
 
 
 async def main() -> None:

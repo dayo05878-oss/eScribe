@@ -22,6 +22,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useT } from "@/src/i18n";
 import { api } from "@/src/lib/api";
 import { useBackground } from "@/src/lib/background";
 import { exportDocument, htmlToText, ExportFormat } from "@/src/lib/exporters";
@@ -84,6 +85,7 @@ export default function EditorScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const styles = useEditorStyles();
   const { colors } = useTheme();
+  const t = useT();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const qc = useQueryClient();
@@ -97,6 +99,9 @@ export default function EditorScreen() {
   const latestHtml = useRef<string>("");
   const isWeb = Platform.OS === "web";
 
+  // Internal sentinel — kept untranslated so the "untitled" check in
+  // canExportOrPrint() keeps working across languages. The visible
+  // placeholder uses the i18n copy via editor.titlePlaceholder.
   const [title, setTitle] = useState("Untitled document");
   const [fontFamily, setFontFamily] = useState<string>("Fraunces");
   const [fontSize, setFontSize] = useState<number>(16);
@@ -362,12 +367,12 @@ export default function EditorScreen() {
         runEditorScript(insertHtmlScript(full.html, position));
       } catch (e: any) {
         Alert.alert(
-          "Couldn't import template",
-          e?.message ?? "Please try again in a moment.",
+          t("editor.alerts.couldntImportTemplate"),
+          e?.message ?? t("editor.alerts.couldntImportTemplateBody"),
         );
       }
     },
-    [runEditorScript],
+    [runEditorScript, t],
   );
 
   // Direct HTML injection — used when the SelectionFormatter has
@@ -598,17 +603,17 @@ export default function EditorScreen() {
     if (!lastSavedAt) return { ok: false, reason: "Type something and save first." };
     const trimmedTitle = title.trim();
     if (!trimmedTitle || trimmedTitle.toLowerCase().startsWith("untitled"))
-      return { ok: false, reason: "Give the document a proper title first." };
+      return { ok: false, reason: t("editor.guards.needTitle") };
     const plain = htmlToText(latestHtml.current || "").trim();
     if (plain.length < 4)
-      return { ok: false, reason: "Add some content — blank templates can't be shared or printed." };
+      return { ok: false, reason: t("editor.guards.needContent") };
     return { ok: true };
   };
 
   const guardExportOrPrint = (action: string): boolean => {
     const g = canExportOrPrint();
     if (g.ok) return true;
-    Alert.alert(`Can't ${action}`, g.reason || "Name and save the document first.");
+    Alert.alert(t("editor.guards.cantAction", { action }), g.reason || t("editor.guards.fallback"));
     return false;
   };
 
@@ -623,7 +628,9 @@ export default function EditorScreen() {
       setShowPaywall(true);
       return;
     }
-    const guardLabel = mode === "save" ? `save ${format.toUpperCase()}` : `export ${format.toUpperCase()}`;
+    const guardLabel = mode === "save"
+      ? t("editor.guards.action.save", { format: format.toUpperCase() })
+      : t("editor.guards.action.export", { format: format.toUpperCase() });
     if (!guardExportOrPrint(guardLabel)) return;
     try {
       // Flush pending save before export.
@@ -655,20 +662,22 @@ export default function EditorScreen() {
       const niceName = (uri.split("/").pop() ?? uri).split("?")[0];
       setToastMsg(
         mode === "save"
-          ? `Saved ${niceName}`
-          : `Exported ${niceName}`,
+          ? t("editor.toasts.saved", { file: niceName })
+          : t("editor.toasts.exported", { file: niceName }),
       );
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Please try again.";
+      const msg = e instanceof Error ? e.message : t("editor.alerts.tryAgain");
       Alert.alert(
-        mode === "save" ? "Save failed" : "Export failed",
+        mode === "save" ? t("editor.alerts.saveFailed") : t("editor.alerts.exportFailed"),
         msg,
       );
       // Alert.alert is a no-op on web — surface the same message via
       // the toast so the writer isn't left wondering.
       if (Platform.OS === "web") {
         setToastMsg(
-          `${mode === "save" ? "Save" : "Export"} failed: ${msg.slice(0, 80)}`,
+          mode === "save"
+            ? t("editor.alerts.saveFailedWithMsg", { msg: msg.slice(0, 80) })
+            : t("editor.alerts.exportFailedWithMsg", { msg: msg.slice(0, 80) }),
         );
       }
     }
@@ -730,12 +739,12 @@ export default function EditorScreen() {
       });
       await Print.printAsync({ html });
     } catch (e) {
-      Alert.alert("Print failed", e instanceof Error ? e.message : "Please try again.");
+      Alert.alert(t("editor.alerts.printFailed"), e instanceof Error ? e.message : t("editor.alerts.tryAgain"));
     }
   };
 
   const openSaveAs = () => {
-    setSaveAsTitle(`Copy of ${title}`.slice(0, 120));
+    setSaveAsTitle(t("editor.alerts.saveAsCopyPrefix", { title }).slice(0, 120));
     setShowMore(false);
     setShowSaveAs(true);
   };
@@ -748,14 +757,14 @@ export default function EditorScreen() {
       router.replace(`/editor/${created.id}`);
     },
     onError: (e: Error) => {
-      Alert.alert("Save As failed", e.message || "Please try again.");
+      Alert.alert(t("editor.alerts.saveAsFailed"), e.message || t("editor.alerts.tryAgain"));
     },
   });
 
   const onSaveAsConfirm = () => {
     const clean = saveAsTitle.trim().slice(0, 120);
     if (!clean) {
-      Alert.alert("Title required", "Please enter a title for the copy.");
+      Alert.alert(t("editor.alerts.titleRequired"), t("editor.alerts.titleRequiredBody"));
       return;
     }
     // Flush pending changes so the duplicate has the latest content.
@@ -775,18 +784,18 @@ export default function EditorScreen() {
       router.back();
     },
     onError: (e: Error) => {
-      Alert.alert("Delete failed", e.message || "Please try again.");
+      Alert.alert(t("editor.alerts.deleteFailed"), e.message || t("editor.alerts.tryAgain"));
     },
   });
 
   const onDelete = () => {
     setShowMore(false);
     Alert.alert(
-      "Delete document?",
-      `"${title}" will be moved to trash. This can't be undone from inside the app.`,
+      t("editor.alerts.deleteTitle"),
+      t("editor.alerts.deleteBody", { title }),
       [
-        { text: "Cancel", style: "cancel" },
-        { text: "Delete", style: "destructive", onPress: () => deleteMutation.mutate() },
+        { text: t("common.cancel"), style: "cancel" },
+        { text: t("common.delete"), style: "destructive", onPress: () => deleteMutation.mutate() },
       ],
     );
   };
@@ -844,11 +853,11 @@ export default function EditorScreen() {
       setWordCount(text.trim() ? text.trim().split(/\s+/).length : 0);
       setCharCount(text.length);
       scheduleSave({ content_html: html, content_text: text });
-      Alert.alert("Template imported", `Loaded "${asset.name}" as a starting point.`);
+      Alert.alert(t("editor.alerts.templateImported"), t("editor.alerts.templateImportedBody", { name: asset.name }));
     } catch (e) {
       Alert.alert(
-        "Import failed",
-        e instanceof Error ? e.message : "Please try again with a .html, .md or .txt file.",
+        t("editor.alerts.importFailed"),
+        e instanceof Error ? e.message : t("editor.alerts.importFailedBody"),
       );
     }
   };
@@ -861,12 +870,12 @@ export default function EditorScreen() {
     setShowCover(true);
   };
 
-  const buildCoverHtml = (t: string, sub: string, author: string): string => {
+  const buildCoverHtml = (coverT: string, sub: string, author: string): string => {
     const esc = (s: string) =>
       s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
     return `
 <section style="min-height:90vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:64px 48px;page-break-after:always;">
-  <h1 style="font-size:2.4em;letter-spacing:-0.5px;margin:0 0 12px 0;">${esc(t) || "Cover title"}</h1>
+  <h1 style="font-size:2.4em;letter-spacing:-0.5px;margin:0 0 12px 0;">${esc(coverT)}</h1>
   ${sub ? `<p style="font-size:1.15em;color:#4D4B46;margin:0 0 40px 0;font-style:italic;">${esc(sub)}</p>` : ""}
   ${author ? `<p style="font-size:0.95em;color:#4D4B46;margin-top:auto;letter-spacing:2px;text-transform:uppercase;">${esc(author)}</p>` : ""}
 </section>
@@ -876,7 +885,7 @@ export default function EditorScreen() {
 
   const onCoverConfirm = () => {
     if (!coverTitle.trim()) {
-      Alert.alert("Cover title required", "Add a title before generating the cover.");
+      Alert.alert(t("editor.alerts.coverTitleRequired"), t("editor.alerts.coverTitleRequiredBody"));
       return;
     }
     const coverHtml = buildCoverHtml(coverTitle, coverSubtitle, coverAuthor);
@@ -889,7 +898,7 @@ export default function EditorScreen() {
     setCharCount(text.length);
     scheduleSave({ content_html: next, content_text: text });
     setShowCover(false);
-    Alert.alert("Cover added", "Your cover page has been inserted at the top of the document.");
+    Alert.alert(t("editor.alerts.coverAdded"), t("editor.alerts.coverAddedBody"));
   };
 
   // Escape regex specials in the find term before building the regex.
@@ -930,7 +939,7 @@ export default function EditorScreen() {
       (chunk) => ({ text: chunk.replace(re, replaceText), count: (chunk.match(re) || []).length }),
     );
     if (count === 0) {
-      Alert.alert("Nothing to replace", "No matches found.");
+      Alert.alert(t("editor.alerts.nothingToReplace"), t("editor.alerts.nothingToReplaceBody"));
       return;
     }
     latestHtml.current = nextHtml;
@@ -945,7 +954,12 @@ export default function EditorScreen() {
     setWordCount(text.trim() ? text.trim().split(/\s+/).length : 0);
     setCharCount(text.length);
     scheduleSave({ content_html: nextHtml, content_text: text });
-    Alert.alert("Replaced", `${count} match${count === 1 ? "" : "es"} replaced.`);
+    Alert.alert(
+      t("editor.alerts.replacedTitle"),
+      count === 1
+        ? t("editor.alerts.replacedBodyOne", { count })
+        : t("editor.alerts.replacedBodyMany", { count }),
+    );
   };
 
   // Apply the reading theme to the WebView editor body via injected CSS.
@@ -1038,7 +1052,7 @@ export default function EditorScreen() {
       const content = await FileSystem.readAsStringAsync(asset.uri, { encoding: "utf8" as any });
       setImportText(content);
     } catch (e) {
-      Alert.alert("Import failed", e instanceof Error ? e.message : "Could not open file.");
+      Alert.alert(t("editor.alerts.importFailed"), e instanceof Error ? e.message : t("editor.alerts.couldNotOpenFile"));
     }
   };
 
@@ -1143,12 +1157,12 @@ export default function EditorScreen() {
   // loading render and the loaded render.
   const moreToggles = useMemo<readonly MoreOptionsToggle[]>(
     () => [
-      { key: "word", label: "Word count", hint: "Show word / character counter", value: showWordCount, set: setShowWordCount },
-      { key: "toolbar", label: "Formatting toolbar", hint: "Show the bottom toolbar", value: showToolbar, set: setShowToolbar },
-      { key: "font", label: "Font selector pill", hint: "Show the font pill in the sub-header", value: showFontSelectorPill, set: setShowFontSelectorPill },
-      { key: "guides", label: "Margin guides", hint: "Dashed lines showing the safe margins", value: showGuides, set: setShowGuides },
+      { key: "word", label: t("editor.moreMenu.wordCount"), hint: t("editor.moreMenu.wordCountHint"), value: showWordCount, set: setShowWordCount },
+      { key: "toolbar", label: t("editor.moreMenu.toolbar"), hint: t("editor.moreMenu.toolbarHint"), value: showToolbar, set: setShowToolbar },
+      { key: "font", label: t("editor.moreMenu.fontPill"), hint: t("editor.moreMenu.fontPillHint"), value: showFontSelectorPill, set: setShowFontSelectorPill },
+      { key: "guides", label: t("editor.moreMenu.guides"), hint: t("editor.moreMenu.guidesHint"), value: showGuides, set: setShowGuides },
     ],
-    [showWordCount, showToolbar, showFontSelectorPill, showGuides],
+    [t, showWordCount, showToolbar, showFontSelectorPill, showGuides],
   );
 
   if (isLoading || !doc) {
@@ -1160,14 +1174,14 @@ export default function EditorScreen() {
   }
 
   const savedLabel = (() => {
-    if (saving) return "Saving…";
-    if (!lastSavedAt) return "All changes saved";
+    if (saving) return t("editor.saveStatus.saving");
+    if (!lastSavedAt) return t("editor.saveStatus.allSaved");
     const secs = Math.max(0, Math.floor((now - lastSavedAt.getTime()) / 1000));
-    if (secs < 5) return "Saved · just now";
-    if (secs < 60) return `Saved · ${secs}s ago`;
+    if (secs < 5) return t("editor.saveStatus.justNow");
+    if (secs < 60) return t("editor.saveStatus.secondsAgo", { secs });
     const mins = Math.floor(secs / 60);
-    if (mins < 60) return `Saved · ${mins}m ago`;
-    return `Saved ${lastSavedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+    if (mins < 60) return t("editor.saveStatus.minutesAgo", { mins });
+    return t("editor.saveStatus.at", { time: lastSavedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
   })();
 
   // Title validation — flag OS-reserved characters that break file export
@@ -1192,7 +1206,7 @@ export default function EditorScreen() {
           onChangeText={(v) => onTitleChange(v.slice(0, 120))}
           maxLength={120}
           style={styles.titleInput}
-          placeholder="Untitled document"
+          placeholder={t("editor.titlePlaceholder")}
           placeholderTextColor={colors.muted}
           testID="editor-title"
         />
@@ -1209,7 +1223,7 @@ export default function EditorScreen() {
           hitSlop={12}
           style={styles.iconBtn}
           testID="editor-more"
-          accessibilityLabel="File — save, print, export"
+          accessibilityLabel={t("editor.fileMenuAccessibility")}
         >
           <Feather name="more-vertical" size={22} color={colors.onSurface} />
         </TouchableOpacity>
@@ -1237,7 +1251,7 @@ export default function EditorScreen() {
                 testID="editor-rotation-pill"
               >
                 <Feather name="rotate-cw" size={12} color={colors.onBrandTertiary} />
-                <Text style={styles.cmdPillText}>Rotation</Text>
+                <Text style={styles.cmdPillText}>{t("editor.pills.rotation")}</Text>
               </TouchableOpacity>
             ) : null}
             {prefs.pageNumbers ? (
@@ -1247,12 +1261,12 @@ export default function EditorScreen() {
                 testID="editor-numbering-pill"
               >
                 <Feather name="hash" size={12} color={colors.onBrandTertiary} />
-                <Text style={styles.cmdPillText}>Numbering</Text>
+                <Text style={styles.cmdPillText}>{t("editor.pills.numbering")}</Text>
               </TouchableOpacity>
             ) : null}
             {showWordCount ? (
               <Text style={styles.subBarMeta}>
-                {wordCount} words · {charCount} chars
+                {t("editor.stats", { words: wordCount, chars: charCount })}
               </Text>
             ) : (
               <View style={{ flex: 1 }} />
@@ -1270,8 +1284,10 @@ export default function EditorScreen() {
               <Feather name="alert-triangle" size={12} color={colors.warning} />
               <Text style={styles.titleWarnText}>
                 {titleTooLong
-                  ? "Title trimmed to 120 characters."
-                  : `Character${titleInvalidChars!.length > 1 ? "s" : ""} ${titleInvalidChars!.join(" ")} will be replaced with "_" when exporting.`}
+                  ? t("editor.titleWarnTrim")
+                  : titleInvalidChars!.length > 1
+                    ? t("editor.titleWarnInvalidMany", { chars: titleInvalidChars!.join(" ") })
+                    : t("editor.titleWarnInvalidOne", { chars: titleInvalidChars!.join(" ") })}
               </Text>
             </View>
           ) : null}
@@ -1283,7 +1299,7 @@ export default function EditorScreen() {
           <TextInput
             value={findText}
             onChangeText={setFindText}
-            placeholder="Find"
+            placeholder={t("editor.find.findPlaceholder")}
             placeholderTextColor={colors.muted}
             style={styles.findInput}
             autoCorrect={false}
@@ -1292,7 +1308,7 @@ export default function EditorScreen() {
           <TextInput
             value={replaceText}
             onChangeText={setReplaceText}
-            placeholder="Replace with"
+            placeholder={t("editor.find.replacePlaceholder")}
             placeholderTextColor={colors.muted}
             style={styles.findInput}
             autoCorrect={false}
@@ -1312,10 +1328,14 @@ export default function EditorScreen() {
             <Text style={styles.findCaseText}>Aa</Text>
           </TouchableOpacity>
           <Text style={styles.findCount} testID="editor-find-count">
-            {findText ? `${findMatchCount} match${findMatchCount === 1 ? "" : "es"}` : ""}
+            {findText
+              ? findMatchCount === 1
+                ? t("editor.find.matchSingle", { count: findMatchCount })
+                : t("editor.find.matchMany", { count: findMatchCount })
+              : ""}
           </Text>
           <TouchableOpacity style={styles.findBtn} onPress={onReplaceAll} testID="editor-find-replace-all">
-            <Text style={styles.findBtnText}>Replace all</Text>
+            <Text style={styles.findBtnText}>{t("editor.find.replaceAll")}</Text>
           </TouchableOpacity>
           <TouchableOpacity onPress={() => setShowFindReplace(false)} hitSlop={10} testID="editor-find-close">
             <Feather name="x" size={16} color={colors.muted} />
@@ -1356,14 +1376,17 @@ export default function EditorScreen() {
                 created.push(d);
               }
               await qc.invalidateQueries({ queryKey: ["documents"] });
+              const createdLabel = created.length === 1
+                ? t("editor.alerts.plannersCreatedOne", { count: created.length })
+                : t("editor.alerts.plannersCreatedMany", { count: created.length });
               Alert.alert(
-                `Created ${created.length} planner${created.length === 1 ? "" : "s"}`,
-                `You can find them on the Documents tab.`,
+                createdLabel,
+                t("editor.alerts.plannersCreatedBody"),
               );
             } catch (e: any) {
               Alert.alert(
-                "Couldn't create planners",
-                e?.message ?? "Something went wrong while creating the forward copies.",
+                t("editor.alerts.plannersFailed"),
+                e?.message ?? t("editor.alerts.plannersFailedBody"),
               );
             }
           }}
@@ -1406,7 +1429,7 @@ export default function EditorScreen() {
                     <View style={styles.webNotice} testID="editor-web-notice">
                       <Feather name="smartphone" size={12} color={colors.brandPrimary} />
                       <Text style={styles.webNoticeText}>
-                        Preview & light edit. Scan the QR to open in Expo Go for the full rich editor.
+                        {t("editor.webNotice")}
                       </Text>
                     </View>
                     <WebEditor
@@ -1417,7 +1440,7 @@ export default function EditorScreen() {
                       fontSize={Math.round(fontSize * READING_THEMES[readingTheme].scale)}
                       bg={READING_THEMES[readingTheme].bg}
                       text={READING_THEMES[readingTheme].text}
-                      placeholder="Start writing…"
+                      placeholder={t("editor.placeholderStartWriting")}
                     />
                   </>
                 ) : (
@@ -1425,7 +1448,7 @@ export default function EditorScreen() {
                     ref={editorRef}
                     initialContentHTML={doc.content_html || ""}
                     onChange={onEditorChange}
-                    placeholder="Start writing…"
+                    placeholder={t("editor.placeholderStartWriting")}
                     // IMPORTANT: useContainer MUST be true so pell-rich-editor
                     // auto-grows its WebView height as content expands. With
                     // useContainer=false the WebView stays clamped to
@@ -1475,11 +1498,11 @@ export default function EditorScreen() {
               style={styles.zoomPill}
               onPress={resetZoom}
               testID="editor-zoom-reset"
-              accessibilityLabel="Reset page zoom"
+              accessibilityLabel={t("editor.resetZoomAccessibility")}
             >
               <Feather name="maximize-2" size={12} color={colors.onBrandPrimary} />
               <Text style={styles.zoomPillText}>{Math.round(pageScale * 100)}%</Text>
-              <Text style={styles.zoomPillHint}>Reset</Text>
+              <Text style={styles.zoomPillHint}>{t("editor.resetZoom")}</Text>
             </TouchableOpacity>
           ) : null}
         </View>
@@ -1553,7 +1576,7 @@ export default function EditorScreen() {
                 testID="editor-insert-table"
               >
                 <Feather name="grid" size={16} color={colors.onSurfaceSecondary} />
-                <Text style={styles.tableBtnText}>Table</Text>
+                <Text style={styles.tableBtnText}>{t("editor.toolbar.table")}</Text>
                 {!ent.has("tables") ? (
                   <Feather name="lock" size={11} color={colors.muted} />
                 ) : null}
@@ -1694,32 +1717,44 @@ export default function EditorScreen() {
               return;
             }
             Alert.alert(
-              "Couldn't import",
+              t("editor.alerts.couldntImport"),
               r.reason === "empty-file"
-                ? "That file was empty. Pick one with some text in it."
+                ? t("editor.alerts.couldntImportEmpty")
                 : r.reason,
             );
             return;
           }
-          const parts = [
-            `${r.wordCount} word${r.wordCount === 1 ? "" : "s"}`,
-          ];
+          const words = r.wordCount === 1
+            ? t("editor.alerts.importWordsOne", { count: r.wordCount })
+            : t("editor.alerts.importWordsMany", { count: r.wordCount });
+          const parts = [words];
           if (r.imageCount > 0) {
-            parts.push(`${r.imageCount} image${r.imageCount === 1 ? "" : "s"}`);
+            parts.push(
+              r.imageCount === 1
+                ? t("editor.alerts.importImagesOne", { count: r.imageCount })
+                : t("editor.alerts.importImagesMany", { count: r.imageCount }),
+            );
           }
           if (r.linkCount > 0) {
-            parts.push(`${r.linkCount} link${r.linkCount === 1 ? "" : "s"}`);
+            parts.push(
+              r.linkCount === 1
+                ? t("editor.alerts.importLinksOne", { count: r.linkCount })
+                : t("editor.alerts.importLinksMany", { count: r.linkCount }),
+            );
           }
           const kindLine = r.fromDocx
-            ? `Word .docx • ${parts.join(" • ")}`
-            : `${r.originalName.split(".").pop()?.toUpperCase() ?? "TEXT"} • ${parts.join(" • ")}`;
+            ? t("editor.alerts.importKindDocx", { parts: parts.join(" • ") })
+            : t("editor.alerts.importKindGeneric", {
+                ext: r.originalName.split(".").pop()?.toUpperCase() ?? "TEXT",
+                parts: parts.join(" • "),
+              });
           Alert.alert(
-            `Import “${r.name}”`,
-            `${kindLine}\n\nWhere should this land?`,
+            t("editor.alerts.importAskTitle", { name: r.name }),
+            t("editor.alerts.importAskBody", { kindLine }),
             [
-              { text: "Cancel", style: "cancel" },
+              { text: t("common.cancel"), style: "cancel" },
               {
-                text: "New document",
+                text: t("editor.alerts.newDocument"),
                 onPress: async () => {
                   try {
                     const doc = await api.createDocument({
@@ -1733,29 +1768,29 @@ export default function EditorScreen() {
                     router.push(`/editor/${doc.id}`);
                   } catch (e: any) {
                     Alert.alert(
-                      "Couldn't open",
-                      e?.message ?? "Failed to create the document.",
+                      t("editor.alerts.couldntOpen"),
+                      e?.message ?? t("editor.alerts.couldntOpenBody"),
                     );
                   }
                 },
               },
               {
-                text: "Save as template",
+                text: t("editor.alerts.saveAsTemplate"),
                 onPress: async () => {
                   try {
                     const tpl = await saveDocAsUserTemplate({
                       name: r.name,
-                      description: "Imported from " + r.originalName,
+                      description: t("editor.alerts.importedFrom", { file: r.originalName }),
                       html: r.html,
                     });
                     Alert.alert(
-                      "Template saved",
-                      `“${tpl.name}” is now in your Templates picker under My Templates.`,
+                      t("editor.alerts.templateSaved"),
+                      t("editor.alerts.templateSavedBody", { name: tpl.name }),
                     );
                   } catch (e: any) {
                     Alert.alert(
-                      "Couldn't save",
-                      e?.message ?? "Failed to save the template.",
+                      t("editor.alerts.couldntSave"),
+                      e?.message ?? t("editor.alerts.couldntSaveBody"),
                     );
                   }
                 },
@@ -1885,7 +1920,7 @@ export default function EditorScreen() {
 
       <SaveAsTemplateSheet
         visible={showSaveAsTemplate}
-        initialName={title || "New template"}
+        initialName={title || t("editor.newTemplateName")}
         html={latestHtml.current}
         onClose={() => setShowSaveAsTemplate(false)}
       />
