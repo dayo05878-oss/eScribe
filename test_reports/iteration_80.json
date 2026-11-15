@@ -1,0 +1,19 @@
+{
+  "summary": "Final retest at 844x390 with 4 Playwright runs, each ending in a real game over. A (top-3 run, slot #1, empty storage): PASS. hs-name-run-row is at y 177-225 and the hs-replay footer starts at y 298, so the row is fully visible with no scrolling (in iteration 79 it was at y 336-384). Typing showed no pill before blur, 'saved' appeared after blur, typing 'x' removed it, and Backspace plus blur brought it back. Storage holds name='foggy morning draft'. B (3 seeded runs of 5000, new run 350 lands at 'Local slot #4'): PASS. There is no hs-name-run-row or input, and storage was not changed (3x5000 + 350, no name). Boundary (2 seeded runs, new run 134 lands at slot #3): PASS. The row is rendered at the same above-the-fold position, and Enter saves and shows the pill. C regression: PASS. /salihub/high-seas shows '★ “foggy morning draft” 234 L3 · just now', and with seeds it shows #1/#2/#3 with names above the scores. The hs-debug-next pill shows during the race and is gone on the debrief. 0 page errors. The iteration-77 god-mode checks were not re-run because this diff does not touch those code paths.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/i80_debrief.jpeg", ".screenshots/i80_saved.jpeg", ".screenshots/i80_board.jpeg", ".screenshots/i80_slot4.jpeg", ".screenshots/i80_slot3.jpeg"],
+  "action_items": [],
+  "critical_code_review_comments": ["game-over-card.tsx is 745 lines, above the 700-line guideline. Consider moving the name row or the standings table into subcomponents."],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "100%"},
+  "seed_data_creation": "Only localStorage key mee.high-seas.scores.v1 in a throwaway Playwright browser context (TEST_seed1..3 runs). It was removed at the end. No backend or DB data was touched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "URL: https://mee-preview.preview.emergentagent.com/salihub/high-seas/play. Steps: click throttle-brief-cta-high-seas, then hs-rules-ok, then mouse.click(717,154) every 4s; game over comes in about 40-50s. Seed with localStorage.setItem('mee.high-seas.scores.v1', ...) and then reload. Use a fresh browser call for each seeded run, because a second page.goto in the same page did not show the brief CTA again. At 844x390 the name row is at y 177-225 and hs-replay is at y 298."
+}

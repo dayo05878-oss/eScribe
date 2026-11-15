@@ -1,0 +1,33 @@
+{
+  "summary": "Quick verification at 844x390 using 4 Playwright runs and 4 real races that ended in game over (28-50s each, with full throttle until lives ran out). FEATURE A PASS. Grep shows line 2075 of high-seas-canvas.tsx reads `{__DEV__ && !gameOverReasonRef.current && levelRef.current < SEA_LEVELS.length ? (<Pressable … testID=\"hs-debug-next\">`. In Metro preview the pill is visible on launch, reading 'DBG ▸ L2' at x 211, y 102, 77x22, at the top-left of the cowl under the lives dots, not the top-right as the request says. FEATURE B PASS. The hs-name-run-row 'NAME THIS RUN' row renders in the debrief, with the placeholder 'foggy morning draft…'. Typing and then blurring (or pressing Enter) saves the name to localStorage key mee.high-seas.scores.v1 on the matching endedAt run. The green '✓ saved' hs-name-run-saved pill appears to the right of the input (x 546, 60x19). maxLength 24 works: 30 characters typed gives 24. Trimming works: '  foggy morning draft  ' is stored as 'foggy morning draft'. Clearing works: whitespace only, then blur, deletes the `name` key entirely. On a new run the debrief starts with an empty draft and no pill. SLUG PAGE PASS. /salihub/high-seas row 1 shows '★ | “foggy morning draft” | 297 | L3 · 1m ago'. The name is italic, 12px tall, above the score (17px), and the row is 49px. The unnamed run 2 row shows '#2 | 256 | L3 · just now' with only 1 child (no empty name line) and is 35px. REGRESSION: Air slug page (seeded runs in the test browser only) shows normal 35px rows with no name line. The Space, Air and Land empty states render. The debrief header order is intact (title, reason, SCORE/LAPS/LEVEL, BEST LAP/RACE TIME, slot) and the standings show 'DNF · lap 3' rivals. There were 0 console or page errors in all runs. I did NOT re-run the iteration-77 god-mode checks (L11 DNF, L12 fuel-dry, L4 buoy visibility, FPS). The diff for this task does not touch those code paths.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "hs-name-run-saved pill goes stale", "issue": "The '✓ saved' pill is set once and never resets in onChangeText. If the writer edits the text after a save, the pill still says 'saved' until the next blur. It also stays visible after the name is cleared. Reference: game-over-card.tsx:109-124,200", "testID": "hs-name-run-saved", "priority": "LOW"},
+      {"component": "Name row below the fold", "issue": "At 844x390 the hs-name-run-row (y 336-384) starts hidden behind the sticky REPLAY/EXIT footer (about y 287). You have to scroll the debrief to find it, so many writers will not notice the feature.", "testID": "hs-name-run-row", "priority": "LOW"},
+      {"component": "Name row shown for runs that are not on the board", "issue": "The row renders whenever endedAt exists. If the run did not make the top 10 (rank.slot null), recordRun drops it, renameRun returns false and the writer gets no feedback: typing a name silently does nothing. Gate the row on `recap.rank.slot != null`. Reference: game-over-card.tsx:182, highscores.ts:83-84", "testID": "hs-name-run-input", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/i78_launch.jpeg", ".screenshots/i78_debrief.jpeg", ".screenshots/i78_r1_saved.jpeg", ".screenshots/i78_board1.jpeg", ".screenshots/i78_board2.jpeg", ".screenshots/i78_air_board.jpeg"],
+  "action_items": [
+    "Optional: clear nameSavedAt in onChangeText, or show the pill only when nameDraft.trim() equals the saved name.",
+    "Optional: hide hs-name-run-row when recap.rank.slot is null (the run is not in the top 10), or show 'not on the board'.",
+    "Optional: move NAME THIS RUN above the stats grid, or auto-scroll to it, so it is visible without scrolling at 844x390.",
+    "Optional: the review request says the debug pill is 'top-right', but it renders top-left (x 211). Update the docs or the position if that was intended."
+  ],
+  "critical_code_review_comments": [
+    "Pressing Enter calls commitName twice: onSubmitEditing, then onBlur (on web, blurOnSubmit defaults to true). That makes 2 AsyncStorage writes. It's harmless because the operation is idempotent.",
+    "renameRun uses endedAt (an ISO string to the millisecond) as the ID. This works, but two runs recorded in the same millisecond would collide. That's unlikely here.",
+    "The local `Run` type on the slug page has no `name` field, so the code reads the name through a cast. A shared type with an optional name would be cleaner.",
+    "high-seas-canvas.tsx is 2213 lines, well over the 700-line guideline (carried over)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100% (Feature A 2/2, Feature B 6/6: row, save on blur, save on Enter, maxLength, trim, clear; slug page named and unnamed rows 2/2; non-HS slug regression pass)"},
+  "seed_data_creation": "None in the app DB. Test-browser localStorage only: High Seas runs from real races, plus TEST_ Air and Land runs seeded in a throwaway browser context. The Land seed didn't match the Land schema and was ignored.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Viewport 844x390. Click throttle-brief-cta-high-seas, then hs-rules-ok, then full throttle with mouse.click(717,154) every 10s. Game over (lives 0) comes naturally in about 28-50s, so no god mode is needed for the debrief. Each browser_automation call is a fresh context with empty localStorage, so do play → name → slug page in ONE script. Enter blurs the input on web, so click it again before editing. The High Seas localStorage key is mee.high-seas.scores.v1."
+}

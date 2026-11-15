@@ -1,0 +1,29 @@
+{
+  "summary": "Retest at 844x390 with 4 Playwright runs, each ending in a real game over. FIX 1 ('✓ saved' pill clears on edit): PASS. Typing 'foggy morning draft' showed no pill; after blur the pill appeared; typing 'x' removed it; Backspace and blur brought it back. The Enter path also works (edit removes the pill, Enter shows it again). localStorage stored name='foggy morning draft'. FIX 2 (name row visible without scrolling): FAIL. hs-name-run-row is at y 336-384, but the hs-replay footer starts at y 298. The first paint shows only the title, reason, the SCORE/LAPS/LEVEL grid and half of the BEST LAP/RACE TIME grid (screenshot i79_debrief). The position is the same as in iteration 78 (y 336-384), so moving the row from below the standings to right after the slot line changed nothing above the fold. FIX 3 (row only for top-10 runs): PASS. With 10 seeded runs of score 5000, a run scoring 345 had no hs-name-run-row, no input and no 'Local slot' line, and storage stayed at 10 runs of 5000. With 9 seeded runs, a run scoring 109 landed at 'Local slot #10' and showed the row; naming it saved and showed the pill. REGRESSION: Feature A passes: the hs-debug-next pill shows during the race in the dev preview and is gone on the debrief. /salihub/high-seas shows '★ | “foggy morning draft” | 882 | L5 · just now'. 0 page errors. I did NOT re-run the iteration-77 god-mode checks (L11 DNF, L12 fuel-dry, L4 buoys, FPS) because this diff does not touch those code paths.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Name row still below the fold", "issue": "At 844x390, maxCardH = min(390*0.86, 520) = 335, so the scroll area only shows about y 85-287 above the REPLAY/EXIT footer (y 298). The title, reason and the 2 stat grids fill all of it, so hs-name-run-row (y 336-384) still needs a scroll. Moving the row from below the standings to after the slot line had no visible effect: the y is identical to iteration 78. Reference: game-over-card.tsx:164-223", "testID": "hs-name-run-row", "priority": "LOW"},
+      {"component": "Named runs at slots 4-10 never surface", "issue": "The slug page only renders runs.slice(0, 3). A run at slot 4-10 can be named (the '✓ saved' pill shows), but the name never appears on /salihub/high-seas. Verified: the slot-10 run named 'TEST_slot ten' was absent from the board. This may be intended, but writers get 'saved' with no place to see the name. Reference: app/salihub/[slug]/index.tsx:284", "testID": "hs-name-run-input", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/i79_debrief.jpeg", ".screenshots/i79_edit.jpeg", ".screenshots/i79_saved.jpeg", ".screenshots/i79_board.jpeg", ".screenshots/i79_notop10.jpeg"],
+  "action_items": [
+    "Fix 2 needs a real change. Pick one: (a) render hs-name-run-row above the stat grids, just under the reason line; (b) make the stats more compact on short viewports, e.g. merge the 2 stat rows into one 5-column row when viewportH < 450; or (c) hold a ScrollView ref and scrollTo the row's onLayout y when canNameRun becomes true.",
+    "Optional: only show the name row when slot <= 3 (the slots the slug page actually shows), or show the top 10 on the slug page, so a saved name is always visible somewhere."
+  ],
+  "critical_code_review_comments": [
+    "commitName is async. If the writer blurs and then types again before renameRun resolves, setNameSavedAt can fire after onDraftChange cleared it and show a stale pill. The window is tiny and only matters on slow storage. A guard that compares the committed text to the current nameDraft would make it robust.",
+    "onSubmitEditing and onBlur both call commitName on web, which means 2 writes. This is carried over from iteration 78 and is harmless.",
+    "high-seas-canvas.tsx is 2213 lines and game-over-card.tsx is 748 lines, both over the 700-line guideline."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "Fix 1 PASS, Fix 2 FAIL, Fix 3 PASS (2/2 sub-checks); regressions 2/2 PASS"},
+  "seed_data_creation": "Test-browser localStorage only (throwaway contexts): 10 or 9 seeded High Seas runs with score 5000 and reason 'TEST_seed'. Nothing in the app DB.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use https://mee-preview.preview.emergentagent.com/salihub/high-seas/play (frontend .env has EXPO_PUBLIC_BACKEND_URL, not EXPO_BACKEND_URL). Click throttle-brief-cta-high-seas, then hs-rules-ok, then mouse.click(717,154) every 5s; game over comes in about 40-70s. To seed, run page.evaluate(localStorage.setItem('mee.high-seas.scores.v1', ...)) and then page.goto the play URL. To check above the fold, compare the hs-name-run-row bbox y+height with the hs-replay bbox y (298 at 844x390)."
+}

@@ -569,6 +569,10 @@ export default function HighSeasCanvas({ state }: Props) {
             slot: rankResp.slot,
             isNewRecord: rankResp.isNewRecord,
             previousBest: rankResp.previousBest?.score ?? null,
+            // Thread the saved run's timestamp through so the
+            // debrief card can call renameRun(endedAt, …) once the
+            // writer types a name.
+            endedAt: rankResp.endedAt,
           }
         : null;
       setRecap({
@@ -2063,8 +2067,12 @@ export default function HighSeasCanvas({ state }: Props) {
       {/* Debug-next long-press — QA / testing helper. Long-press
           (600ms) to jump to the next level, bumping the lap counter
           so lap-indexed scripts for the new level are reachable.
-          Hidden once the race is over or we're on the final level. */}
-      {!gameOverReasonRef.current && levelRef.current < SEA_LEVELS.length ? (
+          DEV-only: React Native's __DEV__ global is `true` in Metro /
+          Expo Go sessions and `false` in a production build, so this
+          pill ships invisible to real writers. The underlying
+          debugJumpedRef guard stays wired so any QA run that lands
+          in prod via a side-door can't cheat the podium. */}
+      {__DEV__ && !gameOverReasonRef.current && levelRef.current < SEA_LEVELS.length ? (
         <Pressable
           style={styles.debugJump}
           onLongPress={() => advanceLevel(true)}

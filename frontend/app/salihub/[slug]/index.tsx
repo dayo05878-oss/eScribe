@@ -281,30 +281,48 @@ export default function SalihubGameScreen() {
             </View>
             {runs && runs.length > 0 ? (
               <View style={styles.hsList}>
-                {runs.slice(0, 3).map((r, i) => (
-                  <View
-                    key={`${r.endedAt}-${i}`}
-                    style={[
-                      styles.hsRow,
-                      { borderColor: i === 0 ? game.accent : colors.border },
-                    ]}
-                  >
-                    <Text
+                {runs.slice(0, 3).map((r, i) => {
+                  // User-supplied run name only exists on High Seas
+                  // runs today; other games' Run types don't carry
+                  // a `name` field. Narrow via a safe property read
+                  // so adding names to other games later is a
+                  // one-line change.
+                  const runName =
+                    typeof (r as { name?: unknown }).name === "string"
+                      ? ((r as { name?: string }).name as string).trim()
+                      : "";
+                  return (
+                    <View
+                      key={`${r.endedAt}-${i}`}
                       style={[
-                        styles.hsRank,
-                        i === 0 ? { color: game.accent } : null,
+                        styles.hsRow,
+                        { borderColor: i === 0 ? game.accent : colors.border },
                       ]}
                     >
-                      {i === 0 ? "★" : `#${i + 1}`}
-                    </Text>
-                    <Text style={styles.hsScore}>
-                      {r.score.toLocaleString()}
-                    </Text>
-                    <Text style={styles.hsMeta} numberOfLines={1}>
-                      L{r.maxLevel} · {relativeDate(r.endedAt)}
-                    </Text>
-                  </View>
-                ))}
+                      <Text
+                        style={[
+                          styles.hsRank,
+                          i === 0 ? { color: game.accent } : null,
+                        ]}
+                      >
+                        {i === 0 ? "★" : `#${i + 1}`}
+                      </Text>
+                      <View style={styles.hsMain}>
+                        {runName.length > 0 ? (
+                          <Text style={styles.hsName} numberOfLines={1}>
+                            “{runName}”
+                          </Text>
+                        ) : null}
+                        <Text style={styles.hsScore}>
+                          {r.score.toLocaleString()}
+                        </Text>
+                      </View>
+                      <Text style={styles.hsMeta} numberOfLines={1}>
+                        L{r.maxLevel} · {relativeDate(r.endedAt)}
+                      </Text>
+                    </View>
+                  );
+                })}
               </View>
             ) : (
               <Text style={styles.hsEmpty}>
@@ -539,7 +557,22 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "900",
     letterSpacing: 0.4,
-    minWidth: 60,
+  },
+  // Wraps a user-supplied run name over its score so the leaderboard
+  // row reads as "foggy morning draft / 1,284" instead of just a
+  // bare number. Flex so the meta column still right-aligns.
+  hsMain: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: "column",
+    gap: 2,
+  },
+  hsName: {
+    color: colors.onSurface,
+    fontSize: 11,
+    fontWeight: "700",
+    fontStyle: "italic",
+    opacity: 0.85,
   },
   hsMeta: {
     color: colors.muted,

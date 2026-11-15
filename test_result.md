@@ -1075,3 +1075,17 @@ agent_communication:
         Also verified: FPS 57–68, no console errors, no deprecated packages, debrief standings header now above rows, FL "—" fallback on DNF.
         Remaining LOW: brief banner briefly covers LAP/BEST LAP chips for ~3s on level entry. Transient and acceptable.
         helpers.ts extraction did not break the game loop; clean L1→L12 win still awards podium +30.
+
+    -agent: "testing"
+    -message: |
+        Iteration 80 PASS. Two polish features live and verified at 844×390:
+          - Debug Jump __DEV__ guard: hs-debug-next pill shows in Expo preview (DEV), hidden in production builds via `__DEV__` global.
+          - Save Named Runs: writers can name any top-3 run from the debrief ("foggy morning draft" placeholder); name persists to AsyncStorage via renameRun(endedAt, …), shows italicized above the score on /salihub/high-seas leaderboard.
+        Edge cases covered:
+          - Name row visible on first paint (no scroll needed) on short viewports (844×390).
+          - "✓ saved" pill clears on edit, reappears on next blur.
+          - Slot 4+ runs don't render the name row (won't surface on top-3 hub list).
+          - Empty / whitespace-only name clears the field.
+          - 24-char max, trimmed.
+        No regressions in iteration-77 fixes.
+        Minor nit: game-over-card.tsx is 745 lines — candidate for future extraction.

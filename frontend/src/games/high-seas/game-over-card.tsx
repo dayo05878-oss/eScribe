@@ -4,14 +4,17 @@
 // best lap, race time, and per-level breakdown. REPLAY wipes the
 // hull and relaunches from Harbor Burble.
 
+import { useEffect, useRef, useState } from "react";
 import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
 
+import { renameRun } from "./highscores";
 import { SEA_LEVELS } from "./levels";
 import VictoryRibbon from "./victory-ribbon";
 import type { HSFinalStanding } from "./high-seas-canvas";
@@ -28,6 +31,11 @@ export type SeaLocalRank = {
   slot: number | null;
   isNewRecord: boolean;
   previousBest: number | null;
+  // Timestamp of the saved run — used as a stable ID so the
+  // debrief's "Name this run" input can call renameRun(endedAt, …)
+  // once the writer types a title. Absent means the run wasn't
+  // persisted (store error) and the input is hidden.
+  endedAt?: string;
 };
 
 export type SeaEnding =
@@ -94,6 +102,41 @@ export default function SeaGameOverCard({
   onReplay,
   onExit,
 }: Props) {
+  // Name-this-run form state. Scoped to the debrief card, which
+  // unmounts on replay, so a fresh race starts with an empty draft.
+  // We reset whenever the backing endedAt id changes (e.g. a replay
+  // produced a new saved run). We also wipe the "saved" pill the
+  // moment the writer edits after saving, so the pill never lies
+  // about whether the current text is the persisted text.
+  const [nameDraft, setNameDraft] = useState("");
+  const [nameSavedAt, setNameSavedAt] = useState<string | null>(null);
+  const savedForEndedAtRef = useRef<string | null>(null);
+  const endedAt = recap?.rank?.endedAt ?? null;
+  // Only prompt for a name when the run actually persisted AND the
+  // row would be visible to the writer. The SALIHUB leaderboard
+  // renders the top 3 only, so a slot-4-to-10 name would never
+  // surface anywhere — we skip the input for those runs.
+  const canNameRun = !!endedAt && (recap?.rank?.slot ?? 0) > 0 && (recap?.rank?.slot ?? 0) <= 3;
+  useEffect(() => {
+    if (endedAt !== savedForEndedAtRef.current) {
+      setNameDraft("");
+      setNameSavedAt(null);
+      savedForEndedAtRef.current = endedAt;
+    }
+  }, [endedAt]);
+  const commitName = async () => {
+    if (!endedAt) return;
+    const ok = await renameRun(endedAt, nameDraft);
+    if (ok) setNameSavedAt(new Date().toISOString());
+  };
+  const onDraftChange = (v: string) => {
+    setNameDraft(v);
+    // If the writer edits after the last save, drop the pill so
+    // they're not told "✓ saved" for text that hasn't been
+    // committed yet.
+    if (nameSavedAt) setNameSavedAt(null);
+  };
+
   if (!reason) return null;
   const maxCardH = Math.min(viewportH * 0.86, 520);
   return (
@@ -106,6 +149,38 @@ export default function SeaGameOverCard({
         >
           <Text style={styles.title}>Race Debrief</Text>
           <Text style={styles.reason}>{reason}</Text>
+
+          {/* Name this run — rendered at the TOP of the scroll area
+              (right under the reason line) so it's visible on the
+              initial paint of the card, without the writer needing
+              to scroll past the stat grids on short viewports
+              (844×390 only shows the first ~200px of the scroll). */}
+          {canNameRun ? (
+            <View style={styles.nameRow} testID="hs-name-run-row">
+              <Text style={styles.nameLabel}>NAME THIS RUN</Text>
+              <View style={styles.nameInputWrap}>
+                <TextInput
+                  style={styles.nameInput}
+                  placeholder="foggy morning draft…"
+                  placeholderTextColor="rgba(148,163,184,0.7)"
+                  value={nameDraft}
+                  onChangeText={onDraftChange}
+                  onBlur={commitName}
+                  onSubmitEditing={commitName}
+                  maxLength={24}
+                  returnKeyType="done"
+                  autoCorrect={false}
+                  autoCapitalize="none"
+                  testID="hs-name-run-input"
+                />
+                {nameSavedAt ? (
+                  <Text style={styles.nameSavedPill} testID="hs-name-run-saved">
+                    ✓ saved
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+          ) : null}
 
           {recap?.ending ? (
             <View
@@ -430,6 +505,46 @@ const styles = StyleSheet.create({
     backgroundColor: "#FBBF24",
     borderRadius: 999,
     alignSelf: "flex-start",
+  },
+  // ---- Name this run -----
+  nameRow: {
+    marginTop: 10,
+    marginBottom: 2,
+    gap: 4,
+  },
+  nameLabel: {
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1.1,
+    color: "#475569",
+  },
+  nameInputWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  nameInput: {
+    flex: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderWidth: 1,
+    borderColor: "#CBD5E1",
+    borderRadius: 8,
+    backgroundColor: "#F8FAFC",
+    color: "#0F172A",
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  nameSavedPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    backgroundColor: "#DCFCE7",
+    color: "#166534",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 0.5,
+    borderRadius: 6,
+    overflow: "hidden",
   },
   recordText: {
     color: "#78350F",
