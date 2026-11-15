@@ -24,6 +24,7 @@
 
 import Feather from "@react-native-vector-icons/feather";
 import { Stack, router } from "expo-router";
+import * as Haptics from "expo-haptics";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
@@ -174,6 +175,12 @@ export default function SalihubScreen() {
         if (now - lastClickAtRef.current > 55) {
           lastClickAtRef.current = now;
           sounds.play("click");
+          // Soft selection tick on each peg pass so the wheel
+          // feels alive in the hand. No-op on web; swallow any
+          // error so a flaky haptics engine never breaks the spin.
+          if (Platform.OS !== "web") {
+            Haptics.selectionAsync().catch(() => {});
+          }
         }
       }
     });
@@ -339,6 +346,14 @@ export default function SalihubScreen() {
       setSpinPhase("landed");
       // Celebratory chime once the wheel settles.
       sounds.play("landed");
+      // Satisfying thunk in the hand as the slice locks under the
+      // marker. Guarded for web and failures so a flaky engine
+      // never breaks the spin.
+      if (Platform.OS !== "web") {
+        Haptics.notificationAsync(
+          Haptics.NotificationFeedbackType.Success,
+        ).catch(() => {});
+      }
     });
   }, [canSpin, spinPhase, unpickedGames, perSlice, spinRot, sounds]);
 

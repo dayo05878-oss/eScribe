@@ -7,11 +7,11 @@
 import Feather from "@react-native-vector-icons/feather";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as DocumentPicker from "expo-document-picker";
-import * as FileSystem from "expo-file-system";
+import { File } from "expo-file-system";
 import * as Print from "expo-print";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, Switch, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import { RichEditor, RichToolbar, actions } from "react-native-pell-rich-editor";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
@@ -34,7 +34,6 @@ import { Paywall } from "@/src/components/paywall";
 import { WebEditor, type WebEditorHandle } from "@/src/components/web-editor";
 import {
   AUTOSAVE_DELAY,
-  FONT_CATALOG,
   googleFontCssUrl,
   READING_THEME_KEY,
   READING_THEMES,
@@ -78,7 +77,7 @@ import { useEntitlements } from "@/src/lib/entitlements";
 import { useWriterPrefs } from "@/src/lib/writer-prefs";
 import { useCustomFonts } from "@/src/lib/custom-fonts";
 import { storage } from "@/src/utils/storage";
-import { spacing, useTheme } from "@/src/theme";
+import { useTheme } from "@/src/theme";
 import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
 
 export default function EditorScreen() {
@@ -300,7 +299,7 @@ export default function EditorScreen() {
       setWordCount(text.trim() ? text.trim().split(/\s+/).length : 0);
       scheduleSave({ content_html: finalHtml, content_text: text });
     },
-    [scheduleSave],
+    [scheduleSave, isWeb],
   );
 
   // Insert a piece of HTML at the current caret. Shared by tables, cover
@@ -313,7 +312,7 @@ export default function EditorScreen() {
     try {
       (editorRef.current as any)?.insertHTML?.(html);
     } catch {}
-  }, []);
+  }, [isWeb]);
 
   // Delete the row or column containing the caret's `<td>`. Same JS bridge
   // as `extendCurrentTable` but with delete-row / delete-column semantics.
@@ -443,7 +442,6 @@ export default function EditorScreen() {
         // WebEditor doesn't have injectJavascript — execute directly against
         // the DOM instead. The script is the same body but non-string.
         try {
-          // eslint-disable-next-line @typescript-eslint/no-implied-eval
           new Function(script)();
         } catch {}
         return;
@@ -452,7 +450,7 @@ export default function EditorScreen() {
         (editorRef.current as any)?.injectJavascript?.(script);
       } catch {}
     },
-    [],
+    [isWeb],
   );
 
   // Add N rows or columns to the <table> containing the caret. Runs a small
@@ -516,7 +514,7 @@ export default function EditorScreen() {
         (editorRef.current as any)?.injectJavascript?.(script);
       } catch {}
     },
-    [],
+    [isWeb],
   );
 
   // Photo insertion (image + logo) is fully encapsulated in the hook.
@@ -817,7 +815,7 @@ export default function EditorScreen() {
       });
       if (pick.canceled || !pick.assets?.[0]) return;
       const asset = pick.assets[0];
-      const raw = await FileSystem.readAsStringAsync(asset.uri);
+      const raw = await new File(asset.uri).text();
       const ext = (asset.name || "").toLowerCase().split(".").pop();
       let html = raw;
       if (ext === "md" || ext === "markdown") {
@@ -1049,7 +1047,7 @@ export default function EditorScreen() {
       if (result.canceled) return;
       const asset = result.assets?.[0];
       if (!asset?.uri) return;
-      const content = await FileSystem.readAsStringAsync(asset.uri, { encoding: "utf8" as any });
+      const content = await new File(asset.uri).text();
       setImportText(content);
     } catch (e) {
       Alert.alert(t("editor.alerts.importFailed"), e instanceof Error ? e.message : t("editor.alerts.couldNotOpenFile"));
