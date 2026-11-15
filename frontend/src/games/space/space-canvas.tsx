@@ -372,6 +372,17 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
   const l12PlasmaActiveRef = useRef(false);
   const l12PlasmaStartedAtRef = useRef(0);
   const l12TagonBoardedAtRef = useRef<number | null>(null);
+  // Fire-once latch so the plasma sheath only runs once per L12
+  // entry — without this, every shaken-off tagon immediately
+  // triggered a brand new plasma (regression caught in testing).
+  const l12PlasmaFiredRef = useRef(false);
+  // Seconds spent fully outside the L12 corridor (grace before a life is lost).
+  const l12OutOfCorridorRef = useRef(0);
+  // One-shot guard so the elite L10/L11/L12 bonus is only credited
+  // once per level per run, no matter how many places call into
+  // applyEliteLevelEndBonus (auto-advance, debug jump, death,
+  // L12 touchdown).
+  const eliteBonusAppliedRef = useRef<Set<number>>(new Set());
   const l12ScanProgressRef = useRef(0);
   const l12ScanTargetRef = useRef(0.5);
   const l12ScanTargetTimerRef = useRef(0);
@@ -545,6 +556,8 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
       l12AccuracyTicksRef.current = 0;
       l12PlasmaActiveRef.current = false;
       l12PlasmaStartedAtRef.current = 0;
+      l12PlasmaFiredRef.current = false;
+      l12OutOfCorridorRef.current = 0;
       l12TagonBoardedAtRef.current = null;
       l12ScanProgressRef.current = 0;
       l12ScanTargetRef.current = 0.5;
@@ -668,11 +681,13 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
     l12AccuracyTicksRef.current = 0;
     l12PlasmaActiveRef.current = false;
     l12PlasmaStartedAtRef.current = 0;
+    l12PlasmaFiredRef.current = false;
     l12TagonBoardedAtRef.current = null;
     l12ScanProgressRef.current = 0;
     l12ScanTargetRef.current = 0.5;
     l12ScanTargetTimerRef.current = 0;
     l12BranchActiveRef.current = null;
+    eliteBonusAppliedRef.current = new Set();
     setL12PlasmaOn(false);
     setRecap(null);
     setGameOver(null);
@@ -687,6 +702,13 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
   const jumpToLevel = useCallback(
     (n: number) => {
       const next = Math.max(1, Math.min(LEVELS.length, n));
+      // If the writer is leaving an Elite level mid-run, credit its
+      // end-of-level bonus so the Mission Replay still gets the
+      // LONG DARK / TAGON HIVE line (idempotent — see applyEliteLevelEndBonus).
+      const leaving = levelNRef.current;
+      if (leaving === 10 || leaving === 11) {
+        applyEliteLevelEndBonus(leaving);
+      }
       // L12 preview-only branch picker. If the writer jumps straight
       // to L12 via debug, open the branch modal so they can pick
       // which version (locked / unlocked) to test. If they got here
@@ -729,6 +751,13 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
   // `branch`: true = Locked, false = Unlocked, null = "use real L2".
   const confirmL12Branch = useCallback(
     (branch: null | boolean) => {
+      // Credit the Elite line for whichever level we were on when
+      // the writer opened the L12 branch picker, so the Mission
+      // Replay still has that moment line.
+      const leaving = levelNRef.current;
+      if (leaving === 10 || leaving === 11) {
+        applyEliteLevelEndBonus(leaving);
+      }
       l12BranchOverrideRef.current = branch;
       setL12BranchModalOpen(false);
       spritesRef.current = [];
@@ -774,6 +803,13 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
       if (fatalMsgRef.current) return;
       fatalMsgRef.current = msg;
       setGameOver(msg);
+      // Clear the L12 plasma veil so it can't cover the Mission
+      // Replay card if the writer died during the sheath.
+      l12PlasmaActiveRef.current = false;
+      setL12PlasmaOn(false);
+      // Clear the evasive card too, same reason — don't let any
+      // mid-flight overlay sit on top of the Mission Replay card.
+      setEvasiveActive(false);
       // Clear any flashing mechanic banner so it can't overlap the
       // Mission Replay recap card.
       if (mechanicBannerTimerRef.current) {
@@ -788,6 +824,15 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
       // is captured by `step()` when `phase` flips to "play", so the
       // enclosed `levelN` prop would freeze at that moment.
       const curLevel = levelNRef.current;
+
+      // Credit the elite end-of-level bonus for the level the
+      // writer died on, so a mid-run death still shows the elite
+      // moment line on the recap (we were only crediting it on
+      // clean auto-advance before).
+      if (curLevel === 10 || curLevel === 11 || curLevel === 12) {
+        applyEliteLevelEndBonus(curLevel);
+      }
+
       // Finalise the current level's score so the row isn't stale.
       const curStat = statsRef.current.get(curLevel);
       if (curStat) {
@@ -807,13 +852,48 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
         : curLevel;
 
       // Build the "best moments" list — up to 4 lines picked from
-      // whatever actually happened in the run.
+      // whatever actually happened in the run. Elite-tier moments
+      // go first so a L10/L11/L12 run never loses its signature
+      // line to the generic TOP LEVEL / INK / CREATURES rows.
       const moments: BestMoment[] = [];
+
+      const l10Stat = statsRef.current.get(10) as
+        | (LevelStat & { l10?: { dist: number; perfect: number; over: number; mult: number; bonus: number } })
+        | undefined;
+      if (l10Stat?.l10) {
+        const x = l10Stat.l10;
+        moments.push({
+          label: "LONG DARK",
+          detail: `${x.perfect} dodged · ×${x.mult.toFixed(2)} · +${x.bonus}`,
+        });
+      }
+      const l11Stat = statsRef.current.get(11) as
+        | (LevelStat & { l11?: { silence: number; peak: number; result: string | null; bonus: number } })
+        | undefined;
+      if (l11Stat?.l11) {
+        const x = l11Stat.l11;
+        const burn = x.result === "clean" ? "CLEAN" : x.result === "weak" ? "WEAK" : x.result === "late" ? "LATE" : "—";
+        moments.push({
+          label: "TAGON HIVE",
+          detail: `${Math.floor(x.silence)}s silent · ${burn} burn · +${x.bonus}`,
+        });
+      }
+      const l12Stat = statsRef.current.get(12) as
+        | (LevelStat & { l12?: { accuracy: number; fuel: number; branch: boolean; scan: number; bonus: number } })
+        | undefined;
+      if (l12Stat?.l12) {
+        const x = l12Stat.l12;
+        moments.push({
+          label: x.branch ? "HOME COORDS · LOCKED" : "HOME COORDS · BLIND",
+          detail: `${Math.round(x.accuracy * 100)}% corridor · ${Math.round(x.fuel * 100)}% fuel · +${x.bonus}`,
+        });
+      }
+
       const topLvl = statsSnapshot.reduce<LevelStat | null>(
         (acc, s) => (acc && acc.score >= s.score ? acc : s),
         null,
       );
-      if (topLvl && topLvl.score > 0) {
+      if (topLvl && topLvl.score > 0 && moments.length < 4) {
         moments.push({
           label: "TOP LEVEL",
           detail: `L${topLvl.level} · ${topLvl.score} pts`,
@@ -823,17 +903,17 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
         (n, s) => n + s.creaturesShaken,
         0,
       );
-      if (totalShaken > 0) {
+      if (totalShaken > 0 && moments.length < 4) {
         moments.push({
           label: "CREATURES SHAKEN",
           detail: `${totalShaken} wrangled`,
         });
       }
       const totalInk = statsSnapshot.reduce((n, s) => n + s.inkCollected, 0);
-      if (totalInk > 0) {
+      if (totalInk > 0 && moments.length < 4) {
         moments.push({ label: "INK COLLECTED", detail: `${totalInk} wells` });
       }
-      if (bhClosestXRef.current < 1) {
+      if (bhClosestXRef.current < 1 && moments.length < 4) {
         // Ship starts L9 at (L9_START_SHIP_X, L9_START_SHIP_Y);
         // horizon radius is L9_HORIZON_RADIUS. Normalise so
         // "100% into the well" means the ship actually crossed, 0%
@@ -855,41 +935,6 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
         moments.push({
           label: "GRAVITY BONUS",
           detail: `+${Math.floor(l9BonusRef.current)} pts`,
-        });
-      }
-
-      // Elite-tier moments — one per Elite level reached. These only
-      // appear if the writer actually entered that level and have
-      // room left in the 4-moment limit.
-      const l10Stat = statsRef.current.get(10) as
-        | (LevelStat & { l10?: { dist: number; perfect: number; over: number; mult: number; bonus: number } })
-        | undefined;
-      if (l10Stat?.l10 && moments.length < 4) {
-        const x = l10Stat.l10;
-        moments.push({
-          label: "LONG DARK",
-          detail: `${x.perfect} dodged · ×${x.mult.toFixed(2)} · +${x.bonus}`,
-        });
-      }
-      const l11Stat = statsRef.current.get(11) as
-        | (LevelStat & { l11?: { silence: number; peak: number; result: string | null; bonus: number } })
-        | undefined;
-      if (l11Stat?.l11 && moments.length < 4) {
-        const x = l11Stat.l11;
-        const burn = x.result === "clean" ? "CLEAN" : x.result === "weak" ? "WEAK" : x.result === "late" ? "LATE" : "—";
-        moments.push({
-          label: "TAGON HIVE",
-          detail: `${Math.floor(x.silence)}s silent · ${burn} burn · +${x.bonus}`,
-        });
-      }
-      const l12Stat = statsRef.current.get(12) as
-        | (LevelStat & { l12?: { accuracy: number; fuel: number; branch: boolean; scan: number; bonus: number } })
-        | undefined;
-      if (l12Stat?.l12 && moments.length < 4) {
-        const x = l12Stat.l12;
-        moments.push({
-          label: x.branch ? "HOME COORDS · LOCKED" : "HOME COORDS · BLIND",
-          detail: `${Math.round(x.accuracy * 100)}% corridor · ${Math.round(x.fuel * 100)}% fuel · +${x.bonus}`,
         });
       }
 
@@ -1283,10 +1328,13 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
       }
 
       // Slingshot window — opens once per level, late enough that
-      // the player's been coasting for a while.
+      // the player's been coasting for a while. Driven by
+      // levelTimerRef so the window still opens cleanly when the
+      // writer reaches L11 well after liftoff (elapsedRef would
+      // already have blown past 14 by then).
       const slingshotOpen =
-        elapsedRef.current - (levelN === 11 ? 0 : 0) >= L11_SLINGSHOT_AT
-        && elapsedRef.current < L11_SLINGSHOT_AT + L11_SLINGSHOT_WINDOW + 10
+        levelTimerRef.current >= L11_SLINGSHOT_AT
+        && levelTimerRef.current < L11_SLINGSHOT_AT + L11_SLINGSHOT_WINDOW + 10
         && l11SlingshotResultRef.current === null;
       if (slingshotOpen) {
         if (l11SlingshotStartRef.current === null && levelTimerRef.current >= L11_SLINGSHOT_AT) {
@@ -1334,8 +1382,10 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
       }
 
       // Corridor target drifts slowly up and down. Unlocked branch
-      // drifts twice as fast, so the writer has to fight harder.
-      const driftHz = branch ? L12_CORRIDOR_DRIFT_HZ : L12_CORRIDOR_DRIFT_HZ * 2;
+      // drifts a little faster, so the writer has to fight harder —
+      // not twice as fast (that was unplayable in testing), just
+      // enough to feel noticeably off.
+      const driftHz = branch ? L12_CORRIDOR_DRIFT_HZ : L12_CORRIDOR_DRIFT_HZ * 1.3;
       l12CorridorYRef.current = 0.5 + Math.sin(elapsedRef.current * driftHz * Math.PI * 2) * 0.22;
 
       // Accuracy tick: 1 when centered, fades to 0 outside the
@@ -1345,16 +1395,30 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
       const insideness = Math.max(0, 1 - offset / halfW);
       l12AccuracySumRef.current += insideness * dt;
       l12AccuracyTicksRef.current += dt;
-      // Punish being outside the corridor for too long — bleed a life.
-      if (insideness <= 0 && invulnRef.current <= 0) {
-        livesRef.current = Math.max(0, livesRef.current - 1);
-        invulnRef.current = INVULN_SECONDS;
-        beeps.play("warn");
-        const st = statsRef.current.get(levelN);
-        if (st) st.livesLost += 1;
-        if (livesRef.current <= 0) {
-          triggerGameOver("Lost the corridor during re-entry.");
+      // Punish being sustainedly outside the corridor — track
+      // out-of-corridor time and only bleed a life once we've
+      // spent 1.5s drifted all the way out, instead of every
+      // single tick below the threshold (which was killing writers
+      // in 3s).
+      if (insideness <= 0) {
+        l12OutOfCorridorRef.current += dt;
+        if (l12OutOfCorridorRef.current > 1.5 && invulnRef.current <= 0) {
+          l12OutOfCorridorRef.current = 0;
+          livesRef.current = Math.max(0, livesRef.current - 1);
+          invulnRef.current = INVULN_SECONDS;
+          beeps.play("warn");
+          mgc.setHud({ lives: livesRef.current });
+          const st = statsRef.current.get(levelN);
+          if (st) st.livesLost += 1;
+          if (livesRef.current <= 0) {
+            triggerGameOver("Lost the corridor during re-entry.");
+          }
         }
+      } else {
+        // Decay the out-of-corridor timer when we return inside so
+        // repeated small excursions don't accumulate into an
+        // undeserved life loss.
+        l12OutOfCorridorRef.current = Math.max(0, l12OutOfCorridorRef.current - dt * 2);
       }
 
       // Unlocked branch only: scan for the continent silhouette.
@@ -1378,10 +1442,13 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
 
       // Plasma sheath: once at L12_PLASMA_AT seconds into the level,
       // occlude the HUD and drop a single tagon on the canopy. Writer
-      // has to shake it off on feel alone.
+      // has to shake it off on feel alone. Fire-once latched so a
+      // shaken-off tagon doesn't retrigger a brand-new plasma loop.
       if (!l12PlasmaActiveRef.current
+          && !l12PlasmaFiredRef.current
           && levelTimerRef.current >= L12_PLASMA_AT
           && l12TagonBoardedAtRef.current === null) {
+        l12PlasmaFiredRef.current = true;
         l12PlasmaActiveRef.current = true;
         l12PlasmaStartedAtRef.current = elapsedRef.current;
         l12TagonBoardedAtRef.current = elapsedRef.current;
@@ -1565,6 +1632,9 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
   // mission successfully. Also stashes the breakdown on the stat row
   // so the recap moments can read it.
   function applyEliteLevelEndBonus(lvl: number) {
+    // Idempotent per-level — see eliteBonusAppliedRef.
+    if (eliteBonusAppliedRef.current.has(lvl)) return;
+    eliteBonusAppliedRef.current.add(lvl);
     const st = statsRef.current.get(lvl);
     if (lvl === 10) {
       // Distance + no-overcorrect multiplier.

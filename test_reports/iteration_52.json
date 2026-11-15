@@ -1,0 +1,28 @@
+{
+  "summary": "Final check of the Space Elite L10-L12 fixes, frontend only. Ran 6 browser runs on the public preview (/salihub/space/play) at 844x390. No pageerrors and no crash on L12 entry. FIX A (L12 double bonus) PASS: on UNLOCKED touchdown the last HUD score was 188 and the final score was 237 (delta 49), and the HOME COORDS bonus was +49, so it was credited once. On LOCKED touchdown the HUD went 207 to 240 (delta 33) against a +31 bonus; the extra 2 is the last tick. In the natural run each Elite bonus was also credited once on auto-advance: L10 to L11 jumped 241 to 421 (bonus +172), and L11 to L12 jumped 637 to 806 (bonus +155). FIX B (evasive cleared on game over) PASS. An UNLOCKED death during the plasma sheath at L12+11.4s left no EVASIVE, PLASMA or CANOPY text on the recap, even 5s later. An L5 death (oxygen, 18s) with EVASIVE active up to that moment showed a clean recap. FIX C (debug-jump Elite stats) PASS. Jumping to L10, waiting 6s, jumping to L11, waiting 4.5s, then jumping into the L12 modal and picking LOCKED credited LONG DARK (+78, HUD 91 to 177 on the jump) and TAGON HIVE (+27, HUD 204 to 241). The recap listed LONG DARK, TAGON HIVE and HOME COORDS · LOCKED. Fast 150ms debug passes through L10 and L11 in the l12_* modes now also add both lines. Regressions PASS: (1) in the natural L10->L11 run, SLINGSHOT · BURN NOW showed at L11+13.9s and graded CLEAN BURN; (2) exactly one plasma veil per L12 run (L12+10.0s and +10.1s); (3) no veil or evasive card over the recap in any run; (4) all 3 Elite lines appeared on natural death, debug-jump death and touchdown recaps; (5) UNLOCKED at pitch 0 survived all 22s with 3 lives and ended 'Touchdown. Home coordinates matched.' A natural L11->L12 skipped the branch modal as expected. Only new low-priority findings are listed below.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "MGC console header", "issue": "The header shows 'LEVEL 9 / 9' while the game is on L10-L12. play.tsx:92 hardcodes maxLevel={9} and console.tsx:357 clamps setLevel to it. This is cosmetic, but the header disagrees with the in-canvas 'LVL 12'.", "testID": "n/a", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/space_elite_l10_l12.py"],
+  "action_items": [
+    "LOW: Show the true level in the MGC header for Space L10-L12. maxLevel is fixed at 9 in app/salihub/[slug]/play.tsx:92 (header reads 'LEVEL 9 / 9' on L12).",
+    "LOW: When jumpToLevel(12) opens the L12 branch modal, it credits the L10/L11 bonus before the writer confirms. The game loop keeps running behind the modal, so any L11 progress made while the modal is open (silence, slingshot) is not counted. If the writer waits too long, L11 can also auto-advance to L12 behind the modal. Consider pausing the step loop while l12BranchModalOpen, or deferring the credit to confirmL12Branch only."
+  ],
+  "critical_code_review_comments": [
+    "jumpToLevel and confirmL12Branch (useCallback deps [beeps]) call applyEliteLevelEndBonus, a plain function redeclared on every render, so they capture a stale copy. This is safe today because the function only reads refs and mgc, but it will break silently if it ever reads state or props. Add a comment, or move it to a ref or useCallback.",
+    "The eliteBonusAppliedRef idempotency guard is correct. It resets in restart (line 690), and every caller (lines 710, 759, 833, 1612, 1625) is now harmless."
+  ],
+  "updated_files": ["/app/tests/space_elite_l10_l12.py (harness: added debug_10_12 mode and a check that the final score minus the last HUD score equals the L12 bonus)"],
+  "success_rate": {"backend": "N/A", "frontend": "100% (6/6 scenarios: l12_unlocked touchdown, l12_locked touchdown, l12_die_plasma, debug_10_12, natural_10_12, L5 evasive death)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Harness: /app/tests/space_elite_l10_l12.py. MODEs: l12_locked, l12_unlocked, l12_die_plasma, natural_10_12, debug_10_12. Set page_url = EXPO_PUBLIC_BACKEND_URL + /salihub/space/play and viewport 844x390. HUD text is 'SCORE N' / 'LIVES N' / 'LVL N'. The recap testid is space-replay. To check the bonus is applied once, compare the last HUD SCORE before the recap with the recap SCORE (the delta should be about the HOME COORDS +bonus). Debug jump to L5 = jump_until('L6'); at full throttle floor, L5 ends in an oxygen death at about 18s with EVASIVE active (good for checking overlays clear on game over).",
+  "rca_of_issue": "None of the 3 fixes regressed. Fix A works because eliteBonusAppliedRef (a Set) makes the calls at lines 1625 and 833 no-ops after the first. Fix B: setEvasiveActive(false) at line 812 hides the evasive card, which renders when evasiveActive && !l12PlasmaOn (line 2089). Before the fix, the card would reappear once plasma cleared."
+}

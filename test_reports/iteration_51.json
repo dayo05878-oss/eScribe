@@ -1,0 +1,42 @@
+{
+  "summary": "Re-check of the 5 Space Elite fixes (L10/L11/L12), frontend only, on the public preview at 844x390 (10 browser runs). NEW BLOCKER FOUND AND FIXED: every L12 entry (LOCKED, UNLOCKED and natural) crashed with the Uncaught Error 'l12OutOfCorridorRef is not defined' (space-canvas.tsx:1378/1395). The FIX 5 grace timer used a ref that was never declared. I added `const l12OutOfCorridorRef = useRef(0)` and a reset on L12 entry. After that: FIX 1 PASS. In a natural L10->L11 run, L11 was reached 30.4s after liftoff (past the old elapsed-based window of 14-28s). 'SLINGSHOT · BURN NOW' fired at L11+14.1s and a max burn graded CLEAN BURN. A second run that reached L11 8.7s after liftoff opened it at L11+13.7s, so the window is now driven by the level timer. FIX 2 PASS. Each of 4 L12 runs had exactly one plasma veil, starting at L12+9.9/10.0s. It did not re-fire after a shake, after the veil lifted, or after the 12s tagon timeout. FIX 3 PASS. A run that died at L12+11.4s, during the sheath, showed a clean Mission Replay card with no PLASMA/CANOPY/EVASIVE text. FIX 4 PASS (natural and death). The natural L10->L11->L12 death recap listed LONG DARK, TAGON HIVE and HOME COORDS · LOCKED as the first 3 moments, and an L11 death listed LONG DARK and TAGON HIVE. PARTIAL: debug-jumping through L10/L11 still records no elite line, because jumpToLevel never calls applyEliteLevelEndBonus. FIX 5 PASS. UNLOCKED at pitch 0 survived all 22s with 3 lives, went through the plasma sheath with CONTINENT SCAN showing, and ended 'Touchdown. Home coordinates matched.' Regression PASS: coord modal 27.2s/27.4s after LAUNCH; dismiss -> L8 'Navigation lost — Earth coordinates unset.'; L5 EVASIVE; L7 QUASAR; L10 'X dodged · Y hits' increments (5 dodged, 0 hits); L11 HEAT·NOISE panel + THEY STIR; L12 modal has 3 buttons; LOCKED/DEGRADED HUD labels correct; natural L11->L12 skips the modal. No deprecated Expo packages.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "L12 corridor grace timer", "issue": "FIXED BY TESTER: l12OutOfCorridorRef was used but never declared. ReferenceError on the first L12 frame, red screen on every L12 entry.", "testID": "space-l12-locked / space-l12-unlocked", "priority": "CRITICAL (fixed)"},
+      {"component": "L12 touchdown scoring", "issue": "The elite L12 bonus is applied twice on a successful touchdown. Line ~1599 calls applyEliteLevelEndBonus(12), then triggerGameOver (line ~806) calls it again because curLevel===12. scoreRef gets the bonus twice; the recap shows it once.", "testID": "space-replay", "priority": "MEDIUM"},
+      {"component": "CREATURES SHAKEN count", "issue": "One L12 tagon counts as 2: the generic shake block (line ~1124) and the L12 clear block (line ~1471) both increment. The timeout path is also credited: an UNLOCKED run with no shake showed '1 wrangled'.", "testID": "space-replay", "priority": "LOW"},
+      {"component": "L12 plasma tagon", "issue": "In the die-during-plasma run the tagon cleared 0.3s after boarding, from one full-range pitch slider move (no shaking). A single flick defeats the 'tougher' L12_SHAKE_THRESHOLD.", "testID": "mgc-pitch", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "Recap elite lines after debug jumps", "issue": "jumpToLevel / confirmL12Branch never record l10/l11 stats. Jumping through L10/L11 to L12 produced only HOME COORDS on the recap. The review request asked for stats on exit/jump too.", "affected_testIDs": ["space-debug-next", "space-replay"]}
+    ],
+    "design_issues": [
+      {"screen": "Mission Replay (844x390)", "issues": ["The 'HOME COORDS · LOCKED' label and its detail ('44% corridor · 78% fuel · +112') wrap onto 2 lines, so the row is taller than the others."]},
+      {"screen": "L10 Long Dark", "issues": ["The swarm still always comes '◀ FROM PORT' (5/5 this run, and in iteration 50). pseudo(seed*19)>0.5 is biased for sequential seeds."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/space_elite_l10_l12.py"],
+  "action_items": [
+    "Remove the duplicate applyEliteLevelEndBonus(12) on L12 touchdown. Either drop the call at line ~1599, or guard it in triggerGameOver with a 'bonusApplied' flag per level.",
+    "Record the elite stats on debug jump too: call applyEliteLevelEndBonus(levelNRef.current) in jumpToLevel/confirmL12Branch when leaving L10/L11/L12, or log the stats without awarding the score.",
+    "Credit creaturesShaken only once per tagon (remove the L12 block increment at line ~1471, or skip the generic one), and don't credit the timeout path.",
+    "L12 timeout life loss (line ~1455): call mgc.setHud({ lives }) and increment stats.livesLost (still missing from iteration 50).",
+    "Add setEvasiveActive(false) in triggerGameOver as described in FIX 3. Not currently present; low visual risk, because the evasive card has no zIndex and renders under GameOverCard.",
+    "Fix the L10 swarm direction bias (always FROM PORT).",
+    "Optional: cap the per-frame pitch delta that feeds shakeEnergy, so one flick can't clear the L12 tagon."
+  ],
+  "critical_code_review_comments": [
+    "space-canvas.tsx is ~2790 lines. Split it into per-level hooks (useL10LongDark, useL11Hive, useL12Reentry) plus an overlays component. Two iterations in a row have shipped undeclared refs/setters that a type-check would have caught.",
+    "Run `npx tsc --noEmit` before handoff. It now reports only the type error 'StyleSheet.absoluteFillObject does not exist' (space-canvas.tsx 2410/2464/2486/2623/2765, game-over-card.tsx 227); switch to StyleSheet.absoluteFill.",
+    "UNLOCKED corridor: with halfW 0.14, amplitude 0.22 and drift 0.234Hz, a centred ship is outside for about 1.2s per half-cycle, under the 1.5s grace, and the timer decays 2x while inside. A pitch-0 ship can never lose a life, so it's playable but has no stakes; only accuracy drops (21%)."
+  ],
+  "updated_files": ["/app/frontend/src/games/space/space-canvas.tsx (declared l12OutOfCorridorRef + reset on L12 entry)", "/app/tests/space_elite_l10_l12.py (added l12_die_plasma mode, plasma-start counter, overlay/elite-line recap checks)"],
+  "success_rate": {"backend": "N/A", "frontend": "90% (5/5 fixes verified after tester hotfix; FIX 4 partial for the debug-jump path; all regression checks pass)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use the harness /app/tests/space_elite_l10_l12.py at <EXPO_PUBLIC_BACKEND_URL>/salihub/space/play, viewport 844x390. Click throttle-brief-cta-space, then wait 6.3s. A 650ms long-press on space-debug-next jumps a level; at L11 the label reads 'L12'; the next press opens the L12 modal. Coord testids: space-coord-lock / space-coord-dismiss. The plasma veil text is 'CANOPY BLIND · SHAKE IT OFF' / 'SIGNAL RETURNING'. To die during plasma: UNLOCKED, pitch frac_y 0.02 until LIVES 1, recentre, then pitch hard when the veil appears (death ~1.4s later). For natural L10->L12: bank 0.95 on 'FROM PORT' / 0.05 on 'FROM STARBOARD' for 700ms, throttle floor, max throttle on 'SLINGSHOT · BURN NOW'.",
+  "rca_of_issue": "New crash: the FIX 5 patch added an out-of-corridor timer (l12OutOfCorridorRef) in the L12 step block but never declared the ref, so a ReferenceError was thrown on the first L12 frame. Repro: debug-jump to L12, pick any branch, red screen within ~1.6s. Mitigation: declared useRef(0) next to l12PlasmaFiredRef and reset it in the L12 entry effect. Verified across 6 subsequent L12 runs with 0 page errors."
+}

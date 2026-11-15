@@ -89,7 +89,7 @@ export default function SaliPlayScreen() {
         ref={gameRef}
         title={game.title}
         letter={game.letter}
-        maxLevel={9 /* V1-V4 games cap at 9; V5-V6 open 10-12 later */}
+        maxLevel={game.slug === "space" ? 12 : 9 /* Space has Elite L10-L12; others cap at 9 */}
         onControlChange={setCtrl}
       >
         {game.slug === "space" ? (
