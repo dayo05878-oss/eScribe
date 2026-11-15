@@ -42,11 +42,26 @@ export type EliteGameMeta = {
 const PLACEHOLDER: Record<string, Omit<EliteGameMeta, "slug">> = {
   space: {
     title: "Space",
-    tagline: "Elite cosmos — themes TBD.",
+    tagline: "The Long Dark · The Tagon Hive · Home Coordinates.",
     levels: [
-      { n: 10, kind: "hard-room", name: "Elite L10", teaser: "Theme TBD." },
-      { n: 11, kind: "hard-room", name: "Elite L11", teaser: "Theme TBD." },
-      { n: 12, kind: "boss", name: "Elite Boss", teaser: "Theme TBD." },
+      {
+        n: 10,
+        kind: "hard-room",
+        name: "The Long Dark",
+        teaser: "Beyond the heliosphere. Fly on instruments and sound.",
+      },
+      {
+        n: 11,
+        kind: "hard-room",
+        name: "The Tagon Hive",
+        teaser: "A nest of dormant tagons. Quiet in, loud out.",
+      },
+      {
+        n: 12,
+        kind: "boss",
+        name: "Home Coordinates",
+        teaser: "Re-entry. Everything you did in Level 2 matters now.",
+      },
     ],
   },
   air: {

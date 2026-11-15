@@ -1,0 +1,50 @@
+{
+  "summary": "Frontend-only test of Space Elite L10/L11/L12 plus regression, run on the public preview at 844x390 (8 browser runs). BLOCKER FOUND AND FIXED: picking any L12 branch crashed the app with the Uncaught Error 'setL12BranchOverride is not defined' (space-canvas.tsx:733, an undefined state setter). I removed that line, since the ref is already set on the line before it. After the fix: L10 works (red dim at opacity 0.4, the warn beep plus the '◀ FROM PORT' flash for about 1s, 'X dodged · Y hits' increments when you bank the correct way). The L11 HEAT·NOISE meter fills, then THEY STIR and CLUSTER AWAKE show and a drill tagon drops. SILENT Xs counts up. A natural L11->L12 advance skips the modal. The L12 modal has 3 buttons. LOCKED shows the 'HUD · LOCKED' label with cyan rails and no scan bar. UNLOCKED shows 'HUD · DEGRADED' with orange rails and the CONTINENT SCAN bar. FUEL burns down. The plasma veil comes up at L12+10.1s and the shake works ('SIGNAL RETURNING'). A LOCKED run ended with 'Touchdown. Home coordinates matched.' and the recap card. Regression: L1 rolls into L2 naturally and the coord-lock modal appears 27s after LAUNCH. Dismiss -> L8 'Navigation lost — Earth coordinates unset.'. The L5/L6 EVASIVE card and L7 QUASAR show. HIGH bugs remain: (1) the L11 slingshot is gated on the mission-wide elapsedRef, so it never opens in natural play; (2) the L12 plasma and tagon re-trigger right after the veil lifts; (3) elite recap lines are dropped by the 4-moment cap and are never written when you debug-jump or die in a level; (4) the plasma veil renders on top of the Mission Replay card; (5) the UNLOCKED corridor kills a centred ship in 3.4s. No deprecated Expo packages: beeps.ts uses expo-audio and no new assets were added.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "L12 branch modal", "issue": "FIXED by testing agent: confirmL12Branch called an undefined setL12BranchOverride(), causing a red-screen crash on any branch tap", "testID": "space-l12-locked / space-l12-unlocked / space-l12-real", "priority": "CRITICAL (fixed)"},
+      {"component": "L11 slingshot", "issue": "slingshotOpen (space-canvas.tsx:1288-1291) checks elapsedRef.current >= 14 && elapsedRef.current < 28. elapsedRef is MISSION-wide and is only reset at restart (line 626). Through natural progression you reach L11 at about 220s, so 'SLINGSHOT · BURN NOW' never appears and the result stays '—'. Reproduced: L11 reached 30s after liftoff -> no slingshot. It only works if L11 is reached less than about 14s after liftoff (verified: 8.6s -> CLEAN BURN). Fix: use levelTimerRef for both bounds.", "testID": "n/a", "priority": "HIGH"},
+      {"component": "L12 plasma sheath", "issue": "Re-trigger loop: the trigger condition (lines 1383-1385) is !plasmaActive && levelTimer>=10 && tagonBoardedAt===null. Shaking the tagon off, or the 12s timeout, sets tagonBoardedAt back to null (line 1429), so the plasma and a new tagon fire again as soon as the veil lifts. Observed: shook at L12+14.3s, then PLASMA/CANOPY BLIND again at L12+15.7s, and the level dragged to 27.8s with 0.76% fuel. Use a one-shot 'plasmaFired' flag.", "testID": "n/a", "priority": "HIGH"},
+      {"component": "Plasma veil over recap", "issue": "triggerGameOver doesn't clear l12PlasmaOn. If the run ends during the sheath (here 'Hull breach' at L12+15.6s), the zIndex 50 orange veil stays on top of the Mission Replay card and makes it unreadable.", "testID": "space-replay", "priority": "HIGH"},
+      {"component": "Mission Replay elite lines", "issue": "LONG DARK / TAGON HIVE / HOME COORDS lines are gated by moments.length < 4 (lines 868/878/889). TOP LEVEL, CREATURES SHAKEN, EVENT HORIZON and GRAVITY BONUS already fill all 4 slots, so no elite line ever showed in any run. That includes a natural L10->L11->L12 run, which should have written the l10 stat. The l10/l11/l12 stats are also only written in applyEliteLevelEndBonus, so levels skipped by debug jump or ended by death (any L12 failure) get no line. The spec says every Elite level reached must get one.", "testID": "space-replay", "priority": "HIGH"},
+      {"component": "L12 UNLOCKED corridor", "issue": "The corridor drifts ±0.22 at 0.36Hz with halfW 0.14. Any frame outside costs a life immediately, every INVULN 1.2s, with no grace period (the code comment says 'for too long'). A ship at pitch 0 died at L12+3.4s ('Lost the corridor during re-entry'), so the plasma and scan are never reachable without perfect tracking.", "testID": "n/a", "priority": "MEDIUM"},
+      {"component": "HUD lives desync", "issue": "Life losses from L10 swarm hits (line 1210), the L12 corridor (1351) and the L12 shake timeout (1415) change livesRef but never call mgc.setHud({lives}). The top HUD showed LIVES 3 while the run died of 'Lost the corridor'.", "testID": "n/a", "priority": "MEDIUM"},
+      {"component": "L12 creaturesShaken double-count", "issue": "One real shake adds +1 at line 1103 and +1 again at line 1428. The 12s timeout (forced removal) is also credited as a shake. Recap showed 'CREATURES SHAKEN 3 wrangled' after 1 real shake.", "testID": "n/a", "priority": "LOW"},
+      {"component": "L10 swarm direction", "issue": "7 of 7 observed swarms across 2 runs came '◀ FROM PORT' (dir=+1). This came from pseudo(nextSpriteId*19). STARBOARD never fired, so banking right permanently dodges everything. Check the seed or use an alternating/random source.", "testID": "n/a", "priority": "MEDIUM"},
+      {"component": "L12 branch modal", "issue": "The game loop keeps running behind the modal: L11 hazards and banners continue, and the 'GO QUIET' mechanic banner draws over the modal eyebrow and title. Pause the step while l12BranchModalOpen.", "testID": "space-l12-locked", "priority": "LOW"}
+    ],
+    "integration_issues": [
+      {"flow": "L2 dismiss -> L12 unlocked", "issue": "In a real run, dismissing coords (or letting them time out) is fatal at L8 ('Navigation lost'), so the UNLOCKED L12 branch can't be reached outside the debug override. Confirm the intended design with the user.", "affected_testIDs": ["space-coord-dismiss", "space-l12-unlocked"]}
+    ],
+    "design_issues": [
+      {"screen": "L11 Tagon Hive", "issues": ["The HEAT·NOISE panel (l11Heat) overlaps the EVASIVE MANEUVERS card, hiding its title, shake bar and O₂ readout when a drill tagon is on the canopy.", "The required slingshot burn (>0.9 for 4s) heats the ship and wakes the cluster right after 'CLEAN BURN' (CLUSTER AWAKE at L11+19.4s), punishing the intended action."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/space_elite_l10_l12.py"],
+  "action_items": [
+    "L11: compute slingshotOpen from levelTimerRef (not elapsedRef) for both the >=14 start and the window end.",
+    "L12: add a one-shot plasmaFired ref so the sheath and tagon trigger only once per L12 entry.",
+    "triggerGameOver: setL12PlasmaOn(false) and setEvasiveActive(false) so no overlay covers the Mission Replay card.",
+    "Recap: reserve slots for elite lines (push them first or raise the cap), and record the l10/l11/l12 stats on level exit, jump or death too, not only on the successful auto-advance.",
+    "Call mgc.setHud({lives}) after the L10 swarm, L12 corridor and L12 timeout life losses.",
+    "L12 corridor: add a grace period before a life is lost (and/or reduce the unlocked drift), so the unlocked branch is survivable.",
+    "Remove the duplicate creaturesShaken increment at line 1428, and don't credit the timeout path.",
+    "Fix the L10 swarm direction bias (it was always FROM PORT).",
+    "Move the L11 heat panel so it doesn't overlap the evasive card. Pause the loop and hide mechanic banners while the L12 branch modal is open."
+  ],
+  "critical_code_review_comments": [
+    "space-canvas.tsx is 2748 lines, far over the 700-line guideline. Extract the L10/L11/L12 tick logic and overlays into separate modules/hooks.",
+    "The L10-L12 HUD reads refs during render (l10DodgedRef, heatRef, l12FuelRef). It only updates because other state re-renders every frame, which is fragile.",
+    "The l12BranchOverrideRef override persists across restarts, so after one preview pick a real run ignores the L2 decision until reload.",
+    "Leftover no-op expression at line 1289: elapsedRef.current - (levelN === 11 ? 0 : 0)."
+  ],
+  "updated_files": ["/app/frontend/src/games/space/space-canvas.tsx (removed undefined setL12BranchOverride call in confirmL12Branch)", "/app/tests/space_elite_l10_l12.py"],
+  "success_rate": {"backend": "N/A", "frontend": "~60% (core render/flows OK after crash fix; slingshot, plasma one-shot, recap elite lines, overlay layering failing)"},
+  "seed_data_creation": "None",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run /app/tests/space_elite_l10_l12.py in browser_automation with MODE set to l12_locked, l12_unlocked, l11_fast or natural_10_12. Runs can go in parallel. Viewport is 844x390. Click throttle-brief-cta-space, then wait 6.3s for liftoff. A 650ms mouse long-press on space-debug-next works. On mgc-throttle, frac_y 0.01 = max and 0.98 = floor. On mgc-bank-right, frac_x 0.95 = bank +1. Shaking = alternating bank-right 0.05/0.95 16 times. LOCKED L12 at pitch 0 survives the corridor. Natural L1->L2 coord modal appears ~27s after LAUNCH.",
+  "rca_of_issue": "Slingshot: the gate uses elapsedRef (mission time) instead of levelTimerRef. Plasma loop: the trigger guard relies on tagonBoardedAt===null, which is reset on shake or timeout. Missing elite recap lines: the 4-moment cap is already full of earlier moments, and the l10-l12 stats are only written on a successful level end. Crash: a leftover setter call to state that was never declared."
+}

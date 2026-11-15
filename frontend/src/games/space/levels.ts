@@ -23,10 +23,13 @@ export type LevelTheme =
   | "creature-2"  // L6 — debris + two tagon creatures
   | "quasar"      // L7 — pulsing quasar with energy bursts
   | "wreckage"    // L8 — travelling asteroid field w/ shipwrecks
-  | "black-hole"; // L9 — near a black hole
+  | "black-hole"  // L9 — near a black hole
+  | "long-dark"   // L10 — ELITE — past the heliosphere, sound-only threats
+  | "tagon-hive"  // L11 — ELITE — stealth through a dormant nest
+  | "home-coords"; // L12 — ELITE — re-entry, Level-2 payoff
 
 export type LevelSpec = {
-  n: number;              // 1..9
+  n: number;              // 1..12 (L10-L12 are the ELU-gated Elite tier)
   theme: LevelTheme;
   name: string;           // short caption shown in HUD
   blurb: string;          // long-form, shown in the brief overlay
@@ -171,6 +174,53 @@ export const LEVELS: readonly LevelSpec[] = [
     skyBottom: "#4C1D95",
     sprites: { debris: 0.5 },
     intro: "Black hole on heading. Hold throttle. Fight the pull.",
+  },
+  {
+    n: 10,
+    theme: "long-dark",
+    name: "The Long Dark",
+    blurb:
+      "Past the heliosphere. No sun. Fly on instruments. Micrometeorites "
+      + "ping the hull — bank on sound alone.",
+    startThrottle: 0.55,
+    scoreRate: 10,
+    skyTop: "#000000",
+    skyMid: "#02020A",
+    skyBottom: "#050017",
+    // Sparse drift field only — the point is low visibility and long
+    // stretches of nothing. Threat comes from the audio cue.
+    sprites: { debris: 0.18 },
+    intro: "Signal lost. Nav by star fix only. Bank on sound alone.",
+  },
+  {
+    n: 11,
+    theme: "tagon-hive",
+    name: "The Tagon Hive",
+    blurb:
+      "A nest clinging to derelict hulls. Cut running lights, coast on "
+      + "momentum, don't wake the cluster.",
+    startThrottle: 0.3,
+    scoreRate: 11,
+    skyTop: "#050017",
+    skyMid: "#140C2E",
+    skyBottom: "#1A0944",
+    sprites: { debris: 0.3 },
+    intro: "Nest ahead. Engine signature wakes them. Go quiet.",
+  },
+  {
+    n: 12,
+    theme: "home-coords",
+    name: "Home Coordinates",
+    blurb:
+      "Re-entry corridor. The Level-2 fix decides how blind this run gets. "
+      + "A tagon rides along for the plasma sheath.",
+    startThrottle: 0.6,
+    scoreRate: 18,
+    skyTop: "#1D4ED8",
+    skyMid: "#F97316",
+    skyBottom: "#0B0236",
+    sprites: { debris: 0.4 },
+    intro: "Earth below. Requesting the fix you saved in Orbit.",
   },
 ] as const;
 

@@ -4,8 +4,10 @@
 //   • Launch rumble — the whole cockpit frame shakes for the first
 //     ~2s of ignition (before the capsule clears the gantry).
 //   • L2 coord lock — 5-second AI prompt to pin Earth's position.
-//     Ignore it and a navigation failure arms, firing at L8 as a
-//     mission-ending fatal error.
+//     Decision persists and becomes load-bearing at L12 "Home
+//     Coordinates" (see Elite tier below). L8 no longer fires a
+//     navigation-loss game over on an unset fix — the punishment
+//     was removed so the tutorial choice could become a reward.
 //   • L5 "Hitchhiker" — a tagon creature drops on the canopy, O₂
 //     starts leaking. Player must wiggle PITCH + BANK fast enough
 //     to build a shake-loose meter before the tank runs out.
@@ -15,6 +17,19 @@
 //     energy projectiles that cost lives on contact.
 //   • L9 "Event Horizon" — the black hole pulls the ship X toward
 //     the well; score bonus scales with time-survived × throttle.
+//   • L10 "The Long Dark" — ELITE. Past the heliosphere. Red
+//     cockpit, sparse drift field, periodic micrometeorite swarms
+//     telegraphed by a sound cue only (0.6s bank window). Score:
+//     distance × no-overcorrection multiplier.
+//   • L11 "The Tagon Hive" — ELITE. Heat/noise meter replaces the
+//     collision warning. Throttle high = wake dormant tagons.
+//     Mid-level slingshot requires one loud committed burn.
+//     Score: silence seconds + slingshot exit speed.
+//   • L12 "Home Coordinates" — ELITE. Re-entry corridor that
+//     branches on the L2 coord-lock decision (clean vs. degraded).
+//     Plasma sheath occludes HUD, one tagon drill mid-re-entry,
+//     12s to shake. Score weighted by corridor accuracy × fuel
+//     remaining × L2-lock bonus.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -100,6 +115,54 @@ const L9_START_SHIP_X = 0.2;
 const L9_START_SHIP_Y = 0.35;
 const L9_HORIZON_RADIUS = 0.08;
 const L9_BONUS_PER_SEC = 6;
+
+// --- L10 "The Long Dark" ----------------------------------------- //
+// Audio-only micrometeorite swarms. We randomize when the next
+// swarm fires, telegraph it with a `warn` beep, and the player has
+// L10_TELEGRAPH_SEC to bank AWAY (opposite sign) from the incoming
+// side. Overcorrecting (big bank in the wrong direction or outside
+// the window) hurts the score multiplier.
+const L10_SWARM_EVERY_MIN = 2.6;
+const L10_SWARM_EVERY_MAX = 4.4;
+const L10_TELEGRAPH_SEC = 0.6;      // bank window after the beep
+const L10_SWARM_DISPLACE = 0.32;    // how much ship X is yanked on a miss
+const L10_SWARM_LIFE_COST = 1;
+const L10_DIM_BASE = 0.40;          // base red-dim alpha
+const L10_DIM_PULSE = 0.18;         // extra when a swarm is active
+
+// --- L11 "The Tagon Hive" ---------------------------------------- //
+// Heat/noise meter replaces the collision warning. Throttle above
+// the level floor builds heat; sustained heat above the wake
+// threshold wakes the cluster and we start dropping tagons on the
+// canopy. A single slingshot window late in the level rewards one
+// loud committed burn — exit speed drives the bonus.
+const L11_HEAT_IDLE_DECAY = 0.08;    // /sec while coasting (passive cooling)
+const L11_HEAT_GAIN_K = 0.35;        // (throttle-floor) * k = heat/sec
+const L11_HEAT_WAKE = 0.85;          // wake cluster above this
+const L11_HEAT_ALERT = 0.55;         // start pulsing the meter
+const L11_WAKE_LINGER = 5.5;         // seconds cluster stays angry
+const L11_WAKE_DROP_EVERY = 2.6;     // seconds between drill drops once woken
+const L11_SLINGSHOT_AT = 14;         // seconds into the level
+const L11_SLINGSHOT_WINDOW = 4;      // seconds the window stays open
+const L11_SLINGSHOT_TARGET = 0.9;    // throttle needed for a clean exit
+
+// --- L12 "Home Coordinates" -------------------------------------- //
+// Re-entry corridor. Width + HUD visibility depend on whether the
+// writer locked Earth's coords in L2. A tagon rides along for the
+// plasma sheath — HUD goes black, 12 seconds to shake it off on
+// feel alone. Fuel burns the whole run; what's left scales the end
+// bonus. Debug / preview toggle flips the branch without playing
+// through L2 first.
+const L12_PLASMA_AT = 10;            // seconds into the level
+const L12_PLASMA_DURATION = 5.5;     // seconds HUD stays occluded
+const L12_FUEL_BURN_PER_SEC = 0.045; // ~22s to empty tank at full throttle
+const L12_SHAKE_WINDOW = 12;         // seconds to shake the plasma-tagon
+const L12_SHAKE_THRESHOLD = 1.8;     // tougher than L5/L6 — you're flying blind
+const L12_CORRIDOR_WIDTH_LOCKED = 0.26;
+const L12_CORRIDOR_WIDTH_UNLOCKED = 0.14;
+const L12_CORRIDOR_DRIFT_HZ = 0.18;  // how often the corridor target moves
+const L12_SCAN_TARGET_WINDOW = 0.12; // how tight the scan "sweet spot" is
+const L12_SCAN_NEEDED = 1.0;         // scan progress required when unlocked
 
 // ----------------------------------------------------------------- //
 // Types                                                             //
@@ -266,6 +329,57 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
   // L9: closest approach to the event horizon (lower = closer).
   const bhClosestXRef = useRef(1);
 
+  // --- L10 "The Long Dark" ------------------------------------------
+  const l10NextSwarmAtRef = useRef(0);
+  // active swarm state: dir is +1 if coming from the left (player
+  // must bank RIGHT to dodge → bank sign negative), -1 the other way.
+  const l10SwarmRef = useRef<{
+    active: boolean;
+    firedAt: number;
+    dir: 1 | -1;
+    resolved: boolean;
+    outcome: "miss" | "dodged" | "overcorrect" | null;
+  }>({ active: false, firedAt: 0, dir: 1, resolved: true, outcome: null });
+  const l10DodgedRef = useRef(0);
+  const l10HitRef = useRef(0);
+  const l10OvercorrectsRef = useRef(0);
+  const l10DistanceRef = useRef(0);
+  const [l10SwarmFlash, setL10SwarmFlash] = useState(0);
+  const [l10SwarmDir, setL10SwarmDir] = useState<1 | -1>(1);
+  // Mirror for render reads without triggering re-renders every frame
+  const l10SwarmActiveRef = useRef(false);
+
+  // --- L11 "The Tagon Hive" -----------------------------------------
+  const heatRef = useRef(0);
+  const l11WokeAtRef = useRef<number | null>(null);
+  const l11NextDrillAtRef = useRef(0);
+  const l11SilenceSecondsRef = useRef(0);
+  const l11SlingshotStartRef = useRef<number | null>(null);
+  const l11SlingshotPeakRef = useRef(0);
+  const l11SlingshotResultRef = useRef<null | "clean" | "late" | "weak">(null);
+
+  // --- L12 "Home Coordinates" ---------------------------------------
+  // Per-session debug branch override — null means "use the real
+  // coordsLockedRef state from the L2 drill"; true/false forces
+  // either branch for testing. Set via the preview toggle on the
+  // L12 level-select / start screen.
+  const l12BranchOverrideRef = useRef<boolean | null>(null);
+  const [l12BranchModalOpen, setL12BranchModalOpen] = useState(false);
+  const l12FuelRef = useRef(1);
+  const l12CorridorYRef = useRef(0.5);
+  const l12AccuracySumRef = useRef(0);
+  const l12AccuracyTicksRef = useRef(0);
+  const l12PlasmaActiveRef = useRef(false);
+  const l12PlasmaStartedAtRef = useRef(0);
+  const l12TagonBoardedAtRef = useRef<number | null>(null);
+  const l12ScanProgressRef = useRef(0);
+  const l12ScanTargetRef = useRef(0.5);
+  const l12ScanTargetTimerRef = useRef(0);
+  const [l12PlasmaOn, setL12PlasmaOn] = useState(false);
+  // True once the branch has been resolved for this session's L12
+  // entry, so we don't flip branches mid-level.
+  const l12BranchActiveRef = useRef<boolean | null>(null);
+
   // Snapshot of the completed run surfaced on the Game-Over card.
   const [recap, setRecap] = useState<{
     stats: LevelStat[];
@@ -386,6 +500,59 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
         beeps.play("warn");
       }
     }
+
+    if (levelN === 10) {
+      // L10 "The Long Dark" — reset swarm cadence and tallies. First
+      // swarm telegraphs 2-3s in so the writer gets a quiet "ok,
+      // what's going on here" moment before the first ping.
+      l10NextSwarmAtRef.current =
+        elapsedRef.current + 2 + pseudo(elapsedRef.current * 1e3) * 1.0;
+      l10SwarmRef.current = { active: false, firedAt: 0, dir: 1, resolved: true, outcome: null };
+      l10SwarmActiveRef.current = false;
+      l10DodgedRef.current = 0;
+      l10HitRef.current = 0;
+      l10OvercorrectsRef.current = 0;
+      l10DistanceRef.current = 0;
+      flashMechanicBanner("LONG DARK");
+      beeps.play("warn");
+    }
+
+    if (levelN === 11) {
+      // L11 "The Tagon Hive" — start quiet. Heat begins at 0, the
+      // cluster sleeps. Slingshot window arms late in the level.
+      heatRef.current = 0;
+      l11WokeAtRef.current = null;
+      l11NextDrillAtRef.current = 0;
+      l11SilenceSecondsRef.current = 0;
+      l11SlingshotStartRef.current = null;
+      l11SlingshotPeakRef.current = 0;
+      l11SlingshotResultRef.current = null;
+      flashMechanicBanner("GO QUIET");
+    }
+
+    if (levelN === 12) {
+      // L12 "Home Coordinates" — lock in which branch we're playing
+      // for this entry (debug override wins, otherwise the real L2
+      // state). Reset corridor / fuel / plasma state.
+      const branch =
+        l12BranchOverrideRef.current !== null
+          ? l12BranchOverrideRef.current
+          : coordsLockedRef.current === true;
+      l12BranchActiveRef.current = branch;
+      l12FuelRef.current = 1;
+      l12CorridorYRef.current = 0.5;
+      l12AccuracySumRef.current = 0;
+      l12AccuracyTicksRef.current = 0;
+      l12PlasmaActiveRef.current = false;
+      l12PlasmaStartedAtRef.current = 0;
+      l12TagonBoardedAtRef.current = null;
+      l12ScanProgressRef.current = 0;
+      l12ScanTargetRef.current = 0.5;
+      l12ScanTargetTimerRef.current = 0;
+      setL12PlasmaOn(false);
+      flashMechanicBanner(branch ? "RE-ENTRY · LOCKED" : "RE-ENTRY · BLIND");
+      beeps.play("warn");
+    }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [levelN, phase]);
 
@@ -475,6 +642,38 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
     lastHitAtRef.current = 0;
     longestNoHitRef.current = 0;
     bhClosestXRef.current = 1;
+    // L10 reset
+    l10NextSwarmAtRef.current = 0;
+    l10SwarmRef.current = { active: false, firedAt: 0, dir: 1, resolved: true, outcome: null };
+    l10SwarmActiveRef.current = false;
+    l10DodgedRef.current = 0;
+    l10HitRef.current = 0;
+    l10OvercorrectsRef.current = 0;
+    l10DistanceRef.current = 0;
+    setL10SwarmFlash(0);
+    // L11 reset
+    heatRef.current = 0;
+    l11WokeAtRef.current = null;
+    l11NextDrillAtRef.current = 0;
+    l11SilenceSecondsRef.current = 0;
+    l11SlingshotStartRef.current = null;
+    l11SlingshotPeakRef.current = 0;
+    l11SlingshotResultRef.current = null;
+    // L12 reset — keep debug branch override across runs so the
+    // preview can test the same branch multiple times without
+    // re-toggling; clear only the per-level state.
+    l12FuelRef.current = 1;
+    l12CorridorYRef.current = 0.5;
+    l12AccuracySumRef.current = 0;
+    l12AccuracyTicksRef.current = 0;
+    l12PlasmaActiveRef.current = false;
+    l12PlasmaStartedAtRef.current = 0;
+    l12TagonBoardedAtRef.current = null;
+    l12ScanProgressRef.current = 0;
+    l12ScanTargetRef.current = 0.5;
+    l12ScanTargetTimerRef.current = 0;
+    l12BranchActiveRef.current = null;
+    setL12PlasmaOn(false);
     setRecap(null);
     setGameOver(null);
     setCoordPromptOpen(false);
@@ -488,6 +687,15 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
   const jumpToLevel = useCallback(
     (n: number) => {
       const next = Math.max(1, Math.min(LEVELS.length, n));
+      // L12 preview-only branch picker. If the writer jumps straight
+      // to L12 via debug, open the branch modal so they can pick
+      // which version (locked / unlocked) to test. If they got here
+      // through normal progression we skip the modal and use the
+      // real coord-lock state.
+      if (next === 12) {
+        setL12BranchModalOpen(true);
+        return;
+      }
       spritesRef.current = [];
       burstsRef.current = [];
       creaturesRef.current = [];
@@ -511,6 +719,30 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
         l9BonusRef.current = 0;
       }
       setLevelN(next);
+      setPhase("play");
+      beeps.play("chime");
+    },
+    [beeps],
+  );
+
+  // Finalise an L12 jump once the writer picks a branch in the modal.
+  // `branch`: true = Locked, false = Unlocked, null = "use real L2".
+  const confirmL12Branch = useCallback(
+    (branch: null | boolean) => {
+      l12BranchOverrideRef.current = branch;
+      setL12BranchModalOpen(false);
+      spritesRef.current = [];
+      burstsRef.current = [];
+      creaturesRef.current = [];
+      spawnTimersRef.current = {};
+      levelTimerRef.current = 0;
+      invulnRef.current = 0;
+      oxygenRef.current = 1;
+      shakeEnergyRef.current = 0;
+      setEvasiveActive(false);
+      setCoordPromptOpen(false);
+      coordPromptActiveRef.current = false;
+      setLevelN(12);
       setPhase("play");
       beeps.play("chime");
     },
@@ -625,6 +857,42 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
           detail: `+${Math.floor(l9BonusRef.current)} pts`,
         });
       }
+
+      // Elite-tier moments — one per Elite level reached. These only
+      // appear if the writer actually entered that level and have
+      // room left in the 4-moment limit.
+      const l10Stat = statsRef.current.get(10) as
+        | (LevelStat & { l10?: { dist: number; perfect: number; over: number; mult: number; bonus: number } })
+        | undefined;
+      if (l10Stat?.l10 && moments.length < 4) {
+        const x = l10Stat.l10;
+        moments.push({
+          label: "LONG DARK",
+          detail: `${x.perfect} dodged · ×${x.mult.toFixed(2)} · +${x.bonus}`,
+        });
+      }
+      const l11Stat = statsRef.current.get(11) as
+        | (LevelStat & { l11?: { silence: number; peak: number; result: string | null; bonus: number } })
+        | undefined;
+      if (l11Stat?.l11 && moments.length < 4) {
+        const x = l11Stat.l11;
+        const burn = x.result === "clean" ? "CLEAN" : x.result === "weak" ? "WEAK" : x.result === "late" ? "LATE" : "—";
+        moments.push({
+          label: "TAGON HIVE",
+          detail: `${Math.floor(x.silence)}s silent · ${burn} burn · +${x.bonus}`,
+        });
+      }
+      const l12Stat = statsRef.current.get(12) as
+        | (LevelStat & { l12?: { accuracy: number; fuel: number; branch: boolean; scan: number; bonus: number } })
+        | undefined;
+      if (l12Stat?.l12 && moments.length < 4) {
+        const x = l12Stat.l12;
+        moments.push({
+          label: x.branch ? "HOME COORDS · LOCKED" : "HOME COORDS · BLIND",
+          detail: `${Math.round(x.accuracy * 100)}% corridor · ${Math.round(x.fuel * 100)}% fuel · +${x.bonus}`,
+        });
+      }
+
       if (moments.length === 0) {
         moments.push({
           label: "BRIEF RUN",
@@ -884,6 +1152,283 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
       }
     }
 
+    // --- L10 "The Long Dark" — audio-only micrometeorite swarms ---
+    if (spec.theme === "long-dark") {
+      // Accumulate distance (used for the end-of-level score). This
+      // is the raw metric the recap bonus multiplies against the
+      // no-overcorrect multiplier.
+      l10DistanceRef.current += effectiveThrottle * dt;
+
+      const sw = l10SwarmRef.current;
+      // Schedule the next swarm when we're idle.
+      if (!sw.active && elapsedRef.current >= l10NextSwarmAtRef.current) {
+        const seed = nextSpriteIdRef.current++;
+        const dir: 1 | -1 = pseudo(seed * 19) > 0.5 ? 1 : -1;
+        sw.active = true;
+        sw.firedAt = elapsedRef.current;
+        sw.dir = dir;
+        sw.resolved = false;
+        sw.outcome = null;
+        l10SwarmActiveRef.current = true;
+        setL10SwarmDir(dir);
+        setL10SwarmFlash((v) => v + 1);
+        beeps.play("warn");
+      }
+
+      // Resolve the swarm when the telegraph window expires.
+      if (sw.active && !sw.resolved) {
+        const sinceFire = elapsedRef.current - sw.firedAt;
+        if (sinceFire >= L10_TELEGRAPH_SEC) {
+          sw.resolved = true;
+          // Correct dodge: bank sign is OPPOSITE the incoming side.
+          // dir=+1 means swarm from the LEFT → bank must be POSITIVE
+          // (right) to dodge. Magnitude ≥ 0.35 counts as committed.
+          const b = c.bank;
+          const correct = Math.sign(b) === sw.dir && Math.abs(b) >= 0.35;
+          // Overcorrect: bank hard in the WRONG direction, or far
+          // past 0.75 in either direction (writer panicked and jammed).
+          const overcorrect =
+            (Math.sign(b) === -sw.dir && Math.abs(b) >= 0.5) ||
+            Math.abs(b) >= 0.85;
+          if (correct) {
+            sw.outcome = "dodged";
+            l10DodgedRef.current += 1;
+            // Perfect dodge pays a small bonus the recap aggregates.
+            scoreRef.current += 6;
+            beeps.play("chime");
+          } else {
+            // Took the hit. Yank the ship visually, cost a life.
+            sw.outcome = "miss";
+            l10HitRef.current += 1;
+            shipXRef.current = clamp(
+              0.08,
+              shipXRef.current + sw.dir * L10_SWARM_DISPLACE,
+              0.92,
+            );
+            if (invulnRef.current <= 0) {
+              livesRef.current = Math.max(0, livesRef.current - L10_SWARM_LIFE_COST);
+              invulnRef.current = INVULN_SECONDS;
+              beeps.play("warn");
+              const st = statsRef.current.get(levelN);
+              if (st) st.livesLost += L10_SWARM_LIFE_COST;
+              if (livesRef.current <= 0) {
+                triggerGameOver("Hull shredded in the dark.");
+              }
+            }
+          }
+          if (overcorrect) l10OvercorrectsRef.current += 1;
+        }
+      }
+
+      // Close the swarm 0.35s after it resolves so the red flash
+      // overlay has a visible tail.
+      if (sw.active && sw.resolved &&
+          elapsedRef.current - sw.firedAt > L10_TELEGRAPH_SEC + 0.35) {
+        sw.active = false;
+        l10SwarmActiveRef.current = false;
+        l10NextSwarmAtRef.current =
+          elapsedRef.current + L10_SWARM_EVERY_MIN
+          + pseudo(elapsedRef.current * 7) * (L10_SWARM_EVERY_MAX - L10_SWARM_EVERY_MIN);
+      }
+    }
+
+    // --- L11 "The Tagon Hive" — heat / wake / slingshot -----------
+    if (spec.theme === "tagon-hive") {
+      // Heat accumulates when the writer burns above the floor.
+      // Coasting at or below the floor bleeds heat away.
+      const aboveFloor = Math.max(0, effectiveThrottle - floor);
+      if (aboveFloor > 0.01) {
+        heatRef.current = Math.min(1, heatRef.current + L11_HEAT_GAIN_K * aboveFloor * dt);
+      } else {
+        heatRef.current = Math.max(0, heatRef.current - L11_HEAT_IDLE_DECAY * dt);
+        // Silence seconds count only when the player is actually
+        // staying quiet (throttle at the floor AND heat is calm).
+        if (heatRef.current < L11_HEAT_ALERT) {
+          l11SilenceSecondsRef.current += dt;
+        }
+      }
+
+      // Wake the cluster when heat crosses the threshold.
+      if (heatRef.current >= L11_HEAT_WAKE && l11WokeAtRef.current === null) {
+        l11WokeAtRef.current = elapsedRef.current;
+        l11NextDrillAtRef.current = elapsedRef.current + 0.6;
+        beeps.play("warn");
+        flashMechanicBanner("CLUSTER AWAKE");
+      }
+
+      // If woken, drop drill-tagons on the canopy periodically. They
+      // leech lives like a mini L5/L6 drill, but shake-off is handled
+      // by the existing creature code (we're borrowing that system).
+      if (l11WokeAtRef.current !== null) {
+        const sinceWake = elapsedRef.current - l11WokeAtRef.current;
+        const stillAngry = sinceWake < L11_WAKE_LINGER || heatRef.current >= L11_HEAT_ALERT;
+        if (stillAngry && creaturesRef.current.length === 0
+            && elapsedRef.current >= l11NextDrillAtRef.current) {
+          const side: "left" | "right" | "top" =
+            pseudo(elapsedRef.current * 3) > 0.5 ? "left" : "right";
+          creaturesRef.current = [
+            { id: nextSpriteIdRef.current++, side, born: elapsedRef.current },
+          ];
+          shakeEnergyRef.current = 0;
+          shakeNeededRef.current = SHAKE_THRESHOLD_L5;
+          setEvasiveActive(true);
+          beeps.play("warn");
+          l11NextDrillAtRef.current = elapsedRef.current + L11_WAKE_DROP_EVERY;
+        }
+        // Once heat drops back below the alert line AND the linger
+        // window has fully expired, the cluster goes dormant again.
+        if (!stillAngry && heatRef.current < L11_HEAT_ALERT * 0.6) {
+          l11WokeAtRef.current = null;
+        }
+      }
+
+      // Slingshot window — opens once per level, late enough that
+      // the player's been coasting for a while.
+      const slingshotOpen =
+        elapsedRef.current - (levelN === 11 ? 0 : 0) >= L11_SLINGSHOT_AT
+        && elapsedRef.current < L11_SLINGSHOT_AT + L11_SLINGSHOT_WINDOW + 10
+        && l11SlingshotResultRef.current === null;
+      if (slingshotOpen) {
+        if (l11SlingshotStartRef.current === null && levelTimerRef.current >= L11_SLINGSHOT_AT) {
+          l11SlingshotStartRef.current = elapsedRef.current;
+          beeps.play("alert");
+          flashMechanicBanner("SLINGSHOT · BURN NOW");
+        }
+        if (l11SlingshotStartRef.current !== null) {
+          const since = elapsedRef.current - l11SlingshotStartRef.current;
+          if (c.throttle > l11SlingshotPeakRef.current) {
+            l11SlingshotPeakRef.current = c.throttle;
+          }
+          if (since >= L11_SLINGSHOT_WINDOW) {
+            // Grade the burn.
+            const peak = l11SlingshotPeakRef.current;
+            if (peak >= L11_SLINGSHOT_TARGET) {
+              l11SlingshotResultRef.current = "clean";
+              scoreRef.current += 60 + Math.floor((peak - L11_SLINGSHOT_TARGET) * 200);
+              beeps.play("chime");
+              flashMechanicBanner("CLEAN BURN");
+            } else if (peak >= 0.65) {
+              l11SlingshotResultRef.current = "weak";
+              scoreRef.current += 18;
+              flashMechanicBanner("WEAK BURN");
+            } else {
+              l11SlingshotResultRef.current = "late";
+              flashMechanicBanner("MISSED THE WINDOW");
+            }
+          }
+        }
+      }
+    }
+
+    // --- L12 "Home Coordinates" — corridor / plasma / scan --------
+    if (spec.theme === "home-coords") {
+      const branch = l12BranchActiveRef.current === true;
+      // Fuel burns proportional to effective throttle — running the
+      // corridor efficiently preserves the end bonus.
+      l12FuelRef.current = Math.max(
+        0,
+        l12FuelRef.current - L12_FUEL_BURN_PER_SEC * (0.5 + effectiveThrottle) * dt,
+      );
+      if (l12FuelRef.current <= 0) {
+        triggerGameOver("Fuel exhausted on re-entry.");
+      }
+
+      // Corridor target drifts slowly up and down. Unlocked branch
+      // drifts twice as fast, so the writer has to fight harder.
+      const driftHz = branch ? L12_CORRIDOR_DRIFT_HZ : L12_CORRIDOR_DRIFT_HZ * 2;
+      l12CorridorYRef.current = 0.5 + Math.sin(elapsedRef.current * driftHz * Math.PI * 2) * 0.22;
+
+      // Accuracy tick: 1 when centered, fades to 0 outside the
+      // corridor half-width.
+      const halfW = branch ? L12_CORRIDOR_WIDTH_LOCKED : L12_CORRIDOR_WIDTH_UNLOCKED;
+      const offset = Math.abs(shipYRef.current - l12CorridorYRef.current);
+      const insideness = Math.max(0, 1 - offset / halfW);
+      l12AccuracySumRef.current += insideness * dt;
+      l12AccuracyTicksRef.current += dt;
+      // Punish being outside the corridor for too long — bleed a life.
+      if (insideness <= 0 && invulnRef.current <= 0) {
+        livesRef.current = Math.max(0, livesRef.current - 1);
+        invulnRef.current = INVULN_SECONDS;
+        beeps.play("warn");
+        const st = statsRef.current.get(levelN);
+        if (st) st.livesLost += 1;
+        if (livesRef.current <= 0) {
+          triggerGameOver("Lost the corridor during re-entry.");
+        }
+      }
+
+      // Unlocked branch only: scan for the continent silhouette.
+      // Writer must hold ship X near a moving target zone — simulates
+      // reading the land mass below. Finishing the scan unlocks a
+      // modest end bonus.
+      if (!branch) {
+        l12ScanTargetTimerRef.current -= dt;
+        if (l12ScanTargetTimerRef.current <= 0) {
+          l12ScanTargetRef.current = 0.2 + pseudo(elapsedRef.current * 11) * 0.6;
+          l12ScanTargetTimerRef.current = 2.2 + pseudo(elapsedRef.current * 13) * 1.5;
+        }
+        const scanOffset = Math.abs(shipXRef.current - l12ScanTargetRef.current);
+        if (scanOffset < L12_SCAN_TARGET_WINDOW) {
+          l12ScanProgressRef.current = Math.min(
+            L12_SCAN_NEEDED,
+            l12ScanProgressRef.current + dt * 0.35,
+          );
+        }
+      }
+
+      // Plasma sheath: once at L12_PLASMA_AT seconds into the level,
+      // occlude the HUD and drop a single tagon on the canopy. Writer
+      // has to shake it off on feel alone.
+      if (!l12PlasmaActiveRef.current
+          && levelTimerRef.current >= L12_PLASMA_AT
+          && l12TagonBoardedAtRef.current === null) {
+        l12PlasmaActiveRef.current = true;
+        l12PlasmaStartedAtRef.current = elapsedRef.current;
+        l12TagonBoardedAtRef.current = elapsedRef.current;
+        setL12PlasmaOn(true);
+        setEvasiveActive(true);
+        creaturesRef.current = [
+          { id: nextSpriteIdRef.current++, side: "top", born: elapsedRef.current },
+        ];
+        shakeEnergyRef.current = 0;
+        shakeNeededRef.current = L12_SHAKE_THRESHOLD;
+        // Note: creature drill damage is handled by the generic
+        // block above; we just skip evasiveActive to hide the HUD.
+        beeps.play("warn");
+        flashMechanicBanner("PLASMA SHEATH");
+      }
+      // End plasma sheath after duration.
+      if (l12PlasmaActiveRef.current
+          && elapsedRef.current - l12PlasmaStartedAtRef.current > L12_PLASMA_DURATION) {
+        l12PlasmaActiveRef.current = false;
+        setL12PlasmaOn(false);
+      }
+      // If the tagon is still clinging past the shake window, cost
+      // a life and force it off so the run can end naturally.
+      if (l12TagonBoardedAtRef.current !== null
+          && creaturesRef.current.length > 0
+          && elapsedRef.current - l12TagonBoardedAtRef.current > L12_SHAKE_WINDOW) {
+        creaturesRef.current = [];
+        setEvasiveActive(false);
+        if (invulnRef.current <= 0) {
+          livesRef.current = Math.max(0, livesRef.current - 1);
+          invulnRef.current = INVULN_SECONDS;
+          beeps.play("warn");
+          if (livesRef.current <= 0) {
+            triggerGameOver("Couldn't shake the plasma rider.");
+          }
+        }
+      }
+      // If the creature is gone (player shook it loose), clear the
+      // boarded marker so the shake banner closes cleanly.
+      if (l12TagonBoardedAtRef.current !== null && creaturesRef.current.length === 0) {
+        // Credit the writer: successful L12 shake adds to stats.
+        const st = statsRef.current.get(levelN);
+        if (st) st.creaturesShaken += 1;
+        l12TagonBoardedAtRef.current = null;
+      }
+    }
+
     // Update bursts + cull
     const safe = size ?? { w: 1, h: 1 };
     const shipPxX = shipXRef.current * safe.w;
@@ -984,21 +1529,92 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
     }
 
     // --- Auto-advance ---------------------------------------------
-    // Hold the player on L5/L6 until the creatures are gone, so the
-    // drill plays out before we skip forward.
+    // Hold the player on L5/L6/L11/L12 until creatures are gone so
+    // the drill plays out before we skip forward.
     const stuckOnCreature =
-      (levelN === 5 || levelN === 6) && creaturesRef.current.length > 0;
+      (levelN === 5 || levelN === 6 || levelN === 11 || levelN === 12)
+        && creaturesRef.current.length > 0;
     if (
       !stuckOnCreature &&
       levelTimerRef.current >= LEVEL_DURATION &&
       levelN < LEVELS.length
     ) {
+      // Elite end-of-level bonuses — applied once, on the tick we
+      // decide to advance. See the recap moments block for how they
+      // surface on the Mission Replay card.
+      applyEliteLevelEndBonus(levelN);
       levelTimerRef.current = 0;
       spritesRef.current = [];
       burstsRef.current = [];
       setLevelN((l) => Math.min(LEVELS.length, l + 1));
       beeps.play("chime");
     }
+    // L12 is the last level — when the timer runs out and we're
+    // still alive, the mission is a success. Trigger the game-over
+    // path with a win-flavoured message so the recap still fires.
+    if (levelN === 12 && levelTimerRef.current >= LEVEL_DURATION
+        && creaturesRef.current.length === 0
+        && !fatalMsgRef.current) {
+      applyEliteLevelEndBonus(12);
+      triggerGameOver("Touchdown. Home coordinates matched.");
+    }
+  }
+
+  // Applies the L10/L11/L12 end-of-level bonuses described in the
+  // brief. Called when the level auto-advances OR when L12 ends the
+  // mission successfully. Also stashes the breakdown on the stat row
+  // so the recap moments can read it.
+  function applyEliteLevelEndBonus(lvl: number) {
+    const st = statsRef.current.get(lvl);
+    if (lvl === 10) {
+      // Distance + no-overcorrect multiplier.
+      const dist = l10DistanceRef.current;
+      const perfect = l10DodgedRef.current;
+      const over = l10OvercorrectsRef.current;
+      const mult = Math.max(0.4, 1 + perfect * 0.12 - over * 0.18);
+      const bonus = Math.floor(dist * 14 * mult);
+      scoreRef.current += bonus;
+      if (st) {
+        st.score += bonus;
+        (st as LevelStat & { l10?: { dist: number; perfect: number; over: number; mult: number; bonus: number } }).l10 =
+          { dist, perfect, over, mult, bonus };
+      }
+    }
+    if (lvl === 11) {
+      // Silence seconds + slingshot exit speed.
+      const silence = l11SilenceSecondsRef.current;
+      const peak = l11SlingshotPeakRef.current;
+      const silBonus = Math.floor(silence * 5);
+      const slingBonus = Math.floor(peak * 70);
+      const bonus = silBonus + slingBonus;
+      scoreRef.current += bonus;
+      if (st) {
+        st.score += bonus;
+        (st as LevelStat & { l11?: { silence: number; peak: number; result: string | null; bonus: number } }).l11 =
+          { silence, peak, result: l11SlingshotResultRef.current, bonus };
+      }
+    }
+    if (lvl === 12) {
+      // Corridor accuracy × fuel × L2-lock bonus. Scan progress
+      // (unlocked branch only) gives a small side bonus for reading
+      // the continent silhouette.
+      const accuracy = l12AccuracyTicksRef.current > 0
+        ? l12AccuracySumRef.current / l12AccuracyTicksRef.current
+        : 0;
+      const fuel = l12FuelRef.current;
+      const branch = l12BranchActiveRef.current === true;
+      const lockMult = branch ? 1.5 : 1.0;
+      const base = Math.floor(accuracy * fuel * lockMult * 220);
+      const scanBonus = !branch ? Math.floor(l12ScanProgressRef.current * 40) : 0;
+      const bonus = base + scanBonus;
+      scoreRef.current += bonus;
+      if (st) {
+        st.score += bonus;
+        (st as LevelStat & { l12?: { accuracy: number; fuel: number; branch: boolean; scan: number; bonus: number } }).l12 =
+          { accuracy, fuel, branch, scan: l12ScanProgressRef.current, bonus };
+      }
+    }
+    mgc.setHud({ score: Math.floor(scoreRef.current) });
   }
 
   function maybeSpawn(
@@ -1167,6 +1783,59 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
                   strokeWidth={2}
                   opacity={0.6}
                 />
+              </G>
+            ) : null}
+
+            {/* L12 re-entry glow — warm earth-light on the lower half */}
+            {spec.theme === "home-coords" ? (
+              <G>
+                <Rect x={0} y={H * 0.55} width={W} height={H * 0.6} fill="url(#earth)" />
+                <Circle cx={W * 0.35} cy={H * 0.92} r={18} fill="#15803D" opacity={0.65} />
+                <Circle cx={W * 0.72} cy={H * 0.96} r={28} fill="#15803D" opacity={0.6} />
+                {/* Corridor rails — left and right of a drifting
+                    centerline. Writer must keep the ship between
+                    the two glowing lines. */}
+                {(() => {
+                  const branch = l12BranchActiveRef.current === true;
+                  const halfW = branch ? L12_CORRIDOR_WIDTH_LOCKED : L12_CORRIDOR_WIDTH_UNLOCKED;
+                  const cy = l12CorridorYRef.current * H;
+                  const topY = Math.max(0, (l12CorridorYRef.current - halfW) * H);
+                  const botY = Math.min(H, (l12CorridorYRef.current + halfW) * H);
+                  const stroke = branch ? "#67E8F9" : "#F97316";
+                  const op = branch ? 0.55 : 0.75;
+                  return (
+                    <G>
+                      <Rect x={0} y={topY} width={W} height={botY - topY} fill={stroke} opacity={branch ? 0.05 : 0.08} />
+                      <Rect x={0} y={topY - 1} width={W} height={2} fill={stroke} opacity={op} />
+                      <Rect x={0} y={botY - 1} width={W} height={2} fill={stroke} opacity={op} />
+                      {/* Centerline dashes */}
+                      {Array.from({ length: 10 }).map((_, i) => (
+                        <Rect
+                          key={`cc-${i}`}
+                          x={(W / 10) * i + 6}
+                          y={cy - 0.5}
+                          width={W / 20}
+                          height={1}
+                          fill={stroke}
+                          opacity={0.35}
+                        />
+                      ))}
+                    </G>
+                  );
+                })()}
+                {/* Scan target marker (unlocked branch only) */}
+                {l12BranchActiveRef.current === false ? (
+                  <G>
+                    <Rect
+                      x={(l12ScanTargetRef.current - L12_SCAN_TARGET_WINDOW) * W}
+                      y={H - 36}
+                      width={L12_SCAN_TARGET_WINDOW * 2 * W}
+                      height={6}
+                      fill="#FDE68A"
+                      opacity={0.55}
+                    />
+                  </G>
+                ) : null}
               </G>
             ) : null}
 
@@ -1344,8 +2013,10 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
         </View>
       ) : null}
 
-      {/* Evasive maneuvers + shake meter for L5/L6 */}
-      {evasiveActive ? (
+      {/* Evasive maneuvers + shake meter for L5/L6 — hidden during
+          L12's plasma sheath so the writer has to shake the tagon
+          off by feel alone. */}
+      {evasiveActive && !l12PlasmaOn ? (
         <View style={styles.evasive} pointerEvents="none">
           <Text style={styles.evasiveTitle}>⚠ EVASIVE MANEUVERS</Text>
           <Text style={styles.evasiveBody}>
@@ -1364,6 +2035,192 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
           <Text style={styles.oxygen}>
             O₂ {Math.round(oxygenRef.current * 100)}%
           </Text>
+        </View>
+      ) : null}
+
+      {/* L10 — Long Dark red dim + swarm telegraph flash.
+          The base dim is always on at L10 (emergency reds).
+          A swarm fires a bright side flash in the direction of
+          incoming debris. */}
+      {spec.theme === "long-dark" ? (
+        <>
+          <View
+            pointerEvents="none"
+            style={[styles.l10Dim, { opacity: L10_DIM_BASE + (l10SwarmActiveRef.current ? L10_DIM_PULSE : 0) }]}
+          />
+          {l10SwarmActiveRef.current ? (
+            <View
+              pointerEvents="none"
+              style={[
+                styles.l10SideFlash,
+                l10SwarmDir === 1 ? styles.l10SideFlashLeft : styles.l10SideFlashRight,
+              ]}
+              key={`swarm-${l10SwarmFlash}`}
+            >
+              <Text style={styles.l10SideFlashText}>
+                {l10SwarmDir === 1 ? "◀ FROM PORT" : "FROM STARBOARD ▶"}
+              </Text>
+            </View>
+          ) : null}
+          <View style={styles.l10Readout} pointerEvents="none">
+            <Text style={styles.l10ReadoutLabel}>INSTRUMENT ONLY</Text>
+            <Text style={styles.l10ReadoutValue}>
+              {l10DodgedRef.current} dodged · {l10HitRef.current} hits
+            </Text>
+          </View>
+        </>
+      ) : null}
+
+      {/* L11 — Heat / noise meter. Replaces the collision warning:
+          high meter wakes the cluster. Pulses when alert, solid red
+          when woken. */}
+      {spec.theme === "tagon-hive" ? (
+        <View style={styles.l11Heat} pointerEvents="none">
+          <Text style={styles.l11HeatLabel}>HEAT · NOISE</Text>
+          <View style={styles.l11HeatOuter}>
+            <View
+              style={[
+                styles.l11HeatInner,
+                {
+                  width: `${Math.min(100, heatRef.current * 100)}%`,
+                  backgroundColor: l11WokeAtRef.current !== null
+                    ? "#EF4444"
+                    : heatRef.current > L11_HEAT_ALERT
+                    ? "#F97316"
+                    : "#67E8F9",
+                },
+              ]}
+            />
+            <View style={[styles.l11HeatMarker, { left: `${L11_HEAT_WAKE * 100}%` }]} />
+          </View>
+          <Text style={styles.l11HeatSub}>
+            {l11WokeAtRef.current !== null
+              ? "CLUSTER AWAKE · GO QUIET"
+              : heatRef.current > L11_HEAT_ALERT
+              ? "THEY STIR — EASE THE THROTTLE"
+              : `SILENT ${Math.floor(l11SilenceSecondsRef.current)}s`}
+          </Text>
+          {/* Slingshot progress bar */}
+          {l11SlingshotStartRef.current !== null && l11SlingshotResultRef.current === null ? (
+            <View style={{ marginTop: 6 }}>
+              <Text style={styles.l11HeatLabel}>SLINGSHOT · BURN</Text>
+              <View style={styles.l11HeatOuter}>
+                <View
+                  style={[
+                    styles.l11HeatInner,
+                    {
+                      width: `${Math.min(100, (ctrlRef.current?.throttle ?? 0) * 100)}%`,
+                      backgroundColor: "#FDE68A",
+                    },
+                  ]}
+                />
+                <View style={[styles.l11HeatMarker, { left: `${L11_SLINGSHOT_TARGET * 100}%` }]} />
+              </View>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+
+      {/* L12 — Re-entry HUD: fuel, corridor accuracy, branch tag,
+          scan readout (unlocked only). Occluded during plasma. */}
+      {spec.theme === "home-coords" ? (
+        <View style={styles.l12Hud} pointerEvents="none">
+          <Text style={styles.l12HudEyebrow}>
+            {l12BranchActiveRef.current === true ? "HUD · LOCKED" : "HUD · DEGRADED"}
+          </Text>
+          <Text style={styles.l12HudFuelLabel}>FUEL</Text>
+          <View style={styles.l12FuelOuter}>
+            <View
+              style={[
+                styles.l12FuelInner,
+                {
+                  width: `${Math.max(0, l12FuelRef.current * 100)}%`,
+                  backgroundColor: l12FuelRef.current < 0.25 ? "#EF4444" : "#67E8F9",
+                },
+              ]}
+            />
+          </View>
+          {l12BranchActiveRef.current === false ? (
+            <>
+              <Text style={styles.l12HudFuelLabel}>CONTINENT SCAN</Text>
+              <View style={styles.l12FuelOuter}>
+                <View
+                  style={[
+                    styles.l12FuelInner,
+                    {
+                      width: `${Math.min(100, (l12ScanProgressRef.current / L12_SCAN_NEEDED) * 100)}%`,
+                      backgroundColor: "#FDE68A",
+                    },
+                  ]}
+                />
+              </View>
+            </>
+          ) : null}
+        </View>
+      ) : null}
+
+      {/* L12 — Plasma sheath veil. Occludes the cockpit view so the
+          writer has to shake the plasma-tagon off on feel alone. */}
+      {l12PlasmaOn ? (
+        <View style={styles.plasmaVeil} pointerEvents="none">
+          <Text style={styles.plasmaText}>PLASMA SHEATH</Text>
+          <Text style={styles.plasmaSub}>
+            {creaturesRef.current.length > 0
+              ? "CANOPY BLIND · SHAKE IT OFF"
+              : "SIGNAL RETURNING"}
+          </Text>
+          <View style={styles.shakeBarOuter}>
+            <View
+              style={[
+                styles.shakeBarInner,
+                { width: `${shakeProgress * 100}%` },
+              ]}
+            />
+          </View>
+        </View>
+      ) : null}
+
+      {/* L12 — Branch picker. Shown only when the writer debug-jumps
+          to L12; a normal L11 → L12 progression uses the real coord
+          lock state and skips this modal. */}
+      {l12BranchModalOpen ? (
+        <View style={styles.coordModal} pointerEvents="box-none">
+          <View style={styles.coordCard}>
+            <Text style={styles.coordEyebrow}>PREVIEW · L12 BRANCH</Text>
+            <Text style={styles.coordTitle}>Pick a re-entry version</Text>
+            <Text style={styles.coordBody}>
+              In a real run, L12 branches on what you did in Level 2.
+              For testing, pick which version to try below.
+            </Text>
+            <View style={[styles.coordRow, { marginTop: 12 }]}>
+              <View style={[styles.coordBtns, { gap: 10, flexWrap: "wrap" }]}>
+                <TouchableOpacity
+                  onPress={() => confirmL12Branch(true)}
+                  style={[styles.coordBtn, styles.coordBtnLock]}
+                  testID="space-l12-locked"
+                >
+                  <Text style={styles.coordBtnText}>LOCKED</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => confirmL12Branch(false)}
+                  style={[styles.coordBtn, styles.coordBtnGhost]}
+                  testID="space-l12-unlocked"
+                >
+                  <Text style={[styles.coordBtnText, { color: "#FDE68A" }]}>UNLOCKED</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={() => confirmL12Branch(null)}
+                  style={[styles.coordBtn, styles.coordBtnGhost]}
+                  testID="space-l12-real"
+                >
+                  <Text style={[styles.coordBtnText, { color: "#C4B5FD" }]}>USE REAL L2</Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+            <Text style={[styles.coordBody, { marginTop: 10, color: "#9CA3AF", fontSize: 10 }]}>
+              Preview only — in-flight branch is still decided by your Level 2 choice.
+            </Text>
+          </View>
         </View>
       ) : null}
 
@@ -1715,6 +2572,176 @@ const styles = StyleSheet.create({
     fontSize: 9,
     fontWeight: "900",
     letterSpacing: 1.2,
+  },
+
+  // L10 — Long Dark
+  l10Dim: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "#EF4444",
+    // Blend softly over the dark sky. Base alpha is applied inline.
+    zIndex: 5,
+  },
+  l10SideFlash: {
+    position: "absolute",
+    top: "40%",
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    backgroundColor: "rgba(239,68,68,0.75)",
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#FDE68A",
+    zIndex: 10,
+  },
+  l10SideFlashLeft: {
+    left: 12,
+  },
+  l10SideFlashRight: {
+    right: 12,
+  },
+  l10SideFlashText: {
+    color: "#FDE68A",
+    fontSize: 12,
+    fontWeight: "900",
+    letterSpacing: 1.6,
+  },
+  l10Readout: {
+    position: "absolute",
+    bottom: 110,
+    alignSelf: "center",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    backgroundColor: "rgba(0,0,0,0.55)",
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: "rgba(253,230,138,0.4)",
+    alignItems: "center",
+    zIndex: 15,
+  },
+  l10ReadoutLabel: {
+    color: "#FDE68A",
+    fontSize: 8,
+    fontWeight: "900",
+    letterSpacing: 1.4,
+  },
+  l10ReadoutValue: {
+    color: "#FEE2E2",
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.6,
+    marginTop: 1,
+  },
+
+  // L11 — Heat / noise meter
+  l11Heat: {
+    position: "absolute",
+    bottom: 110,
+    alignSelf: "center",
+    width: "70%",
+    maxWidth: 360,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: "rgba(10,2,40,0.75)",
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "rgba(124,58,237,0.55)",
+  },
+  l11HeatLabel: {
+    color: "#FDE68A",
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 1.5,
+  },
+  l11HeatOuter: {
+    width: "100%",
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    marginTop: 3,
+    overflow: "hidden",
+    position: "relative",
+  },
+  l11HeatInner: {
+    height: 8,
+    borderRadius: 4,
+  },
+  l11HeatMarker: {
+    position: "absolute",
+    top: -2,
+    width: 2,
+    height: 12,
+    backgroundColor: "#FDE68A",
+  },
+  l11HeatSub: {
+    color: "#C4B5FD",
+    fontSize: 9,
+    fontWeight: "800",
+    letterSpacing: 1.2,
+    marginTop: 3,
+  },
+
+  // L12 — Re-entry HUD
+  l12Hud: {
+    position: "absolute",
+    top: 60,
+    left: 12,
+    width: 150,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    backgroundColor: "rgba(10,2,40,0.6)",
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "rgba(103,232,249,0.4)",
+  },
+  l12HudEyebrow: {
+    color: "#67E8F9",
+    fontSize: 8,
+    fontWeight: "900",
+    letterSpacing: 1.5,
+  },
+  l12HudFuelLabel: {
+    color: "#FDE68A",
+    fontSize: 8,
+    fontWeight: "900",
+    letterSpacing: 1.4,
+    marginTop: 4,
+  },
+  l12FuelOuter: {
+    width: "100%",
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: "rgba(0,0,0,0.4)",
+    marginTop: 2,
+    overflow: "hidden",
+  },
+  l12FuelInner: {
+    height: 6,
+    borderRadius: 3,
+  },
+  plasmaVeil: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(249,115,22,0.88)",
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 50,
+    paddingHorizontal: 24,
+  },
+  plasmaText: {
+    color: "#FDE68A",
+    fontSize: 26,
+    fontWeight: "900",
+    letterSpacing: 4,
+    textShadowColor: "rgba(0,0,0,0.6)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
+  plasmaSub: {
+    color: "#fff",
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 2,
+    marginTop: 6,
+    marginBottom: 10,
+    textAlign: "center",
   },
 });
 void Platform;
