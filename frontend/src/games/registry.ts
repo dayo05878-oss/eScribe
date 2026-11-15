@@ -161,7 +161,11 @@ export const SALIHUB_GAMES: readonly SaliGame[] = [
     tier: "extant",
     accent: "#1D4ED8",
     accentSoft: "#DBEAFE",
-    glyph: "◐",
+    // Swapped from the `◐` half-moon (which read like a broken
+    // letter crowding the big "U") to a bubbles glyph. Matches the
+    // colour-emoji voice already used on Land (🏁) and High Seas (⛵)
+    // so the carousel reads clean.
+    glyph: "🫧",
     // Shipped as the sixth SALIHUB doodle. Single-seat deep-sea
     // submersible with a 9-level scripted descent (launch, surface
     // shakedown + beacon lock, shallow valleys, shadowed canyon,

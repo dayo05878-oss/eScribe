@@ -190,8 +190,13 @@ export default function SalihubScreen() {
   const cy = pieSize / 2;
   const rOuter = pieSize * 0.47;
   const rInner = pieSize * 0.18;
-  const rLabel = (rOuter + rInner) / 2 + rOuter * 0.05;
-  const rGlyph = (rOuter + rInner) / 2 - rOuter * 0.06;
+  // Stack the three slice marks along the radial line so they never
+  // crowd the same band: letter near the rim → title word in the
+  // middle → theme glyph closer to the hub. Even gaps give every
+  // slice (Underwater, Mine, etc.) the same clean rhythm.
+  const rLetter = rOuter - (rOuter - rInner) * 0.18;
+  const rLabel = (rOuter + rInner) / 2;
+  const rGlyph = rInner + (rOuter - rInner) * 0.18;
 
   const perSlice = 360 / SALIHUB_GAMES.length;
   const sliceOffset = -perSlice / 2;
@@ -566,7 +571,7 @@ export default function SalihubScreen() {
                   const d = slicePath(cx, cy, rOuter, rInner, start, end);
                   const labelP = polar(cx, cy, rLabel, mid);
                   const glyphP = polar(cx, cy, rGlyph, mid);
-                  const letterP = polar(cx, cy, rOuter * 0.88, mid);
+                  const letterP = polar(cx, cy, rLetter, mid);
                   const highlight = isSelected || isLanded;
                   return (
                     <G key={g.slug}>
