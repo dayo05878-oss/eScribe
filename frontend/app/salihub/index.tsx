@@ -44,8 +44,10 @@ import Svg, { Circle, Defs, G, Path, Text as SvgText } from "react-native-svg";
 
 import ForgivenessToggle from "@/src/components/forgiveness-toggle";
 import ConfettiBurst from "@/src/components/confetti-burst";
+import { EliteDebriefModal } from "@/src/components/elite-debrief-modal";
 import { useSalihubSounds } from "@/src/games/salihub/sounds";
 import { SALIHUB_GAMES, SaliGame } from "@/src/games/registry";
+import { useElu } from "@/src/lib/elu";
 import { useEntitlements } from "@/src/lib/entitlements";
 import { useGlobalForgiveness } from "@/src/lib/forgiveness";
 import { useSalihubPicks } from "@/src/lib/salihub-picks";
@@ -141,6 +143,11 @@ export default function SalihubScreen() {
   // Which game's accent to use for the burst (captured at lock
   // time so the colour still matches after state resets).
   const [confettiAccent, setConfettiAccent] = useState<string | null>(null);
+  // Elite Debrief modal — the single surface where writers unlock
+  // the L10-L12 Elite tier and (when they haven't climbed to 7
+  // slots via paid tiers) buy remaining pick slots à la carte.
+  const [debriefOpen, setDebriefOpen] = useState(false);
+  const elu = useElu();
   // Degrees. We never reset mid-flight — the wheel keeps its final
   // orientation after each spin so writers *see* the landed slice
   // sitting under the marker. When they dismiss the result card we
@@ -793,6 +800,39 @@ export default function SalihubScreen() {
           </View>
         ) : null}
 
+        {/* Elite Debrief card — single surface for the L10-L12
+            Elite Level Unlock (per-game $2.50 or $12.25 bundle)
+            and, for writers under 7 slots, the tier-agnostic slot
+            top-up ($4.25 each). Always visible so writers know the
+            top of the ladder exists even before they reach L9. */}
+        <Pressable
+          onPress={() => setDebriefOpen(true)}
+          style={({ pressed }) => [
+            styles.debriefCard,
+            { opacity: pressed ? 0.92 : 1 },
+          ]}
+          testID="salihub-debrief-open"
+        >
+          <View style={styles.debriefIconWrap}>
+            <Feather name="award" size={20} color="#fff" />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.debriefTitle}>
+              {elu.unlocks.length === 7
+                ? "Elite · all unlocked"
+                : elu.unlocks.length > 0
+                  ? `Elite · ${elu.unlocks.length}/7 unlocked`
+                  : "Open SALIHUB Debrief"}
+            </Text>
+            <Text style={styles.debriefBody}>
+              {elu.unlocks.length === 7
+                ? "L10-L12 open across every game. Tap to review."
+                : "Unlock L10-L12 or top up pick slots — one tap."}
+            </Text>
+          </View>
+          <Feather name="chevron-right" size={18} color={colors.muted} />
+        </Pressable>
+
         {/* Spin History Ticker — the last three rejected landings,
             rendered as faded chips so writers can see what they
             just passed on. Only visible when a streak exists. */}
@@ -1033,6 +1073,14 @@ export default function SalihubScreen() {
           testID="salihub-confetti"
         />
       ) : null}
+
+      {/* SALIHUB Debrief — ELU + ASG purchase surface. */}
+      <EliteDebriefModal
+        visible={debriefOpen}
+        onClose={() => setDebriefOpen(false)}
+        slotCount={picksApi.slotCount}
+        pickedSlugs={picksApi.picks}
+      />
     </SafeAreaView>
   );
 }
@@ -2106,5 +2154,41 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: "700",
     maxWidth: 70,
+  },
+  debriefCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 14,
+    marginHorizontal: 0,
+    marginTop: 4,
+    backgroundColor: colors.surface,
+    borderRadius: 14,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+    shadowColor: "#000",
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 1,
+  },
+  debriefIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: colors.brandPrimary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  debriefTitle: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: colors.onSurface,
+    letterSpacing: 0.2,
+  },
+  debriefBody: {
+    fontSize: 12,
+    color: colors.muted,
+    marginTop: 2,
   },
 });

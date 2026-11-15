@@ -85,9 +85,12 @@ export type SalihubPicksApi = {
   lockIn: (slug: string) => Promise<void>;
 };
 
+import { useSlotUnlock } from "./slot-unlock";
+
 export function useSalihubPicks(effectiveTier: Tier): SalihubPicksApi {
   const [picks, setPicks] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const { extraCount } = useSlotUnlock();
 
   useEffect(() => {
     let alive = true;
@@ -101,7 +104,13 @@ export function useSalihubPicks(effectiveTier: Tier): SalihubPicksApi {
     };
   }, []);
 
-  const slotCount = useMemo(() => slotCountForTier(effectiveTier), [effectiveTier]);
+  // Effective cap = tier baseline + extra slots the writer bought
+  // through the SALIHUB Slot Unlock add-on, hard-capped at 7 slugs
+  // so the hub never exceeds the games it owns.
+  const slotCount = useMemo(
+    () => Math.min(7, slotCountForTier(effectiveTier) + extraCount),
+    [effectiveTier, extraCount],
+  );
 
   const isPicked = useCallback(
     (slug: string) => picks.includes(slug),

@@ -209,3 +209,101 @@ export const iap = {
     return mockIap._devReset();
   },
 };
+
+// ─────────────────────────────────────────────────────────────────────
+// ELU / ASG one-time purchases (non-consumable)
+// ─────────────────────────────────────────────────────────────────────
+// These SKUs sit outside the tier ladder — they don't bump the
+// writer's paid tier, they just flip a per-slug entitlement on the
+// device (see `src/lib/elu.ts` and `src/lib/slot-unlock.ts`).
+//
+// Products to register in App Store Connect + Google Play Console
+// (and add to the "default" offering in RevenueCat):
+//
+//   Elite single, per slug     my_escribe_engine_elu_{slug}       $2.50
+//   Elite bundle (all 7)       my_escribe_engine_elu_bundle      $12.25
+//   Slot single, per slug      my_escribe_engine_asg_{slug}       $4.25
+//   Slot bundle (remaining)    my_escribe_engine_asg_bundle      variable
+//
+// In preview / Expo Go / web we route through a simulated confirmation
+// (see `simulateOneTimePurchase`) so the UX is end-to-end exercisable
+// without the storefront.
+
+import { Alert } from "react-native";
+
+import {
+  ELU_PRICE_BUNDLE_USD,
+  ELU_PRICE_SINGLE_USD,
+  ELU_PRODUCT_BUNDLE,
+  ELU_PRODUCT_SINGLE_PREFIX,
+} from "./elu";
+import {
+  ASG_PRICE_SINGLE_USD,
+  ASG_PRODUCT_BUNDLE,
+  ASG_PRODUCT_SINGLE_PREFIX,
+} from "./slot-unlock";
+
+async function simulateOneTimePurchase(label: string, priceUsd: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    Alert.alert(
+      `Confirm: ${label}`,
+      `Simulated purchase for preview — nothing will be charged.\n\nPrice: $${priceUsd.toFixed(
+        2,
+      )}`,
+      [
+        { text: "Cancel", style: "cancel", onPress: () => resolve(false) },
+        { text: "Buy", style: "default", onPress: () => resolve(true) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(false) },
+    );
+  });
+}
+
+async function purchaseProductId(productId: string): Promise<boolean> {
+  if (!(await rcActive())) return false;
+  try {
+    const offerings = await Purchases.getOfferings();
+    const offering = offerings.current;
+    if (!offering) return false;
+    const pkg = offering.availablePackages.find(
+      (p: any) => p.product.identifier === productId,
+    );
+    if (!pkg) return false;
+    await Purchases.purchasePackage(pkg);
+    emit();
+    return true;
+  } catch (err: any) {
+    if (err?.userCancelled) return false;
+    throw err;
+  }
+}
+
+/** Unlock L10-L12 for a single SALIHUB game. $2.50 one-time. */
+export async function purchaseEluSingle(slug: string): Promise<boolean> {
+  const productId = `${ELU_PRODUCT_SINGLE_PREFIX}${slug.replace(/-/g, "_")}`;
+  if (await rcActive()) return purchaseProductId(productId);
+  return simulateOneTimePurchase(`Elite Unlock · ${slug}`, ELU_PRICE_SINGLE_USD);
+}
+
+/** Unlock L10-L12 for every SALIHUB game. $12.25 one-time. */
+export async function purchaseEluBundle(): Promise<boolean> {
+  if (await rcActive()) return purchaseProductId(ELU_PRODUCT_BUNDLE);
+  return simulateOneTimePurchase("Elite Bundle · all 7 games", ELU_PRICE_BUNDLE_USD);
+}
+
+/** Unlock a single extra SALIHUB pick slot for the writer. $4.25 one-time. */
+export async function purchaseAsgSingle(slug: string): Promise<boolean> {
+  const productId = `${ASG_PRODUCT_SINGLE_PREFIX}${slug.replace(/-/g, "_")}`;
+  if (await rcActive()) return purchaseProductId(productId);
+  return simulateOneTimePurchase(`SALIHUB Slot · ${slug}`, ASG_PRICE_SINGLE_USD);
+}
+
+/** Unlock every remaining SALIHUB pick slot in one go. */
+export async function purchaseAsgBundle(): Promise<boolean> {
+  if (await rcActive()) return purchaseProductId(ASG_PRODUCT_BUNDLE);
+  // Bundle price is variable (depends on current tier) — the modal
+  // displays the exact total from `asgTopUpCostUsd`. In simulated
+  // mode we show "variable" since the IAP wrapper doesn't know the
+  // writer's current slot count.
+  return simulateOneTimePurchase("SALIHUB Slot Top-Up", ASG_PRICE_SINGLE_USD * 5);
+}

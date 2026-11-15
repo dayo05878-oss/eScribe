@@ -2950,3 +2950,35 @@ previews, no current-family highlight.
 **Still parked (per user request)**
 - Phase C-B: running `translate_template_html.py` for the remaining
   6 locales + retranslating Spanish `cover_book.html`.
+
+---
+
+## Phase B — Wave 4 · Elite Level Unlock (ELU) + All Seven Games (ASG)
+
+**Monetization gating for SALIHUB L10-L12 + extra slot picks**
+
+- **ELU single** (`$2.50`, per game): unlocks L10-L12 for one SALIHUB
+  game. Non-consumable, one-time SKU per slug
+  (`my_escribe_engine_elu_{slug}`). State lives in
+  `src/lib/elu.ts` → AsyncStorage `salihub.elu.v1`.
+- **ELU bundle** (`$12.25`, all 7 games): unlocks L10-L12 across every
+  SALIHUB game at $1.75/game ($5.25 saved).
+- **ASG single** (`$4.25`, per game): tier-agnostic extra pick slot,
+  so a Blueprint writer can top up their slot pool without
+  climbing the paid-tier ladder. State lives in
+  `src/lib/slot-unlock.ts` → AsyncStorage `salihub.asg.v1`.
+- **ASG top-up** (`$21.25` max): all 5 remaining slots for a
+  Tier 1 (Blueprint, 2 slots) writer at $4.25/slot — displayed
+  cost scales down with current slot count via `asgTopUpCostUsd`.
+- **Debrief Modal** (`src/components/elite-debrief-modal.tsx`):
+  single purchase surface rendered from the SALIHUB hub card. Shows
+  "Unlocked" chips in real time, gates ASG section when
+  `slotCount >= 7`, routes through `src/lib/iap.ts` wrapper (real
+  RevenueCat on native builds, simulated Alert confirmation on
+  web preview / Expo Go).
+- **Profiles #9 and #10**: kept clean/spare as the user instructed
+  — ELU/ASG state lives in the main system (iap wrapper +
+  per-feature AsyncStorage keys) and is user-global rather than
+  profile-scoped.
+
+
