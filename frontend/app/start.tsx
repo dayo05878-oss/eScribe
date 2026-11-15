@@ -63,13 +63,17 @@ import {
   unlockWithDevice,
   type SecurityConfig,
 } from "@/src/lib/security";
+import { useT } from "@/src/i18n";
 import { colors } from "@/src/theme";
 
 const GCA_URL = "https://www.gcazone.com";
 // iOS forbids programmatic exit, so the pill just reads "Minimize"
 // there (writer uses the home indicator manually). Everywhere else
 // short-tap arms + second tap or long-press quits.
-const EXIT_LABEL = Platform.OS === "ios" ? "Minimize" : "Exit";
+function useExitLabel() {
+  const t = useT();
+  return Platform.OS === "ios" ? t("start.minimize") : t("start.exit");
+}
 
 function formatLockTimeLeft(untilMs: number): string {
   const s = Math.max(0, Math.round((untilMs - Date.now()) / 1000));
@@ -80,6 +84,8 @@ function formatLockTimeLeft(untilMs: number): string {
 
 export default function StartScreen() {
   const insets = useSafeAreaInsets();
+  const t = useT();
+  const EXIT_LABEL = useExitLabel();
   const lic = useLicense();
   const [sec, setSec] = useState<SecurityConfig>({
     mode: "none",
@@ -203,8 +209,8 @@ export default function StartScreen() {
         <View style={styles.logoBox}>
           <LogoWithTm width={240} height={50} scale="md" />
         </View>
-        <Text style={styles.name}>My eScribe Engine™</Text>
-        <Text style={styles.tagline}>Free · Open-source fonts · Offline</Text>
+        <Text style={styles.name}>{t("start.title")}</Text>
+        <Text style={styles.tagline}>{t("start.tagline")}</Text>
 
         {/* Owned-tier chip — only shown for licensed writers so they
             can see what they own at a glance without opening the
@@ -224,7 +230,7 @@ export default function StartScreen() {
             ? `${TIER_INFO[lic.paidTier].name} · ${tierVersion(lic.paidTier)}`
             : `App build ${version}`}
         </Text>
-        <Text style={styles.credit}>Brought to you by GCA</Text>
+        <Text style={styles.credit}>{t("start.credit")}</Text>
         <Pressable onPress={openGca} hitSlop={8} testID="start-website">
           <Text style={styles.website}>www.gcazone.com</Text>
         </Pressable>
@@ -233,7 +239,7 @@ export default function StartScreen() {
           hitSlop={8}
           testID="start-eula-link"
         >
-          <Text style={styles.eulaLink}>End-User License Agreement</Text>
+          <Text style={styles.eulaLink}>{t("start.eulaLink")}</Text>
         </Pressable>
       </View>
 
@@ -275,7 +281,7 @@ export default function StartScreen() {
               testID="start-pill-about"
             >
               <Feather name="info" size={13} color={colors.onSurface} />
-              <Text style={styles.pillSecondaryText}>About</Text>
+              <Text style={styles.pillSecondaryText}>{t("start.about")}</Text>
             </TouchableOpacity>
           </View>
 
@@ -287,7 +293,7 @@ export default function StartScreen() {
               testID="start-pill-versions"
             >
               <Feather name="layers" size={13} color={colors.onSurface} />
-              <Text style={styles.pillSecondaryText}>Versions</Text>
+              <Text style={styles.pillSecondaryText}>{t("start.versions")}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={[
@@ -311,7 +317,7 @@ export default function StartScreen() {
                     : styles.pillSecondaryText
                 }
               >
-                {exitArmed ? "Tap again" : EXIT_LABEL}
+                {exitArmed ? t("common.retry") : EXIT_LABEL}
               </Text>
             </TouchableOpacity>
           </View>

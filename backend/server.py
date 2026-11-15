@@ -17,6 +17,7 @@ from fonts_data import CURATED_FONTS, LICENSE_INFO
 from extra_fonts import EXTRA_FONTS
 from resume_cover_samples import RESUME_SAMPLES
 from templates_data import TEMPLATES
+from template_localization import localize
 from thumbnail_render import (
     THUMB_DIR,
     ensure_thumbnail,
@@ -614,20 +615,27 @@ def _template_to_summary(t: dict) -> TemplateSummary:
 
 
 @api_router.get("/templates", response_model=List[TemplateSummary])
-async def list_templates():
+async def list_templates(locale: Optional[str] = None):
     """Writer-facing list — HIDES pending_design placeholder slots so
     the generic Import rail stays clean. The Settings Preview Gallery
-    uses /templates/gallery to see every slot."""
-    return [_template_to_summary(t) for t in TEMPLATES if not t.get("pending_design")]
+    uses /templates/gallery to see every slot.
+
+    Pass `?locale=xx` (es/fr/de/pt/ru/hi/zh) to receive localized
+    `name` + `description`; unknown or `en` locales return English."""
+    return [
+        _template_to_summary(localize(t, locale))
+        for t in TEMPLATES
+        if not t.get("pending_design")
+    ]
 
 
 @api_router.get("/templates/gallery", response_model=List[TemplateSummary])
-async def list_templates_gallery():
+async def list_templates_gallery(locale: Optional[str] = None):
     """Settings Preview Gallery — returns every cover + monogram
     including pending_design placeholders. Body templates are omitted
     since the Gallery only displays covers/monograms."""
     return [
-        _template_to_summary(t)
+        _template_to_summary(localize(t, locale))
         for t in TEMPLATES
         if t.get("type") in ("cover", "monogram_paper")
     ]
@@ -657,28 +665,35 @@ async def get_template_thumbnail(template_id: str):
 
 
 @api_router.get("/templates/{template_id}", response_model=TemplateFull)
-async def get_template(template_id: str):
+async def get_template(template_id: str, locale: Optional[str] = None):
     for t in TEMPLATES:
         if t["id"] == template_id:
-            return TemplateFull(**t)
+            return TemplateFull(**localize(t, locale))
         # Legacy-id fallback — any document saved before the Oct 2026
         # monogram-rename still references `cover_resume_quill`, etc.
         # We resolve the current entry so saved docs keep rendering.
         legacy = t.get("legacy_ids") or []
         if template_id in legacy:
-            return TemplateFull(**t)
+            return TemplateFull(**localize(t, locale))
     raise HTTPException(status_code=404, detail="Template not found")
 
 
 @api_router.get("/templates-full", response_model=List[TemplateFull])
-async def list_templates_full():
+async def list_templates_full(locale: Optional[str] = None):
     """Return every template INCLUDING its full HTML. Used by the editor's
     Import dropdown so each cover tile can render a live thumbnail
     without issuing one /templates/{id} round-trip per card.
 
     `pending_design` placeholder slots are hidden here too — the editor
-    Import rail should not expose undesignated covers to the writer."""
-    return [TemplateFull(**t) for t in TEMPLATES if not t.get("pending_design")]
+    Import rail should not expose undesignated covers to the writer.
+
+    Pass `?locale=xx` to receive localized name, description, and
+    HTML content (if cached translations exist)."""
+    return [
+        TemplateFull(**localize(t, locale))
+        for t in TEMPLATES
+        if not t.get("pending_design")
+    ]
 
 
 # ---------- Server-side trials ----------

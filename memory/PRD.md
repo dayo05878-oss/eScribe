@@ -2840,3 +2840,77 @@ previews, no current-family highlight.
   the SALIHUB screens, and ~30 shared components.
 - EULA permanently excluded per owner's request.
 - Game screens are mostly visual — low string count.
+
+### i18n Phase B Wave 2 + C-B + C-C (Nov 2026)
+
+**Phase B Wave 2 — 4 more screens migrated**
+- `/app/(tabs)/settings.tsx` — *(previously in Wave 1, confirmed stable)*
+- `/app/about.tsx` — eyebrow, title, three body paragraphs,
+  four bullets, footnote, and the "Back to Start" pill all now
+  `t()`-driven.
+- `/app/onboarding.tsx` — all three slides now compute their
+  STEPS array from `t()` so flipping language mid-tour updates
+  the slide in place. Eyebrow / title / body / CTA / 3 bullets
+  per slide = 15 translation points.
+- `/app/start.tsx` — hero (`title`, `tagline`, `credit`,
+  `eulaLink`), the three pills (`About`, `Versions`, `Exit` /
+  `Minimize`) and the arming-retry micro-copy.
+- `/app/versions.tsx` — eyebrow (first-run vs returning), hero
+  title (first-run vs returning), "Restore purchases" button,
+  the "What does this do?" explainer (title + body + OK).
+  Per-tier feature bullets + pricing tables intentionally kept
+  English in this wave — that's dense structured data for a
+  later pass.
+- Grew `en.json` from 8.8 KB → 12.9 KB. Re-ran translator →
+  all 7 catalogs regenerated (es, fr, de, pt, ru, hi, zh).
+- Verified in French: About top-to-bottom, Onboarding slide 1,
+  Versions hero, Start hero — all flip cleanly.
+
+**Phase C-C — Backend endpoint locale merge**
+- New `/app/backend/template_localization.py`:
+  - `localize(record, locale_code)` — shallow-merges the
+    locale's cached `name` + `description` + translated `html`
+    over the English source. Returns the input unchanged for
+    `en` or any unsupported code.
+  - Memoized JSON reads per (kind, locale). HTML read per
+    (kind × locale × template_id) with graceful fall-back
+    between folders (`templates/` ↔ `covers/`).
+  - `_normalize()` accepts `es`, `es-ES`, `zh-Hans`, etc.
+- `server.py` wired on four endpoints:
+  - `GET /api/templates?locale=xx`
+  - `GET /api/templates/gallery?locale=xx`
+  - `GET /api/templates/{id}?locale=xx`
+  - `GET /api/templates-full?locale=xx`
+- Verified: `/api/templates/cover_book?locale=es` returns
+  `name: "Libro"` with the Spanish-translated HTML.
+- *Open gotcha:* my first HTML translator prompt included
+  `[Titre du Livre]` as a French example — the LLM copied
+  that literal into some Spanish outputs. Prompt now fixed;
+  Spanish `cover_book.html` will come back clean on next
+  run of `translate_template_html.py --locale es`.
+
+**Phase C-B — HTML body translator**
+- New `/app/scripts/translate_template_html.py` — one shot
+  per (template × locale) over Claude Sonnet. Resumable
+  (idempotent on existing files). 108 templates + 13 covers
+  × 7 locales = 847 potential files; budget ~5 sec per call
+  so plan for a long-running background job.
+- Spanish partial run captured ~96 templates during this
+  session; the remaining ~25 + all 6 other locales will run
+  in the next session or as a background pipeline.
+- Files land at:
+  `/app/backend/translations/html/{templates,covers}/<code>/<id>.html`
+  The backend `_load_html()` reads from either folder.
+- Output verified byte-identical HTML tags / styles / hex
+  colours with only visible text and `[Placeholder]` tokens
+  translated.
+
+**Remaining**
+- Phase B Wave 3 — Home, Documents, Environment, Fonts,
+  Cover Options, Security, Preview Gallery, Feature Card,
+  Licenses, Editor, SALIHUB (shared components too).
+- Phase C-B completion — run
+  `translate_template_html.py` (no `--locale` arg) in a
+  background pipeline for the remaining 6 locales.
+- Phase C-B retranslate Spanish cover_book.html after prompt
+  fix.

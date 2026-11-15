@@ -12,20 +12,20 @@ import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LogoWithTm } from "@/src/components/logo-with-tm";
+import { useT } from "@/src/i18n";
 import { colors } from "@/src/theme";
 import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
 
-const BULLETS = [
-  "Full offline writing on your device",
-  // Reality-check: exports are currently .txt, .html, .rtf, and .pdf
-  // (see Settings → Export). DOCX round-trip is on the V5 roadmap.
-  "Anytime export-ready formats (.txt, .html, .rtf, .pdf)",
-  "No fluff, no trial periods, no-hassle upgrades",
-  "Single-payment unlock, never a subscription",
-];
-
 export default function AboutScreen() {
   const insets = useSafeAreaInsets();
+  const t = useT();
+
+  const BULLETS = [
+    t("about.bullets.offline"),
+    t("about.bullets.formats"),
+    t("about.bullets.noFluff"),
+    t("about.bullets.oneTime"),
+  ];
 
   const back = () => {
     if (router.canGoBack()) router.back();
@@ -61,36 +61,13 @@ export default function AboutScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.eyebrow}>ABOUT · MY ESCRIBE ENGINE</Text>
-        <Text style={styles.title}>Serious tools for serious writing.</Text>
+        <Text style={styles.eyebrow}>{t("about.eyebrow")}</Text>
+        <Text style={styles.title}>{t("about.title")}</Text>
 
         <View style={styles.body}>
-          <Text style={styles.paragraph}>
-            My eScribe Engine&trade; is a local first / mobile first and
-            distraction-free word processing Application with much more.
-            It lives entirely offline and resides on your device, with no
-            need for monthly payments to any host, and it is packed with
-            lots of open-source fonts and other awesome features. You
-            might just find yourself boxing-up the desktop, as the
-            eScribe Engine&trade; on your Tablet or Smartphone does it best,
-            and with far less stress.
-          </Text>
-
-          <Text style={styles.paragraph}>
-            Across the 4 available tiers or versions, we pack-in over a
-            dozen customized templates spanning Agility &amp; Plans,
-            Business &amp; Office, Career &amp; Human Resources, and
-            Data &amp; Forms. With no tricks or surprises, we even
-            tell you up-front which ones you get for each Version.
-          </Text>
-
-          <Text style={styles.paragraph}>
-            So, pick a version that fits, and every core writing tool
-            opens up – no watermarks, no capped word counts, and no
-            annoying third-party ads. This was built by serious
-            workers for those who want to do serious work, anywhere or
-            everywhere, and anytime.
-          </Text>
+          <Text style={styles.paragraph}>{t("about.paragraph1")}</Text>
+          <Text style={styles.paragraph}>{t("about.paragraph2")}</Text>
+          <Text style={styles.paragraph}>{t("about.paragraph3")}</Text>
         </View>
 
         <View style={styles.bulletBox}>
@@ -103,9 +80,7 @@ export default function AboutScreen() {
         </View>
 
         <View style={styles.rule} />
-        <Text style={styles.footNote}>
-          Ready to pick a version? Head back to Versions on the Start Screen.
-        </Text>
+        <Text style={styles.footNote}>{t("about.footNote")}</Text>
       </ScrollView>
 
       <TouchableOpacity
@@ -114,7 +89,7 @@ export default function AboutScreen() {
         testID="about-done"
       >
         <Feather name="arrow-left" size={14} color={colors.onBrandPrimary} />
-        <Text style={styles.donePillText}>Back to Start</Text>
+        <Text style={styles.donePillText}>{t("about.backToStart")}</Text>
       </TouchableOpacity>
     </View>
   );

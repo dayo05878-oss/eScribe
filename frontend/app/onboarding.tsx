@@ -14,6 +14,7 @@ import { Dimensions, Platform, StyleSheet, Text, TouchableOpacity, View } from "
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LogoWithTm } from "@/src/components/logo-with-tm";
+import { useT } from "@/src/i18n";
 import { markOnboardingComplete } from "@/src/lib/onboarding-storage";
 import { colors } from "@/src/theme";
 import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
@@ -27,51 +28,51 @@ interface Step {
   bullets: string[];
 }
 
-const STEPS: Step[] = [
-  {
-    icon: "book-open",
-    eyebrow: "STEP 1 · WELCOME",
-    title: "A quiet writing app that respects your files",
-    body:
-      "My eScribe Engine\u2122 is a local-first / mobile-first and distraction-free word processing Application with much more, as it is offline, with no subscription required, and packed with open-source fonts and other features. Pick a version that fits, and every core writing tool opens up \u2013 no watermarks, no capped word counts, and no annoying third-party ads. This was built by serious workers for those who want to do serious work, anywhere or everywhere, and anytime.",
-    cta: "Show me what I have",
-    bullets: [
-      "Open-source fonts only \u2014 safe for commercial use",
-      "Full offline writing on this device",
-      "Export to DOCX-compatible formats any time",
-    ],
-  },
-  {
-    icon: "layers",
-    eyebrow: "STEP 2 · WHAT'S INCLUDED",
-    title: "7 templates + 10 covers to spark you",
-    body:
-      "Blueprint ships with Freestyle, Meeting Agenda, Memo, Resume and Grant / Funding Application — plus 10 fully customisable cover pages you can paint your own colours onto.",
-    cta: "And what if I want more?",
-    bullets: [
-      "29 open-source fonts + license badges",
-      "Live search, multi-select and share",
-      "English offline spellcheck baked in",
-    ],
-  },
-  {
-    icon: "trending-up",
-    eyebrow: "STEP 3 · UPGRADE ANYTIME",
-    title: "Grow into the tier that fits",
-    body:
-      "Author adds French/Spanish/Portuguese, app lock and user templates. Studio adds Russian/Hindi, .docx import and print-ready PDF. Carpet adds German/Mandarin, auto-lock and handwriting-to-text.",
-    cta: "Start writing",
-    bullets: [
-      "Author · $19.99 · daily writer kit",
-      "Studio · $29.99 · power writer + cloud",
-      "Carpet · $39.99 · every feature on",
-    ],
-  },
-];
-
 export default function OnboardingScreen() {
   const insets = useSafeAreaInsets();
+  const t = useT();
   const [step, setStep] = useState(0);
+
+  // Steps are computed each render so they re-read from the active
+  // locale when the writer flips languages mid-tour.
+  const STEPS: Step[] = [
+    {
+      icon: "book-open",
+      eyebrow: t("onboarding.slide1.eyebrow"),
+      title: t("onboarding.slide1.title"),
+      body: t("onboarding.slide1.body"),
+      cta: t("onboarding.slide1.cta"),
+      bullets: [
+        t("onboarding.slide1.bullets.fonts"),
+        t("onboarding.slide1.bullets.offline"),
+        t("onboarding.slide1.bullets.export"),
+      ],
+    },
+    {
+      icon: "layers",
+      eyebrow: t("onboarding.slide2.eyebrow"),
+      title: t("onboarding.slide2.title"),
+      body: t("onboarding.slide2.body"),
+      cta: t("onboarding.slide2.cta"),
+      bullets: [
+        t("onboarding.slide2.bullets.fonts"),
+        t("onboarding.slide2.bullets.search"),
+        t("onboarding.slide2.bullets.spell"),
+      ],
+    },
+    {
+      icon: "trending-up",
+      eyebrow: t("onboarding.slide3.eyebrow"),
+      title: t("onboarding.slide3.title"),
+      body: t("onboarding.slide3.body"),
+      cta: t("onboarding.slide3.cta"),
+      bullets: [
+        t("onboarding.slide3.bullets.author"),
+        t("onboarding.slide3.bullets.studio"),
+        t("onboarding.slide3.bullets.carpet"),
+      ],
+    },
+  ];
   const total = STEPS.length;
   const s = STEPS[step];
   const isLast = step === total - 1;
@@ -109,7 +110,7 @@ export default function OnboardingScreen() {
           hitSlop={12}
           testID="onboarding-skip"
         >
-          <Text style={styles.skip}>Skip</Text>
+          <Text style={styles.skip}>{t("onboarding.skip")}</Text>
         </TouchableOpacity>
       </View>
 

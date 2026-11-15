@@ -105,34 +105,66 @@
   "start": {
     "eyebrow": "WELCOME TO",
     "title": "My eScribe Engine™",
+    "tagline": "Free · Open-source fonts · Offline",
+    "credit": "Brought to you by GCA",
+    "eulaLink": "End-User License Agreement",
     "subtitle": "A quiet, offline writing engine for anyone who just wants to put words down.",
     "open": "Open the editor",
     "whatsNew": "What's new",
     "about": "About",
     "versions": "Versions",
-    "exit": "Exit"
+    "exit": "Exit",
+    "minimize": "Minimize",
+    "start": "Start",
+    "loading": "Loading…",
+    "checkingKit": "Checking your kit",
+    "jumpIntoHome": "Jump into Home",
+    "pickVersion": "Pick a version"
   },
   "onboarding": {
     "skip": "Skip",
     "next": "Next",
     "getStarted": "Get started",
     "slide1": {
+      "eyebrow": "STEP 1 · WELCOME",
       "title": "A quiet writing app that respects your files",
-      "subtitle": "Everything stays on this device. No cloud, no accounts, no invites — just your work and the page."
+      "body": "My eScribe Engine™ is a local-first / mobile-first and distraction-free word processing Application with much more, as it is offline, with no subscription required, and packed with open-source fonts and other features. Pick a version that fits, and every core writing tool opens up – no watermarks, no capped word counts, and no annoying third-party ads. This was built by serious workers for those who want to do serious work, anywhere or everywhere, and anytime.",
+      "cta": "Show me what I have",
+      "bullets": {
+        "fonts": "Open-source fonts only — safe for commercial use",
+        "offline": "Full offline writing on this device",
+        "export": "Export to DOCX-compatible formats any time"
+      }
     },
     "slide2": {
+      "eyebrow": "STEP 2 · WHAT'S INCLUDED",
       "title": "7 templates + 10 covers to spark you",
-      "subtitle": "Reach for a template when you need shape, or dive into a blank doc when the words are already there."
+      "body": "Blueprint ships with Freestyle, Meeting Agenda, Memo, Resume and Grant / Funding Application — plus 10 fully customisable cover pages you can paint your own colours onto.",
+      "cta": "And what if I want more?",
+      "bullets": {
+        "fonts": "29 open-source fonts + license badges",
+        "search": "Live search, multi-select and share",
+        "spell": "English offline spellcheck baked in"
+      }
     },
     "slide3": {
+      "eyebrow": "STEP 3 · UPGRADE ANYTIME",
       "title": "Grow into the tier that fits",
-      "subtitle": "Start on Blueprint. Add Author, Studio, and Carpet when you want more surface area to play with."
+      "body": "Author adds French/Spanish/Portuguese, app lock and user templates. Studio adds Russian/Hindi, .docx import and print-ready PDF. Carpet adds German/Mandarin, auto-lock and handwriting-to-text.",
+      "cta": "Start writing",
+      "bullets": {
+        "author": "Author · $19.99 · daily writer kit",
+        "studio": "Studio · $29.99 · power writer + cloud",
+        "carpet": "Carpet · $39.99 · every feature on"
+      }
     }
   },
   "versions": {
     "screenTitle": "Versions",
-    "eyebrow": "YOUR PLAN",
-    "title": "Pick the tier that fits",
+    "eyebrowFirstRun": "STEP 1 OF 3 · PICK A VERSION",
+    "eyebrow": "MY ESCRIBE ENGINE · VERSIONS",
+    "titleFirstRun": "Which one fits you?",
+    "title": "Grow into the tier that fits",
     "subtitle": "Each tier is a one-off purchase. No subscriptions, no renewals, no usage tracking. Upgrades stack — buy Studio and you keep everything Author and Blueprint already unlocked.",
     "currentChip": "CURRENT",
     "ownedChip": "OWNED",
@@ -141,25 +173,34 @@
     "nothingMoreTitle": "You own every shipped tier",
     "nothingMoreBody": "Future tiers (Extant, Terra) will appear here when they ship.",
     "restoreCta": "Restore purchases",
+    "restoreExplainerTitle": "What does this do?",
+    "restoreExplainerBody": "Restore Purchases re-syncs any previous MEE receipt from the App Store or Google Play. Safe to tap on any device — if nothing was ever bought, nothing happens.",
+    "restoreExplainerOk": "Got it",
+    "pickHint": "Pick a version to continue",
     "footerLegal": "Prices shown in USD. Local pricing applies at checkout. All sales final — contact us if something looks wrong.",
     "alerts": {
       "purchaseFailedTitle": "Purchase failed",
       "purchaseFailedBody": "Something went wrong with the store. Please try again in a minute.",
       "unlockedTitle": "Unlocked",
-      "unlockedBody": "{{tier}} is active. Welcome in."
+      "unlockedBody": "{{tier}} is active. Welcome in.",
+      "restoredTitle": "Restored"
     }
   },
   "about": {
     "screenTitle": "About",
-    "title": "About MEE",
-    "subtitle": "My eScribe Engine™ is a 100% offline writing app built by GCA. Everything you type lives on this device — no servers, no cloud, no analytics.",
-    "sectionBuilt": "BUILT BY",
-    "sectionMission": "MISSION",
-    "missionBody": "We think writing deserves its own quiet corner. MEE is that corner — a writing engine without the modern web's noise.",
-    "sectionContact": "CONTACT",
-    "contactEmail": "hello@gcazone.com",
-    "contactWeb": "www.gcazone.com",
-    "versionLine": "v{{version}} · build {{build}}"
+    "eyebrow": "ABOUT · MY ESCRIBE ENGINE",
+    "title": "Serious tools for serious writing.",
+    "paragraph1": "My eScribe Engine™ is a local first / mobile first and distraction-free word processing Application with much more. It lives entirely offline and resides on your device, with no need for monthly payments to any host, and it is packed with lots of open-source fonts and other awesome features. You might just find yourself boxing-up the desktop, as the eScribe Engine™ on your Tablet or Smartphone does it best, and with far less stress.",
+    "paragraph2": "Across the 4 available tiers or versions, we pack-in over a dozen customized templates spanning Agility & Plans, Business & Office, Career & Human Resources, and Data & Forms. With no tricks or surprises, we even tell you up-front which ones you get for each Version.",
+    "paragraph3": "So, pick a version that fits, and every core writing tool opens up – no watermarks, no capped word counts, and no annoying third-party ads. This was built by serious workers for those who want to do serious work, anywhere or everywhere, and anytime.",
+    "bullets": {
+      "offline": "Full offline writing on your device",
+      "formats": "Anytime export-ready formats (.txt, .html, .rtf, .pdf)",
+      "noFluff": "No fluff, no trial periods, no-hassle upgrades",
+      "oneTime": "Single-payment unlock, never a subscription"
+    },
+    "footNote": "Ready to pick a version? Head back to Versions on the Start Screen.",
+    "backToStart": "Back to Start"
   },
   "languages": {
     "screenTitle": "Languages",

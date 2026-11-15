@@ -19,11 +19,11 @@
     "screenTitle": "Definições",
     "eyebrow": "DEFINIÇÕES",
     "title": "Preferências",
-    "subtitle": "Preferências do MEE pensadas para quem escreve. A avaliação, o plano, o bloqueio da página inicial, o ambiente e alguns atalhos de navegação seguros estão aqui.",
-    "trialBanner": "Avaliação de 10 dias do Blueprint · {{countdown}}. Compre o Blueprint (9,99 $) a qualquer momento para continuar a escrever.",
+    "subtitle": "Preferências MEE centradas na escrita. Período experimental, plano, bloqueio da página inicial, ambiente e alguns atalhos de navegação seguros estão aqui.",
+    "trialBanner": "Período experimental Blueprint de 10 dias · {{countdown}}. Compre Blueprint ($9.99) a qualquer momento para continuar a escrever.",
     "upgrade": {
       "title": "Melhore o seu editor",
-      "hint": "Está no {{current}}. Toque abaixo para abrir a página de pagamento e escolher o seu próximo nível.",
+      "hint": "Está em {{current}}. Toque abaixo para abrir a página de compra e escolher o seu próximo nível.",
       "cta": "Ver planos",
       "topTitle": "Carpet desbloqueado",
       "topHint": "Possui todos os níveis lançados até agora. Obrigado por apoiar o desenvolvimento.",
@@ -35,7 +35,7 @@
     "sectionNavigate": "NAVEGAR",
     "restore": {
       "label": "Restaurar compras",
-      "subtitle": "Volte a sincronizar um recibo MEE anterior da App Store ou do Google Play — gratuito, seguro em qualquer dispositivo."
+      "subtitle": "Volte a sincronizar um recibo MEE anterior da App Store ou Google Play — pode tocar sem custos e é seguro em qualquer dispositivo."
     },
     "lockRow": {
       "label": "Bloqueio da página inicial",
@@ -51,11 +51,11 @@
     },
     "featureCardV6": {
       "label": "Cartão de funcionalidades · V1-V6",
-      "subtitle": "Roteiro na aplicação · rode para a horizontal para ler a grelha completa"
+      "subtitle": "Roteiro na aplicação · rode para ler a grelha completa"
     },
     "featureCardV4": {
       "label": "Cartão de funcionalidades · V1-V4",
-      "subtitle": "Imagem principal da App Store / Play Store / website"
+      "subtitle": "Destaque na App Store / Play Store / website"
     },
     "licensesRow": {
       "label": "Licença, créditos, fontes",
@@ -64,7 +64,7 @@
     "updatesRow": {
       "label": "Procurar atualizações",
       "subtitleIdle": "Obtenha o pacote MEE mais recente — só se aplica ao reiniciar.",
-      "subtitleDownloaded": "Está à espera um novo pacote. Toque para recarregar agora.",
+      "subtitleDownloaded": "Há um novo pacote à espera. Toque para recarregar agora.",
       "readyPill": "ATUALIZAÇÃO PRONTA"
     },
     "appRow": {
@@ -81,7 +81,7 @@
       "label": "Voltar ao início",
       "subtitle": "Saia do editor e volte à página inicial da marca."
     },
-    "aboutCopy": "O MEE é 100% offline. Tudo o que escreve fica neste dispositivo. Os ficheiros que abre podem ter qualquer um dos formatos {{formats}} e ser abertos diretamente no editor.",
+    "aboutCopy": "MEE é 100% offline. Tudo o que escreve fica neste dispositivo. Os ficheiros que abre podem ser {{formats}} e são abertos diretamente no editor.",
     "aboutFormats": ".txt, .html, .rtf ou .pdf",
     "copyright": "© 2026 GCA",
     "copyrightSite": "www.gcazone.com",
@@ -92,48 +92,80 @@
       "updateReadyBodyAgain": "Foi transferida uma nova versão. Recarregue agora para a aplicar ou continue, e será aplicada no próximo arranque.",
       "reloadNow": "Recarregar agora",
       "updatesUnavailableTitle": "Atualizações indisponíveis այստեղ",
-      "updatesUnavailableBody": "As atualizações remotas aplicam-se a versões publicadas. Está a executar uma versão de desenvolvimento, por isso não há nada para transferir.",
+      "updatesUnavailableBody": "As atualizações remotas aplicam-se a compilações publicadas. Está a executar uma compilação de desenvolvimento, por isso não há nada para obter.",
       "upToDateTitle": "Está atualizado",
-      "upToDateBody": "My eScribe Engine™ v{{version}} — não há novas atualizações disponíveis.",
+      "upToDateBody": "My eScribe Engine™ v{{version}} — não há nenhuma atualização disponível.",
       "checkFailedTitle": "Não foi possível procurar atualizações",
-      "checkFailedBody": "Ocorreu um problema ao contactar o servidor de atualizações. Tente novamente mais tarde.",
+      "checkFailedBody": "Ocorreu um erro ao contactar o servidor de atualizações. Tente novamente mais tarde.",
       "restoreTitle": "Restaurar compras",
-      "restoreBody": "Os recibos MEE anteriores foram sincronizados da loja. Se ainda faltar algo, toque novamente em Restaurar dentro de um minuto.",
+      "restoreBody": "Os recibos MEE anteriores foram sincronizados a partir da loja. Se ainda faltar algo, toque novamente em Restaurar dentro de um minuto.",
       "restoreOk": "Entendido"
     }
   },
   "start": {
     "eyebrow": "BEM-VINDO A",
     "title": "My eScribe Engine™",
-    "subtitle": "Um motor de escrita tranquilo, offline, para quem só quer pôr palavras no papel.",
+    "tagline": "Gratuito · Tipos de letra open-source · Offline",
+    "credit": "Por GCA",
+    "eulaLink": "Acordo de Licença de Utilizador Final",
+    "subtitle": "Um motor de escrita tranquilo e offline para quem só quer pôr palavras no papel.",
     "open": "Abrir o editor",
     "whatsNew": "Novidades",
     "about": "Sobre",
     "versions": "Versões",
-    "exit": "Sair"
+    "exit": "Sair",
+    "minimize": "Minimizar",
+    "start": "Iniciar",
+    "loading": "A carregar…",
+    "checkingKit": "A verificar o seu kit",
+    "jumpIntoHome": "Ir para o início",
+    "pickVersion": "Escolher uma versão"
   },
   "onboarding": {
     "skip": "Saltar",
     "next": "Seguinte",
     "getStarted": "Começar",
     "slide1": {
+      "eyebrow": "PASSO 1 · BEM-VINDO",
       "title": "Uma aplicação de escrita tranquila que respeita os seus ficheiros",
-      "subtitle": "Tudo fica neste dispositivo. Sem cloud, sem contas, sem convites — apenas o seu trabalho e a página."
+      "body": "My eScribe Engine™ é uma aplicação de processamento de texto local-first / mobile-first, sem distrações e com muito mais, pois funciona offline, não requer subscrição e inclui tipos de letra open-source e outras funcionalidades. Escolha uma versão adequada e todas as ferramentas essenciais de escrita ficam disponíveis – sem marcas de água, limites de palavras ou anúncios irritantes de terceiros. Foi criada por trabalhadores sérios para quem quer fazer trabalho sério, em qualquer lugar e a qualquer hora.",
+      "cta": "Mostrar o que tenho",
+      "bullets": {
+        "fonts": "Apenas tipos de letra open-source — seguros para uso comercial",
+        "offline": "Escrita totalmente offline neste dispositivo",
+        "export": "Exporte para formatos compatíveis com DOCX a qualquer momento"
+      }
     },
     "slide2": {
+      "eyebrow": "PASSO 2 · O QUE ESTÁ INCLUÍDO",
       "title": "7 modelos + 10 capas para o inspirar",
-      "subtitle": "Use um modelo quando precisar de estrutura ou mergulhe num documento em branco quando as palavras já estiverem lá."
+      "body": "Blueprint inclui Freestyle, Meeting Agenda, Memo, Resume e Grant / Funding Application — além de 10 capas totalmente personalizáveis, às quais pode dar as suas próprias cores.",
+      "cta": "E se eu quiser mais?",
+      "bullets": {
+        "fonts": "29 tipos de letra open-source + distintivos de licença",
+        "search": "Pesquisa em direto, seleção múltipla e partilha",
+        "spell": "Correção ortográfica offline em inglês incluída"
+      }
     },
     "slide3": {
-      "title": "Evolua para o nível certo para si",
-      "subtitle": "Comece com o Blueprint. Adicione Author, Studio e Carpet quando quiser mais espaço para explorar."
+      "eyebrow": "PASSO 3 · MELHORE A QUALQUER MOMENTO",
+      "title": "Evolua para o nível mais adequado",
+      "body": "Author adiciona francês/espanhol/português, bloqueio da aplicação e modelos de utilizador. Studio adiciona russo/hindi, importação de .docx e PDF pronto para impressão. Carpet adiciona alemão/mandarim, bloqueio automático e conversão de escrita manual em texto.",
+      "cta": "Começar a escrever",
+      "bullets": {
+        "author": "Author · $19.99 · kit de escritor diário",
+        "studio": "Studio · $29.99 · escritor avançado + cloud",
+        "carpet": "Carpet · $39.99 · todas as funcionalidades ativas"
+      }
     }
   },
   "versions": {
     "screenTitle": "Versões",
-    "eyebrow": "O SEU PLANO",
-    "title": "Escolha o nível certo para si",
-    "subtitle": "Cada nível é uma compra única. Sem subscrições, sem renovações, sem monitorização de utilização. As atualizações acumulam-se — compre o Studio e mantém tudo o que o Author e o Blueprint já desbloquearam.",
+    "eyebrowFirstRun": "PASSO 1 DE 3 · ESCOLHA UMA VERSÃO",
+    "eyebrow": "MY ESCRIBE ENGINE · VERSÕES",
+    "titleFirstRun": "Qual é a mais adequada para si?",
+    "title": "Evolua para o nível mais adequado",
+    "subtitle": "Cada nível é uma compra única. Sem subscrições, renovações ou monitorização de utilização. As melhorias acumulam-se — compre Studio e mantém tudo o que Author e Blueprint já desbloquearam.",
     "currentChip": "ATUAL",
     "ownedChip": "ADQUIRIDO",
     "buyButton": "Comprar {{label}}",
@@ -141,53 +173,62 @@
     "nothingMoreTitle": "Possui todos os níveis lançados",
     "nothingMoreBody": "Os níveis futuros (Extant, Terra) aparecerão aqui quando forem lançados.",
     "restoreCta": "Restaurar compras",
-    "footerLegal": "Preços apresentados em USD. Os preços locais aplicam-se no pagamento. Todas as vendas são finais — contacte-nos se algo não parecer correto.",
+    "restoreExplainerTitle": "O que faz isto?",
+    "restoreExplainerBody": "Restaurar compras volta a sincronizar qualquer recibo MEE anterior da App Store ou Google Play. É seguro tocar em qualquer dispositivo — se nunca comprou nada, não acontece nada.",
+    "restoreExplainerOk": "Entendido",
+    "pickHint": "Escolha uma versão para continuar",
+    "footerLegal": "Preços apresentados em USD. Aplicam-se os preços locais no pagamento. Todas as vendas são finais — contacte-nos se algo parecer incorreto.",
     "alerts": {
       "purchaseFailedTitle": "Falha na compra",
-      "purchaseFailedBody": "Ocorreu um problema com a loja. Tente novamente dentro de um minuto.",
+      "purchaseFailedBody": "Ocorreu um erro com a loja. Tente novamente dentro de um minuto.",
       "unlockedTitle": "Desbloqueado",
-      "unlockedBody": "{{tier}} está ativo. Bem-vindo."
+      "unlockedBody": "{{tier}} está ativo. Bem-vindo.",
+      "restoredTitle": "Restaurado"
     }
   },
   "about": {
     "screenTitle": "Sobre",
-    "title": "Sobre o MEE",
-    "subtitle": "My eScribe Engine™ é uma aplicação de escrita 100% offline criada pela GCA. Tudo o que escreve fica neste dispositivo — sem servidores, sem cloud, sem análises.",
-    "sectionBuilt": "CRIADO POR",
-    "sectionMission": "MISSÃO",
-    "missionBody": "Acreditamos que a escrita merece o seu próprio recanto tranquilo. O MEE é esse recanto — um motor de escrita sem o ruído da web moderna.",
-    "sectionContact": "CONTACTO",
-    "contactEmail": "hello@gcazone.com",
-    "contactWeb": "www.gcazone.com",
-    "versionLine": "v{{version}} · compilação {{build}}"
+    "eyebrow": "SOBRE · MY ESCRIBE ENGINE",
+    "title": "Ferramentas sérias para escrita séria.",
+    "paragraph1": "My eScribe Engine™ é uma aplicação de processamento de texto local first / mobile first, sem distrações e com muito mais. Funciona inteiramente offline e reside no seu dispositivo, sem necessidade de pagamentos mensais a qualquer serviço, e inclui muitos tipos de letra open-source e outras funcionalidades fantásticas. Pode até acabar por arrumar o computador de secretária, pois o eScribe Engine™ no seu tablet ou smartphone faz tudo melhor e com muito menos stress.",
+    "paragraph2": "Nos 4 níveis ou versões disponíveis, incluímos mais de uma dúzia de modelos personalizados que abrangem Agilidade e Planos, Negócios e Escritório, Carreira e Recursos Humanos, e Dados e Formulários. Sem truques ou surpresas, até lhe dizemos antecipadamente quais recebe em cada versão.",
+    "paragraph3": "Por isso, escolha uma versão adequada e todas as ferramentas essenciais de escrita ficam disponíveis – sem marcas de água, limites de palavras ou anúncios irritantes de terceiros. Foi criada por trabalhadores sérios para quem quer fazer trabalho sério, em qualquer lugar e a qualquer hora.",
+    "bullets": {
+      "offline": "Escrita totalmente offline no seu dispositivo",
+      "formats": "Formatos prontos a exportar a qualquer momento (.txt, .html, .rtf, .pdf)",
+      "noFluff": "Sem extras, sem períodos experimentais, melhorias sem complicações",
+      "oneTime": "Desbloqueio com pagamento único, nunca uma subscrição"
+    },
+    "footNote": "Pronto para escolher uma versão? Volte a Versões no ecrã inicial.",
+    "backToStart": "Voltar ao início"
   },
   "languages": {
     "screenTitle": "Idiomas",
     "eyebrow": "CONFIGURAÇÃO · IDIOMAS",
     "title": "Escolha o idioma em que escreve",
-    "subtitle": "Dez perfis de idioma — oito ativos e dois reservados para idiomas futuros. Ao escolher um perfil ativo, carrega o respetivo dicionário offline para que o MEE verifique a ortografia da sua escrita nesse idioma. Tudo funciona no dispositivo; nada é enviado para lado nenhum.",
+    "subtitle": "Dez perfis de idioma — oito ativos e dois reservados para idiomas futuros. Ao escolher um perfil ativo, carrega o respetivo dicionário offline para que MEE corrija a ortografia da sua escrita nesse idioma. Tudo funciona no dispositivo; nada é enviado para lado nenhum.",
     "statLive": "{{count}} ativos",
     "statReserved": "{{count}} reservados",
     "activeEyebrow": "PERFIL ATIVO",
-    "activeHint": "A verificação ortográfica está a carregar o dicionário deste idioma para cada análise.",
-    "noneActive": "Ainda não há nenhum perfil ativo. Escolha um abaixo para definir o idioma da verificação ortográfica.",
+    "activeHint": "A correção ortográfica está a carregar o dicionário deste idioma para cada verificação.",
+    "noneActive": "Ainda não há nenhum perfil ativo. Escolha um abaixo para definir o idioma da correção ortográfica.",
     "statusLive": "Ativo",
     "statusReserved": "Reservado",
     "chipSpecialKeyboard": "Teclado especial",
     "chipKeyboardReady": "Teclado pronto",
     "readyHint": "O seu dispositivo já tem um teclado {{language}} instalado — está pronto para escrever em {{endonym}}.",
-    "reservedBody": "Reservado para um idioma futuro. Quando chegar um dicionário, este espaço passa automaticamente a um perfil ativo.",
-    "footer": "Os dois espaços reservados guardam lugar para idiomas futuros. Os distintivos de nível mostram em que nível pago está previsto abrir cada perfil — por agora, todos os perfis ativos podem ser selecionados gratuitamente, para que possa escolher o idioma de configuração antes de atualizar.",
+    "reservedBody": "Reservado para um idioma futuro. Quando chegar aqui um dicionário, esta posição passa automaticamente a perfil ativo.",
+    "footer": "As duas posições reservadas guardam espaço para idiomas futuros. Os distintivos de nível mostram em que nível pago está previsto abrir cada perfil — por agora, todos os perfis ativos podem ser selecionados gratuitamente para que possa escolher o idioma de configuração antes de melhorar.",
     "cantOpenSettingsTitle": "Não é possível abrir as definições",
-    "cantOpenSettingsBody": "Abra a aplicação Definições do dispositivo e procure Idioma e introdução (Android) ou Geral › Teclado (iOS) para adicionar um novo teclado.",
+    "cantOpenSettingsBody": "Abra a aplicação Definições do seu dispositivo e procure Idioma e introdução (Android) ou Geral › Teclado (iOS) para adicionar um novo teclado.",
     "keyboardHint": {
-      "es": "O seu teclado latino predefinido funciona. Mude para uma disposição espanhola se quiser ñ e vogais acentuadas através de pressão prolongada.",
-      "fr": "O seu teclado latino predefinido funciona. Uma disposição francesa (AZERTY) torna mais rápido escrever ç, œ e o acento grave.",
-      "de": "O seu teclado latino predefinido funciona. Uma disposição alemã (QWERTZ) coloca ä, ö, ü e ß na fila superior.",
-      "pt": "O seu teclado latino predefinido funciona. Uma disposição portuguesa disponibiliza diretamente ã, ç e o acento agudo.",
-      "ru": "O russo usa o alfabeto cirílico. Adicione o teclado gratuito \"Russo\" nas definições de Idioma e introdução do dispositivo e mude para ele quando escrever.",
-      "hi": "O hindi usa a escrita devanágari. Adicione o teclado gratuito \"Hindi\" (tanto o iOS como o Google Gboard incluem um) nas definições de Idioma e introdução do dispositivo.",
-      "zh": "O chinês usa caracteres han. Adicione um teclado Pinyin ou Zhuyin gratuito nas definições de Idioma e introdução do dispositivo e mude para ele para escrever."
+      "es": "O seu teclado latino predefinido funciona. Mude para um esquema espanhol se quiser ñ e vogais acentuadas com um toque longo.",
+      "fr": "O seu teclado latino predefinido funciona. Um esquema francês (AZERTY) acelera o acesso a ç, œ e ao acento grave.",
+      "de": "O seu teclado latino predefinido funciona. Um esquema alemão (QWERTZ) coloca ä, ö, ü e ß na fila superior.",
+      "pt": "O seu teclado latino predefinido funciona. Um esquema português apresenta diretamente ã, ç e o acento agudo.",
+      "ru": "O russo usa o alfabeto cirílico. Adicione o teclado gratuito \"Russian\" nas definições de Idioma e introdução do seu dispositivo e mude para ele quando escrever.",
+      "hi": "O hindi usa a escrita devanágari. Adicione o teclado gratuito \"Hindi\" (tanto o iOS como o Google Gboard incluem um) nas definições de Idioma e introdução do seu dispositivo.",
+      "zh": "O chinês usa caracteres Han. Adicione um teclado Pinyin ou Zhuyin gratuito nas definições de Idioma e introdução do seu dispositivo e mude para ele para escrever."
     },
     "tier": {
       "blueprint": "Blueprint",

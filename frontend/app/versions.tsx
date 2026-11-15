@@ -17,6 +17,8 @@ import { useCallback, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useT } from "@/src/i18n";
+
 import { iap, TIER_INFO, type Tier } from "@/src/lib/iap";
 import {
   FEATURE_LABEL,
@@ -141,6 +143,7 @@ const TIER_TEMPLATES: Record<Tier, string[]> = {
 
 export default function VersionsScreen() {
   const insets = useSafeAreaInsets();
+  const t = useT();
   const ent = useEntitlements();
   const params = useLocalSearchParams<{ firstRun?: string }>();
   const isFirstRun = params?.firstRun === "1";
@@ -263,10 +266,12 @@ export default function VersionsScreen() {
 
       <View style={styles.introBlock}>
         <Text style={styles.eyebrow}>
-          {isFirstRun ? "STEP 1 OF 3 · PICK A VERSION" : "MY ESCRIBE ENGINE · VERSIONS"}
+          {isFirstRun
+            ? t("versions.eyebrowFirstRun")
+            : t("versions.eyebrow")}
         </Text>
         <Text style={styles.title}>
-          {isFirstRun ? "Which one fits you?" : "Grow into the tier that fits"}
+          {isFirstRun ? t("versions.titleFirstRun") : t("versions.title")}
         </Text>
         <Text style={styles.subtitle}>
           {isFirstRun
@@ -453,7 +458,7 @@ export default function VersionsScreen() {
             testID="versions-restore"
           >
             <Feather name="refresh-cw" size={12} color={colors.brandPrimary} />
-            <Text style={styles.restoreBtnText}>Restore purchases</Text>
+            <Text style={styles.restoreBtnText}>{t("versions.restoreCta")}</Text>
           </TouchableOpacity>
           <TouchableOpacity
             onPress={() => setRestoreInfoOpen(true)}
@@ -541,7 +546,7 @@ export default function VersionsScreen() {
                 color={colors.brandPrimary}
               />
             </View>
-            <Text style={infoStyles.title}>What does this do?</Text>
+            <Text style={infoStyles.title}>{t("versions.restoreExplainerTitle")}</Text>
             <Text style={infoStyles.body}>
               Restore Purchases asks the App Store or Google Play
               whether your Apple ID or Google Account has already paid
@@ -573,7 +578,7 @@ export default function VersionsScreen() {
               onPress={() => setRestoreInfoOpen(false)}
               testID="restore-info-close"
             >
-              <Text style={infoStyles.gotItText}>Got it</Text>
+              <Text style={infoStyles.gotItText}>{t("versions.restoreExplainerOk")}</Text>
             </TouchableOpacity>
           </Pressable>
         </Pressable>
