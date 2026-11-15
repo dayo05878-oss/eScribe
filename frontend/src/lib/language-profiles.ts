@@ -18,7 +18,9 @@
 // scanning switches dictionaries in lock-step.
 
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Localization from "expo-localization";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AppState } from "react-native";
 
 import {
   setLanguage,
@@ -283,4 +285,76 @@ export function useActiveLanguageProfile(): ActiveLanguageApi {
   }, []);
 
   return { activeId, loaded, activeProfile, setActive };
+}
+
+// ------------------------------------------------------------
+// Keyboard-availability detector.
+// ------------------------------------------------------------
+// Returns the lowercase set of two-letter language codes the user
+// currently has enabled on their device (via Localization.getLocales).
+// This is a cross-platform proxy for "the user has an OS keyboard
+// for this language installed" — mobile OSes don't give us a direct
+// API to read the installed-keyboards list without a native module,
+// but the enabled-locale list correlates tightly in practice.
+//
+// Re-reads when the app returns to the foreground so the chip
+// flips to "Ready" automatically after the writer taps "Open
+// device settings", enables a keyboard, and comes back.
+export function useKeyboardAvailability(): {
+  detected: Set<string>;
+  refresh: () => void;
+} {
+  const [detected, setDetected] = useState<Set<string>>(() => readLocales());
+
+  const refresh = useCallback(() => {
+    setDetected(readLocales());
+  }, []);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") refresh();
+    });
+    return () => {
+      sub.remove();
+    };
+  }, [refresh]);
+
+  return { detected, refresh };
+}
+
+function readLocales(): Set<string> {
+  const codes = new Set<string>();
+  try {
+    const locales = Localization.getLocales?.() ?? [];
+    for (const loc of locales) {
+      if (loc.languageCode) codes.add(loc.languageCode.toLowerCase());
+    }
+  } catch {
+    // Keep empty set.
+  }
+  // Web fallback — navigator.language exposes a single tag. Not as
+  // good as the native OS list, but prevents the web preview from
+  // showing a permanently stale "Special keyboard" chip.
+  if (codes.size === 0) {
+    try {
+      const nav =
+        typeof navigator !== "undefined" ? navigator.language : "";
+      const base = nav?.split("-")[0]?.toLowerCase();
+      if (base) codes.add(base);
+      // Also read navigator.languages if present (array).
+      const list =
+        typeof navigator !== "undefined"
+          ? (navigator as any).languages
+          : null;
+      if (Array.isArray(list)) {
+        for (const entry of list) {
+          const code = typeof entry === "string" ? entry.split("-")[0] : "";
+          if (code) codes.add(code.toLowerCase());
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+  return codes;
 }

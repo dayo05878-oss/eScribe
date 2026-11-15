@@ -28,6 +28,7 @@ import {
   LANGUAGE_PROFILES,
   LanguageProfile,
   useActiveLanguageProfile,
+  useKeyboardAvailability,
 } from "@/src/lib/language-profiles";
 import { tierVersion } from "@/src/lib/tier";
 import { colors } from "@/src/theme";
@@ -42,6 +43,7 @@ const TIER_LABEL: Record<string, string> = {
 
 export default function LanguagesScreen() {
   const api = useActiveLanguageProfile();
+  const kb = useKeyboardAvailability();
 
   // Stat: how many profiles are live vs reserved, computed once.
   const [liveCount, blankCount] = useMemo(() => {
@@ -70,13 +72,18 @@ export default function LanguagesScreen() {
       // straight to the keyboard page but neither iOS nor Android
       // expose a stable URI for third-party apps.
       await Linking.openSettings();
+      // When they come back the AppState listener on
+      // useKeyboardAvailability re-reads locales automatically;
+      // call refresh too so the chip flips immediately if the
+      // AppState event doesn't fire (web preview).
+      setTimeout(kb.refresh, 1000);
     } catch {
       Alert.alert(
         "Can't open settings",
         "Open your device's Settings app and look for Language & Input (Android) or General › Keyboard (iOS) to add a new keyboard.",
       );
     }
-  }, []);
+  }, [kb]);
 
   return (
     <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
@@ -149,15 +156,25 @@ export default function LanguagesScreen() {
 
         {/* Profile cards */}
         <View style={styles.grid}>
-          {LANGUAGE_PROFILES.map((profile) => (
-            <ProfileCard
-              key={profile.id}
-              profile={profile}
-              isActive={api.activeId === profile.id}
-              onActivate={() => handleActivate(profile)}
-              onOpenKeyboardSettings={openDeviceSettings}
-            />
-          ))}
+          {LANGUAGE_PROFILES.map((profile) => {
+            // Live profiles only — "ready" when we see the device
+            // has a locale with the matching language code. Blank
+            // / Latin-only profiles are always "not applicable".
+            const keyboardReady =
+              profile.needsSpecialKeyboard &&
+              profile.spellcheckCode != null &&
+              kb.detected.has(profile.spellcheckCode);
+            return (
+              <ProfileCard
+                key={profile.id}
+                profile={profile}
+                isActive={api.activeId === profile.id}
+                keyboardReady={keyboardReady}
+                onActivate={() => handleActivate(profile)}
+                onOpenKeyboardSettings={openDeviceSettings}
+              />
+            );
+          })}
         </View>
 
         {/* Footer explainer */}
@@ -182,6 +199,11 @@ export default function LanguagesScreen() {
 type ProfileCardProps = {
   profile: LanguageProfile;
   isActive: boolean;
+  // True when the device already has a locale matching this
+  // profile's language code (i.e. an OS keyboard is almost
+  // certainly installed). Only meaningful for specialized-script
+  // profiles — ignored for Latin profiles and blank slots.
+  keyboardReady: boolean;
   onActivate: () => void;
   onOpenKeyboardSettings: () => void;
 };
@@ -189,6 +211,7 @@ type ProfileCardProps = {
 function ProfileCard({
   profile,
   isActive,
+  keyboardReady,
   onActivate,
   onOpenKeyboardSettings,
 }: ProfileCardProps) {
@@ -270,10 +293,17 @@ function ProfileCard({
               </Text>
             </View>
             {profile.needsSpecialKeyboard ? (
-              <View style={styles.scriptChip}>
-                <Feather name="type" size={9} color={colors.warning} />
-                <Text style={styles.scriptChipText}>Special keyboard</Text>
-              </View>
+              keyboardReady ? (
+                <View style={styles.readyChip} testID={`language-${profile.id}-ready`}>
+                  <Feather name="check" size={9} color={colors.success} />
+                  <Text style={styles.readyChipText}>Keyboard ready</Text>
+                </View>
+              ) : (
+                <View style={styles.scriptChip} testID={`language-${profile.id}-needs-kb`}>
+                  <Feather name="type" size={9} color={colors.warning} />
+                  <Text style={styles.scriptChipText}>Special keyboard</Text>
+                </View>
+              )
             ) : null}
           </View>
         </View>
@@ -290,7 +320,15 @@ function ProfileCard({
 
       {expanded && !isBlank ? (
         <View style={styles.cardBody}>
-          {profile.keyboardHint ? (
+          {profile.needsSpecialKeyboard && keyboardReady ? (
+            <View style={[styles.hintBlock, styles.hintBlockReady]}>
+              <Feather name="check-circle" size={12} color={colors.success} />
+              <Text style={[styles.hintText, { color: colors.success }]}>
+                Your device already has a {profile.name} keyboard
+                installed — you&apos;re ready to type in {profile.endonym}.
+              </Text>
+            </View>
+          ) : profile.keyboardHint ? (
             <View style={styles.hintBlock}>
               <Feather name="info" size={11} color={colors.muted} />
               <Text style={styles.hintText}>{profile.keyboardHint}</Text>
@@ -298,7 +336,7 @@ function ProfileCard({
           ) : null}
 
           <View style={styles.cardActions}>
-            {profile.needsSpecialKeyboard ? (
+            {profile.needsSpecialKeyboard && !keyboardReady ? (
               <Pressable
                 onPress={onOpenKeyboardSettings}
                 style={({ pressed }) => [
@@ -571,6 +609,23 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     letterSpacing: 0.2,
   },
+  readyChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+    backgroundColor: "#E6F7EE",
+    borderWidth: 1,
+    borderColor: colors.success,
+  },
+  readyChipText: {
+    color: colors.success,
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 0.2,
+  },
 
   cardBody: {
     paddingHorizontal: 14,
@@ -584,6 +639,11 @@ const styles = StyleSheet.create({
     padding: 10,
     borderRadius: 10,
     backgroundColor: colors.surfaceSecondary,
+  },
+  hintBlockReady: {
+    backgroundColor: "#E6F7EE",
+    borderWidth: 1,
+    borderColor: colors.success,
   },
   hintText: {
     color: colors.onSurface,

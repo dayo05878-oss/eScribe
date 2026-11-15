@@ -2695,3 +2695,35 @@ previews, no current-family highlight.
   Hindi shows the green active banner, the Devanagari keyboard
   hint appears, "Open device settings" button renders, and the
   Settings entry point navigates to /languages cleanly.
+
+### Languages — keyboard detector chip (Nov 2026)
+- Added `useKeyboardAvailability()` hook in `language-profiles.ts`:
+  - Native: reads `expo-localization`'s `Localization.getLocales()`
+    and collects every `languageCode`.
+  - Web preview fallback: reads `navigator.language` +
+    `navigator.languages` so the chip behaves reasonably in the
+    browser dev preview too.
+  - Returns a `Set<string>` of lowercased language codes and a
+    `refresh()` callback. An `AppState` listener re-reads
+    locales when the app returns to the foreground so the chip
+    flips automatically after the writer adds a keyboard in
+    system settings.
+- `/languages` wiring:
+  - Each specialized-script profile (ru, hi, zh) now receives a
+    `keyboardReady` boolean = `detected.has(profile.spellcheckCode)`.
+  - Amber "Special keyboard" chip stays only while
+    `keyboardReady=false`. When true, it swaps for a green ✓
+    "Keyboard ready" chip (new `readyChip` style).
+  - Expanded hint block turns into a green reassurance panel
+    ("Your device already has a <Language> keyboard installed —
+    you're ready to type in <endonym>.") and the "Open device
+    settings" button is hidden so the primary Activate button
+    takes full width.
+  - `openDeviceSettings` also triggers `kb.refresh()` ~1s after
+    Linking.openSettings() to catch same-session keyboard adds
+    where the AppState event doesn't always fire (web).
+- Verified via screenshots: with default `en-US` locale, all 3
+  specialized cards show amber chips. After injecting
+  `navigator.languages = ['en-US','ru-RU','hi-IN']`, Russian and
+  Hindi flip to green "Keyboard ready" and their "Open device
+  settings" buttons disappear; Chinese stays amber.
