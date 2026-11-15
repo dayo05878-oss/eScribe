@@ -2982,3 +2982,42 @@ previews, no current-family highlight.
   profile-scoped.
 
 
+
+### Wave 4 polish — Receipt + confetti + pulsing badge
+
+- **ConfettiBurst + Receipt pill** inside `elite-debrief-modal.tsx`:
+  - After any successful purchase (ELU single / ELU bundle / ASG
+    single / ASG bundle) a success chip slides in at the top of the
+    modal ("Elite unlocked · Air", "All remaining slots unlocked", …)
+    and a confetti burst fires in matching accent colours.
+  - Receipt auto-clears in 2.6s; confetti self-clears via its own
+    `onComplete`. Both share a single `celebrate(label, accent)`
+    helper so new CTAs only need one line to hook into the party.
+  - Also triggers a success-flavoured `Haptics.notificationAsync`
+    on native.
+- **PulsingDot** (`src/components/pulsing-dot.tsx`): reusable
+  looping Animated dot. On SALIHUB the Debrief card now shows it
+  in the top-right corner when the writer owns ELU unlocks for
+  games they haven't yet slotted — the card subtitle flips from
+  the generic "Unlock L10-L12…" to "N Elite unlocks waiting — pick
+  to play" so the stranded purchase is obvious.
+- **Hook rehydration fix** in `useElu` + `useSlotUnlock`: the
+  `unlocks` / `extraSlugs` arrays were memoised with `[]` deps and
+  stayed empty even after the async disk load resolved. Swapped to
+  a per-render snapshot so the Debrief card and the modal re-render
+  the moment the cache fills in.
+- **Web preview Alert fix** in `iap.ts`: `Alert.alert`'s button
+  callbacks are stubbed on react-native-web, so the simulated
+  purchase hung forever. On web we now route through
+  `window.confirm`; native keeps the proper Alert dialog.
+
+### Phase C-B kicked off (background)
+
+- `translate_template_html.py` relaunched for all 6 remaining
+  locales in parallel — fr, de, pt, ru, hi, zh. 108 templates + 13
+  covers per locale (~726 LLM calls total via Claude Sonnet).
+  Resumable: files with non-zero size on disk are skipped, so
+  killing + restarting any process is safe.
+- Live log directory: `/app/backend/translations/html/logs/`.
+
+
