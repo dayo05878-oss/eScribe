@@ -100,7 +100,9 @@ export default function SaliPlayScreen() {
                   ? 12 /* Innards ships Flashback L10 + Escort L11 + Mirror L12 */
                   : game.slug === "high-seas"
                     ? 12 /* High Seas home leg L10-L12 */
-                    : 9 /* Others cap at 9 */
+                    : game.slug === "bonus"
+                      ? 12 /* Baby Basha Germ Backyard L10 Sandbox Siege + L11 Patio Jungle + L12 Lord Influenza */
+                      : 9 /* Others cap at 9 */
         }
         onControlChange={setCtrl}
       >

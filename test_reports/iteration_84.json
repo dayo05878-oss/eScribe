@@ -1,0 +1,29 @@
+{
+  "summary": "QUICK RETEST of the L12 Lord Influenza fairness fix at 844x390 on /salihub/bonus/play. I added temporary __BBG instrumentation, which is now reverted (0 matches for __BBG). The bot was paced on game time. Code check: side = sign(boss.x - w/2) when |offset| > 24, otherwise random. The spawn is boss.x + side*60, so every cloud now spawns at least 36px to the baby's side and moves away. Grace is 0.5s at line 923. (A) SLOW bot (2.41 bashes per game-second, aim noise sigma 25px) won 2 of 2 runs on 3 lives with 0 lives lost (0 in the first 30s). Rushes came at about 17-18s, 39s and 61s, and shatters took HP 12->8->4->0, the last at about 65s. The 'You cleaned the whole house. Rattle on.' debrief appeared. An earlier uncalibrated run at 2.77 bashes/s also lost 0 lives and went 12->8->4->0. (B) FAST bot (3.77 bashes/s) won with 0 lives lost. Rushes came at 16.5s, 37.5s and 58.4s, and shatters went 12->8->4->0 with the KO at 62.8s. Stress check: a PASSIVE player (no bashing, crosshair parked far left) lost 0 lives in 30s, compared with dying at 6.4s in iteration 83. The minimum cloud-to-baby distance was 40.8px against the 36px hit radius, and 0 fresh clouds headed inward while the boss ranged over dx -124..+124. (C) Regression, all with 0 lives lost: L3 KO in 5.0s, L6 KO in 2.4s (HP 8->0), L9 KO in 5.5s (HP 10->0, shielded start), L10 cleared 24 in 13.5s, L11 cleared 20 in 10.3s. Toybox Shop: the ScrollView (scrollHeight 500, clientHeight 325) scrolled to 174 with the wheel, NEXT ROOM moved from y=468 to y=294, and clicking it advanced to L12. 0 page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "L12 Lord Influenza balance", "issues": ["LOW / observation: after the fix, sneeze clouds can no longer reach the baby at all. Every cloud spawns at least 36px off the baby and travels away, and its dodge only moves it vertically. A fully passive player never loses a life on L12. The only fail condition left is the 130s clock (maxDurationSec). This is fair, but the boss fight now has no damage threat. If some danger is wanted, consider an occasional slow inward cloud spawned well away from the baby (|dx| > 150px)."]},
+      {"screen": "Boss pacing (carryover)", "issues": ["L6 KO in 2.4s, L3 in 5.0s and L9 in 5.5s at bot cadence. These fights are still very short (MEDIUM, carried over from iterations 82 and 83)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/test_reports/iteration_84.json", "/app/tests/bbg_l12_fairness_i84.py"],
+  "action_items": [
+    "OPTIONAL LOW: Decide whether L12 should have any damage threat. Clouds currently cannot hit the baby, so a passive player only loses on the 130s clock.",
+    "MEDIUM (carryover): The L3, L6 and L9 boss fights are very short (2.4-5.5s).",
+    "LOW (carryover): bonus-canvas.tsx is 2758 lines; split it into modules."
+  ],
+  "critical_code_review_comments": [
+    "bonus-canvas.tsx:1528-1542: the side bias is implemented correctly. Because |spawn dx| >= 60 - 24 = 36 and the cloud moves in the same direction as its offset, the cloud path never crosses the 36px sneeze radius. The 0.5s grace is redundant for clouds but harmless.",
+    "bonus-canvas.tsx:1524 and 916: the comments still mention '0.4s grace' in one place (1524 says 'the 0.4s grace window expired', which describes the historical bug and is fine) and '0.5s' at 916. They are consistent with the code."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "100% (A: 2/2 slow wins with 0 lives lost; B: 1/1 fast win; C: L3, L6, L9, L10 and L11 cleared, shop scroll and NEXT ROOM OK)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Use one browser_automation call per run. A second page.goto in the same page skips the throttle-brief CTA and auto-starts L1, so waiting for the CTA times out. Pace the bot on game time (levelElapsedRef), because game time can run slower than wall time when calls run in parallel. The bot script is at /app/tests/bbg_l12_fairness_i84.py. It needs temporary __BBG instrumentation as the first line after `const s = stateRef.current;` in runTick; back up the file and revert it afterwards. Debug jump: hover bbg-debug-next, mouse down for 700ms, release; repeat (11 times to reach L12)."
+}

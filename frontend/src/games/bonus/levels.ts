@@ -169,11 +169,9 @@ export const BBG_LEVELS: readonly BBGLevel[] = [
     clearBonus: 1500,
   },
 
-  // ---------- Zone 4 : Backyard (LOCKED upgrade tier) ----------
-  // Visible in debriefs + start-screen teaser so writers can see
-  // the full 12-room spec, but gameplay stops at L9 until the pack
-  // ships. Flip `locked: false` on each row when their content
-  // (germs, bosses, scenes) lands.
+  // ---------- Zone 4 : Backyard (fully playable) ----------
+  // L10 Sandbox Siege + L11 Patio Jungle + L12 Lord Influenza all
+  // ship in this pass, completing the 12-room spec.
   {
     n: 10,
     zone: "backyard",
@@ -186,7 +184,6 @@ export const BBG_LEVELS: readonly BBGLevel[] = [
     germTarget: 24,
     maxDurationSec: 75,
     clearBonus: 700,
-    locked: true,
   },
   {
     n: 11,
@@ -200,7 +197,6 @@ export const BBG_LEVELS: readonly BBGLevel[] = [
     germTarget: 20,
     maxDurationSec: 80,
     clearBonus: 900,
-    locked: true,
   },
   {
     n: 12,
@@ -215,7 +211,6 @@ export const BBG_LEVELS: readonly BBGLevel[] = [
     maxDurationSec: 130,
     boss: "lord-influenza",
     clearBonus: 2500,
-    locked: true,
   },
 ] as const;
 

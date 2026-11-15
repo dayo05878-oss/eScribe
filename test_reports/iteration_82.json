@@ -1,0 +1,37 @@
+{
+  "summary": "RETEST of Baby Basha Germ L10-L12 at 844x390 on /salihub/bonus/play (10 Playwright runs, an automated aim+rattle bot, state read through temporary __BBG instrumentation that has since been reverted). Fixes A, B, C, D and E are all VERIFIED. (A) The bash re-arms on L8+: L10 took 54 bashes in 13.2s, L8 cleared in 15.2s. (B) L12 boss clouds travel at y 0.65-0.93h with dodge and are hittable, and the Rush meter filled in about 16.5s. (C) The boss hit tests now land: L3 KO in 4.8s, L6 KO in 2.1s, L9 shield 3→0, then exposed, HP drop, reform, re-crack, KO. (D) Eyes dim every ~1.1s, the shatter lands at ~4.5s, there is exactly ONE shatter per Rush and 3 Rushes to KO, HP goes 12→8→4→0, the crown goes gold→orange→red, and HP never changes outside a Rush. (E) Backyard germs despawn at the edges. Full normal-play L1→L9 with shop continues passed on 2-3 lives. L10 cleared 24/24 at 13.2s and L11 cleared 20/20 at 10.5s; the hose/table/chair/grass scene renders and cloud dodges fire. The header reads 'LEVEL n / 12', the DBG pill is __DEV__-gated and hidden on L12, there are 0 console/page errors and FPS is 60. NEW CRITICAL BLOCKER: L12 cannot be won with the real 3 lives. Boss sneeze clouds now spawn at (boss.x, 0.78h), which is within the 36px sneeze radius of the baby at (w/2, 0.82h) whenever the boss is within about 36px of centre. The boss STARTS at w*0.5, so a life is lost at 0.85s (cloud age 0.07s), and two more go at the next centre crossing (~9.9s and ~11.4s, cloud ages 0.1s and 0.01s). The run reproducibly ends at 11.4s with the Rush meter at 39/60, before the first Rush can fire. The full L12 flow (3 Rushes → BOSS DOWN +2500 → 'You cleaned the whole house. Rattle on.') was only reached with livesRef forced to 99 in the test, and 11 lives were lost in 63s.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "L12 Lord Influenza sneeze-cloud spawn", "issue": "Clouds spawn ON the baby's sneeze hitbox when the boss is near centre. The boss starts at x=0.5w and passes centre every ~11s. Spawn at (boss.x, 0.78h) vs baby (0.5w, 0.82h) with a 36px radius gives a guaranteed life loss at 0.85s and two more at each centre crossing. The writer dies at ~11.4s, before the Rush can charge (it needs ≥16s). Reference: bonus-canvas.tsx:1506-1521 (spawn) + sneeze check ~905-919.", "testID": "n/a (canvas)", "priority": "CRITICAL"},
+      {"component": "Toybox Shop modal at 844x390", "issue": "The card content is 447px tall in a 390px viewport and the card is not scrollable. The 'TOYBOX SHOP / Cleared Ln' title is cut off at the top and the NEXT ROOM button (y=381, h=48) is only ~9px visible at the bottom. Reference: toybox-shop.tsx:83-150.", "testID": "bbg-shop-continue", "priority": "HIGH"},
+      {"component": "Bouncy Diaper upgrade", "issue": "upgradesRef.current.diaper is never read in gameplay, so buying it (600 pts) has no effect. Reference: bonus-canvas.tsx:310,486; toybox-shop.tsx:51.", "testID": "bbg-shop-buy-diaper", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Boss balance (L6/L9)", "issues": ["With the horizontal-only hitbox (|dx| < 66px), L6 Sir Spills goes 8→0 HP in 1.9-2.1s and L9 Grime Reaper drops 10→1 HP in one 2s exposed window. Bosses now fall almost instantly; consider a per-hit damage cooldown or a smaller dx slack."]},
+      {"screen": "L1 idle", "issues": ["On page reload (the brief CTA is remembered), L1 starts immediately and an idle writer loses all 3 lives in about 6s. The 1s SNEEZE_INVULN against continuous germ crossings is harsh for L1."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/bbg_bot.py"],
+  "action_items": [
+    "CRITICAL: Make L12 survivable. Options: (a) spawn boss clouds offset from the baby, e.g. x = boss.x + side*60, and skip the spawn if |x - w/2| < 60; (b) give fresh clouds a sneeze grace period (only damage if g.age > 0.6s); (c) spawn clouds at 0.45h and lerp baseY down to 0.78h over ~0.6s. Re-verify that 3 real lives last ≥ 3 Rush cycles (~65s).",
+    "HIGH: Make the Toybox Shop card fit a 390px-tall landscape viewport. Wrap the content in a ScrollView with maxHeight 100%, or use a 2-column upgrade grid and a sticky NEXT ROOM footer.",
+    "MEDIUM: Revisit boss pacing now that hits land on dx only. L6 dies in ~2s and the L9 exposed window takes 9 HP in 2s. Add a per-hit i-frame (e.g. 0.4s) or reduce the slack.",
+    "LOW: Wire the Bouncy Diaper upgrade into gameplay, or remove it from the shop.",
+    "LOW: bonus-canvas.tsx is 2730 lines; split it into modules (boss renderers, tick logic)."
+  ],
+  "critical_code_review_comments": [
+    "The raw-throttle re-arm at line 813 is correct. effectiveThrottle is still used for the BASH_TRIGGER check, so with floor ≥ 0.80 the trigger is always satisfied and only the re-arm gates the bash. That is fine today because floors are 0.58-0.75.",
+    "The stepSneezeCloud dodge offset is vertical (±48px), but the bash hit test allows |dy| < 106px, so the dodge is purely cosmetic. Clouds are always hit when aimed.",
+    "The sneeze damage check in runTick runs over boss-spawned clouds too, so the root cause of the L12 blocker is the spawn position combined with this generic proximity check."
+  ],
+  "updated_files": ["/app/tests/bbg_bot.py (new, reference bot helper). bonus-canvas.tsx was temporarily instrumented with __BBG/__BBG_BASHES and has been REVERTED (verified grep __BBG = 0)."],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "85% - fixes A-E verified and L1-L11 clearable in normal play; L12 cannot be won with 3 lives; shop modal overflows at 844x390"},
+  "seed_data_creation": "none",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Viewport 844x390. Click throttle-brief-cta-bonus first; it only appears on the first load per browser context. Debug jump: hover bbg-debug-next, mouse.down, wait 700ms, mouse.up; 9 jumps = L10, 11 jumps = L12. Bot: click bank at x = 654 + 180*targetX/box.w, y=361, then throttle click (717,154) followed by (717,331) with 40ms/30ms waits ≈ 4 bashes/s. For introspection, temporarily add `(globalThis as any).__BBG = {...refs, s}` at the top of runTick (back up and revert after). Set livesRef.current=99 to bypass the L12 spawn-on-baby blocker. Shop continue: bbg-shop-continue (it is partly off-screen at 390px height, but Playwright can click it).",
+  "rca_of_issue": "L12 death: runBossTick (lord-influenza) pushes a cloud at x=boss.x, y=0.78h every 0.8s. runTick's sneeze check damages the baby when any germ is within 36px of (w/2, 0.82h). The y gap is 0.04h ≈ 13px, so whenever |boss.x - w/2| < ~33px the new cloud overlaps the baby on its first frame. The boss spawns at x=0.5w (line 1322), giving the first loss at 0.8s, and it drifts at 0.05w/s, so each centre crossing lasts ~3s and costs 2 lives (1s invuln, 0.8s spawn cadence). Repro: debug-jump to L12 and play perfectly; game over at ~11.4s with the Rush at 39/60. Before fix B the clouds spawned at 0.45h, which hid this."
+}

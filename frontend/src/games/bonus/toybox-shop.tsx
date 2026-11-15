@@ -13,6 +13,7 @@
 
 import {
   Modal,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -89,62 +90,68 @@ export default function ToyboxShop({
     >
       <View style={styles.backdrop}>
         <View style={styles.card}>
-          <Text style={styles.kicker}>TOYBOX SHOP</Text>
-          <Text style={styles.title}>Cleared L{levelJustCleared}</Text>
-          <Text style={styles.sub}>
-            Spend your spare score before the next room.
-          </Text>
-          <View style={styles.scoreRow}>
-            <Text style={styles.scoreLabel}>WALLET</Text>
-            <Text style={styles.scoreValue}>{score.toLocaleString()} pts</Text>
-          </View>
-
-          {UPGRADES.map((u) => {
-            const tier = upgrades[u.key];
-            const maxed = tier >= u.costs.length;
-            const nextCost = maxed ? 0 : u.costs[tier];
-            const canAfford = !maxed && score >= nextCost;
-            return (
-              <View key={u.key} style={styles.row}>
-                <View style={styles.rowMain}>
-                  <Text style={styles.rowLabel}>{u.label}</Text>
-                  <Text style={styles.rowShort}>{u.short}</Text>
-                  <View style={styles.pips}>
-                    {[0, 1, 2].map((i) => (
-                      <View
-                        key={`pip-${i}`}
-                        style={[
-                          styles.pip,
-                          i < tier ? styles.pipFilled : null,
-                        ]}
-                      />
-                    ))}
-                  </View>
-                </View>
-                <TouchableOpacity
-                  style={[
-                    styles.buy,
-                    maxed ? styles.buyMax : canAfford ? styles.buyOn : styles.buyOff,
-                  ]}
-                  disabled={maxed || !canAfford}
-                  onPress={() => onBuy(u.key)}
-                  testID={`bbg-shop-buy-${u.key}`}
-                >
-                  <Text style={styles.buyText}>
-                    {maxed ? "MAXED" : `${nextCost}`}
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            );
-          })}
-
-          <TouchableOpacity
-            style={styles.continue}
-            onPress={onContinue}
-            testID="bbg-shop-continue"
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.scrollInner}
+            showsVerticalScrollIndicator={false}
           >
-            <Text style={styles.continueText}>NEXT ROOM →</Text>
-          </TouchableOpacity>
+            <Text style={styles.kicker}>TOYBOX SHOP</Text>
+            <Text style={styles.title}>Cleared L{levelJustCleared}</Text>
+            <Text style={styles.sub}>
+              Spend your spare score before the next room.
+            </Text>
+            <View style={styles.scoreRow}>
+              <Text style={styles.scoreLabel}>WALLET</Text>
+              <Text style={styles.scoreValue}>{score.toLocaleString()} pts</Text>
+            </View>
+
+            {UPGRADES.map((u) => {
+              const tier = upgrades[u.key];
+              const maxed = tier >= u.costs.length;
+              const nextCost = maxed ? 0 : u.costs[tier];
+              const canAfford = !maxed && score >= nextCost;
+              return (
+                <View key={u.key} style={styles.row}>
+                  <View style={styles.rowMain}>
+                    <Text style={styles.rowLabel}>{u.label}</Text>
+                    <Text style={styles.rowShort}>{u.short}</Text>
+                    <View style={styles.pips}>
+                      {[0, 1, 2].map((i) => (
+                        <View
+                          key={`pip-${i}`}
+                          style={[
+                            styles.pip,
+                            i < tier ? styles.pipFilled : null,
+                          ]}
+                        />
+                      ))}
+                    </View>
+                  </View>
+                  <TouchableOpacity
+                    style={[
+                      styles.buy,
+                      maxed ? styles.buyMax : canAfford ? styles.buyOn : styles.buyOff,
+                    ]}
+                    disabled={maxed || !canAfford}
+                    onPress={() => onBuy(u.key)}
+                    testID={`bbg-shop-buy-${u.key}`}
+                  >
+                    <Text style={styles.buyText}>
+                      {maxed ? "MAXED" : `${nextCost}`}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              );
+            })}
+
+            <TouchableOpacity
+              style={styles.continue}
+              onPress={onContinue}
+              testID="bbg-shop-continue"
+            >
+              <Text style={styles.continueText}>NEXT ROOM →</Text>
+            </TouchableOpacity>
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -162,10 +169,22 @@ const styles = StyleSheet.create({
   card: {
     width: "100%",
     maxWidth: 440,
+    // Cap the card height so the inner ScrollView actually scrolls
+    // when the shop is taller than the available viewport (e.g.
+    // 844×390 landscape where the modal has ~360px of room).
+    maxHeight: "92%",
     borderRadius: 18,
     backgroundColor: "#0F172A",
     borderWidth: 2,
     borderColor: "#7C3AED",
+    overflow: "hidden",
+  },
+  // ScrollView wrapper inside the card so title + rows + Next
+  // Room button all fit on short viewports without being clipped.
+  scroll: {
+    flexGrow: 0,
+  },
+  scrollInner: {
     padding: 16,
     gap: 10,
   },

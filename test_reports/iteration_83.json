@@ -1,0 +1,33 @@
+{
+  "summary": "RETEST of Baby Basha Germ fixes A/B/C at 844x390 on /salihub/bonus/play. I ran 8 Playwright runs with an aim+bash bot and read game state through temporary __BBG instrumentation, which has since been reverted. (A) L12 is now winnable on the real 3 lives. The perfect bot (nearest cloud, about 4 bashes/s) won 2 of 2 runs with 0 lives lost. Rushes fired at about 16.5s, 37.6s and 59s. HP went 12->8->4->0 with 1 shatter per Rush, and the KO came at about 63s. The briefs 'NAPTIME RUSH', 'NAPTIME OVER' and 'BOSS DOWN · +2500' appeared, followed by the 'You cleaned the whole house. Rattle on.' debrief. The medium bot (about 2.4 bashes/s, aim noise sigma 25px) won 2 of 3 runs, once on 3 lives and once on 1 life. The third run lost all 3 lives between 26.7s and 30.3s, after the first Rush. A passive player (no bashing) dies at 6.4s. Every life loss with cloud details logged happened at cloud age exactly 0.40s, which is the moment the grace window expires (5 losses logged). (B) L9 Grime Reaper now takes 2 exposed windows: window 1 dealt 5 damage (HP 10->5), it reformed, and window 2 KO'd it. The full fight lasted 5.5s. VERIFIED. (C) The Toybox Shop card now spans y 30-359 inside the 390px screen. The 'TOYBOX SHOP' kicker sits at y=48 and is not cut off. The inner ScrollView (scrollHeight 500, clientHeight 325) scrolls with the mouse wheel. NEXT ROOM moved from y=468 to y=294, passes the hit test at its centre, and a real click advanced to L2. VERIFIED. Regression: L3 KO in 4.7s, L6 KO in 2.7s, L10 cleared 23/24 in 13.3s and L11 cleared 19/20 in 9.8s, all with no lives lost. L11 cloud dodges fired and the scene (hose, table, chair, grass) renders. The DBG pill is hidden on L12. FPS was 60 and there were 0 console/page errors.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "L12 Lord Influenza balance", "issues": ["Inward-heading clouds now spawn 60px closer to the baby. The cloud spawns at boss.x + side*60 and moves at about 84px/s (0.19 x 442) in the direction of side, so when the boss is off-centre half the clouds head straight at the baby. The 0.4s grace only covers about 34px of travel, so any inward cloud spawned within about 67px of the baby is still inside the 36px sneeze radius when grace expires. All 5 logged life losses happened at age 0.40 with dx between -4 and +18. A non-perfect player gets a 0.4s window to clip each inward cloud. The medium bot lost 3 lives in 3.6s in 1 of 3 runs, and a passive player loses a life every 1.0s (the invuln period) while the boss sits on one side."]},
+      {"screen": "Toybox Shop", "issues": ["There is no scroll affordance: NEXT ROOM sits below the fold at first open. The only hint is the partially clipped 'Bouncy Diaper' row. Consider a fade or chevron, or a sticky footer button (LOW)."]},
+      {"screen": "Boss pacing", "issues": ["L6 Sir Spills still dies in 2.7s and L3 in 4.7s at bot cadence. L9 now takes 2 windows but the whole fight is only 5.5s (MEDIUM, carried over from iteration 82)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/test_reports/iteration_83.json"],
+  "action_items": [
+    "MEDIUM: Tighten L12 cloud fairness for non-perfect players. Options: (a) when |boss.x - w/2| > 60, always fire side = sign(boss.x - w/2) so clouds travel away from the baby, or fire only 1 in 3 inward; (b) spawn inward clouds at boss.x - side*60 (behind the boss) so they have more travel time; (c) lengthen grace to about 0.8s for clouds spawned within 100px of the baby. Then re-verify that a medium-skill player loses at most 1 life in 30s.",
+    "LOW: Add a scroll hint or sticky NEXT ROOM footer to the Toybox Shop at 390px height.",
+    "MEDIUM (carryover): L6 (2.7s) and L3 (4.7s) boss fights are still very short. Consider per-hit i-frames.",
+    "LOW (carryover): Wire up or remove Bouncy Diaper. Split bonus-canvas.tsx (2743 lines)."
+  ],
+  "critical_code_review_comments": [
+    "bonus-canvas.tsx:1518-1528: side is random and is also the travel direction, so inward clouds now start 60px closer to the baby than before. The offset helps the spawn-on-baby case but shortens reaction time for inward clouds.",
+    "bonus-canvas.tsx:920: the grace check `g.age < 0.4` applies to every germ kind on every level. That is harmless, but it is a global behaviour change for L1-L11 spawns too.",
+    "bonus-canvas.tsx is 2743 lines, over the 700-line guideline."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100% of requested checks pass. L12 survivability passes 4/5 runs (perfect bot 2/2, medium bot 2/3)"},
+  "seed_data_creation": "None",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Viewport 844x390. Click throttle-brief-cta-bonus first. Debug jump: hover bbg-debug-next, mouse.down, wait 700ms, mouse.up (repeat; L12 = 11 jumps). Bot: click the bank at x = 654 + 180*targetX/box.w, y=361, then throttle (717,154) -> (717,331) with 40/30ms waits. box is 442x319. For introspection, temporarily insert `(globalThis as any).__BBG = {levelRef, levelElapsedRef, livesRef, bossRef, germsRef, rushChargeRef, rushActiveRef, germsThisLevelRef, box, s, invulnUntilRef}` at the top of runTick, back the file up and REVERT it afterwards. Use a MutationObserver on document.body to catch transient briefs like 'BOSS DOWN · +2500'. To close the shop: wheel over the card, then click bbg-shop-continue.",
+  "rca_of_issue": "L12 residual: the sneeze radius is 36px, the cloud baseY of 0.78h vs the baby at 0.82h gives dy of about 13px, cloud speed is about 84px/s and grace is 0.4s. When an inward cloud spawns at |dx| < about 67px, it is still inside the radius at age 0.4 and takes a life unless it is bashed in that 0.4s window. Reproduce: jump to L12, park the crosshair at the far left and don't bash; lives drop at 4.43s, 5.45s and 6.45s, each time with a cloud at age 0.40 at dx of about -4."
+}

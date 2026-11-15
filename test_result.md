@@ -1089,3 +1089,20 @@ agent_communication:
           - 24-char max, trimmed.
         No regressions in iteration-77 fixes.
         Minor nit: game-over-card.tsx is 745 lines — candidate for future extraction.
+
+    -agent: "testing"
+    -message: |
+        Baby Basha Germ Backyard pack (L10 Sandbox Siege + L11 Patio Jungle + L12 Lord Influenza) PASS at iteration 84.
+          - L10: Mutant Flea (2 HP, hop-arc) + crumbling sandcastle mounds along the floor. 24 germs clearable in ~13-25s.
+          - L11: Sneeze Cloud (dodges crosshair within 120px, 48px lateral snap) + patio scene paint (hose, picnic table with jug+apple, garden chair, grass tufts). 20 germs in ~10-20s.
+          - L12: Lord Influenza boss. Shell blocks direct bashes; only Naptime Rush can damage him. During Rush, eyes dim at 1.1s intervals → all 4 dim triggers shatter for 4 damage. 3 shatters KO (HP 12→8→4→0). Boss sneezes clouds every 0.8s; clouds bias AWAY from baby to keep slower players alive.
+        Also shipped:
+          - __DEV__-only `bbg-debug-next` long-press pill (hidden in prod builds).
+          - Raised `maxLevel` to 12 for the "bonus" slug in /salihub/[slug]/play.tsx.
+          - Fixed pre-existing bash re-arm bug (floor-clamped throttle blocked re-arming on L8+).
+          - Fixed pre-existing boss hit-box bug (boss sat 0.5h above bash line, now uses horizontal-only hit test).
+          - Toybox Shop now scrolls so the NEXT ROOM button is reachable on 390px-tall viewports.
+          - Backyard germs despawn at edges instead of wrapping.
+        Remaining LOW:
+          - L3/L6/L9 boss fights feel short (2.4-5.5s); horizontal-only hit test speeds kills. Writers earned them.
+          - bonus-canvas.tsx is 2758 lines — split candidate.

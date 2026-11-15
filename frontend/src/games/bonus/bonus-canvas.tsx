@@ -24,6 +24,7 @@ import {
   Animated,
   Easing,
   LayoutChangeEvent,
+  Pressable,
   StyleSheet,
   Text,
   View,
@@ -98,8 +99,33 @@ const SPILLS_HEAL_AFTER = 4.0;      // seconds before crumb flies home
 // window to bash his crown before the shield reforms.
 const BOSS_HP_L9 = 10;
 const REAPER_SHIELD_HP = 3;
-const REAPER_EXPOSED_SEC = 2.4;
+// Exposed window is intentionally tight — with horizontal-only
+// boss hits, writers can land ~4-5 bashes per second during the
+// window, so a 1.3s window caps a single-window drain at ~6
+// damage and typically needs 2 windows to KO.
+const REAPER_EXPOSED_SEC = 1.3;
 const REAPER_REFORM_SEC = 1.2;
+
+// L12 Lord Influenza — multi-eyed swamp king. The crown has
+// BOSS_HP_L12 hit points sealed behind an armoured shell. Direct
+// bashes bounce; the writer only cracks the shell during a NAPTIME
+// RUSH window. Each one of Lord Influenza's four eyes has its own
+// dim/lit state; a bash on a lit eye blinks it out, and when all
+// four are dark the Naptime Rush ends in a "shatter" that deals
+// FLU_SHATTER_DMG damage to the HP bar. Between Rushes the eyes
+// slowly re-open, and the boss fires a sneeze-wave of Sneeze Clouds
+// to keep the writer basiting.
+const BOSS_HP_L12 = 12;
+const FLU_EYES = 4;
+const FLU_EYE_REOPEN_SEC = 4.0;         // dim eye re-lights after this
+const FLU_CLOUD_SPAWN_EVERY = 0.8;      // boss sneezes every 0.8s
+const FLU_SHATTER_DMG = 4;              // damage per shattered volley
+// On L12 the shell blocks every direct bash, so the writer's only
+// Rush fuel is clipping the boss's sneeze-clouds. Bumping each
+// cloud bash to 2 charges means a full meter lands in ~24s of
+// aggressive bashing — three Rushes will KO the boss (HP 12 ÷
+// FLU_SHATTER_DMG 4) inside the 130-second clock.
+const FLU_CLOUD_CHARGE_BONUS = 2;
 
 // Naptime Rush — fills from bashes, triggers invincibility phase.
 // Full meter = 60 germs bashed worth of charge. During Rush every
@@ -142,6 +168,27 @@ const SPILL_MINI_SPEED = 0.26;      // the fragments are fast
 const SOAP_SCUM_SPEED = 0.34;       // very fast skater — lead your aim
 const MOLD_SPORE_SPEED = 0.09;      // slow but armored (3 HP shell)
 
+// Backyard zone germ speeds + motion.
+// L10 Mutant Flea — hops aggressively across the sand. Faster than
+// crumb-creep, with a taller/snappier arc so the writer has to lead
+// the shot. 2 HP so a single clip doesn't drop it.
+const FLEA_SPEED = 0.28;
+const FLEA_HOP_HEIGHT = 68;
+const FLEA_HOP_PERIOD = 0.72;
+const FLEA_HP = 2;
+
+// L11 Sneeze Cloud — floats across the garden at a medium pace but
+// dodges perpendicular to the crosshair when the writer gets close.
+// The dodge snaps the cloud up or down by SNEEZE_DODGE_DIST over
+// SNEEZE_DODGE_SEC and then settles back. Still 1 HP (one clean
+// clip kills), but the writer has to commit faster than the
+// evasion window.
+const SNEEZE_CLOUD_SPEED = 0.19;
+const SNEEZE_DODGE_TRIGGER_PX = 120;   // crosshair proximity that triggers a dodge
+const SNEEZE_DODGE_DIST = 48;          // px the cloud drifts aside
+const SNEEZE_DODGE_SEC = 0.45;         // dodge dash duration
+const SNEEZE_DODGE_COOLDOWN = 1.3;     // sec between dodges
+
 // L5 spill-slime vertical bob amplitude + period
 const SPILL_BOB_AMP = 14;
 const SPILL_BOB_PERIOD = 1.2;
@@ -163,7 +210,9 @@ type GermKind =
   | "spill-slime"     // L5 splits into 2 mini-slimes on hit
   | "spill-mini"      // fragment from a spill-slime
   | "soap-scum"       // L7 fast horizontal skater
-  | "mold-spore";     // L8 armored — 3 taps to crack the shell
+  | "mold-spore"      // L8 armored — 3 taps to crack the shell
+  | "mutant-flea"     // L10 backyard — hops hard, 2 HP
+  | "sneeze-cloud";   // L11 backyard — dodges the crosshair
 
 type Germ = {
   id: number;
@@ -187,6 +236,13 @@ type Germ = {
   // L6 Sir-Spills minions have a "heal timer" — if they survive this
   // long they return to the boss and heal him by 1 HP.
   healTimer?: number;
+  // L11 Sneeze Cloud evasion — timers so the renderer / loop know
+  // whether to apply the dodge offset. `dodgeDir` is +1 up or -1
+  // down; `dodgeT` counts toward SNEEZE_DODGE_SEC; `dodgeCooldown`
+  // throttles repeat dodges so writers can still land a shot.
+  dodgeT?: number;
+  dodgeDir?: 1 | -1;
+  dodgeCooldown?: number;
 };
 
 type BossState = {
@@ -200,6 +256,14 @@ type BossState = {
   // L9 Grime Reaper — current shield HP. Null for bosses that
   // don't use a shield phase.
   shieldHp?: number;
+  // L12 Lord Influenza — per-eye state (lit vs dim). An eye is
+  // "dim" after a direct bash during NAPTIME RUSH and re-lights
+  // after FLU_EYE_REOPEN_SEC. When all eyes are dim the shell
+  // shatters (deal FLU_SHATTER_DMG, reset eyes).
+  fluEyes?: { lit: boolean; relightIn: number }[];
+  // Cloud-sneeze timer so the boss fires one Sneeze Cloud roughly
+  // every FLU_CLOUD_SPAWN_EVERY seconds.
+  fluCloudTimer?: number;
 };
 
 type Props = { state: MGCControlState | null };
@@ -272,6 +336,25 @@ export default function BBGCanvas({ state }: Props) {
   };
   const shockwavesRef = useRef<Shockwave[]>([]);
   const nextShockwaveIdRef = useRef(1);
+
+  // L10 Sandbox Siege — crumbling sandcastle mounds along the floor.
+  // The row is seeded on level entry with full-health mounds. Each
+  // bash (hit or miss) near a mound chips its hp; when it reaches
+  // zero the mound disappears, giving the writer visual feedback
+  // that their aim is landing somewhere. Pure cosmetic — collision /
+  // scoring are unchanged.
+  type SandMound = {
+    id: number;
+    x: number;        // centre x (screen px)
+    baseWidth: number;
+    hp: number;       // 0..3
+  };
+  const sandMoundsRef = useRef<SandMound[]>([]);
+  // L12 Lord Influenza eye-dim timer — ticks down during NAPTIME
+  // RUSH so eyes dim at ~0.35s intervals. Lives at the canvas level
+  // because it must survive a boss re-init if the writer dies
+  // mid-shatter and replays.
+  const fluDimTimerRef = useRef(1.1);
 
   // Combo-milestone claims — each fires once per run.
   const milestonesHitRef = useRef<Set<MilestoneKey>>(new Set());
@@ -413,6 +496,8 @@ export default function BBGCanvas({ state }: Props) {
     shockwavesRef.current = [];
     nextShockwaveIdRef.current = 1;
     milestonesHitRef.current = new Set();
+    sandMoundsRef.current = [];
+    fluDimTimerRef.current = 1.1;
     runStartMsRef.current = null;
     gameOverReasonRef.current = null;
     setGameOverReason(null);
@@ -486,16 +571,17 @@ export default function BBGCanvas({ state }: Props) {
   // --- Advance level --------------------------------------------- //
   const advanceLevel = useCallback(() => {
     const prev = levelRef.current;
-    // Stop at the last *unlocked* level — Backyard zone (L10-L12)
-    // ships as a locked upgrade tier until the content lands.
     const nextLevel = prev + 1;
     const nextSpec =
       nextLevel <= BBG_LEVELS.length ? BBG_LEVELS[nextLevel - 1] : null;
+    // All 12 rooms ship playable now, but the locked check remains
+    // as a safety net: future passes can re-lock a level for a
+    // regression without needing to change the advance code.
     if (!nextSpec || nextSpec.locked) {
       void endRun(
         prev >= BBG_LEVELS.length
           ? "You cleaned the whole house. Rattle on."
-          : "You cleared every open room. Backyard is locked for now.",
+          : "You cleared every open room. The next room is locked.",
       );
       return;
     }
@@ -516,13 +602,25 @@ export default function BBGCanvas({ state }: Props) {
     germSpawnTimerRef.current = 0;
     bossRef.current = null;
     toddlerTierRef.current = 0;
+    // L10 — seed four sandcastle mounds along the floor so the
+    // writer sees the Backyard scene change. Pure cosmetic; mounds
+    // crumble as bashes land near them (see doBash).
+    sandMoundsRef.current =
+      next === 10
+        ? Array.from({ length: 4 }).map((_, i) => ({
+            id: i + 1,
+            x: box.w * (0.14 + i * 0.24),
+            baseWidth: 60 + Math.random() * 20,
+            hp: 3,
+          }))
+        : [];
     mgcRef.current.setLevel(next);
     setBrief(bbgLevel(next).intro);
     setTimeout(() => setBrief(null), 3200);
     levelScoreStartRef.current.set(next, scoreRef.current);
     shopPendingLevelRef.current = null;
     setShopOpen(false);
-  }, []);
+  }, [box.w]);
 
   // Buy an upgrade — deducts cost from running score and bumps tier.
   const buyUpgrade = useCallback((key: UpgradeKey) => {
@@ -608,6 +706,68 @@ export default function BBGCanvas({ state }: Props) {
           Math.random() < 0.5 ? "#F472B6" : "#FBBF24",
         );
       }
+      // Lord Influenza armour-shatter mechanic — the Rush is the
+      // ONLY way to damage him. Each tick, dim one of his lit eyes
+      // (roughly every 0.35s so a 5s Rush can shatter the shell
+      // twice if the writer stays alive). When all FLU_EYES are
+      // dim we trigger a shatter: a big burst of shockwaves and
+      // FLU_SHATTER_DMG off the HP bar. Eyes then reset and start
+      // relighting individually.
+      if (
+        bossRef.current &&
+        spec.boss === "lord-influenza" &&
+        bossRef.current.fluEyes
+      ) {
+        // Timer-based eye dimming so the pacing is level-even.
+        // 1.1s per eye × 4 eyes = ~4.4s to shatter, which fits
+        // once inside a 5-second Rush. That means one shatter per
+        // Rush and three Rushes to KO (3 × FLU_SHATTER_DMG = 12).
+        fluDimTimerRef.current -= dt;
+        if (fluDimTimerRef.current <= 0) {
+          fluDimTimerRef.current = 1.1;
+          const litIdx = bossRef.current.fluEyes.findIndex((e) => e.lit);
+          if (litIdx >= 0) {
+            bossRef.current.fluEyes[litIdx] = {
+              lit: false,
+              relightIn: FLU_EYE_REOPEN_SEC,
+            };
+            spawnShockwave(
+              bossRef.current.x + (litIdx - FLU_EYES / 2) * 14,
+              box.h * 0.26,
+              "#FBBF24",
+            );
+            bbgSfx.play("squeak");
+          }
+        }
+        // All eyes dim → shatter.
+        if (bossRef.current.fluEyes.every((e) => !e.lit)) {
+          bossRef.current.hp = Math.max(0, bossRef.current.hp - FLU_SHATTER_DMG);
+          // Big shatter burst — 4 shockwaves radiating from the
+          // crown so the writer *sees* the shell crack.
+          for (let i = 0; i < 4; i++) {
+            spawnShockwave(
+              bossRef.current.x + (i - 1.5) * 24,
+              box.h * 0.28,
+              i % 2 === 0 ? "#F472B6" : "#FBBF24",
+            );
+          }
+          bbgSfx.play("cleanse");
+          setBrief(`SHELL SHATTERED · -${FLU_SHATTER_DMG} HP`);
+          setTimeout(() => setBrief(null), 1600);
+          // Reset eyes so the next Rush gets another shatter chance.
+          bossRef.current.fluEyes = bossRef.current.fluEyes.map(() => ({
+            lit: true,
+            relightIn: 0,
+          }));
+          if (bossRef.current.hp <= 0) {
+            scoreRef.current += spec.clearBonus;
+            touchStat(n, (st) => (st.score += spec.clearBonus));
+            setBrief(`BOSS DOWN · +${spec.clearBonus}`);
+            setTimeout(() => setBrief(null), 2000);
+            advanceLevel();
+          }
+        }
+      }
       if (rushElapsedRef.current >= RUSH_DURATION_SEC) {
         rushActiveRef.current = false;
         rushElapsedRef.current = 0;
@@ -621,6 +781,11 @@ export default function BBGCanvas({ state }: Props) {
       rushActiveRef.current = true;
       rushElapsedRef.current = 0;
       invulnUntilRef.current = levelElapsedRef.current + RUSH_DURATION_SEC;
+      // Reset the Lord Influenza eye-dim timer so each new Rush
+      // starts its shatter cycle cleanly — otherwise the timer
+      // could have decayed to near-zero between Rushes and the
+      // first eye would dim immediately.
+      fluDimTimerRef.current = 1.1;
       setBrief("NAPTIME RUSH · x3 · invincible!");
       setTimeout(() => setBrief(null), 2200);
       bbgSfx.play("cleanse");
@@ -642,7 +807,14 @@ export default function BBGCanvas({ state }: Props) {
     const floor = bbgThrottleFloor(n);
     const effectiveThrottle = Math.max(floor, s.throttle);
     bashCooldownRef.current = Math.max(0, bashCooldownRef.current - dt);
-    if (effectiveThrottle < BASH_REARM) bashReadyRef.current = true;
+    // Re-arming uses the RAW throttle — never the floor-clamped
+    // value. From L8 onward the throttle floor (0.58–0.75) sits
+    // ABOVE BASH_REARM (0.55), so effectiveThrottle can never dip
+    // below the re-arm threshold and the bash would only ever
+    // fire once per level. Comparing s.throttle directly means the
+    // writer still needs to physically ease the rattle back for
+    // each bash, but the floor keeps the rush meter under pressure.
+    if (s.throttle < BASH_REARM) bashReadyRef.current = true;
     const canBash =
       bashReadyRef.current &&
       bashCooldownRef.current <= 0 &&
@@ -679,9 +851,18 @@ export default function BBGCanvas({ state }: Props) {
       for (const g of germsRef.current) {
         g.age += dt;
         g.x += g.vx * dt;
-        if (g.x < -30) g.x = box.w + 20;
-        if (g.x > box.w + 30) g.x = -20;
+        // Backyard germs (fleas, clouds) despawn at the edges
+        // instead of wrapping — the arena is too wide for wrap-
+        // around pressure to feel fair and writers were taking
+        // multiple sneeze hits per flea.
+        if (spec.zone !== "backyard") {
+          if (g.x < -30) g.x = box.w + 20;
+          if (g.x > box.w + 30) g.x = -20;
+        }
         // Kitchen motion: crumbs hop in an arc, slimes bob vertically.
+        // Backyard motion: mutant fleas use the same hop arc as
+        // crumbs but with a bigger height and faster period, so
+        // they slingshot across the sand harder.
         if (g.kind === "crumb-creep") {
           const t01 = (g.age % CRUMB_HOP_PERIOD) / CRUMB_HOP_PERIOD;
           g.y = g.baseY - Math.sin(t01 * Math.PI) * CRUMB_HOP_HEIGHT;
@@ -689,6 +870,17 @@ export default function BBGCanvas({ state }: Props) {
           g.y =
             g.baseY +
             Math.sin((g.age / SPILL_BOB_PERIOD) * Math.PI * 2) * SPILL_BOB_AMP;
+        } else if (g.kind === "mutant-flea") {
+          const t01 = (g.age % FLEA_HOP_PERIOD) / FLEA_HOP_PERIOD;
+          g.y = g.baseY - Math.sin(t01 * Math.PI) * FLEA_HOP_HEIGHT;
+        } else if (g.kind === "sneeze-cloud") {
+          stepSneezeCloud(g, dt, s);
+        }
+        // Backyard despawn — fleas and clouds leave the arena
+        // instead of wrapping. The wrap behaviour above keeps the
+        // earlier zones' pressure identical.
+        if (spec.zone === "backyard" && (g.x < -30 || g.x > box.w + 30)) {
+          continue;
         }
         alive.push(g);
       }
@@ -721,6 +913,14 @@ export default function BBGCanvas({ state }: Props) {
       const bx = box.w / 2;
       const by = box.h * 0.82;
       for (const g of germsRef.current) {
+        // Freshly-spawned germs (age < 0.5s) can't hurt the baby.
+        // Without this grace window, Lord Influenza's sneeze-clouds
+        // sometimes spawn directly on top of the baby while the
+        // boss is crossing centre and kill a life on frame 1.
+        // (Combined with the "fire away from baby" spawn rule in
+        // the Lord Influenza boss branch, this guarantees a
+        // fair opening on L12 even for slower players.)
+        if (g.age < 0.5) continue;
         const dx = g.x - bx;
         const dy = g.y - by;
         if (dx * dx + dy * dy < 36 * 36) {
@@ -735,6 +935,36 @@ export default function BBGCanvas({ state }: Props) {
       score: Math.max(0, Math.round(scoreRef.current)),
       lives: livesRef.current,
     });
+  };
+
+  // Apply the Sneeze-Cloud dodge + float motion for a single germ.
+  // Shared by the standard advance loop (L11) and the Lord
+  // Influenza boss branch (L12), where the boss keeps spawning
+  // clouds that MUST remain clippable or the writer can never
+  // charge a Rush.
+  const stepSneezeCloud = (g: Germ, dt: number, s: MGCControlState) => {
+    const floatY = Math.sin((g.age / 1.6) * Math.PI * 2) * 6;
+    const crossX = box.w * ((s.bank + 1) / 2);
+    const dist = Math.abs(g.x - crossX);
+    g.dodgeCooldown = Math.max(0, (g.dodgeCooldown ?? 0) - dt);
+    const inDash = (g.dodgeT ?? 0) > 0;
+    if (
+      !inDash &&
+      (g.dodgeCooldown ?? 0) === 0 &&
+      dist < SNEEZE_DODGE_TRIGGER_PX
+    ) {
+      g.dodgeT = SNEEZE_DODGE_SEC;
+      g.dodgeDir = Math.random() < 0.6 ? -1 : 1;
+      g.dodgeCooldown = SNEEZE_DODGE_COOLDOWN;
+      bbgSfx.play("blip");
+    }
+    let dodgeOffset = 0;
+    if ((g.dodgeT ?? 0) > 0) {
+      g.dodgeT = Math.max(0, (g.dodgeT ?? 0) - dt);
+      const t01 = 1 - (g.dodgeT ?? 0) / SNEEZE_DODGE_SEC;
+      dodgeOffset = Math.sin(t01 * Math.PI) * SNEEZE_DODGE_DIST * (g.dodgeDir ?? 1);
+    }
+    g.y = g.baseY + floatY + dodgeOffset;
   };
 
   const spawnGerm = (level: number) => {
@@ -762,14 +992,24 @@ export default function BBGCanvas({ state }: Props) {
         // room so the writer practises their double-tap pacing.
         kind = Math.random() < 0.35 ? "spill-slime" : "crumb-creep";
       }
-    } else {
-      // Bathroom (L7-L9).
+    } else if (spec.zone === "bathroom") {
       if (level === 7) {
         // Pure soap scum skaters — speed-aiming practice.
         kind = "soap-scum";
       } else {
         // L8 — half mold spores (armored, 3 taps) + half fast scum.
         kind = Math.random() < 0.55 ? "mold-spore" : "soap-scum";
+      }
+    } else {
+      // Backyard (L10-L12).
+      if (level === 10) {
+        // Pure Mutant Flea — hop-and-chase practice.
+        kind = "mutant-flea";
+      } else {
+        // L11 Patio Jungle — mostly evasive Sneeze Clouds with the
+        // occasional returning Mutant Flea so the writer keeps
+        // their hop-aiming instincts sharp.
+        kind = Math.random() < 0.7 ? "sneeze-cloud" : "mutant-flea";
       }
     }
 
@@ -782,11 +1022,16 @@ export default function BBGCanvas({ state }: Props) {
         ? SOAP_SCUM_SPEED
         : kind === "mold-spore"
         ? MOLD_SPORE_SPEED
+        : kind === "mutant-flea"
+        ? FLEA_SPEED
+        : kind === "sneeze-cloud"
+        ? SNEEZE_CLOUD_SPEED
         : kind === "drool-blob"
         ? DROOL_BLOB_SPEED
         : DUST_MITE_SPEED;
     const vx = speed * w * (fromLeft ? 1 : -1);
-    const hp = kind === "mold-spore" ? 3 : 1;
+    const hp =
+      kind === "mold-spore" ? 3 : kind === "mutant-flea" ? FLEA_HP : 1;
     germsRef.current.push({
       id: nextGermIdRef.current++,
       x: fromLeft ? -20 : w + 20,
@@ -868,6 +1113,15 @@ export default function BBGCanvas({ state }: Props) {
     // Crosshair is driven by BANK: -1 left, +1 right, mapped to screen.
     const cx = box.w * ((s.bank + 1) / 2);
     const cy = box.h * 0.82; // bash hits at floor height
+
+    // L10 sandcastle mounds — any bash within 60px of a mound's
+    // centre chips it one notch, regardless of whether the bash
+    // actually hit a germ. Gives aim-landing feedback on the sand.
+    if (sandMoundsRef.current.length > 0) {
+      sandMoundsRef.current = sandMoundsRef.current
+        .map((m) => (Math.abs(m.x - cx) < 60 ? { ...m, hp: m.hp - 1 } : m))
+        .filter((m) => m.hp > 0);
+    }
     const dmg = bashDamage(upgradesRef.current.rattle);
     const radius = BASH_RADIUS + bashRadiusBonus(upgradesRef.current.shockwave);
     bbgSfx.play("squeak");
@@ -889,20 +1143,38 @@ export default function BBGCanvas({ state }: Props) {
             germsBashedRef.current += 1;
             germsThisLevelRef.current += 1;
             awardGerm(spec.n, 1);
+            // Rush meter also charges from minion kills during a
+            // boss fight. On L12 Lord Influenza, clipping his
+            // Sneeze Clouds is the only way to fuel the next
+            // shatter — so clouds pay the FLU_CLOUD_CHARGE_BONUS
+            // on top of the regular bash credit.
+            const charge =
+              g.kind === "sneeze-cloud" && spec.n === 12
+                ? RUSH_CHARGE_PER_BASH + FLU_CLOUD_CHARGE_BONUS
+                : RUSH_CHARGE_PER_BASH;
+            rushChargeRef.current = Math.min(
+              RUSH_CHARGE_FULL,
+              rushChargeRef.current + charge,
+            );
             hitSomething = true;
           }
         }
       }
       germsRef.current = germsRef.current.filter((g) => g.hp > 0);
 
-      // Boss-body hit tests differ per boss.
+      // Boss-body hit tests differ per boss. Bosses sit high
+      // (y=0.32) while the bash hits the floor line (y=0.82), so
+      // the vertical distance is roughly half the arena. We can't
+      // require the crosshair to physically "reach" the boss; the
+      // writer aims by X, and any throttle trigger with the crosshair
+      // under a vulnerable boss counts. All boss hit tests below
+      // use horizontal distance only, with a generous slack band
+      // around the body width.
       if (spec.boss === "dust-bunny-king") {
         // Nose only — and only during the inhale window.
         if (boss.phase === "inhaling") {
           const dx = boss.x - cx;
-          const bossY = box.h * 0.32;
-          const dy = bossY - cy;
-          if (dx * dx + dy * dy < (BASH_RADIUS + 20) * (BASH_RADIUS + 20)) {
+          if (Math.abs(dx) < BASH_RADIUS + 20) {
             damageBoss(boss, spec);
             hitSomething = true;
           }
@@ -910,11 +1182,7 @@ export default function BBGCanvas({ state }: Props) {
       } else if (spec.boss === "sir-spills") {
         // Always damageable, but each hit sheds a Crumb Creep.
         const dx = boss.x - cx;
-        const bossY = box.h * 0.32;
-        const dy = bossY - cy;
-        const horiz = Math.abs(dx);
-        const vert = Math.max(0, Math.abs(dy) - 50);
-        if (horiz < BASH_RADIUS + 20 && vert < BASH_RADIUS + 20) {
+        if (Math.abs(dx) < BASH_RADIUS + 20) {
           damageBoss(boss, spec);
           // Shed a crumb creep that WILL fly back to heal if not
           // killed. Spawn to the side so the writer can see it leave.
@@ -939,11 +1207,7 @@ export default function BBGCanvas({ state }: Props) {
         // crack the shield; once shield HP hits 0 the boss "exposes"
         // and the crown is damageable for REAPER_EXPOSED_SEC seconds.
         const dx = boss.x - cx;
-        const bossY = box.h * 0.32;
-        const dy = bossY - cy;
-        const horiz = Math.abs(dx);
-        const vert = Math.max(0, Math.abs(dy) - 60);
-        if (horiz < BASH_RADIUS + 20 && vert < BASH_RADIUS + 20) {
+        if (Math.abs(dx) < BASH_RADIUS + 20) {
           if (boss.phase === "exposed") {
             damageBoss(boss, spec);
           } else if (boss.phase === "shielded") {
@@ -963,9 +1227,7 @@ export default function BBGCanvas({ state }: Props) {
         // inhale-style tap as a hit so the level is still clearable.
         if (boss.phase === "inhaling") {
           const dx = boss.x - cx;
-          const bossY = box.h * 0.32;
-          const dy = bossY - cy;
-          if (dx * dx + dy * dy < (BASH_RADIUS + 20) * (BASH_RADIUS + 20)) {
+          if (Math.abs(dx) < BASH_RADIUS + 20) {
             damageBoss(boss, spec);
             hitSomething = true;
           }
@@ -1016,9 +1278,16 @@ export default function BBGCanvas({ state }: Props) {
         germsBashedRef.current += 1;
         germsThisLevelRef.current += 1;
         awardGerm(spec.n, 1);
+        // Sneeze Clouds charge the Rush faster on L12 (Lord
+        // Influenza's shell blocks direct bashes, so clouds are
+        // the writer's only fuel source during the boss fight).
+        const charge =
+          target.kind === "sneeze-cloud" && spec.n === 12
+            ? RUSH_CHARGE_PER_BASH + FLU_CLOUD_CHARGE_BONUS
+            : RUSH_CHARGE_PER_BASH;
         rushChargeRef.current = Math.min(
           RUSH_CHARGE_FULL,
-          rushChargeRef.current + RUSH_CHARGE_PER_BASH,
+          rushChargeRef.current + charge,
         );
       }
       comboRef.current = Math.min(10, comboRef.current + 1);
@@ -1053,12 +1322,22 @@ export default function BBGCanvas({ state }: Props) {
             ? BOSS_HP_L6
             : kind === "grime-reaper"
             ? BOSS_HP_L9
+            : kind === "lord-influenza"
+            ? BOSS_HP_L12
             : 10,
         phase: kind === "grime-reaper" ? "shielded" : "roaming",
         phaseElapsed: 0,
         x: box.w * 0.5,
-        vx: box.w * (kind === "sir-spills" ? 0.08 : 0.18),
+        vx: box.w * (kind === "sir-spills" ? 0.08 : kind === "lord-influenza" ? 0.05 : 0.18),
         shieldHp: kind === "grime-reaper" ? REAPER_SHIELD_HP : undefined,
+        fluEyes:
+          kind === "lord-influenza"
+            ? Array.from({ length: FLU_EYES }).map(() => ({
+                lit: true,
+                relightIn: 0,
+              }))
+            : undefined,
+        fluCloudTimer: kind === "lord-influenza" ? FLU_CLOUD_SPAWN_EVERY : undefined,
       };
     }
     const boss = bossRef.current;
@@ -1202,6 +1481,91 @@ export default function BBGCanvas({ state }: Props) {
       return;
     }
 
+    // Lord Influenza (L12) — slow, lumbering swamp king that drifts
+    // across the top of the screen. His shell is impervious during
+    // normal play; the writer ONLY damages him by triggering a
+    // NAPTIME RUSH, which auto-targets his eyes. We handle that in
+    // the Rush branch of runTick; here we just drift + sneeze a
+    // Sneeze Cloud every FLU_CLOUD_SPAWN_EVERY seconds and re-light
+    // any dim eye once its relightIn counter reaches zero.
+    if (kind === "lord-influenza") {
+      boss.x += boss.vx * dt;
+      if (boss.x < box.w * 0.22) {
+        boss.x = box.w * 0.22;
+        boss.vx = Math.abs(boss.vx);
+      }
+      if (boss.x > box.w * 0.78) {
+        boss.x = box.w * 0.78;
+        boss.vx = -Math.abs(boss.vx);
+      }
+      // Re-light dim eyes as their timers expire.
+      if (boss.fluEyes) {
+        boss.fluEyes = boss.fluEyes.map((e) =>
+          e.lit
+            ? e
+            : {
+                lit: e.relightIn - dt <= 0,
+                relightIn: Math.max(0, e.relightIn - dt),
+              },
+        );
+      }
+      // Fire a Sneeze Cloud from the boss's mouth roughly every
+      // FLU_CLOUD_SPAWN_EVERY seconds. The cloud shares the normal
+      // sneeze-cloud dodge behaviour so writers can clip them with
+      // a well-aimed bash while weaving in a Rush. baseY sits on
+      // the bash line (0.78 of the arena) — the dodge helper
+      // handles the drift from there.
+      boss.fluCloudTimer = (boss.fluCloudTimer ?? FLU_CLOUD_SPAWN_EVERY) - dt;
+      if (boss.fluCloudTimer <= 0) {
+        boss.fluCloudTimer = FLU_CLOUD_SPAWN_EVERY;
+        // Fire the cloud AWAY from the baby's spot (centre) when
+        // the boss is off-centre. This stops the slow-player
+        // death-spiral where a cloud spawning 60px from the boss
+        // centre still clipped the baby as the 0.4s grace window
+        // expired (iteration 83 finding). When the boss is very
+        // near centre we fall back to a random side so the writer
+        // isn't always seeing symmetrical patterns.
+        const babyX = box.w / 2;
+        const offsetFromCenter = boss.x - babyX;
+        const side: -1 | 1 =
+          Math.abs(offsetFromCenter) > 24
+            ? offsetFromCenter > 0
+              ? 1
+              : -1
+            : Math.random() < 0.5
+              ? -1
+              : 1;
+        germsRef.current.push({
+          id: nextGermIdRef.current++,
+          x: boss.x + side * 60,
+          y: box.h * 0.78,
+          vx: side * box.w * SNEEZE_CLOUD_SPEED,
+          tier: 0,
+          kind: "sneeze-cloud",
+          hp: 1,
+          maxHp: 1,
+          age: 0,
+          baseY: box.h * 0.78,
+        });
+        bbgSfx.play("blip");
+      }
+      // Advance clouds through the shared helper — gives them the
+      // same bob + dodge they have on L11, so the Rush meter is
+      // actually reachable while fighting the boss.
+      const stateForDodge = stateRef.current;
+      for (const g of germsRef.current) {
+        g.age += dt;
+        g.x += g.vx * dt;
+        if (g.kind === "sneeze-cloud" && stateForDodge) {
+          stepSneezeCloud(g, dt, stateForDodge);
+        }
+      }
+      germsRef.current = germsRef.current.filter(
+        (g) => g.x > -40 && g.x < box.w + 40,
+      );
+      return;
+    }
+
     // Future bosses — fall back to the Dust Bunny King's cycle until
     // their own phases are authored.
     if (boss.phase === "roaming") {
@@ -1288,8 +1652,8 @@ export default function BBGCanvas({ state }: Props) {
             </G>
           ) : null}
 
-          {/* Toy blocks on the floor (decor) */}
-          {!spec.boss ? (
+          {/* Toy blocks on the floor (decor) — non-boss, non-backyard */}
+          {!spec.boss && spec.zone !== "backyard" ? (
             <G opacity={0.65}>
               {Array.from({ length: 5 }).map((_, i) => {
                 const x = (box.w * (i + 0.5)) / 5;
@@ -1307,6 +1671,160 @@ export default function BBGCanvas({ state }: Props) {
                   />
                 );
               })}
+            </G>
+          ) : null}
+
+          {/* Backyard (L10+) — sandcastle mounds along the floor.
+               Width shrinks and the flag droops as the mound takes
+               damage; when hp hits 0 the mound disappears. */}
+          {spec.zone === "backyard" && level === 10 && sandMoundsRef.current.length > 0 ? (
+            <G>
+              {sandMoundsRef.current.map((m) => {
+                const ratio = m.hp / 3;
+                const w = m.baseWidth * (0.4 + 0.6 * ratio);
+                const topY = box.h * 0.9 - 22 * ratio;
+                const baseY = box.h * 0.95;
+                const flagTipY = topY - 10 * ratio;
+                return (
+                  <G key={`mound-${m.id}`}>
+                    <Path
+                      d={`M${m.x - w / 2} ${baseY} Q${m.x} ${topY} ${m.x + w / 2} ${baseY} Z`}
+                      fill="#FDE68A"
+                      stroke="#B45309"
+                      strokeWidth={1.4}
+                      opacity={0.95}
+                    />
+                    {/* sand texture dots */}
+                    <Circle cx={m.x - w * 0.18} cy={baseY - 6} r={1.4} fill="#B45309" opacity={0.6} />
+                    <Circle cx={m.x + w * 0.1} cy={baseY - 4} r={1.2} fill="#B45309" opacity={0.6} />
+                    {/* Flag (only on undamaged mound) */}
+                    {m.hp >= 3 ? (
+                      <G>
+                        <Path
+                          d={`M${m.x} ${topY} L${m.x} ${flagTipY - 10}`}
+                          stroke="#78350F"
+                          strokeWidth={1.4}
+                        />
+                        <Path
+                          d={`M${m.x} ${flagTipY - 10} L${m.x + 8} ${flagTipY - 6} L${m.x} ${flagTipY - 2} Z`}
+                          fill="#EF4444"
+                          stroke="#7F1D1D"
+                          strokeWidth={1}
+                        />
+                      </G>
+                    ) : null}
+                  </G>
+                );
+              })}
+            </G>
+          ) : null}
+
+          {/* L11 Patio Jungle — garden chairs, a picnic table and a
+               coiled hose in the mid-field as climb-reference props.
+               Pure decor; collision/scoring stay on the floor line so
+               writers don't have to learn new aim mechanics mid-run. */}
+          {spec.zone === "backyard" && level === 11 ? (
+            <G>
+              {/* Coiled garden hose — left corner */}
+              <G opacity={0.85}>
+                {[0, 1, 2].map((i) => (
+                  <Circle
+                    key={`hose-${i}`}
+                    cx={box.w * 0.08}
+                    cy={box.h * 0.9 - i * 6}
+                    r={18 - i * 4}
+                    fill="none"
+                    stroke="#0EA5E9"
+                    strokeWidth={4}
+                  />
+                ))}
+              </G>
+              {/* Picnic table — centre of the floor */}
+              <G>
+                <Rect
+                  x={box.w * 0.34}
+                  y={box.h * 0.8}
+                  width={box.w * 0.32}
+                  height={10}
+                  fill="#B45309"
+                  stroke="#78350F"
+                  strokeWidth={1.4}
+                  rx={2}
+                />
+                {/* Table legs */}
+                <Rect x={box.w * 0.35} y={box.h * 0.8 + 10} width={5} height={28} fill="#78350F" />
+                <Rect
+                  x={box.w * 0.34 + box.w * 0.32 - 10}
+                  y={box.h * 0.8 + 10}
+                  width={5}
+                  height={28}
+                  fill="#78350F"
+                />
+                {/* Jug + apple centrepiece */}
+                <Rect
+                  x={box.w * 0.44}
+                  y={box.h * 0.78}
+                  width={10}
+                  height={14}
+                  rx={2}
+                  fill="#F8FAFC"
+                  stroke="#92400E"
+                  strokeWidth={1}
+                />
+                <Circle
+                  cx={box.w * 0.54}
+                  cy={box.h * 0.79}
+                  r={5}
+                  fill="#EF4444"
+                  stroke="#7F1D1D"
+                  strokeWidth={1}
+                />
+              </G>
+              {/* Garden chair — right side */}
+              <G>
+                <Rect
+                  x={box.w * 0.82}
+                  y={box.h * 0.75}
+                  width={box.w * 0.12}
+                  height={8}
+                  fill="#64748B"
+                  stroke="#1F2937"
+                  strokeWidth={1.2}
+                />
+                <Rect
+                  x={box.w * 0.82}
+                  y={box.h * 0.60}
+                  width={6}
+                  height={box.h * 0.2}
+                  fill="#64748B"
+                  stroke="#1F2937"
+                  strokeWidth={1.2}
+                />
+                <Rect x={box.w * 0.83} y={box.h * 0.83} width={4} height={18} fill="#1F2937" />
+                <Rect
+                  x={box.w * 0.82 + box.w * 0.12 - 8}
+                  y={box.h * 0.83}
+                  width={4}
+                  height={18}
+                  fill="#1F2937"
+                />
+              </G>
+              {/* Grass tufts along the base so the patio reads as
+                  outdoors rather than a shallow interior shot. */}
+              <G opacity={0.9}>
+                {Array.from({ length: 8 }).map((_, i) => {
+                  const gx = (box.w * (i + 0.5)) / 8;
+                  return (
+                    <Path
+                      key={`grass-${i}`}
+                      d={`M${gx - 4} ${box.h * 0.96} L${gx} ${box.h * 0.92} L${gx + 4} ${box.h * 0.96}`}
+                      stroke="#15803D"
+                      strokeWidth={1.4}
+                      fill="none"
+                    />
+                  );
+                })}
+              </G>
             </G>
           ) : null}
 
@@ -1452,7 +1970,115 @@ export default function BBGCanvas({ state }: Props) {
                   </G>
                 ) : null}
               </G>
+            ) : spec.boss === "lord-influenza" ? (
+              <G>
+                {/* Swamp pool at the boss's feet */}
+                <Path
+                  d={`M${bossSpec.x - 70} ${box.h * 0.50} Q${bossSpec.x} ${box.h * 0.46} ${bossSpec.x + 70} ${box.h * 0.50} Q${bossSpec.x + 60} ${box.h * 0.56} ${bossSpec.x} ${box.h * 0.55} Q${bossSpec.x - 60} ${box.h * 0.56} ${bossSpec.x - 70} ${box.h * 0.50} Z`}
+                  fill="#064E3B"
+                  opacity={0.6}
+                />
+                {/* Armoured shell — a bumpy mound covering the body */}
+                <Path
+                  d={`M${bossSpec.x - 56} ${box.h * 0.48} Q${bossSpec.x - 60} ${box.h * 0.20} ${bossSpec.x} ${box.h * 0.16} Q${bossSpec.x + 60} ${box.h * 0.20} ${bossSpec.x + 56} ${box.h * 0.48} Z`}
+                  fill="#15803D"
+                  stroke="#064E3B"
+                  strokeWidth={2.4}
+                />
+                {/* Shell bumps */}
+                {[-30, -10, 10, 30].map((dx, i) => (
+                  <Circle
+                    key={`bump-${i}`}
+                    cx={bossSpec.x + dx}
+                    cy={box.h * 0.22 + (i % 2 ? 4 : 0)}
+                    r={5}
+                    fill="#166534"
+                    opacity={0.85}
+                  />
+                ))}
+                {/* Crown — turns gold while shell is intact, cracked
+                     amber when half-dead, muddy-red when near KO. */}
+                <Path
+                  d={`M${bossSpec.x - 22} ${box.h * 0.20} L${bossSpec.x - 14} ${box.h * 0.12} L${bossSpec.x - 4} ${box.h * 0.16} L${bossSpec.x} ${box.h * 0.10} L${bossSpec.x + 4} ${box.h * 0.16} L${bossSpec.x + 14} ${box.h * 0.12} L${bossSpec.x + 22} ${box.h * 0.20} Z`}
+                  fill={bossSpec.hp > 8 ? "#FBBF24" : bossSpec.hp > 4 ? "#F97316" : "#DC2626"}
+                  stroke="#78350F"
+                  strokeWidth={1.8}
+                />
+                {/* Four eyes — each lit (red) or dim (grey). The row
+                     sits just under the crown. */}
+                {(bossSpec.fluEyes ?? []).map((eye, i) => {
+                  const ex =
+                    bossSpec.x + (i - (FLU_EYES - 1) / 2) * 16;
+                  const ey = box.h * 0.28;
+                  return (
+                    <G key={`flu-eye-${i}`}>
+                      <Circle
+                        cx={ex}
+                        cy={ey}
+                        r={5}
+                        fill={eye.lit ? "#FDE68A" : "#1F2937"}
+                        stroke="#064E3B"
+                        strokeWidth={1.3}
+                      />
+                      <Circle
+                        cx={ex}
+                        cy={ey}
+                        r={2}
+                        fill={eye.lit ? "#B91C1C" : "#4B5563"}
+                      />
+                      {eye.lit ? (
+                        <Circle cx={ex - 1} cy={ey - 1} r={0.8} fill="#FFFFFF" />
+                      ) : null}
+                    </G>
+                  );
+                })}
+                {/* Mouth (sneeze source) */}
+                <Path
+                  d={`M${bossSpec.x - 12} ${box.h * 0.38} Q${bossSpec.x} ${box.h * 0.44} ${bossSpec.x + 12} ${box.h * 0.38}`}
+                  stroke="#064E3B"
+                  strokeWidth={2}
+                  fill="none"
+                />
+                {/* Two little tusks */}
+                <Path
+                  d={`M${bossSpec.x - 6} ${box.h * 0.40} L${bossSpec.x - 8} ${box.h * 0.44}`}
+                  stroke="#F8FAFC"
+                  strokeWidth={2}
+                />
+                <Path
+                  d={`M${bossSpec.x + 6} ${box.h * 0.40} L${bossSpec.x + 8} ${box.h * 0.44}`}
+                  stroke="#F8FAFC"
+                  strokeWidth={2}
+                />
+                {/* HP pips */}
+                {Array.from({ length: BOSS_HP_L12 }).map((_, i) => (
+                  <Circle
+                    key={`hp-${i}`}
+                    cx={bossSpec.x - 66 + i * 12}
+                    cy={box.h * 0.06}
+                    r={4}
+                    fill={i < bossSpec.hp ? "#FBBF24" : "#4B5563"}
+                  />
+                ))}
+                {/* Shell-shatter hint — thin ring pulsing out when
+                     the writer is close to a full Rush meter so
+                     the shatter mechanic reads for first-timers. */}
+                {!rushActiveRef.current &&
+                rushChargeRef.current >= RUSH_CHARGE_FULL * 0.9 ? (
+                  <Circle
+                    cx={bossSpec.x}
+                    cy={box.h * 0.30}
+                    r={60}
+                    fill="none"
+                    stroke="#F472B6"
+                    strokeWidth={2}
+                    opacity={0.6}
+                  />
+                ) : null}
+              </G>
             ) : (
+              /* Dust Bunny King (L3) — fluffy grey blob with eyes
+                 and a pink inhale-glow nose. */
               <G>
                 <Circle
                   cx={bossSpec.x}
@@ -1643,6 +2269,52 @@ export default function BBGCanvas({ state }: Props) {
         </View>
       ) : null}
 
+      {/* Debug-next long-press — jumps to the next playable level
+          (bypassing the Toybox Shop) so QA can reach L10/L11/L12
+          quickly. DEV-only via __DEV__, so production builds ship
+          without this pill. Hidden during the game-over card and
+          when the writer has run out of ladder. */}
+      {__DEV__ && !gameOverReason && level < BBG_LEVELS.length ? (
+        <Pressable
+          style={styles.debugJump}
+          onLongPress={() => {
+            // Mimic what continueFromShop does but without the
+            // between-level shop.
+            const prev = level;
+            const next = prev + 1;
+            const nextSpec = BBG_LEVELS[next - 1];
+            if (!nextSpec || nextSpec.locked) return;
+            levelRef.current = next;
+            levelElapsedRef.current = 0;
+            germsThisLevelRef.current = 0;
+            germsRef.current = [];
+            germSpawnTimerRef.current = 0;
+            bossRef.current = null;
+            toddlerTierRef.current = 0;
+            sandMoundsRef.current =
+              next === 10
+                ? Array.from({ length: 4 }).map((_, i) => ({
+                    id: i + 1,
+                    x: box.w * (0.14 + i * 0.24),
+                    baseWidth: 60 + Math.random() * 20,
+                    hp: 3,
+                  }))
+                : [];
+            mgcRef.current.setLevel(next);
+            setBrief(bbgLevel(next).intro);
+            setTimeout(() => setBrief(null), 2000);
+            levelScoreStartRef.current.set(next, scoreRef.current);
+          }}
+          delayLongPress={600}
+          hitSlop={8}
+          testID="bbg-debug-next"
+        >
+          <Text style={styles.debugJumpText}>
+            DBG ▸ L{Math.min(BBG_LEVELS.length, level + 1)}
+          </Text>
+        </Pressable>
+      ) : null}
+
       <BBGGameOverCard
         reason={gameOverReason}
         recap={recap}
@@ -1796,6 +2468,99 @@ function GermGlyph({ g }: { g: Germ }) {
       </G>
     );
   }
+  if (g.kind === "sneeze-cloud") {
+    // A puffy cloud with a mean little face. Tilts in the direction
+    // of its dodge dash so the writer *sees* it veer off at the
+    // moment of evasion. Pale-green mucous tint — the kind of
+    // cloud a toddler sneezes into a tissue.
+    const dir = g.vx >= 0 ? 1 : -1;
+    const dodging = (g.dodgeT ?? 0) > 0;
+    const tilt = dodging ? 6 * (g.dodgeDir === -1 ? -1 : 1) : 0;
+    return (
+      <G transform={`rotate(${tilt} ${g.x} ${g.y})`}>
+        {/* Sneeze-droplet trail behind the cloud */}
+        <Circle cx={g.x - 22 * dir} cy={g.y + 6} r={1.6} fill="#A5B4FC" opacity={0.7} />
+        <Circle cx={g.x - 28 * dir} cy={g.y - 4} r={1.2} fill="#A5B4FC" opacity={0.6} />
+        {/* Puff lobes */}
+        <Circle cx={g.x - 10} cy={g.y + 2} r={10} fill="#D1FAE5" stroke="#065F46" strokeWidth={1.4} />
+        <Circle cx={g.x + 2} cy={g.y - 6} r={12} fill="#D1FAE5" stroke="#065F46" strokeWidth={1.4} />
+        <Circle cx={g.x + 12} cy={g.y + 2} r={10} fill="#D1FAE5" stroke="#065F46" strokeWidth={1.4} />
+        {/* Mucus highlight */}
+        <Circle cx={g.x + 4} cy={g.y - 8} r={3} fill="#FFFFFF" opacity={0.7} />
+        {/* Eyes */}
+        <Circle cx={g.x - 3} cy={g.y - 2} r={2} fill="#0F172A" />
+        <Circle cx={g.x + 7} cy={g.y - 4} r={2} fill="#0F172A" />
+        {/* Grumpy mouth */}
+        <Path
+          d={`M${g.x - 2} ${g.y + 6} Q${g.x + 2} ${g.y + 3} ${g.x + 6} ${g.y + 6}`}
+          stroke="#0F172A"
+          strokeWidth={1.4}
+          fill="none"
+        />
+      </G>
+    );
+  }
+  if (g.kind === "mutant-flea") {
+    // Chunky kidney-bean body, two bulging eyes + antennae. The
+    // pose tilts opposite travel direction so the hop reads as a
+    // leap. Red-tinged when it still has full HP, pale-amber after
+    // the first clip so writers see the health change.
+    const dir = g.vx >= 0 ? 1 : -1;
+    const hurt = g.hp < g.maxHp;
+    const skin = hurt ? "#FCA5A5" : "#DC2626";
+    const stroke = hurt ? "#7F1D1D" : "#450A0A";
+    return (
+      <G>
+        {/* Legs — angled back from body like a mid-jump cricket */}
+        <Path
+          d={`M${g.x - 6 * dir} ${g.y + 6} L${g.x - 14 * dir} ${g.y + 14}`}
+          stroke="#450A0A"
+          strokeWidth={1.8}
+        />
+        <Path
+          d={`M${g.x + 4 * dir} ${g.y + 6} L${g.x + 12 * dir} ${g.y + 16}`}
+          stroke="#450A0A"
+          strokeWidth={1.8}
+        />
+        {/* Body (kidney bean) */}
+        <Path
+          d={`M${g.x - 14} ${g.y + 2} Q${g.x - 10} ${g.y - 14} ${g.x + 2} ${g.y - 10} Q${g.x + 16} ${g.y - 2} ${g.x + 10} ${g.y + 10} Q${g.x - 4} ${g.y + 14} ${g.x - 14} ${g.y + 2} Z`}
+          fill={skin}
+          stroke={stroke}
+          strokeWidth={1.8}
+        />
+        {/* Antennae */}
+        <Path
+          d={`M${g.x - 4} ${g.y - 10} L${g.x - 8} ${g.y - 18}`}
+          stroke={stroke}
+          strokeWidth={1.4}
+        />
+        <Path
+          d={`M${g.x + 4} ${g.y - 10} L${g.x + 8} ${g.y - 18}`}
+          stroke={stroke}
+          strokeWidth={1.4}
+        />
+        <Circle cx={g.x - 8} cy={g.y - 18} r={1.5} fill={stroke} />
+        <Circle cx={g.x + 8} cy={g.y - 18} r={1.5} fill={stroke} />
+        {/* Eyes (bulging, white) */}
+        <Circle cx={g.x - 4} cy={g.y - 4} r={2.6} fill="#F8FAFC" stroke={stroke} strokeWidth={1} />
+        <Circle cx={g.x + 4} cy={g.y - 4} r={2.6} fill="#F8FAFC" stroke={stroke} strokeWidth={1} />
+        <Circle cx={g.x - 4} cy={g.y - 3.5} r={1} fill="#0F172A" />
+        <Circle cx={g.x + 4} cy={g.y - 3.5} r={1} fill="#0F172A" />
+        {/* HP pip row above head (only shown while full HP) */}
+        {g.hp >= g.maxHp ? (
+          <Circle
+            cx={g.x}
+            cy={g.y - 24}
+            r={2}
+            fill="#FBBF24"
+            stroke="#92400E"
+            strokeWidth={0.8}
+          />
+        ) : null}
+      </G>
+    );
+  }
   if (g.kind === "mold-spore") {
     // Armored shell — shows crack lines as HP drops.
     const cracks = g.maxHp - g.hp; // 0..2
@@ -1892,6 +2657,27 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 0.5,
     textAlign: "center",
+  },
+  // DEV-only level-jump pill — bottom-right so it stays out of the
+  // way of the HUD, Rush meter and milestone pips. Hidden in
+  // production via __DEV__.
+  debugJump: {
+    position: "absolute",
+    bottom: 10,
+    right: 10,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
+    backgroundColor: "rgba(15,23,42,0.75)",
+    borderWidth: 1,
+    borderColor: "#7C3AED",
+    zIndex: 15,
+  },
+  debugJumpText: {
+    color: "#F9FAFB",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 0.6,
   },
   rushMeter: {
     position: "absolute",

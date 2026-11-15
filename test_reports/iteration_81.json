@@ -1,0 +1,45 @@
+{
+  "summary": "Frontend-only test of Baby Basha Germ L10-L12 at 844x390 on /salihub/bonus/play (7 Playwright runs). PASSING: the 'LEVEL n / 12' header; the bbg-debug-next pill ('DBG ▸ L2' on L1, bottom-right, 600ms long-press skips the shop, hidden on L12); the L10, L11 and L12 visuals and HUDs; L10 clear → shop → L11 → shop → L12 (forced through a germ counter); 12 HP pips; a boss sneeze every 0.8s (5 clouds in 4s); direct bashes doing no damage to L12; eyes dimming every 0.35s; SHELL SHATTERED -4; KO → BOSS DOWN → 'You cleaned the whole house'; L3/L6/L9 boss render; 61 FPS; 0 page errors; no deprecated packages. BLOCKERS: (1) From L8 onward the bash re-arms only once, so a run gets one bash on L8-L12. (2) L12 sneeze clouds can never be hit, so Rush never charges and L12 cannot be won. (3) Boss hit tests on L3/L6/L9 cannot reach the boss at this arena height; on L9 the shield stayed at 3 after 8 aimed bashes, so the shield-crack loop is broken. Mechanics past blocker (1) were checked with a temporary debug guard that has been reverted. Under that guard, mound chipping (3 hits), 2-HP fleas and sneeze-cloud dodges (120px trigger, ~48px offset) work. A forced full Rush meter KOs Lord Influenza inside ONE 5s Rush (shatters at 1.44s, 2.89s and 4.35s).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Bash re-arm (all levels with throttleFloor >= 0.55: L8-L12)", "issue": "Re-arm check is `if (effectiveThrottle < BASH_REARM)` where effectiveThrottle = max(floor, throttle). Floors are 0.58, 0.62, 0.66, 0.70 and 0.75, all above BASH_REARM 0.55, so bashReadyRef never resets after the first bash. Verified: the crosshair-ready opacity stays at 0.35 after releasing the throttle on L8, L10 and L12 (it returns to 0.9 on L1 and L7). L10 mounds got only one chip after 4 throttle cycles. L10-L12 are unplayable in practice. Ref: bonus-canvas.tsx:797", "testID": "mgc-throttle", "priority": "CRITICAL"},
+      {"component": "L12 boss sneeze clouds unreachable", "issue": "runBossTick pushes clouds at y=box.h*0.45 (baseY 0.78h is set but never used). The boss branch only moves them on x: no float, no drift to baseY, no dodge. Bash centre is cy=0.82h, so with h=319 vert = |dy| - 60 = 58 > BASH_RADIUS 46. 0/6 aimed cloud bashes landed and rushCharge stayed at 0, so Naptime Rush can never charge naturally and L12 always times out. The comment claiming the clouds share the normal dodge behaviour is false. Ref: bonus-canvas.tsx:1481-1499", "testID": "n/a (svg)", "priority": "CRITICAL"},
+      {"component": "Boss body hit tests (L3/L6/L9, pre-existing)", "issue": "Bosses are drawn at bossY=0.32h but bashes land at 0.82h. With the arena at 442x319, dy is about 160px. L9 needs |dy| - 60 < 66 and L6 needs |dy| - 50 < 66, and L3 uses a radius of 66, so the boss can never be hit. L9: 8 bashes aimed at boss.x left shieldHp at 3 and phase 'shielded', so the shield-crack / exposed loop never fires. Ref: bonus-canvas.tsx:1122-1196", "testID": "n/a", "priority": "HIGH"},
+      {"component": "Lord Influenza shatter pacing", "issue": "The dim timer keeps running after a shatter. 3 shatters x 4 dims x 0.35s = 4.2s < RUSH_DURATION 5s, so ONE Rush does 12 damage and KOs the boss (measured shatters at 1.44s, 2.89s and 4.35s). The code comment says 'three Rushes will KO the boss'. If 3 separate Rushes are intended, allow one shatter per Rush.", "testID": "n/a", "priority": "MEDIUM"},
+      {"component": "Lord Influenza crown colour", "issue": "Thresholds are hp > 12*0.66 for gold and hp > 12*0.33 for orange, but HP only steps 12→8→4→0. The crown stays gold at 8 and is orange at 4 (seen), and red never shows while he is alive. Ref: bonus-canvas.tsx:1941", "testID": "n/a", "priority": "LOW"},
+      {"component": "BOSS DOWN brief", "issue": "advanceLevel→endRun fires on the same tick, so 'BOSS DOWN · +2500' shows for about 0.14s before the game-over card covers it.", "testID": "n/a", "priority": "LOW"},
+      {"component": "Sneeze-cloud dodge is cosmetic", "issue": "The dodge offset (±48px plus 6px float) is smaller than the hit test's vertical slack (60 + radius 46). A dodging cloud is still hit if it is aligned horizontally, so the dodge never makes a bash miss.", "testID": "n/a", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "L10 / L11 difficulty", "issues": ["Fleas wrap around the edges and never despawn, and their hop arc passes through the baby's 36px sneeze radius. L10 went from 3 lives to 0 in about 13s while actively bashing, and L11 ended in about 14s. Needs tuning once bashing is fixed."]},
+      {"screen": "L11 Patio Jungle", "issues": ["The blue hose in the bottom-left is partly under the rush-meter bar and clipped at the left edge.", "The apple on the picnic table is hidden behind the baby and crosshair."]},
+      {"screen": "L12 Lord Influenza", "issues": ["Sneeze clouds drifting right overlap the x5/x8 medal badges.", "The first HP pip sits right against the combo pill."]},
+      {"screen": "Toybox Shop at 390px height", "issues": ["The shop title is clipped at the top (only 'Spend your spare score…' is visible)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [".screenshots/l10a.png", ".screenshots/l10_chip3.png", ".screenshots/l11a.png", ".screenshots/l12a.png", ".screenshots/l12_hp4.png", ".screenshots/l3.png", ".screenshots/l6.png", ".screenshots/l9.png"],
+  "action_items": [
+    "CRITICAL: Re-arm the bash from the raw throttle: `if (s.throttle < BASH_REARM)` at bonus-canvas.tsx:797. The current effectiveThrottle never drops below floors ≥0.55, so L8-L12 get one bash per run.",
+    "CRITICAL: Run L12 boss-spawned sneeze clouds through the same motion as L11 clouds (drift/float to baseY 0.78h plus dodge). Extract a shared updateSneezeCloud(g, dt, crossX) used by both loops so the clouds come into the bash band and Rush can charge.",
+    "HIGH: Fix boss hit tests (L3/L6/L9) so the bash band can reach bossY=0.32h at a 319px arena height. Scale the vertical slack with box.h or move the boss hitbox down. The L9 shield currently never cracks.",
+    "MEDIUM: Decide on L12 pacing. Today a single Rush gives 3 shatters and a KO. If 3 Rushes are intended, stop dimming after one shatter per Rush.",
+    "LOW: Crown colour thresholds should use >= (or hp<=8 → orange, hp<=4 → red). Delay endRun after BOSS DOWN so the brief is readable. Make the dodge offset larger than the hit slack, or tighten the slack for clouds.",
+    "LOW: Clean up stale comments (levels.ts:173-175 'L11 & L12 remain locked', advanceLevel 'Backyard is locked for now'). The debug jump should also reset rushActive/rushCharge/fluDimTimer. bonus-canvas.tsx is 2694 lines; split the boss renderers and tick logic into modules."
+  ],
+  "critical_code_review_comments": [
+    "bonus-canvas.tsx:797 re-arm uses the floor-clamped throttle, which breaks every level with floor ≥ 0.55.",
+    "bonus-canvas.tsx:1481-1499: the Lord Influenza cloud spawn sets baseY but the boss loop never applies it, so the clouds float at 0.45h forever.",
+    "The sand-mound seeding block is duplicated in continueFromShop (603-611) and the debug long-press (2231-2239). Extract seedSandMounds().",
+    "The Rush-charge calculation (sneeze-cloud + spec.n === 12 bonus) is duplicated at 1107-1114 and 1245-1252."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A", "frontend": "~65% (render/HUD/advance/debug/shatter-with-forced-rush pass; natural bashing on L8-L12, L12 Rush charge and L9 shield crack fail)"},
+  "seed_data_creation": "None. Runs wrote local high-score entries to browser localStorage only.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Viewport 844x390. Click throttle-brief-cta-bonus first. Debug jump: hover bbg-debug-next, mouse.down, wait 700ms, mouse.up. 9 jumps reach L10 and 11 reach L12. Throttle: mouse.click(717,154) for full, (717,331) for floor; one bash = top then bottom with about 260ms waits. Bank: click on mgc-bank-right (x 654-834, y 361); crosshairX = box.w*(x-654)/180, and the arena is 442x319. Crosshair-ready indicator: circle[r='40'][stroke='#111827'] opacity (0.9 ready, 0.35 not). For state introspection I temporarily added `(globalThis as any).__BBG = {rushChargeRef,bossRef,germsRef,sandMoundsRef,levelRef,rushActiveRef,box,germsThisLevelRef,livesRef}` at the top of runTick, plus a __BBG_T raw-throttle re-arm guard. Both are reverted (backup was /tmp/bonus-canvas.orig.tsx). Setting rushChargeRef.current=60 forces a Rush.",
+  "rca_of_issue": "L10-L12 unplayable: BASH_REARM (0.55) is compared against max(floor, throttle). The Backyard floors (0.66/0.70/0.75) and L8/L9 floors (0.58/0.62) all sit above it, so bashReadyRef is never set back to true. L12 also cannot be won because boss-spawned clouds stay at y=0.45h, 118px above the bash line, so they are outside the hit slack and the Rush meter, the only damage source, stays at 0. Repro: jump to L10, tap the throttle top then bottom 4 times, and only one mound chip appears."
+}
