@@ -2651,3 +2651,47 @@ previews, no current-family highlight.
 - Verified via screenshots: confetti fires on lock-in with the
   locked game's colour, ticker correctly accumulates 1-2-3 chips
   across rejects and resets on lock-in, red dev banner is gone.
+
+### Language Profiles — 10-slot /languages screen (Nov 2026)
+- New `/app/frontend/src/lib/language-profiles.ts` — tier-agnostic
+  registry of 10 profiles that wraps the existing offline
+  `spellcheck.ts` engine:
+  - 8 live: English, Spanish, French, German, Portuguese,
+    Russian, Hindi, Chinese — each with endonym, flag glyph,
+    `slatedTier` (sourced from `SPELLCHECK_LANGUAGE_TIER`),
+    script type, and (for Cyrillic / Devanagari / Han) a
+    plain-English keyboard hint.
+  - 2 blank: `__A` / `__B` named "Reserved A" and "Reserved B",
+    locked glyph, italic placeholder copy.
+- Added `useActiveLanguageProfile()` hook. Persists the active
+  profile id under AsyncStorage key `mee.language.v1`. On
+  hydrate it also calls `setLanguage(code)` on the spellcheck
+  module so a cold reboot restores spellcheck behaviour too.
+  Blank profiles can't be activated (guarded in `setActive`).
+- New `/app/frontend/app/languages/index.tsx` — dedicated route:
+  - Hero: "SETUP · LANGUAGES" eyebrow, 1-line title, offline
+    reassurance line, "8 live / 2 reserved" stat chips.
+  - Active banner: green card when a profile is set; dashed
+    empty-state card otherwise.
+  - 10 profile cards, each with flag, English name, endonym,
+    "Live" / "Reserved" chip, tier badge ("Studio · v3.00"),
+    and for specialized-script profiles an amber "Special
+    keyboard" chip.
+  - Tap to expand — reveals the keyboard hint, an "Open device
+    settings" button (uses `Linking.openSettings()`; iOS/Android
+    don't expose a stable deep-link to keyboard settings so this
+    is the best we can do), and a prominent "Activate" button
+    that flips to green "Active" once selected.
+  - Reserved cards are collapsed-only, show a dashed border and
+    italic "Reserved for a future language" explainer.
+- Added a `SECURITY → Languages` row to `/app/(tabs)/settings.tsx`
+  linking to `/languages` with a globe icon and the helpful
+  summary "10 profiles · 8 live offline dictionaries · 2 reserved".
+- Tier assignments are informational only here (per owner's
+  guidance: "tier agnostic... but slated to be opened at the
+  applicable payment tier"). The badges stay in sync with the
+  `SPELLCHECK_LANGUAGE_TIER` map in `spellcheck.ts` by import.
+- Verified via screenshots: all 10 cards render, activating
+  Hindi shows the green active banner, the Devanagari keyboard
+  hint appears, "Open device settings" button renders, and the
+  Settings entry point navigates to /languages cleanly.

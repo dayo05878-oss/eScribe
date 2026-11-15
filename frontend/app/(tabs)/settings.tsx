@@ -228,6 +228,21 @@ export default function SettingsScreen() {
             </View>
             <Feather name="chevron-right" size={18} color={colors.muted} />
           </TouchableOpacity>
+          <View style={styles.rowDivider} />
+          <TouchableOpacity
+            style={styles.row}
+            onPress={() => router.push("/languages" as any)}
+            testID="setting-languages"
+          >
+            <Feather name="globe" size={16} color={colors.brandPrimary} />
+            <View style={{ flex: 1 }}>
+              <Text style={styles.rowLabel}>Languages</Text>
+              <Text style={styles.rowValue}>
+                10 profiles · 8 live offline dictionaries · 2 reserved
+              </Text>
+            </View>
+            <Feather name="chevron-right" size={18} color={colors.muted} />
+          </TouchableOpacity>
         </View>
 
         <Text style={styles.sectionTitle}>ABOUT</Text>

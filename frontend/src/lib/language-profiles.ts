@@ -1,0 +1,286 @@
+// Language Profiles — 10-slot registry wrapping the spellcheck engine.
+// -----------------------------------------------------------------
+// The dedicated /languages screen renders these 10 cards. Eight are
+// "live" — they load a bundled offline dictionary and switch the
+// spellchecker. Two are "blank" placeholders ("Reserved A", "Reserved
+// B") held for future languages so the grid always reads as a full
+// set of ten.
+//
+// Tier mapping is **informational only** right now. Each profile
+// carries a `slatedTier` so the writer can see which paid tier the
+// profile is "slated to open at" when the gating ships. Activation
+// itself is tier-agnostic here — writers can set any live profile
+// as their setup selection without crossing a paywall.
+//
+// The active profile persists via AsyncStorage (`mee.language.v1`)
+// so a cold reboot restores the writer's choice. On activation we
+// also call `setLanguage` from the spellcheck module so document
+// scanning switches dictionaries in lock-step.
+
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useCallback, useEffect, useMemo, useState } from "react";
+
+import {
+  setLanguage,
+  SpellcheckLanguage,
+  SPELLCHECK_LANGUAGE_TIER,
+} from "./spellcheck";
+import type { Tier } from "./tier";
+
+export type LanguageProfileStatus = "live" | "blank";
+export type LanguageScript =
+  | "latin"
+  | "cyrillic"
+  | "devanagari"
+  | "han"
+  | "pending";
+
+export type LanguageProfile = {
+  // Stable id. For live profiles this is the SpellcheckLanguage
+  // code; for blank slots it's "__A" / "__B" so the registry never
+  // collides with a live code.
+  id: string;
+  // English display name ("English", "Spanish", …).
+  name: string;
+  // Endonym — how the language names itself ("Español", "日本語"…).
+  // For blank slots we just show the slot number.
+  endonym: string;
+  status: LanguageProfileStatus;
+  // Live profiles only — the SpellcheckLanguage the engine should
+  // flip to when this profile is activated.
+  spellcheckCode?: SpellcheckLanguage;
+  // The paid tier this profile is "slated" to unlock at. Shown as
+  // an info badge; NOT currently enforced.
+  slatedTier: Tier;
+  script: LanguageScript;
+  // A small emoji / glyph used as the card badge. Flags doubled
+  // so a single-flag language doesn't look naked next to CJK.
+  glyph: string;
+  // True for scripts that usually need a specialized OS keyboard
+  // (Devanagari, Han, Cyrillic). The screen surfaces an "Open
+  // device settings" row for these.
+  needsSpecialKeyboard: boolean;
+  // Plain-English keyboard hint shown under the card.
+  keyboardHint?: string;
+};
+
+// Full registry — order IS the display order on the screen.
+// Tier assignments mirror the mapping already baked into the
+// spellcheck module so the two never drift out of sync.
+export const LANGUAGE_PROFILES: readonly LanguageProfile[] = [
+  {
+    id: "en",
+    name: "English",
+    endonym: "English",
+    status: "live",
+    spellcheckCode: "en",
+    slatedTier: SPELLCHECK_LANGUAGE_TIER.en,
+    script: "latin",
+    glyph: "🇬🇧",
+    needsSpecialKeyboard: false,
+  },
+  {
+    id: "es",
+    name: "Spanish",
+    endonym: "Español",
+    status: "live",
+    spellcheckCode: "es",
+    slatedTier: SPELLCHECK_LANGUAGE_TIER.es,
+    script: "latin",
+    glyph: "🇪🇸",
+    needsSpecialKeyboard: false,
+    keyboardHint:
+      "Your default Latin keyboard works. Switch to a Spanish layout if you want ñ and accented vowels under a long-press.",
+  },
+  {
+    id: "fr",
+    name: "French",
+    endonym: "Français",
+    status: "live",
+    spellcheckCode: "fr",
+    slatedTier: SPELLCHECK_LANGUAGE_TIER.fr,
+    script: "latin",
+    glyph: "🇫🇷",
+    needsSpecialKeyboard: false,
+    keyboardHint:
+      "Your default Latin keyboard works. A French (AZERTY) layout speeds up ç, œ and the accent grave.",
+  },
+  {
+    id: "de",
+    name: "German",
+    endonym: "Deutsch",
+    status: "live",
+    spellcheckCode: "de",
+    slatedTier: SPELLCHECK_LANGUAGE_TIER.de,
+    script: "latin",
+    glyph: "🇩🇪",
+    needsSpecialKeyboard: false,
+    keyboardHint:
+      "Your default Latin keyboard works. A German (QWERTZ) layout puts ä, ö, ü and ß on the top row.",
+  },
+  {
+    id: "pt",
+    name: "Portuguese",
+    endonym: "Português",
+    status: "live",
+    spellcheckCode: "pt",
+    slatedTier: SPELLCHECK_LANGUAGE_TIER.pt,
+    script: "latin",
+    glyph: "🇵🇹",
+    needsSpecialKeyboard: false,
+    keyboardHint:
+      "Your default Latin keyboard works. A Portuguese layout surfaces ã, ç and the acute accent directly.",
+  },
+  {
+    id: "ru",
+    name: "Russian",
+    endonym: "Русский",
+    status: "live",
+    spellcheckCode: "ru",
+    slatedTier: SPELLCHECK_LANGUAGE_TIER.ru,
+    script: "cyrillic",
+    glyph: "🇷🇺",
+    needsSpecialKeyboard: true,
+    keyboardHint:
+      "Russian uses Cyrillic. Add the free \"Russian\" keyboard from your device's Language & Input settings, then switch to it when you write.",
+  },
+  {
+    id: "hi",
+    name: "Hindi",
+    endonym: "हिन्दी",
+    status: "live",
+    spellcheckCode: "hi",
+    slatedTier: SPELLCHECK_LANGUAGE_TIER.hi,
+    script: "devanagari",
+    glyph: "🇮🇳",
+    needsSpecialKeyboard: true,
+    keyboardHint:
+      "Hindi uses the Devanagari script. Add the free \"Hindi\" keyboard (iOS and Google Gboard both ship one) from your device's Language & Input settings.",
+  },
+  {
+    id: "zh",
+    name: "Chinese",
+    endonym: "中文",
+    status: "live",
+    spellcheckCode: "zh",
+    slatedTier: SPELLCHECK_LANGUAGE_TIER.zh,
+    script: "han",
+    glyph: "🇨🇳",
+    needsSpecialKeyboard: true,
+    keyboardHint:
+      "Chinese uses Han characters. Add a free Pinyin or Zhuyin keyboard from your device's Language & Input settings and switch to it to type.",
+  },
+  // Two reserved blanks — displayed anonymously until a future
+  // dictionary lands and promotes them to "live".
+  {
+    id: "__A",
+    name: "Reserved A",
+    endonym: "—",
+    status: "blank",
+    slatedTier: "carpet",
+    script: "pending",
+    glyph: "🔒",
+    needsSpecialKeyboard: false,
+  },
+  {
+    id: "__B",
+    name: "Reserved B",
+    endonym: "—",
+    status: "blank",
+    slatedTier: "carpet",
+    script: "pending",
+    glyph: "🔒",
+    needsSpecialKeyboard: false,
+  },
+] as const;
+
+// ------------------------------------------------------------
+// Active-profile persistence.
+// ------------------------------------------------------------
+
+const STORAGE_KEY = "mee.language.v1";
+
+type DiskShape = {
+  v: 1;
+  id: string;
+};
+
+async function readFromDisk(): Promise<string | null> {
+  try {
+    const raw = await AsyncStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<DiskShape> | null;
+    if (!parsed || typeof parsed.id !== "string") return null;
+    const match = LANGUAGE_PROFILES.find((p) => p.id === parsed.id);
+    if (!match || match.status !== "live") return null;
+    return match.id;
+  } catch {
+    return null;
+  }
+}
+
+async function writeToDisk(id: string): Promise<void> {
+  const payload: DiskShape = { v: 1, id };
+  try {
+    await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+  } catch {
+    // Non-fatal — the in-memory copy still drives this session.
+  }
+}
+
+export type ActiveLanguageApi = {
+  // Currently active profile id. null until the on-disk value is
+  // hydrated. Blank profiles can't be active, so this is always
+  // either null or a live profile id.
+  activeId: string | null;
+  loaded: boolean;
+  // Live profile for the active id, or null while hydrating /
+  // when nothing is set yet.
+  activeProfile: LanguageProfile | null;
+  // Set the active profile. Blank profiles are rejected. Also
+  // kicks the spellcheck engine so document scanning swaps.
+  setActive: (id: string) => Promise<void>;
+};
+
+export function useActiveLanguageProfile(): ActiveLanguageApi {
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    readFromDisk().then((id) => {
+      if (!alive) return;
+      setActiveId(id);
+      setLoaded(true);
+      // Mirror the on-disk choice into the spellcheck engine so a
+      // writer who sets Spanish, kills the app, and relaunches
+      // immediately gets Spanish checking on their next scan.
+      if (id) {
+        const match = LANGUAGE_PROFILES.find((p) => p.id === id);
+        if (match && match.spellcheckCode) {
+          void setLanguage(match.spellcheckCode);
+        }
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const activeProfile = useMemo(() => {
+    if (!activeId) return null;
+    return LANGUAGE_PROFILES.find((p) => p.id === activeId) ?? null;
+  }, [activeId]);
+
+  const setActive = useCallback(async (id: string) => {
+    const match = LANGUAGE_PROFILES.find((p) => p.id === id);
+    if (!match || match.status !== "live") return;
+    setActiveId(match.id);
+    await writeToDisk(match.id);
+    if (match.spellcheckCode) {
+      await setLanguage(match.spellcheckCode);
+    }
+  }, []);
+
+  return { activeId, loaded, activeProfile, setActive };
+}
