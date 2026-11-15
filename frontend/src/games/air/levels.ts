@@ -24,7 +24,10 @@ export type AirTheme =
   | "birdstrike"     // L6 Engine damage + flock
   | "dogfight-1"     // L7 Single drone dogfight
   | "dogfight-2"     // L8 Two drones + mayday
-  | "swarm";         // L9 Drone swarm
+  | "swarm"          // L9 Drone swarm
+  | "deadstick"      // L10 ELITE — engine ruined, control lag + restarts
+  | "swarm-song"     // L11 ELITE — e-warfare reading-comprehension (stub)
+  | "locked-coords"; // L12 ELITE — re-entry payoff for the L2 coord-lock
 
 export type AirLevelSpec = {
   n: number;
@@ -168,6 +171,48 @@ export const AIR_LEVELS: readonly AirLevelSpec[] = [
     skyBottom: "#7C2D12",
     sprites: { drone: 2.5, tracer: 3 },
     intro: "Swarm inbound. Fly for your life — every second scores.",
+  },
+  {
+    n: 10,
+    theme: "deadstick",
+    name: "Deadstick",
+    blurb: "Engine ruined. Control lag, flickering avionics, hot restarts.",
+    startThrottle: 0.6,
+    scoreRate: 12,
+    skyTop: "#1C1917",
+    skyMid: "#292524",
+    skyBottom: "#44403C",
+    intro: "She's torn up bad. Fly on nerve. Restart when she quits.",
+  },
+  {
+    // L11 — the real e-warfare "reading comprehension" level. A
+    // sector map lives at the bottom of the HUD; drift the plane
+    // laterally into the green bands to build SILENT PASSAGE while
+    // dodging tracers spat by red sectors. Clearing the meter
+    // early earns a bonus; running the clock still auto-hands off
+    // to L12 so the elite ladder stays reachable.
+    n: 11,
+    theme: "swarm-song",
+    name: "The Swarm's Own Song",
+    blurb: "Read the jam map. Fly the quiet bands, dodge the red.",
+    startThrottle: 0.65,
+    scoreRate: 10,
+    skyTop: "#020617",
+    skyMid: "#0F172A",
+    skyBottom: "#1E1B4B",
+    intro: "Receiver's listening. Pick the quiet sectors — fly them home.",
+  },
+  {
+    n: 12,
+    theme: "locked-coords",
+    name: "The Locked Coordinates",
+    blurb: "Re-entry corridor. Clean lane if you locked L2, haze if not.",
+    startThrottle: 0.55,
+    scoreRate: 10,
+    skyTop: "#7C2D12",
+    skyMid: "#B45309",
+    skyBottom: "#FBBF24",
+    intro: "Home field on glide. Hold the lane — bring her down safe.",
   },
 ] as const;
 

@@ -1,0 +1,35 @@
+{
+  "summary": "Re-check of L10 'Deadstick' only (L11/L12 were not re-tested). Harness: /app/tests/air_l10_deadstick_i60.py. Two full L10 sessions at 844x390: Mayday DECLINED (coord NO) and Mayday ACCEPTED (coord YES). An in-page sampler recorded every 100ms, and a 40ms RESPONSE-bar watcher ran during the stick jolts. ALL 3 iter-59 bugs are FIXED and every regression check passes. (1) The flicker now clears on its own. Declined run: 6 pulses (starts at 2.1/5.2/7.8/9.7/12.5/15.2s), each lasting 400-500ms. Accepted run: 4 pulses (5.0/8.4/13.5/17.2s), each 400-500ms. Longest continuous run was 500ms (spec ≤600ms), and the flicker never showed on L11. (2) The RESPONSE bar drops. A center→top pitch snap took it 100→65% (−35%) when declined and 100→71% (−29%) when accepted. It recovered at about 0.28/s, and the declined jolt turned it amber. An aggressive multi-axis slam (pitch top↔bottom ×3, bank ×3) took it 93%→6% and turned it red; the sampler saw green, amber and red. (3) The paid restart works in the declined run. There were 3 stalls (sampler: 6.4s, 11.3s, 15.9s; gaps after each relight 4.6s and 4.3s). The prompt sub-line read '2 free left' → '1 free left' → 'RESTART — costs 60 pts', and tapping RELIGHT on the 3rd stall took SCORE from 216 to 156 (exactly −60). Free restarts cost nothing (+1 from passive score). Regressions: clean L9→L10 entry (0 drones and 0 tracers in the first 5 samples, lives 1→1). The air-l10-hud is present on every L10 sample. First stall times are inside the new windows: declined 6.0-6.4s (4.0-6.5), accepted 7.2-7.6s (5.5-8.0); accepted gaps were 5.6s and 6.4s. RELIGHT closes the prompt, restores thrust (238/225 kt → about 347 kt 1.6s later) and lowers the counter (declined 2→1→0, accepted 3→2→1). The gate holds: the prompt stayed open to L10+23.6s (declined) and L10+23.5s (accepted) with the level still at 10. After RELIGHT, L11 starts at once and the air-l11-hud appears. 0 pageerrors and 0 console errors/warnings in both runs.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "L10 cockpit", "issues": [
+        "LOW (carried from iter 59, not changed): the HUD sub-line only shows 'RESTARTS · N' and has no stall countdown. The dev 'DBG ▸' pill still overlaps the RESPONSE HUD.",
+        "LOW: if the paid RELIGHT is tapped after the 22s gate, L11 starts on the same frame. The 'RESTART COST · −60 PTS' banner is then never visible; it was not seen 120ms after the tap in the declined run. The −60 still shows up correctly in the SCORE readout. The banner was not checked for a paid restart made before 22s."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/air_l10_deadstick_i60.py", "/app/.screenshots/i60_decline_prompt.jpg", "/app/.screenshots/i60_decline_gate.jpg", "/app/.screenshots/i60_decline_flicker.jpg", "/app/.screenshots/i60_accept_slam.jpg", "/app/.screenshots/i60_accept_gate.jpg"],
+  "action_items": [
+    "None blocking. L10 is green.",
+    "LOW (optional): keep the 'RESTART COST · −60 PTS' banner visible across the L10→L11 handoff, or skip the auto-advance for one tick after a paid relight, so the player sees why the score dropped.",
+    "LOW (optional, carried from iter 59): add a stall countdown to the deadstick HUD, and move the DBG pill off the HUD.",
+    "LOW (unverified, possible harness artifact): after the multi-axis slam (fast mouse moves 40ms apart, then a release at center), the L11 screenshot showed the PITCH knob still at top and the bank sliders at the right edge (ALT climbing to 37112 ft). The MGCSlider may drop the last pointer-move before release on fast gestures. Worth a quick manual check of console.tsx MGCSlider release handling."
+  ],
+  "critical_code_review_comments": [
+    "The flicker clear (air-canvas.tsx:1138-1144) now uses l10FlickerUntilRef and resets it to 0. That is correct and avoids the stale closure.",
+    "The drain is now instantaneous: (dP+dB+0.6·dT)·0.3 per frame. prevThrottleRef is updated at the end of the tick together with pitch and bank (line 774), so it is a true frame-delta.",
+    "The RESPONSE UI state still updates through a random 15% gate (line 1180). This is fine visually, but the bar can lag the true value by a few frames.",
+    "air-canvas.tsx is about 2704 lines, far above the 700-line guideline. The L10/L11/L12 logic should be split into modules."
+  ],
+  "updated_files": ["/app/tests/air_l10_deadstick_i60.py (new harness; no app source changes)"],
+  "success_rate": {"backend": "N/A", "frontend": "100%: 10/10 L10 checks in both Mayday branches (3 previously failing checks are now green, plus 7 regression checks)"},
+  "seed_data_creation": "None.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run in browser_automation (page_url http://localhost:3000/salihub/air/play): src=open('/app/tests/air_l10_deadstick_i60.py').read(); ns={'MAYDAY_MODE':'decline'|'accept','COORD_MODE':bool,'FAST_L9':True}; exec('async def __run(page):\\n'+textwrap.indent(src,'    '), ns); await ns['__run'](page). The declined run relights fast, so the 3rd (paid) stall fits inside 22s. It holds the paid prompt until 23.5s to test the gate. The accepted run holds any stall after 15s. Flicker is detected via testID air-l10-flicker, and the bar via air-l10-hud > children[1] > fill (style.width and backgroundColor).",
+  "rca_of_issue": "All iter-59 root causes are resolved: the stale-closure flicker guard was replaced by a ref check, the dt²-scaled drain was replaced by an instantaneous per-delta drain, and the stall cadence was tightened so 3+ stalls fit in 22s."
+}

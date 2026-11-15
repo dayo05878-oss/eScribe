@@ -1,0 +1,43 @@
+{
+  "summary": "Focused L10 'Deadstick' verification. Harness: /app/tests/air_l10_deadstick_i59.py. Ran 4 full runs: 2 with Mayday declined (L2 NO) and 2 with Mayday accepted (L2 YES / NO), at 844x390, with a 100ms in-page sampler. PASS: clean entry (L9 drones/tracers cleared, 0 sprites in the first 5 samples, lives equal at L9 exit and L10 entry); the RESPONSE HUD renders; engine stall timing is inside spec (declined 8.4/8.9s and 16.9/17.6s, accepted 11.1/13.1s); the ENGINE OUT prompt, 'ENGINE OUT · RESTART' banner and RELIGHT button work; RELIGHT closes the prompt and consumes the free budget (declined 2→1→0, accepted 3→2); no score charge on free restarts; airspeed recovers after relight (0-9 kt stalled → 327-375 kt about 3s later); the auto-advance gate holds (prompt held open to L10+24.1s and level stayed at 10); after RELIGHT the level hands off to L11 within 0.6s; the L11 HUD appears; no pageerrors. FAIL: (1) the AVIONICS FLICKER red tint and needle jitter never clear. Each run had exactly one pulse, and it stayed on until the level ended (17.7s, 21.6s, 18.9s), caused by a stale closure. (2) The RESPONSE bar never visibly drops, even for a full-travel pitch jolt (min 99.7%), because the drain formula is scaled by dt twice. (3) The paid-restart path ('costs 60 pts', −60 score) cannot be reached in a 22s level, so it is never shown in either Mayday branch.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "L10 avionics flicker (air-canvas.tsx:1124)", "issue": "The flicker gets stuck on. The tick logic checks `if (l10Flicker && ts() >= l10FlickerUntilRef.current) setL10Flicker(false)`, but tickGame is captured once by the rAF loop effect (deps [gameOverReason], line 602). Inside the tick, `l10Flicker` is therefore always the value from the first render (false), so the clear never runs. In all 3 sampled runs the red overlay and the ALT/SPD/HDG jitter came on at 3.1-4.3s and stayed on for the rest of L10. Spec: auto-clear after 0.42s.", "testID": "air-l10-flicker", "priority": "HIGH"},
+      {"component": "L10 RESPONSE bar drain (air-canvas.tsx:638-645)", "issue": "dP/dB are per-frame deltas, and they are then multiplied by dt again in `(L10_RESP_RECOVER - drain) * dt`. A full 0→1 pitch step drains only about 0.9*1*0.016 ≈ 1.4%. The measured minimum was 99.7%, and 100% during jolts in the other 3 runs. So the bar never turns amber or red, and response-based lag scaling (tau = lagBase/resp) never kicks in.", "testID": "air-l10-hud", "priority": "HIGH"},
+      {"component": "L10 paid restart", "issue": "The '60 pts' charge can't happen in practice. The level lasts LEVEL_DURATION=22s and each next stall is anchored at relight time + 7-11s (declined) or 10-14s (accepted). So at most 2 stalls happen when declined (2 free) and 1-2 when accepted (3 free). Every run ended with 0 (declined) or 2 (accepted) free restarts left. The 'RESTART — costs 60 pts' text and the score penalty were never reached.", "testID": "air-restart-prompt", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "L10 cockpit", "issues": [
+        "The RESPONSE HUD sub-line only shows 'RESTARTS · N'. The spec asks for a stall countdown as well, and there isn't one (line 2056).",
+        "The dev 'DBG ▸ L11' pill sits on top of the RESPONSE HUD and hides the 'RESTARTS · N' sub-line (see the i59_decline_flicker/prompt screenshots). It's dev-only, but it hides the only restart counter outside the prompt.",
+        "The RESPONSE HUD box overlaps the left edge of the 'SPD ... kt' readout strip at the top of the cockpit.",
+        "The flicker adds random jitter to the needles (lines 1955-1965) rather than freezing them as the spec says. Because the flicker gets stuck, the ALT readout jumped between about 3000 and 19000 ft for the whole level. That made the 0.14 altitude drop and the lockout impossible to verify from the UI."
+      ]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/air_l10_deadstick_i59.py", "/app/.screenshots/i59_decline_flicker.jpg", "/app/.screenshots/i59_decline_prompt.jpg", "/app/.screenshots/i59_accept_prompt.jpg"],
+  "action_items": [
+    "HIGH: Fix the stuck flicker at air-canvas.tsx:1124. Stop reading the `l10Flicker` state inside tickGame and use the ref instead: `if (l10FlickerUntilRef.current > 0 && ts() >= l10FlickerUntilRef.current) { l10FlickerUntilRef.current = 0; setL10Flicker(false); }`. Also check tickGame for other React state it reads, since it is a stale closure.",
+    "HIGH: Make the RESPONSE drain respond to input velocity. For example `l10ResponseRef.current = clamp(resp + L10_RESP_RECOVER*dt - (dP + dB + dT*0.6*dt) * K)` with K about 0.9-1.5. A full-stick snap should then drain about 60-90% and recover over about 3s.",
+    "MEDIUM: Make the paid restart reachable. Options: extend L10 (for example 35-40s), shorten the stall gaps, or pause levelElapsed while stalled. Then 'costs 60 pts' and the −60 score are possible in both Mayday branches. Alternatively, drop the feature from the spec.",
+    "LOW: Add a stall countdown to the deadstickHud sub-line (for example 'NEXT STALL ~4s · RESTARTS 2'), or update the spec.",
+    "LOW: Move the dev DBG pill or the RESPONSE HUD so they don't overlap, and keep the HUD clear of the SPD readout strip.",
+    "LOW: The engine-out callout reuses voiceRef.say('l6_bird_strike') at line 1138. Consider a dedicated 'engine out' line.",
+    "LOW: The lockout sets tgtThr=0, but airThrottleFloor(10)=0.85 overrides it, so thrust is never actually locked out. This is harmless; just be aware of it."
+  ],
+  "critical_code_review_comments": [
+    "Stale-closure risk: the rAF loop effect captures tickGame only once, when gameOverReason changes. Any React state read inside tickGame (as opposed to refs) is frozen. l10Flicker is one confirmed case. Check others with grep.",
+    "The flicker scheduler keeps firing setWarning('AVIONICS FLICKER') and the warn beep every 1.8-5.5s even while the overlay is already stuck on.",
+    "air-canvas.tsx is about 2685 lines, far above the 700-line guideline. The per-level L10/L11/L12 logic should be split into modules."
+  ],
+  "updated_files": ["/app/tests/air_l10_deadstick_i59.py", "/app/frontend/src/games/air/air-canvas.tsx (added testID 'air-l10-flicker' on the flicker overlay and 'air-l10-hud' on the deadstick HUD; no logic changes)"],
+  "success_rate": {"backend": "N/A", "frontend": "6/9 L10 checks pass (entry clean, HUD present, stall timing, RELIGHT, auto-advance gate + L11 handoff, no console errors). Fails: flicker auto-clear, response-bar lag feedback, paid-restart path. Lockout and altitude drop are checked in code only, because the stuck flicker made the UI readouts unusable."},
+  "seed_data_creation": "None.",
+  "retest_needed": true,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Run in browser_automation: src=open('/app/tests/air_l10_deadstick_i59.py').read(); ns={'MAYDAY_MODE':'decline'|'accept','COORD_MODE':bool,'FAST_L9':True}; exec('async def __run(page):\\n'+textwrap.indent(src,'    '), ns); await ns['__run'](page). FAST_L9 is required: L8 reliably drains 2 of 3 lives and L9 kills fast, so the harness chains L8→L9→L10 within L9's 1s invuln. It retries with a reload up to 4 times. The flicker overlay is detected by computed bg rgba(220, 38, 38, 0.22) (now also testID air-l10-flicker). The summary line 'flicker starts/pulse_ms' should show multiple pulses of about 400-500ms after the fix. 'bar min' should drop well below 100 after the drain fix.",
+  "rca_of_issue": "Stuck flicker: useEffect(loop, [gameOverReason]) at lines 583-602 runs tickGame from the closure of the render that mounted it, where l10Flicker === false. The clear branch at line 1124 (`l10Flicker && ...`) is never true, and setL10Flicker(false) is only called again on the next L10 entry or reset. Repro: reach L10 with any Mayday choice. The red tint appears at about 2-5s and stays until L11. Mitigation: gate the clear on l10FlickerUntilRef instead. Response bar: the drain is a per-frame delta multiplied by dt (velocity*dt^2), which makes it effectively zero."
+}

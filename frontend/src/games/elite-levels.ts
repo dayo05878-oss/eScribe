@@ -66,9 +66,9 @@ const PLACEHOLDER: Record<string, Omit<EliteGameMeta, "slug">> = {
   },
   air: {
     title: "Air",
-    tagline: "Elite skies — themes TBD.",
+    tagline: "Deadstick · (TBD) · (TBD).",
     levels: [
-      { n: 10, kind: "hard-room", name: "Elite L10", teaser: "Theme TBD." },
+      { n: 10, kind: "hard-room", name: "Deadstick", teaser: "Engine ruined. Fly on nerve, restart on faith." },
       { n: 11, kind: "hard-room", name: "Elite L11", teaser: "Theme TBD." },
       { n: 12, kind: "boss", name: "Elite Boss", teaser: "Theme TBD." },
     ],

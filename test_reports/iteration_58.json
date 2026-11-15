@@ -1,0 +1,32 @@
+{
+  "summary": "Frontend-only smoke test of the L11/L12 fixes on the public preview (/salihub/air/play, 844x390), using the new harness /app/tests/air_l12_touchdown_i58.py. This is i57 plus a hook that counts HTMLMediaElement.play calls and a dump of the 'mee.air.scores.v1' leaderboard in localStorage. 3 browser sessions, 3 L12 touchdowns, 0 page errors. ALL MANDATORY CHECKS PASS. Run 1 (natural progression, L2 YES -> LOCKED, entered L12 with 3 lives): headline 'Touchdown · Home coordinates matched.' and no 'Mission complete' text anywhere; debrief_win.mp3 played exactly once; storage holds exactly 1 run (1223, L12, Touchdown reason); badge '★ NEW PERSONAL BEST' with no '#2 · Best: SAME' artifact. Run 2 (natural progression, L2 NO -> DEGRADED + RUNWAY SIGNAL, 3 lives, 1 hit at +19.7s): same results (Touchdown headline, 1 voice play, 1 stored run of 490, NEW PERSONAL BEST, 'Hard landing · no lock' moment). Run 3 (DBG -> L11 -> branch picker modal shown -> CLEAN CORRIDOR preview): Touchdown headline, 1 voice play, 1 stored run of 1107. After that, REPLAY reset to L1 with 3 lives. The second run later ended on L9 from a tracer hit while the DBG harness was climbing (not a real bug). Its card correctly showed '#2 on your leaderboard · Best: 1,107' against a different earlier run, so this is not a duplicate. Regressions PASS: L1->L11 playable; L11 was survived in both natural runs with no lives lost (lives=[2]), purple jam pulses were 500ms x3, and the level cleared to L12 at +21.4s and +21.5s; the L12 +1 life bonus applied (2->3); sprites cleared on every level transition.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Game-over HUD vs recap score", "issue": "In run 1 the top HUD showed SCORE 1224 while the debrief card FINAL SCORE showed 1,223 (off by 1). Likely cause: finalScore is snapshotted inside triggerGameOver mid-tick, and later code in the same tickGame call still adds score before mgc.setHud publishes. Cosmetic only.", "testID": "air-replay", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Air game-over card (landscape 844x390)", "issues": ["The 'DBG ▸ L12' debug pill sits on top of the 'MISSION DEBRIEF' eyebrow and the first letter of the headline. If this pill can ship to non-dev builds, hide it or lower its z-order while the debrief is open."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/tests/air_l12_touchdown_i58.py"],
+  "action_items": [
+    "(Optional, LOW) Make the HUD score match recap.finalScore after game over, e.g. publish the HUD from scoreRef inside triggerGameOver, or stop adding score after gameOverTriggeredRef flips.",
+    "(Optional, LOW) Hide the DBG level pill while the game-over card is visible."
+  ],
+  "critical_code_review_comments": [
+    "air-canvas.tsx:745-751: auto-advance now excludes n===12. The touchdown at 1412-1435 is L12's only exit. Verified: 'Mission complete' never rendered in 3 touchdowns.",
+    "air-canvas.tsx:540-546: gameOverTriggeredRef guard flips synchronously and is reset in resetRun (496). Verified: exactly 1 stored run per game over.",
+    "voice.say('debrief_win') at 1434 is called outside the triggerGameOver guard. This is safe now because no second path reaches it on L12, but moving the voice call inside triggerGameOver (or gating it on the ref) would make this robust.",
+    "air-canvas.tsx is 2685 lines, far above the 700-line guideline. Consider splitting the per-level tick logic (L10/L11/L12) into modules."
+  ],
+  "updated_files": ["/app/tests/air_l12_touchdown_i58.py"],
+  "success_rate": {"backend": "N/A", "frontend": "100% (all 3 mandatory checks + 4 regressions passed; 2 low cosmetic findings)"},
+  "seed_data_creation": "None. Leaderboard entries exist only in each ephemeral browser context's localStorage.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Harness: /app/tests/air_l12_touchdown_i58.py. Set MODE ('natural'|'replay') and ANSWER at the top. Run it in browser_automation via: src=open(path).read(); exec('async def __run(page):\\n'+textwrap.indent(src,'    '), ns); await ns['__run'](page). go_report() prints the headline, rank badge, debrief_win play count (HTMLMediaElement.play hook) and the localStorage runs. Touchdown occurs at about bot +21s.",
+  "rca_of_issue": "The i57 double game-over is resolved. Root cause was LEVEL_DURATION == L12_TOUCHDOWN_AT (22s) plus a stale-state guard. Both are now fixed (n!==12 exclusion and the ref guard)."
+}

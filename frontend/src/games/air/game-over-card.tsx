@@ -142,11 +142,11 @@ export default function AirGameOverCard({
           ) : null}
 
           <View style={styles.btnRow}>
-            <TouchableOpacity style={styles.replayBtn} onPress={onReplay}>
+            <TouchableOpacity testID="air-replay" style={styles.replayBtn} onPress={onReplay}>
               <Text style={styles.replayBtnText}>REPLAY</Text>
             </TouchableOpacity>
             {onExit ? (
-              <TouchableOpacity style={styles.exitBtn} onPress={onExit}>
+              <TouchableOpacity testID="air-exit" style={styles.exitBtn} onPress={onExit}>
                 <Text style={styles.exitBtnText}>EXIT</Text>
               </TouchableOpacity>
             ) : null}

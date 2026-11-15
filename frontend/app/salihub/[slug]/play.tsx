@@ -89,7 +89,13 @@ export default function SaliPlayScreen() {
         ref={gameRef}
         title={game.title}
         letter={game.letter}
-        maxLevel={game.slug === "space" ? 12 : 9 /* Space has Elite L10-L12; others cap at 9 */}
+        maxLevel={
+          game.slug === "space"
+            ? 12 /* Space has Elite L10-L12 */
+            : game.slug === "air"
+              ? 12 /* Air Elite L10/L11/L12 shipped (L11 placeholder) */
+              : 9 /* Others cap at 9 */
+        }
         onControlChange={setCtrl}
       >
         {game.slug === "space" ? (
