@@ -164,6 +164,12 @@ const L12_CORRIDOR_DRIFT_HZ = 0.18;  // how often the corridor target moves
 const L12_SCAN_TARGET_WINDOW = 0.12; // how tight the scan "sweet spot" is
 const L12_SCAN_NEEDED = 1.0;         // scan progress required when unlocked
 
+// Length of the cinematic star-trails flourish shown when the
+// writer touches down on L12. During this window the Mission
+// Replay card is withheld, the ship streaks forward, and star
+// lines elongate toward the player.
+const TOUCHDOWN_FLOURISH_SEC = 2.2;
+
 // ----------------------------------------------------------------- //
 // Types                                                             //
 // ----------------------------------------------------------------- //
@@ -365,6 +371,15 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
   // L12 level-select / start screen.
   const l12BranchOverrideRef = useRef<boolean | null>(null);
   const [l12BranchModalOpen, setL12BranchModalOpen] = useState(false);
+  // Mirrors the modal state inside refs so the RAF loop can gate
+  // itself without re-subscribing — otherwise L11 would keep
+  // advancing behind the branch picker.
+  const l12BranchModalOpenRef = useRef(false);
+  // Touchdown flourish — a short cinematic star-trails window shown
+  // when the mission ends on "Touchdown. Home coordinates matched.".
+  // Delays the recap card so the ending lands with more weight.
+  const touchdownFlourishRef = useRef(0);
+  const [touchdownFlourish, setTouchdownFlourish] = useState(0);
   const l12FuelRef = useRef(1);
   const l12CorridorYRef = useRef(0.5);
   const l12AccuracySumRef = useRef(0);
@@ -390,6 +405,33 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
   // True once the branch has been resolved for this session's L12
   // entry, so we don't flip branches mid-level.
   const l12BranchActiveRef = useRef<boolean | null>(null);
+
+  // Keep the branch-modal ref synced with state (used by the RAF
+  // loop to pause the game while the picker is open).
+  useEffect(() => {
+    l12BranchModalOpenRef.current = l12BranchModalOpen;
+  }, [l12BranchModalOpen]);
+  // Drive the touchdown flourish timer in React state so we can
+  // trigger the recap card once it elapses. We only need rough
+  // (~15 fps) resolution because the visual tween is already
+  // handled by the RAF loop via the ref.
+  useEffect(() => {
+    if (touchdownFlourish <= 0) return;
+    const start = nowSeconds();
+    const i = setInterval(() => {
+      const remaining = Math.max(0, TOUCHDOWN_FLOURISH_SEC - (nowSeconds() - start));
+      setTouchdownFlourish(remaining);
+      if (remaining <= 0) {
+        clearInterval(i);
+        // Reveal the Mission Replay card now that the flourish is done.
+        if (fatalMsgRef.current) {
+          setGameOver(fatalMsgRef.current);
+        }
+      }
+    }, 66);
+    return () => clearInterval(i);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [touchdownFlourish > 0]);
 
   // Snapshot of the completed run surfaced on the Game-Over card.
   const [recap, setRecap] = useState<{
@@ -688,6 +730,8 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
     l12ScanTargetTimerRef.current = 0;
     l12BranchActiveRef.current = null;
     eliteBonusAppliedRef.current = new Set();
+    touchdownFlourishRef.current = 0;
+    setTouchdownFlourish(0);
     setL12PlasmaOn(false);
     setRecap(null);
     setGameOver(null);
@@ -802,7 +846,18 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
       // overwrite the recap.
       if (fatalMsgRef.current) return;
       fatalMsgRef.current = msg;
-      setGameOver(msg);
+      // Starfield Finale — a successful L12 touchdown earns a short
+      // cinematic star-trails window before the Mission Replay card
+      // appears. Arm it here; the useEffect below will defer the
+      // setGameOver call so the flourish gets stage time.
+      const isTouchdown = msg === "Touchdown. Home coordinates matched.";
+      if (isTouchdown) {
+        touchdownFlourishRef.current = TOUCHDOWN_FLOURISH_SEC;
+        setTouchdownFlourish(TOUCHDOWN_FLOURISH_SEC);
+        beeps.play("chime");
+      } else {
+        setGameOver(msg);
+      }
       // Clear the L12 plasma veil so it can't cover the Mission
       // Replay card if the writer died during the sheath.
       l12PlasmaActiveRef.current = false;
@@ -817,7 +872,9 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
         mechanicBannerTimerRef.current = null;
       }
       setMechanicBanner(null);
-      beeps.play("warn");
+      if (!isTouchdown) {
+        beeps.play("warn");
+      }
       hapticSelection();
 
       // Always read the freshest level from the ref — this callback
@@ -986,7 +1043,17 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
       const t = nowSeconds();
       const dt = Math.min(0.05, Math.max(0, t - last));
       last = t;
-      if (!fatalMsgRef.current && phase === "play" && !briefingPendingRef.current) step(dt);
+      if (
+        !fatalMsgRef.current
+        && phase === "play"
+        && !briefingPendingRef.current
+        && !l12BranchModalOpenRef.current
+      ) step(dt);
+      // Advance the touchdown-flourish clock regardless of pause
+      // gates so the star-trails overlay animates smoothly.
+      if (touchdownFlourishRef.current > 0) {
+        touchdownFlourishRef.current = Math.max(0, touchdownFlourishRef.current - dt);
+      }
       setFrame((f) => (f + 1) & 0xffff);
       raf = requestAnimationFrame(tick);
     };
@@ -2318,6 +2385,63 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
         ) : null}
       </View>
 
+      {/* Touchdown Starfield Finale — a short cinematic window played
+          after a successful L12 landing before the Mission Replay
+          card. Star streaks elongate as the clock ticks down from
+          TOUCHDOWN_FLOURISH_SEC to 0, then the recap takes over. */}
+      {touchdownFlourish > 0 ? (
+        <View style={styles.touchdownVeil} pointerEvents="none">
+          {/* Streak layer — 24 pseudo-random lines radiating from
+              the ship point. Length and opacity scale with progress. */}
+          {Array.from({ length: 24 }).map((_, i) => {
+            const prog = 1 - Math.max(0, Math.min(1, touchdownFlourish / TOUCHDOWN_FLOURISH_SEC));
+            // prog goes 0 -> 1 across the flourish.
+            const seed = (i + 1) * 0.1731;
+            const ang = (pseudo(i * 7 + 3) - 0.5) * Math.PI * 2;
+            const r0 = 24 + pseudo(i * 11 + 1) * 40;
+            const r1 = r0 + 180 + prog * 280 + pseudo(i * 13 + 2) * 80;
+            const cx = W / 2 + Math.cos(ang) * r0;
+            const cy = H / 2 + Math.sin(ang) * r0;
+            const ex = W / 2 + Math.cos(ang) * r1;
+            const ey = H / 2 + Math.sin(ang) * r1;
+            const len = Math.hypot(ex - cx, ey - cy);
+            const theta = (Math.atan2(ey - cy, ex - cx) * 180) / Math.PI;
+            const op = 0.25 + prog * 0.75 + pseudo(i * 19 + seed * 10) * 0.1;
+            const thickness = 1.2 + prog * 1.6;
+            // RN rotates around the view's centre, so place the streak
+            // by its midpoint — otherwise the "radiating from centre"
+            // illusion drifts toward the right edge as streaks lengthen.
+            const mx = (cx + ex) / 2;
+            const my = (cy + ey) / 2;
+            return (
+              <View
+                key={`tstreak-${i}`}
+                style={{
+                  position: "absolute",
+                  left: mx - len / 2,
+                  top: my - thickness / 2,
+                  width: len,
+                  height: thickness,
+                  backgroundColor: i % 3 === 0 ? "#FDE68A" : "#F5E9FF",
+                  opacity: Math.min(1, op),
+                  borderRadius: 1,
+                  transform: [{ rotate: `${theta}deg` }],
+                }}
+              />
+            );
+          })}
+          <View style={styles.touchdownCaptionBox} pointerEvents="none">
+            <Text style={styles.touchdownEyebrow}>HOME COORDINATES</Text>
+            <Text style={styles.touchdownTitle}>TOUCHDOWN</Text>
+            <Text style={styles.touchdownSub}>
+              {l12BranchActiveRef.current === true
+                ? "Locked descent. Clean path."
+                : "Blind descent. You made it."}
+            </Text>
+          </View>
+        </View>
+      ) : null}
+
       {gameOver ? (
         <GameOverCard
           reason={gameOver}
@@ -2811,6 +2935,48 @@ const styles = StyleSheet.create({
     letterSpacing: 2,
     marginTop: 6,
     marginBottom: 10,
+    textAlign: "center",
+  },
+  // Touchdown Starfield Finale ------------------------------------
+  touchdownVeil: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: "rgba(2,0,20,0.72)",
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 60,
+    overflow: "hidden",
+  },
+  touchdownCaptionBox: {
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderRadius: 14,
+    backgroundColor: "rgba(26,9,68,0.55)",
+    borderWidth: 1,
+    borderColor: "rgba(252,211,77,0.55)",
+    alignItems: "center",
+  },
+  touchdownEyebrow: {
+    color: "#A7F3D0",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 3,
+    marginBottom: 4,
+  },
+  touchdownTitle: {
+    color: "#FDE68A",
+    fontSize: 28,
+    fontWeight: "900",
+    letterSpacing: 6,
+    textShadowColor: "rgba(252,211,77,0.55)",
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 10,
+  },
+  touchdownSub: {
+    color: "#F5E9FF",
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 1.6,
+    marginTop: 6,
     textAlign: "center",
   },
 });

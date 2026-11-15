@@ -310,29 +310,31 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   momentRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
+    // Stacked label-on-top / detail-below layout. Long elite labels
+    // like "HOME COORDS · LOCKED" used to crowd the detail column
+    // and wrap awkwardly; stacking gives every moment room to
+    // breathe without touching the detail string.
+    flexDirection: "column",
+    alignItems: "stretch",
     paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingVertical: 6,
     backgroundColor: "rgba(124,58,237,0.18)",
     borderRadius: 8,
     borderWidth: 1,
     borderColor: "rgba(167,139,250,0.35)",
+    gap: 2,
   },
   momentLabel: {
     color: "#A7F3D0",
     fontSize: 10,
     fontWeight: "900",
-    letterSpacing: 1.2,
+    letterSpacing: 1.1,
   },
   momentDetail: {
     color: "#F5E9FF",
     fontSize: 11,
     fontWeight: "700",
-    flexShrink: 1,
-    textAlign: "right",
-    marginLeft: 8,
+    textAlign: "left",
   },
   statsBox: {
     width: "100%",
