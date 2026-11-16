@@ -70,6 +70,11 @@ export const AppScrollView = forwardRef<ScrollView, ScrollViewProps>(
           onLayout={onLayout}
           onContentSizeChange={onContentSizeChange}
           style={style}
+          // Pass-through: this branch doesn't draw an overlay so it
+          // must forward the caller's contentContainerStyle verbatim
+          // (regression protection — losing it broke the Documents
+          // filter chip row, which stretched to full viewport height).
+          contentContainerStyle={contentContainerStyle}
         >
           {children}
         </ScrollView>
