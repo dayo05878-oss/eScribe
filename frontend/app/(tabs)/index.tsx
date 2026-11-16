@@ -434,8 +434,52 @@ export default function HomeScreen() {
         <View style={styles.tplNumWrap}>
           <Text style={styles.tplNum}>{letter}</Text>
         </View>
-        <View style={styles.tplIcon}>
-          <Feather name={item.icon as any} size={18} color={colors.brandPrimary} />
+        <View style={styles.tplIconCol}>
+          <View style={styles.tplIcon}>
+            <Feather name={item.icon as any} size={18} color={colors.brandPrimary} />
+          </View>
+          {/* Version + ownership chips sit UNDER the icon so the main
+              row text (name, description, LANDSCAPE flag, category)
+              has the full horizontal space to the right and the
+              LANDSCAPE chip never slides under the orange scrollbar
+              on long categories (Daily/Weekly Planner, Project Risk
+              Register, Business Case, etc). */}
+          <View
+            style={[
+              styles.tplVersion,
+              styles.tplVersionStacked,
+              owned && { backgroundColor: colors.success },
+            ]}
+          >
+            <Text
+              style={[
+                styles.tplVersionText,
+                owned && { color: colors.onSuccess },
+              ]}
+            >
+              {tierVersion(tier)}
+            </Text>
+          </View>
+          {owned ? (
+            <View
+              style={[styles.ownedMini, styles.ownedMiniStacked]}
+              testID={`home-template-${item.id}-owned`}
+            >
+              <Feather
+                name="check"
+                size={9}
+                color={colors.onSuccess}
+              />
+              <Text style={styles.ownedMiniText}>{t("home.ownedMini")}</Text>
+            </View>
+          ) : (
+            <View style={[styles.lockedMini, styles.ownedMiniStacked]}>
+              <Feather name="lock" size={9} color={colors.muted} />
+              <Text style={styles.lockedMiniText}>
+                {TIER_INFO[tier].name.toUpperCase()}
+              </Text>
+            </View>
+          )}
         </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.tplName} numberOfLines={1}>
@@ -445,41 +489,6 @@ export default function HomeScreen() {
             {item.description}
           </Text>
           <View style={styles.tplBadgeRow}>
-            <View
-              style={[
-                styles.tplVersion,
-                owned && { backgroundColor: colors.success },
-              ]}
-            >
-              <Text
-                style={[
-                  styles.tplVersionText,
-                  owned && { color: colors.onSuccess },
-                ]}
-              >
-                {tierVersion(tier)}
-              </Text>
-            </View>
-            {owned ? (
-              <View
-                style={styles.ownedMini}
-                testID={`home-template-${item.id}-owned`}
-              >
-                <Feather
-                  name="check"
-                  size={9}
-                  color={colors.onSuccess}
-                />
-                <Text style={styles.ownedMiniText}>{t("home.ownedMini")}</Text>
-              </View>
-            ) : (
-              <View style={styles.lockedMini}>
-                <Feather name="lock" size={9} color={colors.muted} />
-                <Text style={styles.lockedMiniText}>
-                  {TIER_INFO[tier].name.toUpperCase()}
-                </Text>
-              </View>
-            )}
             {item.orientation === "landscape" ? (
               <View style={styles.landscapeChip}>
                 <View style={styles.landscapeMini} />
@@ -1035,7 +1044,7 @@ const useStyles = makeStyles((colors) => ({
 
   tplRow: {
     flexDirection: "row",
-    alignItems: "center",
+    alignItems: "flex-start",
     gap: spacing.md,
     paddingHorizontal: spacing.xl,
     paddingVertical: spacing.md + 2,
@@ -1056,12 +1065,29 @@ const useStyles = makeStyles((colors) => ({
     fontSize: 14,
     fontWeight: "700",
   },
+  tplIconCol: {
+    // Column that stacks the icon with the version + owned chips
+    // directly beneath it, so the right-hand content column (name,
+    // description, LANDSCAPE flag, category) has the full remaining
+    // width and never slides under the orange scrollbar.
+    alignItems: "center",
+    gap: 4,
+    width: 56,
+  },
   tplIcon: {
     width: 36,
     height: 36,
     borderRadius: 4,
     backgroundColor: colors.brandTertiary,
     alignItems: "center",
+    justifyContent: "center",
+  },
+  tplVersionStacked: {
+    alignSelf: "stretch",
+    alignItems: "center",
+  },
+  ownedMiniStacked: {
+    alignSelf: "stretch",
     justifyContent: "center",
   },
   tplName: {

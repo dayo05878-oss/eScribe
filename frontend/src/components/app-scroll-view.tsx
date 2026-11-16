@@ -39,6 +39,7 @@ export const AppScrollView = forwardRef<ScrollView, ScrollViewProps>(
       style,
       horizontal,
       showsVerticalScrollIndicator = true,
+      contentContainerStyle,
       ...rest
     } = props;
 
@@ -96,6 +97,9 @@ export const AppScrollView = forwardRef<ScrollView, ScrollViewProps>(
             onContentSizeChange?.(w, h);
           }}
           style={[style, styles.innerFill]}
+          // Reserve a right gutter inside the scroll content so copy
+          // and buttons never slide under the orange 20px thumb.
+          contentContainerStyle={[contentContainerStyle, styles.contentGutter]}
         >
           {children}
         </ScrollView>
@@ -117,6 +121,9 @@ const styles = StyleSheet.create({
   // `style` prop didn't specify flex sizing. Applied *after* the user's
   // style so it only kicks in when they didn't.
   innerFill: { flex: 1 },
+  // Right gutter reserved for the orange scrollbar overlay — 20px
+  // track + 4px right offset + a 4px breathing gap.
+  contentGutter: { paddingRight: 28 },
 });
 
 export default AppScrollView;
