@@ -133,6 +133,14 @@ type SliderProps = {
   onChange: (v: number) => void;
   onDoubleTap?: () => void;   // used by the hand-swap gesture
   label?: string;
+  /**
+   * For vertical sliders only: which side of the track to float the
+   * stacked letters on. Defaults to "right" (facing the play surface
+   * from a left-side cluster). Use "left" for a right-side cluster so
+   * the letters sit toward the centre of the screen, away from the
+   * paired round buttons.
+   */
+  labelSide?: "left" | "right";
   trackColor?: string;
   thumbColor?: string;
   testID?: string;
@@ -147,6 +155,7 @@ function MGCSlider({
   onChange,
   onDoubleTap,
   label,
+  labelSide = "right",
   trackColor,
   thumbColor,
   testID,
@@ -266,9 +275,31 @@ function MGCSlider({
         ]}
       />
       {label ? (
-        <Text style={styles.sliderLabel} pointerEvents="none">
-          {label}
-        </Text>
+        orientation === "vertical" ? (
+          // Stack each character vertically so the word reads
+          // top-to-bottom alongside the thumb's travel axis. The
+          // column floats *outside* the track on `labelSide` so the
+          // thumb never covers mid-word letters.
+          <View
+            style={[
+              styles.sliderLabelVertical,
+              labelSide === "left"
+                ? { left: -16, right: undefined as any }
+                : { right: -16, left: undefined as any },
+            ]}
+            pointerEvents="none"
+          >
+            {label.split("").map((ch, i) => (
+              <Text key={`${label}-${i}`} style={styles.sliderLabelCharVertical}>
+                {ch}
+              </Text>
+            ))}
+          </View>
+        ) : (
+          <Text style={styles.sliderLabel} pointerEvents="none">
+            {label}
+          </Text>
+        )
       ) : null}
     </View>
   );
@@ -511,6 +542,7 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
           value={pitch}
           onChange={setPitch}
           label="PITCH"
+          labelSide="right"
           testID="mgc-pitch"
         />
       </View>
@@ -535,6 +567,7 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
           value={throttle}
           onChange={setThrottle}
           label="THROTTLE"
+          labelSide="left"
           testID="mgc-throttle"
           trackColor={colors.border}
           thumbColor={colors.brandPrimary}
@@ -724,6 +757,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 10,
     alignItems: "center",
+    // Allow absolutely-positioned vertical slider labels (negative
+    // left/right offsets) to paint outside the slider's bounding box.
+    overflow: "visible",
   },
   btnColumn: {
     gap: 10,
@@ -742,7 +778,10 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     justifyContent: "center",
     position: "relative",
-    overflow: "hidden",
+    // `visible` (was `hidden`) so the vertical label column can
+    // paint outside the track; the thumb never leaves the track so
+    // nothing bleeds that we care about hiding.
+    overflow: "visible",
   },
   sliderCenterTick: {
     position: "absolute",
@@ -761,9 +800,34 @@ const styles = StyleSheet.create({
     position: "absolute",
     alignSelf: "center",
     color: colors.muted,
-    fontSize: 9,
+    fontSize: 10,
     fontWeight: "900",
-    letterSpacing: 1.4,
+    letterSpacing: 2,
+    // Horizontal sliders only. Sits centred on the track; bumped a
+    // touch above the baseline so it clears the thumb at rest.
+    top: 4,
+  },
+  // Vertical slider labels stack one character per row so the word
+  // reads top-to-bottom along the slider's travel axis. We float the
+  // column *outside* the track's left edge so the thumb never sits
+  // on top of mid-word letters (previously the P-I-T-C-H centre
+  // letters disappeared under a mid-travel thumb).
+  sliderLabelVertical: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    width: 12,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 2,
+  },
+  sliderLabelCharVertical: {
+    color: colors.muted,
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 0,
+    lineHeight: 11,
+    textAlign: "center",
   },
   playSurface: {
     flex: 1,
