@@ -279,7 +279,9 @@ function MGCSlider({
           // Stack each character vertically so the word reads
           // top-to-bottom alongside the thumb's travel axis. The
           // column floats *outside* the track on `labelSide` so the
-          // thumb never covers mid-word letters.
+          // thumb never covers mid-word letters, and spans the full
+          // track height (space-between) so the label is obviously
+          // the slider's name — not a tooltip hiding in one corner.
           <View
             style={[
               styles.sliderLabelVertical,
@@ -296,9 +298,17 @@ function MGCSlider({
             ))}
           </View>
         ) : (
-          <Text style={styles.sliderLabel} pointerEvents="none">
-            {label}
-          </Text>
+          // Horizontal label stays ON the slider. Letters spread
+          // across the full track width via a flex row with
+          // space-between so "BANK" reaches edge-to-edge and is
+          // unmistakably the pedal's name.
+          <View style={styles.sliderLabelHorizontal} pointerEvents="none">
+            {label.split("").map((ch, i) => (
+              <Text key={`${label}-${i}`} style={styles.sliderLabelCharHorizontal}>
+                {ch}
+              </Text>
+            ))}
+          </View>
         )
       ) : null}
     </View>
@@ -797,36 +807,53 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   sliderLabel: {
+    // Legacy horizontal label — kept for any caller that still
+    // references it. The active path is now sliderLabelHorizontal.
     position: "absolute",
     alignSelf: "center",
-    color: colors.muted,
-    fontSize: 10,
+    color: "#000",
+    fontSize: 11,
     fontWeight: "900",
     letterSpacing: 2,
-    // Horizontal sliders only. Sits centred on the track; bumped a
-    // touch above the baseline so it clears the thumb at rest.
     top: 4,
   },
-  // Vertical slider labels stack one character per row so the word
-  // reads top-to-bottom along the slider's travel axis. We float the
-  // column *outside* the track's left edge so the thumb never sits
-  // on top of mid-word letters (previously the P-I-T-C-H centre
-  // letters disappeared under a mid-travel thumb).
-  sliderLabelVertical: {
+  // Horizontal slider labels: letters spread edge-to-edge along the
+  // track so the word "BANK" (or whatever the pedal is named)
+  // reaches both ends of its slider. Black, bold, impossible to miss.
+  sliderLabelHorizontal: {
     position: "absolute",
+    left: 10,
+    right: 10,
     top: 0,
     bottom: 0,
-    width: 12,
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 2,
+    justifyContent: "space-between",
   },
-  sliderLabelCharVertical: {
-    color: colors.muted,
-    fontSize: 10,
+  sliderLabelCharHorizontal: {
+    color: "#000",
+    fontSize: 12,
     fontWeight: "900",
     letterSpacing: 0,
-    lineHeight: 11,
+    textAlign: "center",
+  },
+  // Vertical slider labels: one character per row, spread top-to-
+  // bottom along the full track length. Floats *outside* the track
+  // on `labelSide` so the thumb never covers mid-word letters.
+  sliderLabelVertical: {
+    position: "absolute",
+    top: 4,
+    bottom: 4,
+    width: 14,
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  sliderLabelCharVertical: {
+    color: "#000",
+    fontSize: 12,
+    fontWeight: "900",
+    letterSpacing: 0,
+    lineHeight: 13,
     textAlign: "center",
   },
   playSurface: {
