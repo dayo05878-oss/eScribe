@@ -146,6 +146,15 @@ type SliderProps = {
   testID?: string;
   size?: number;              // longest dimension in px
   thickness?: number;         // cross-axis dimension
+  /**
+   * When true, the slider springs back to a resting value as soon as
+   * the finger lifts — mimicking a real joystick. `restValue`
+   * controls where it returns to (default 0 for bipolar sliders).
+   * Used for PITCH / BANK so the aircraft doesn't drift when the
+   * writer isn't actively steering.
+   */
+  springBack?: boolean;
+  restValue?: number;
 };
 
 function MGCSlider({
@@ -161,6 +170,8 @@ function MGCSlider({
   testID,
   size = 180,
   thickness = 38,
+  springBack = false,
+  restValue = 0,
 }: SliderProps) {
   const [extent, setExtent] = useState(size);
   const lastTapRef = useRef(0);
@@ -212,8 +223,18 @@ function MGCSlider({
         onPanResponderMove: (evt) => {
           commit(evt.nativeEvent.locationX, evt.nativeEvent.locationY);
         },
+        onPanResponderRelease: () => {
+          // Spring-back axes (pitch / bank) centre themselves when
+          // the finger lifts so the aircraft doesn't drift while
+          // the writer is thinking about the next move. Throttle is
+          // left alone — it's a sticky power setting by design.
+          if (springBack) onChange(restValue);
+        },
+        onPanResponderTerminate: () => {
+          if (springBack) onChange(restValue);
+        },
       }),
-    [commit, onDoubleTap],
+    [commit, onDoubleTap, springBack, restValue, onChange],
   );
 
   // Visual thumb position.
@@ -570,6 +591,7 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
           label="PITCH"
           labelSide="right"
           testID="mgc-pitch"
+          springBack
         />
       </View>
       <MGCSlider
@@ -580,6 +602,7 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
         onDoubleTap={() => noteBankTap("left")}
         label="BANK"
         testID="mgc-bank-left"
+        springBack
       />
     </View>
   );
@@ -587,17 +610,37 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
   const rightCluster = (
     <View style={styles.cluster}>
       <View style={styles.topRow}>
-        <MGCSlider
-          orientation="vertical"
-          bipolar={false}
-          value={throttle}
-          onChange={setThrottle}
-          label="THROTTLE"
-          labelSide="left"
-          testID="mgc-throttle"
-          trackColor={colors.border}
-          thumbColor={colors.brandPrimary}
-        />
+        <View style={styles.throttleColumn}>
+          {/* Pause / resume right above the throttle rail — the
+              right thumb is already there, so stopping the game
+              never asks the writer to reach across the device. */}
+          <TouchableOpacity
+            onPress={() => setPaused((p) => !p)}
+            style={styles.throttlePauseBtn}
+            testID="mgc-pause-throttle"
+            accessibilityLabel={paused ? "Resume" : "Pause"}
+          >
+            <Feather
+              name={paused ? "play" : "pause"}
+              size={16}
+              color={colors.onSurface}
+            />
+            <Text style={styles.throttlePauseLabel}>
+              {paused ? "RESUME" : "PAUSE"}
+            </Text>
+          </TouchableOpacity>
+          <MGCSlider
+            orientation="vertical"
+            bipolar={false}
+            value={throttle}
+            onChange={setThrottle}
+            label="THROTTLE"
+            labelSide="left"
+            testID="mgc-throttle"
+            trackColor={colors.border}
+            thumbColor={colors.brandPrimary}
+          />
+        </View>
         {/* FORWARD / REVERSE labels sandwich the arrow buttons so
             the direction cluster reads top-to-bottom as a legend. */}
         <View style={styles.directionColumn}>
@@ -631,6 +674,7 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
         onDoubleTap={() => noteBankTap("right")}
         label="BANK"
         testID="mgc-bank-right"
+        springBack
       />
     </View>
   );
@@ -834,6 +878,33 @@ const styles = StyleSheet.create({
     fontWeight: "900",
     letterSpacing: 1.4,
     textAlign: "center",
+  },
+  // Vertical column that stacks a pause/resume button directly above
+  // the throttle slider, so the right-thumb can halt play without
+  // reaching across the device to the top-left HUD pause.
+  throttleColumn: {
+    alignItems: "center",
+    justifyContent: "flex-end",
+    gap: 6,
+  },
+  throttlePauseBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1.5,
+    borderColor: colors.onSurface,
+    backgroundColor: colors.surface,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    minWidth: 68,
+    justifyContent: "center",
+  },
+  throttlePauseLabel: {
+    color: colors.onSurface,
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1.1,
   },
   roundBtn: {
     width: 44,
