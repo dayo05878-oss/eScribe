@@ -532,6 +532,22 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
   const leftCluster = (
     <View style={styles.cluster}>
       <View style={styles.topRow}>
+        {/* "GAME LEVELS" rail label, stacked top-to-bottom to the
+            left of the ±round-buttons so it's obvious the two
+            buttons bump the game's difficulty level up or down. */}
+        <View style={styles.levelsRail} pointerEvents="none">
+          {"GAME LEVELS".split("").map((ch, i) => (
+            <Text
+              key={`gl-${i}`}
+              style={[
+                styles.levelsRailChar,
+                ch === " " ? styles.levelsRailSpace : null,
+              ]}
+            >
+              {ch === " " ? "·" : ch}
+            </Text>
+          ))}
+        </View>
         <View style={styles.btnColumn}>
           <MGCRoundButton
             icon="plus"
@@ -582,23 +598,29 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
           trackColor={colors.border}
           thumbColor={colors.brandPrimary}
         />
-        <View style={styles.btnColumn}>
-          <MGCRoundButton
-            icon="arrow-up"
-            label="Forward"
-            active={direction === "forward"}
-            onPress={() => cycleDirection("fwd")}
-            tint={colors.brandPrimary}
-            testID="mgc-forward"
-          />
-          <MGCRoundButton
-            icon="arrow-down"
-            label="Reverse"
-            active={direction === "reverse"}
-            onPress={() => cycleDirection("rev")}
-            tint="#B45309"
-            testID="mgc-reverse"
-          />
+        {/* FORWARD / REVERSE labels sandwich the arrow buttons so
+            the direction cluster reads top-to-bottom as a legend. */}
+        <View style={styles.directionColumn}>
+          <Text style={styles.directionLabel}>FORWARD</Text>
+          <View style={styles.btnColumn}>
+            <MGCRoundButton
+              icon="arrow-up"
+              label="Forward"
+              active={direction === "forward"}
+              onPress={() => cycleDirection("fwd")}
+              tint={colors.brandPrimary}
+              testID="mgc-forward"
+            />
+            <MGCRoundButton
+              icon="arrow-down"
+              label="Reverse"
+              active={direction === "reverse"}
+              onPress={() => cycleDirection("rev")}
+              tint="#B45309"
+              testID="mgc-reverse"
+            />
+          </View>
+          <Text style={styles.directionLabel}>REVERSE</Text>
         </View>
       </View>
       <MGCSlider
@@ -775,6 +797,43 @@ const styles = StyleSheet.create({
     gap: 10,
     alignItems: "center",
     justifyContent: "center",
+  },
+  // "GAME LEVELS" rail label — stacks top-to-bottom beside the ±
+  // round buttons so writers understand what the two buttons do.
+  // Space characters are rendered as a small middle-dot to keep
+  // the two words visually separated without needing a line break.
+  levelsRail: {
+    alignItems: "center",
+    justifyContent: "center",
+    width: 14,
+    gap: 1,
+  },
+  levelsRailChar: {
+    color: "#000",
+    fontSize: 11,
+    fontWeight: "900",
+    lineHeight: 12,
+    textAlign: "center",
+  },
+  levelsRailSpace: {
+    fontSize: 8,
+    color: colors.muted,
+    lineHeight: 10,
+  },
+  // Column that wraps the direction buttons with a "FORWARD" label
+  // above and "REVERSE" label below, so the two arrows read as a
+  // labelled direction cluster.
+  directionColumn: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 4,
+  },
+  directionLabel: {
+    color: "#000",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1.4,
+    textAlign: "center",
   },
   roundBtn: {
     width: 44,
