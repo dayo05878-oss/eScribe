@@ -93,6 +93,13 @@ export type MGCConsoleProps = {
    *  inside the game — this callback runs on every PanResponder
    *  move, not just on commit. */
   onControlChange?: (state: MGCControlState) => void;
+  /**
+   * Optional per-level throttle floor. If supplied, the throttle
+   * slider shows a tick at the floor and detents to it when the
+   * finger lands within ±6% of the floor — so writers can park the
+   * thumb on the lowest legal power without over-thinking it.
+   */
+  throttleFloor?: (level: number) => number;
   /** Game's play surface. Receives no props directly — it reads
    *  state via `onControlChange` (push model) or `useMGC()` (pull). */
   children: React.ReactNode;
@@ -155,6 +162,20 @@ type SliderProps = {
    */
   springBack?: boolean;
   restValue?: number;
+  /**
+   * Snap targets with a threshold — if the live finger value lands
+   * within `snapThreshold` of any of these, it clamps to that target.
+   * Used for the pitch centre-snap (0 ± 0.1) and the throttle floor
+   * detent (level-specific floor ± 0.06).
+   */
+  snapTargets?: number[];
+  snapThreshold?: number;
+  /**
+   * Render a small tick mark at each of these values on the track.
+   * Independent of `snapTargets` so a game can show the floor without
+   * detenting to it (or vice versa).
+   */
+  tickValues?: number[];
 };
 
 function MGCSlider({
@@ -172,6 +193,9 @@ function MGCSlider({
   thickness = 38,
   springBack = false,
   restValue = 0,
+  snapTargets,
+  snapThreshold = 0.06,
+  tickValues,
 }: SliderProps) {
   const [extent, setExtent] = useState(size);
   const lastTapRef = useRef(0);
@@ -185,16 +209,24 @@ function MGCSlider({
   );
 
   // Convert a pointer offset (0..extent) to a value in the configured
-  // range, clamped.
+  // range, clamped, then apply any detent snapping.
   const offsetToValue = useCallback(
     (offset: number) => {
       const t = Math.max(0, Math.min(1, offset / extent));
       // On vertical sliders the top = +1 (climb / full throttle),
       // the bottom = −1 (dive) or 0 (idle), so invert.
       const u = orientation === "vertical" ? 1 - t : t;
-      return bipolar ? u * 2 - 1 : u;
+      const raw = bipolar ? u * 2 - 1 : u;
+      if (snapTargets && snapTargets.length) {
+        for (const target of snapTargets) {
+          if (Math.abs(raw - target) <= snapThreshold) {
+            return target;
+          }
+        }
+      }
+      return raw;
     },
-    [extent, bipolar, orientation],
+    [extent, bipolar, orientation, snapTargets, snapThreshold],
   );
 
   const commit = useCallback(
@@ -285,6 +317,37 @@ function MGCSlider({
           ]}
         />
       ) : null}
+      {/* Detent / floor ticks — a short bright bar across the track
+          so the writer can see where the throttle floor (or any
+          other "resting" value) sits without peeking at the HUD. */}
+      {tickValues?.map((tv, i) => {
+        const tTick = bipolar ? (tv + 1) / 2 : tv;
+        const tickPct = orientation === "vertical" ? (1 - tTick) * 100 : tTick * 100;
+        return (
+          <View
+            key={`tick-${i}`}
+            pointerEvents="none"
+            style={[
+              styles.sliderDetentTick,
+              orientation === "horizontal"
+                ? {
+                    left: `${tickPct}%`,
+                    top: 2,
+                    bottom: 2,
+                    width: 2,
+                    marginLeft: -1,
+                  }
+                : {
+                    top: `${tickPct}%`,
+                    left: 2,
+                    right: 2,
+                    height: 2,
+                    marginTop: -1,
+                  },
+            ]}
+          />
+        );
+      })}
       <View
         style={[
           styles.sliderThumb,
@@ -357,18 +420,75 @@ function MGCRoundButton({
 }) {
   const bg = active ? tint ?? colors.brandPrimary : colors.surface;
   const fg = active ? "#fff" : colors.onSurface;
+
+  // Soft glow halo that pulses whenever this button is `active`.
+  // Used on the FORWARD / REVERSE pedals so the live direction
+  // reads at a glance — the button also changes colour but the
+  // halo is what the eye catches peripherally mid-play.
+  const glow = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    glow.stopAnimation();
+    if (!active) {
+      glow.setValue(0);
+      return;
+    }
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(glow, {
+          toValue: 1,
+          duration: 700,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: Platform.OS !== "web",
+        }),
+        Animated.timing(glow, {
+          toValue: 0,
+          duration: 700,
+          easing: Easing.inOut(Easing.quad),
+          useNativeDriver: Platform.OS !== "web",
+        }),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [active, glow]);
+
   return (
-    <TouchableOpacity
-      onPress={onPress}
-      style={[
-        styles.roundBtn,
-        { backgroundColor: bg, borderColor: tint ?? colors.border },
-      ]}
-      testID={testID}
-      accessibilityLabel={label}
-    >
-      <Feather name={icon} size={18} color={fg} />
-    </TouchableOpacity>
+    <View style={styles.roundBtnWrap}>
+      {active ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.roundBtnGlow,
+            {
+              backgroundColor: tint ?? colors.brandPrimary,
+              opacity: glow.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0.18, 0.55],
+              }),
+              transform: [
+                {
+                  scale: glow.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [1, 1.22],
+                  }),
+                },
+              ],
+            },
+          ]}
+        />
+      ) : null}
+      <TouchableOpacity
+        onPress={onPress}
+        style={[
+          styles.roundBtn,
+          { backgroundColor: bg, borderColor: tint ?? colors.border },
+        ]}
+        testID={testID}
+        accessibilityLabel={label}
+      >
+        <Feather name={icon} size={18} color={fg} />
+      </TouchableOpacity>
+    </View>
   );
 }
 
@@ -384,6 +504,7 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
     initialLevel = 1,
     initialHandedness = "right",
     onControlChange,
+    throttleFloor,
     children,
   },
   ref,
@@ -592,6 +713,14 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
           labelSide="right"
           testID="mgc-pitch"
           springBack
+          // Snap PITCH to 0 whenever the finger is within the middle
+          // 20% of the track (±0.1 of raw value). Makes trimming
+          // level flight one-tap easy — you don't have to hunt for
+          // the exact centre. Combined with spring-back, this means
+          // a quick tap on the middle third parks pitch at neutral.
+          snapTargets={[0]}
+          snapThreshold={0.1}
+          tickValues={[0]}
         />
       </View>
       <MGCSlider
@@ -639,6 +768,11 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
             testID="mgc-throttle"
             trackColor={colors.border}
             thumbColor={colors.brandPrimary}
+            // Detent + visible tick at the current level's throttle
+            // floor. Lets the writer rest the thumb at the lowest
+            // legal power without peeking at the HUD mid-game.
+            snapTargets={throttleFloor ? [throttleFloor(level)] : undefined}
+            tickValues={throttleFloor ? [throttleFloor(level)] : undefined}
           />
         </View>
         {/* FORWARD / REVERSE labels sandwich the arrow buttons so
@@ -914,6 +1048,21 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderWidth: 1.5,
   },
+  // Wrapper around the round button so the glow halo (absolutely-
+  // positioned, 1.2× the button's size) can paint beneath without
+  // inflating the button's hit area or layout.
+  roundBtnWrap: {
+    width: 44,
+    height: 44,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  roundBtnGlow: {
+    position: "absolute",
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+  },
   sliderTrack: {
     borderRadius: 10,
     justifyContent: "center",
@@ -927,6 +1076,14 @@ const styles = StyleSheet.create({
     position: "absolute",
     backgroundColor: colors.muted,
     opacity: 0.4,
+  },
+  sliderDetentTick: {
+    position: "absolute",
+    // High-contrast orange so the tick stays visible against the
+    // light grey track and darker thumb — mirrors the orange
+    // scrollbar vocabulary used elsewhere in the app.
+    backgroundColor: "#EA580C",
+    borderRadius: 1,
   },
   sliderThumb: {
     position: "absolute",

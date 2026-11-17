@@ -20,6 +20,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { gameBySlug, SaliGame } from "@/src/games/registry";
 import { MGCConsole, type MGCControlState, type MGCGameRef } from "@/src/games/mgc/console";
 import SpaceGame from "@/src/games/space/space";
+import { throttleFloor as spaceThrottleFloor } from "@/src/games/space/levels";
 import AirGame from "@/src/games/air/air";
 import LandGame from "@/src/games/land/land";
 import InnardsGame from "@/src/games/innards/innards";
@@ -105,6 +106,9 @@ export default function SaliPlayScreen() {
                       : 9 /* Others cap at 9 */
         }
         onControlChange={setCtrl}
+        throttleFloor={
+          game.slug === "space" ? spaceThrottleFloor : undefined
+        }
       >
         {game.slug === "space" ? (
           // First shipped doodle. Tech-demo surface; see

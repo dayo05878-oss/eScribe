@@ -1978,14 +1978,22 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
 
             {stars.map((st, i) => {
               const layer = STAR_LAYERS[st.layer];
+              // Starfield streams top → bottom so the ship reads as
+              // flying *forward* into space. Each layer scrolls at
+              // its own speed for a parallax depth cue — far stars
+              // (layer 0) drift lazily, near stars (layer 2) rush
+              // past. Horizontal position (`fx`) stays pinned so
+              // stars don't swim side-to-side the way they used to.
               const shift = scrollX * layer.speed;
-              let fx = st.x - shift;
-              fx = fx - Math.floor(fx);
+              let fy = st.y + shift;
+              // Wrap into [0,1) — a star leaving the bottom
+              // reappears at the top as a new one.
+              fy = fy - Math.floor(fy);
               return (
                 <Circle
                   key={`star-${i}`}
-                  cx={fx * W}
-                  cy={st.y * H * (phase === "launch" ? launchProgressRef.current : 1)}
+                  cx={st.x * W}
+                  cy={fy * H * (phase === "launch" ? launchProgressRef.current : 1)}
                   r={layer.size}
                   fill="#FFFFFF"
                   opacity={(0.3 + st.layer * 0.25) * (phase === "launch" ? launchProgressRef.current : 1)}
