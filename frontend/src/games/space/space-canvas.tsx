@@ -1977,12 +1977,25 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
   // --- Rumble envelope ---------------------------------------------
   // Launch (first 2s): full amplitude, then decays to zero by t=4.5s.
   // L7 bursts: small per-frame rumble for 0.4s after each burst.
+  // Hatch unlatch: a one-shot *hard* kick (2.2× amp) that decays over
+  // 0.5s starting when ascent crosses HATCH_OPEN_START (0.38). Reads
+  // as the cockpit frame "popping" against the shaft walls as the
+  // doors slam open above.
   let rumbleAmp = 0;
   if (phase === "launch") {
     const t = launchProgressRef.current * 5; // seconds since ignition
     if (t < RUMBLE_FULL) rumbleAmp = RUMBLE_AMP_PX;
     else if (t < RUMBLE_TOTAL) {
       rumbleAmp = RUMBLE_AMP_PX * (1 - (t - RUMBLE_FULL) / (RUMBLE_TOTAL - RUMBLE_FULL));
+    }
+    // Hatch unlatch impulse — 0.5s decay from double amplitude.
+    const lp = launchProgressRef.current;
+    const HATCH_START = 0.38;
+    // Scale impulse window into seconds using the 3s ascent budget.
+    const sinceHatch = (lp - HATCH_START) * 3; // seconds past unlatch
+    if (sinceHatch >= 0 && sinceHatch < 0.5) {
+      const envelope = 1 - sinceHatch / 0.5;
+      rumbleAmp = Math.max(rumbleAmp, RUMBLE_AMP_PX * 2.2 * envelope);
     }
   }
   if (spec.theme === "quasar") {
@@ -2098,8 +2111,12 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
               const groundShiftY = Math.max(0, lp - 0.4) * H * 0.9;
               // Fuel-load vignette is on while the ship is still on
               // the pad — before ignition OR during the countdown
-              // top-off. Once we leave the ground it switches off.
-              const fuelActive = lp < 0.02;
+              // top-off. At LIFTOFF (lp > 0) the umbilicals snap away
+              // from the ship and whip back toward the pad console
+              // over ~240ms, then fade out.
+              const fuelActive = lp < 0.005;
+              const umbilicalVisible = lp < 0.1;
+              const retractT = Math.max(0, Math.min(1, (lp - 0.005) / 0.075));
               const te = elapsedRef.current;
               // Beat 0..1 that drives everything: slow when not armed,
               // faster (more urgent) once the countdown is ticking.
