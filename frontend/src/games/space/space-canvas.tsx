@@ -821,7 +821,21 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
       // (setFrame is driven by the pre-existing game-loop RAF — see
       // the comment above the pre-arm branch.)
       if (elapsed >= TOTAL_SEC + 0.1) {
+        // Orbit reached → L1 (Launch) is purely the launch cinematic,
+        // so skip straight into L2 "Orbit" where the ship can actually
+        // look around. The L2 drill is the coord-lock prompt which
+        // fires via the level-entry effect below.
+        //
+        // Tell the MGC console first so its own level state (which
+        // the game loop reads back through ctrlRef) is already on L2
+        // by the time step() runs — otherwise step()'s "player
+        // changed level" sync tries to pull us back to L1 every frame
+        // and we hit React's update-depth guard.
+        mgc.setLevel(2);
         setPhase("play");
+        setLevelN(2);
+        levelNRef.current = 2;
+        levelTimerRef.current = 0;
         mgc.setHud({ score: 0, lives: 3 });
         return;
       }
