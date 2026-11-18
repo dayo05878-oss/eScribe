@@ -28,3 +28,8 @@ Space minigame launch overhaul (Iteration 89):
 2. Entire scene is STATIC until the writer opens the throttle (> 10%). A prominent "T-5 · HOLD — OPEN THROTTLE TO ENGAGE LAUNCH" prompt sits at the top of the viewport.
 3. When throttle crosses the threshold the countdown ticks 5 → 0 (LIFTOFF). The ship then climbs for 3 seconds: underground structures scroll downward past the camera, the hatch opens, dawn sky + greenery flash through, atmospheric blue peaks, finally orbit (black sky + Earth disc).
 4. Pause button halts the countdown + ascent at any point.
+
+Space launch fuel & hatch polish (Iteration 90):
+
+1. Pre-launch fuel-loading vignette: FUEL LOAD gauge on the engage prompt animates 72→98% continuously; pad console LEDs sweep (green→amber→red cycle); horizontal pipe shows a golden bubble travelling left→right; vertical risers show fuel bubbles travelling bottom→up toward the ship; umbilical plume at the ship base glows + pulses in orange.
+2. Hatch grind SFX: during ascent progress 0.38→0.50 the blast doors slide apart with mechanical shake (both halves jitter in anti-phase), golden sparks puff from each scraping edge, a growing sunlight bleed floods the shaft above, chevron rails stay on the doors. Audibly a `launch` thud fires once when the doors begin opening then rapid `alert` ticks + 12 Hz haptic selection ticks for the open duration — reads as scraping metal on device.

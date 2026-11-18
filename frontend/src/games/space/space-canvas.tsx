@@ -680,14 +680,27 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
     let totalPaused = 0; // seconds spent paused this launch
     let lastCount = 6;
     let lastHaptic = -1;
+    let lastHatchHaptic = -1; // bucket index for hatch-opening grind
+    let hatchStartSeen = false; // kick the grind SFX once when doors begin opening
     const COUNTDOWN_SEC = 5;
     const ASCENT_SEC = 3;
     const TOTAL_SEC = COUNTDOWN_SEC + ASCENT_SEC;
+    // Hatch opens between these two ascent progress values (0..1).
+    // At ascent 0.42 the hatch band (alt 920) enters frame from
+    // above; by 0.50 the ship is punching through. Tighten the
+    // window to match so the writer sees the grind + sparks + light
+    // bleed exactly as the doors part.
+    const HATCH_OPEN_START = 0.38;
+    const HATCH_OPEN_END = 0.50;
     const tick = (t: number) => {
       // --- Arming gate: hold everything until the writer opens
-      // the throttle. We keep calling RAF so `paused` is respected
-      // and the arm can still be triggered mid-briefing-dismiss.
+      // the throttle. We keep calling RAF so `paused` is respected,
+      // the fuel-load vignette animates, and the arm can still be
+      // triggered mid-briefing-dismiss.
       if (!launchArmedRef.current) {
+        // Advance a fuel-load clock so the pipes and console pulse.
+        elapsedRef.current = t / 1000;
+        setFrame((f) => (f + 1) & 0xffff);
         const c = ctrlRef.current;
         if (c && !c.paused && c.throttle > 0.1) {
           launchArmedRef.current = true;
@@ -734,6 +747,39 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
         }
       }
       setCountdown(next);
+      // Also keep elapsedRef ticking during ascent so the fuel-glow
+      // + hatch-door animations read a monotonic clock in the
+      // render path.
+      elapsedRef.current = t / 1000;
+      // --- Hatch grind SFX + haptic rumble ---------------------
+      // As the ship approaches the surface the blast doors split
+      // open. We stutter the alert beep + a heavy haptic once
+      // when the doors first begin to move, then fast
+      // selection-ticks for the duration so it reads as
+      // scraping metal.
+      if (
+        ascent >= HATCH_OPEN_START &&
+        ascent <= HATCH_OPEN_END + 0.05
+      ) {
+        if (!hatchStartSeen) {
+          hatchStartSeen = true;
+          beeps.play("launch"); // deep thud + heavy haptic
+          hapticSelection();
+        }
+        // ~12 Hz grind during the open window
+        const sinceStart = ascent - HATCH_OPEN_START;
+        const bucket = Math.floor(sinceStart * 120);
+        if (bucket !== lastHatchHaptic) {
+          lastHatchHaptic = bucket;
+          hapticSelection();
+          // Every 3rd tick, fire an alert beep so the grind
+          // reads audibly too.
+          if (bucket % 3 === 0) {
+            beeps.play("alert");
+          }
+        }
+      }
+      setFrame((f) => (f + 1) & 0xffff);
       if (elapsed >= TOTAL_SEC + 0.1) {
         setPhase("play");
         mgc.setHud({ score: 0, lives: 3 });
@@ -2020,8 +2066,10 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
                 continuous climb from pad to orbit. */}
             {phase === "launch" ? (() => {
               const lp = launchProgressRef.current; // 0 → 1 across 3s ascent
-              // Underground visible from pre-arm through ~55% ascent.
-              const underOp = Math.max(0, 1 - Math.max(0, lp - 0.1) / 0.45);
+              // Underground visible from pre-arm through ~60% ascent
+              // (keeps the hatch + light-bleed visible as the ship
+              // punches through the surface).
+              const underOp = Math.max(0, 1 - Math.max(0, lp - 0.45) / 0.15);
               const groundOp = Math.max(0, Math.min(1, (lp - 0.4) / 0.2))
                 * Math.max(0, 1 - Math.max(0, lp - 0.6) / 0.2);
               const skyOp = Math.max(0, Math.min(1, (lp - 0.55) / 0.15))
@@ -2048,6 +2096,16 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
               ];
               const groundShrink = 1 - Math.max(0, lp - 0.4) * 1.2;
               const groundShiftY = Math.max(0, lp - 0.4) * H * 0.9;
+              // Fuel-load vignette is on while the ship is still on
+              // the pad — before ignition OR during the countdown
+              // top-off. Once we leave the ground it switches off.
+              const fuelActive = lp < 0.02;
+              const te = elapsedRef.current;
+              // Beat 0..1 that drives everything: slow when not armed,
+              // faster (more urgent) once the countdown is ticking.
+              const fuelBeat = launchArmedRef.current ? 3.4 : 2.0;
+              const fuelPulse = 0.5 + 0.5 * Math.sin(te * fuelBeat);
+              const fuelGlow = launchArmedRef.current ? 0.75 : 0.5;
               return (
                 <G>
                   {/* Stage 0 — underground shaft. Dark walls + rivet
@@ -2096,9 +2154,63 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
                               {/* Control console (right) */}
                               <Rect x={W * 0.70} y={y - 24} width={38} height={24} fill="#1F2937" />
                               <Rect x={W * 0.72} y={y - 20} width={30} height={10} fill="#0B1220" />
-                              <Circle cx={W * 0.74} cy={y - 8} r={3} fill="#10B981" />
-                              <Circle cx={W * 0.78} cy={y - 8} r={3} fill="#F59E0B" />
-                              <Circle cx={W * 0.82} cy={y - 8} r={3} fill="#EF4444" />
+                              {/* LEDs — sweep when fuel-loading is live */}
+                              <Circle
+                                cx={W * 0.74}
+                                cy={y - 8}
+                                r={3}
+                                fill="#10B981"
+                                opacity={fuelActive ? (0.3 + 0.7 * ((te * fuelBeat) % 3 < 1 ? 1 : 0.2)) : 1}
+                              />
+                              <Circle
+                                cx={W * 0.78}
+                                cy={y - 8}
+                                r={3}
+                                fill="#F59E0B"
+                                opacity={fuelActive ? (0.3 + 0.7 * ((te * fuelBeat) % 3 >= 1 && (te * fuelBeat) % 3 < 2 ? 1 : 0.2)) : 1}
+                              />
+                              <Circle
+                                cx={W * 0.82}
+                                cy={y - 8}
+                                r={3}
+                                fill="#EF4444"
+                                opacity={fuelActive ? (0.3 + 0.7 * ((te * fuelBeat) % 3 >= 2 ? 1 : 0.2)) : 1}
+                              />
+                              {/* Fuel-load progress bar on the console face */}
+                              {fuelActive ? (
+                                <G>
+                                  <Rect x={W * 0.72} y={y - 6} width={30} height={3} fill="#111827" />
+                                  <Rect
+                                    x={W * 0.72}
+                                    y={y - 6}
+                                    width={30 * (0.55 + 0.4 * fuelPulse)}
+                                    height={3}
+                                    fill="#10B981"
+                                    opacity={0.85}
+                                  />
+                                </G>
+                              ) : null}
+                              {/* Umbilical plume between console and ship —
+                                  glowing arc shows fuel arriving on the pad. */}
+                              {fuelActive ? (
+                                <G opacity={fuelGlow}>
+                                  <Rect
+                                    x={W * 0.5 - 60}
+                                    y={y - 6}
+                                    width={120}
+                                    height={6}
+                                    fill="#F97316"
+                                    opacity={0.35 + 0.35 * fuelPulse}
+                                  />
+                                  <Circle
+                                    cx={W * 0.5}
+                                    cy={y - 4}
+                                    r={14 + 6 * fuelPulse}
+                                    fill="#F97316"
+                                    opacity={0.25 + 0.3 * fuelPulse}
+                                  />
+                                </G>
+                              ) : null}
                             </G>
                           );
                         }
@@ -2108,14 +2220,83 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
                               <Rect x={W * 0.12} y={y - 6} width={W * 0.76} height={12} fill="#64748B" />
                               <Rect x={W * 0.12} y={y - 4} width={W * 0.76} height={2} fill="#CBD5E1" opacity={0.7} />
                               <Rect x={W * 0.12} y={y + 3} width={W * 0.76} height={2} fill="#1E293B" opacity={0.7} />
-                              {/* Valve wheels */}
-                              <Circle cx={W * 0.26} cy={y} r={10} fill="#DC2626" />
+                              {/* Fuel glow traveling along the horizontal
+                                  pipe — bright segment sweeps left → right. */}
+                              {fuelActive ? (() => {
+                                const segs = 3;
+                                const span = W * 0.76;
+                                const trav = ((te * fuelBeat * 0.35) % 1);
+                                return (
+                                  <G>
+                                    {Array.from({ length: segs }).map((_, i) => {
+                                      const u = (trav + i / segs) % 1;
+                                      const x = W * 0.12 + u * span;
+                                      return (
+                                        <Circle
+                                          key={`fh-${i}`}
+                                          cx={x}
+                                          cy={y}
+                                          r={3}
+                                          fill="#FDE68A"
+                                          opacity={0.9 * fuelGlow}
+                                        />
+                                      );
+                                    })}
+                                  </G>
+                                );
+                              })() : null}
+                              {/* Valve wheels — pulse when loading */}
+                              <Circle
+                                cx={W * 0.26}
+                                cy={y}
+                                r={10}
+                                fill="#DC2626"
+                                opacity={fuelActive ? 0.8 + 0.2 * fuelPulse : 1}
+                              />
                               <Circle cx={W * 0.26} cy={y} r={4} fill="#7F1D1D" />
-                              <Circle cx={W * 0.74} cy={y} r={10} fill="#DC2626" />
+                              <Circle
+                                cx={W * 0.74}
+                                cy={y}
+                                r={10}
+                                fill="#DC2626"
+                                opacity={fuelActive ? 0.8 + 0.2 * fuelPulse : 1}
+                              />
                               <Circle cx={W * 0.74} cy={y} r={4} fill="#7F1D1D" />
-                              {/* Vertical risers above */}
+                              {/* Vertical risers above — fuel bubbles
+                                  travel UP toward the ship when loading. */}
                               <Rect x={W * 0.2 - 3} y={y - 54} width={6} height={48} fill="#64748B" />
                               <Rect x={W * 0.8 - 3} y={y - 54} width={6} height={48} fill="#64748B" />
+                              {fuelActive ? (() => {
+                                // 4 travellers per riser, phase-shifted.
+                                const travellers = 4;
+                                const bubbleSpeed = fuelBeat * 0.5;
+                                return (
+                                  <G>
+                                    {Array.from({ length: travellers }).map((_, i) => {
+                                      const u = ((-te * bubbleSpeed) + i / travellers) % 1;
+                                      const bubbleY = y - 6 - (u < 0 ? u + 1 : u) * 48;
+                                      return (
+                                        <G key={`bubble-${i}`}>
+                                          <Circle
+                                            cx={W * 0.2}
+                                            cy={bubbleY}
+                                            r={2.5}
+                                            fill="#FDE68A"
+                                            opacity={0.9 * fuelGlow}
+                                          />
+                                          <Circle
+                                            cx={W * 0.8}
+                                            cy={bubbleY}
+                                            r={2.5}
+                                            fill="#FDE68A"
+                                            opacity={0.9 * fuelGlow}
+                                          />
+                                        </G>
+                                      );
+                                    })}
+                                  </G>
+                                );
+                              })() : null}
                             </G>
                           );
                         }
@@ -2196,16 +2377,84 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
                           );
                         }
                         if (b.key === "hatch") {
+                          // Doors split open as the ship approaches.
+                          // Match the hatch window used by the grind
+                          // SFX above (ascent 0.38 → 0.50).
+                          const hatchOpen = Math.max(0, Math.min(1, (lp - 0.38) / 0.12));
+                          const halfW = W * (0.5 - hatchOpen * 0.4); // left door width
+                          const rightStart = W - halfW;
+                          // Mid-open shake so the slide feels mechanical.
+                          const shake =
+                            hatchOpen > 0 && hatchOpen < 1
+                              ? Math.sin(elapsedRef.current * 55) * 1.6
+                              : 0;
                           return (
                             <G key="hatch">
-                              {/* Blast doors sliding open as the ship nears */}
-                              <Rect x={0} y={y - 6} width={W * 0.42} height={14} fill="#1F2937" />
-                              <Rect x={W * 0.58} y={y - 6} width={W * 0.42} height={14} fill="#1F2937" />
-                              <Rect x={0} y={y - 4} width={W * 0.42} height={2} fill="#FBBF24" />
-                              <Rect x={W * 0.58} y={y - 4} width={W * 0.42} height={2} fill="#FBBF24" />
-                              {/* Sunlight bleed from the surface opening */}
-                              <Rect x={W * 0.3} y={y - 48} width={W * 0.4} height={46} fill="#FDE68A" opacity={0.35} />
-                              <Rect x={W * 0.4} y={y - 70} width={W * 0.2} height={30} fill="#FEF3C7" opacity={0.25} />
+                              {/* Blast doors */}
+                              <Rect x={0} y={y - 7 + shake} width={halfW} height={16} fill="#1F2937" />
+                              <Rect x={rightStart} y={y - 7 - shake} width={halfW} height={16} fill="#1F2937" />
+                              {/* Door edge highlights */}
+                              <Rect x={0} y={y - 5 + shake} width={halfW} height={2} fill="#FBBF24" />
+                              <Rect x={rightStart} y={y - 5 - shake} width={halfW} height={2} fill="#FBBF24" />
+                              {/* Side-rail chevrons on each door */}
+                              {Array.from({ length: 4 }).map((_, i) => (
+                                <Rect
+                                  key={`cheL-${i}`}
+                                  x={halfW - 24 - i * 8}
+                                  y={y - 1 + shake}
+                                  width={5}
+                                  height={2}
+                                  fill="#F59E0B"
+                                  opacity={0.8}
+                                />
+                              ))}
+                              {Array.from({ length: 4 }).map((_, i) => (
+                                <Rect
+                                  key={`cheR-${i}`}
+                                  x={rightStart + 20 + i * 8}
+                                  y={y - 1 - shake}
+                                  width={5}
+                                  height={2}
+                                  fill="#F59E0B"
+                                  opacity={0.8}
+                                />
+                              ))}
+                              {/* Sunlight bleed — grows with the gap */}
+                              {hatchOpen > 0 ? (
+                                <G opacity={0.35 + hatchOpen * 0.5}>
+                                  <Rect
+                                    x={halfW}
+                                    y={y - 60}
+                                    width={rightStart - halfW}
+                                    height={60}
+                                    fill="#FDE68A"
+                                  />
+                                  <Rect
+                                    x={halfW + 6}
+                                    y={y - 90}
+                                    width={Math.max(0, rightStart - halfW - 12)}
+                                    height={30}
+                                    fill="#FEF3C7"
+                                    opacity={0.7}
+                                  />
+                                </G>
+                              ) : null}
+                              {/* Spark puffs from the scraping rails */}
+                              {hatchOpen > 0 && hatchOpen < 1
+                                ? Array.from({ length: 6 }).map((_, i) => {
+                                    const wobble = (Math.sin(elapsedRef.current * 24 + i) + 1) / 2;
+                                    return (
+                                      <Circle
+                                        key={`spark-${i}`}
+                                        cx={halfW - 4 + (i < 3 ? 0 : rightStart - halfW + 8)}
+                                        cy={y + (i % 3 - 1) * 4 + wobble * 2}
+                                        r={1.5 + wobble * 1.5}
+                                        fill="#FDE68A"
+                                        opacity={wobble}
+                                      />
+                                    );
+                                  })
+                                : null}
                             </G>
                           );
                         }
@@ -2570,6 +2819,21 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
               <Text style={styles.engageBody}>
                 Underground launchpad · 1000 ft below surface
               </Text>
+              {/* Fuel-load gauge — animates between 72–98% so the
+                  pad reads as alive while the writer stalls. */}
+              <View style={styles.fuelGaugeRow}>
+                <Text style={styles.fuelGaugeLabel}>FUEL LOAD</Text>
+                <View style={styles.fuelGaugeTrack}>
+                  <View
+                    style={[
+                      styles.fuelGaugeFill,
+                      {
+                        width: `${72 + 26 * (0.5 + 0.5 * Math.sin(elapsedRef.current * 2.0))}%`,
+                      },
+                    ]}
+                  />
+                </View>
+              </View>
               <Text style={styles.engageCta}>
                 OPEN THROTTLE TO ENGAGE LAUNCH
               </Text>
@@ -3165,6 +3429,31 @@ const styles = StyleSheet.create({
     letterSpacing: 1.6,
     marginTop: 8,
     textAlign: "center",
+  },
+  fuelGaugeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginTop: 8,
+    gap: 8,
+  },
+  fuelGaugeLabel: {
+    color: "#FDE68A",
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 1.4,
+  },
+  fuelGaugeTrack: {
+    width: 150,
+    height: 8,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    borderRadius: 4,
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: "#78350F",
+  },
+  fuelGaugeFill: {
+    height: "100%",
+    backgroundColor: "#F97316",
   },
   // Centre-screen "LEVEL N" flash that pulses three times whenever a
   // new level starts. Positioned above the play surface but under
