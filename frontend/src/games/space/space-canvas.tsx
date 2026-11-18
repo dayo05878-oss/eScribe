@@ -843,10 +843,13 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
         // look around. The L2 drill is the coord-lock prompt which
         // fires via the level-entry effect below.
         mgc.setLevel(2);
-        // Mark "we expect the console to be on L2 next" so the game
-        // loop's level-sync won't fight us while the console's state
-        // round-trips back through React.
-        lastConsoleLevelRef.current = 2;
+        // NB: don't poke `lastConsoleLevelRef` here. That ref is a
+        // "last observed console level" tracker owned by the game
+        // loop's level-sync logic; pre-seeding it from the launch
+        // tick races with the stale `state.level=1` prop still
+        // sitting on ctrlRef, which flipped `levelN` back to 1 on
+        // the very first step() after orbit and crashed Android
+        // with "Maximum update depth exceeded."
         setPhase("play");
         setLevelN(2);
         levelNRef.current = 2;
@@ -1291,15 +1294,23 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
 
     // --- Player-driven level change -------------------------------
     // The MGC console drives level via its +/- buttons. We mirror
-    // `c.level` into `levelN` state, but ONLY when the console
-    // actually emits a new value — comparing against our own
-    // `levelNRef` would fight the launch-tick auto-advance (which
-    // calls `mgc.setLevel(2)` just before React's state round-trip
-    // has a chance to propagate back).
+    // `c.level` into `levelN` state, but ONLY when we observe a
+    // genuinely NEW console value AND that value disagrees with the
+    // level the game itself believes it is on. Updating
+    // `lastConsoleLevelRef` even when `c.level === levelNRef.current`
+    // is important so the ref catches up with our own
+    // game-initiated level changes (orbit → L2, auto-advance, etc.)
+    // without the next tick re-firing `setLevelN(c.level)`.
     {
       const c = ctrlRef.current;
       if (c && c.level !== lastConsoleLevelRef.current) {
         lastConsoleLevelRef.current = c.level;
+        // Only sync into our own `levelN` state when this change is
+        // genuinely player-initiated — i.e. the console emitted a
+        // level that doesn't match what the game already tracks.
+        // Otherwise we'd fight launch-tick's auto-advance and
+        // thrash React's update queue (manifested as a "Maximum
+        // update depth exceeded" crash at orbit on Hermes).
         if (c.level !== levelNRef.current) {
           setLevelN(c.level);
         }
@@ -2142,7 +2153,7 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
         ]}
         pointerEvents="box-none"
       >
-        <Svg width={W} height={H}>
+        <Svg width={W} height={H} pointerEvents="none">
           <Defs>
             <LinearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
               <Stop offset="0" stopColor={spec.skyTop} />
@@ -3556,24 +3567,36 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
           {/* DISMISS hit-box — matches SVG rect at (W/2-10, H/2+36, 82×32) */}
           <Pressable
             onPress={dismissCoords}
+            hitSlop={12}
             style={{
               position: "absolute",
               left: W / 2 - 10,
               top: H / 2 + 36,
               width: 82,
               height: 32,
+              // Transparent-but-present backgroundColor so Android's
+              // hit-tester actually registers the touch. Pure
+              // zero-opacity Views can get skipped by Android's
+              // native touch pipeline even with pointerEvents on.
+              backgroundColor: "rgba(0,0,0,0.001)",
+              zIndex: 91,
+              elevation: 91,
             }}
             testID="space-coord-dismiss"
           />
           {/* LOCK IT hit-box — matches SVG rect at (W/2+80, H/2+36, 82×32) */}
           <Pressable
             onPress={lockCoords}
+            hitSlop={12}
             style={{
               position: "absolute",
               left: W / 2 + 80,
               top: H / 2 + 36,
               width: 82,
               height: 32,
+              backgroundColor: "rgba(0,0,0,0.001)",
+              zIndex: 91,
+              elevation: 91,
             }}
             testID="space-coord-lock"
           />
@@ -3889,12 +3912,16 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
         >
           <Pressable
             onPress={reset}
+            hitSlop={12}
             style={{
               position: "absolute",
               left: W / 2 - 60,
               top: H / 2 + 72,
               width: 120,
               height: 36,
+              backgroundColor: "rgba(0,0,0,0.001)",
+              zIndex: 96,
+              elevation: 96,
             }}
             testID="space-replay"
           />
