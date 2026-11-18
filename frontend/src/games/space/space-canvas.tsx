@@ -2156,14 +2156,38 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
                         const y = H / 2 - dy;
                         if (y < -140 || y > H + 140) return null;
                         if (b.key === "pad") {
+                          // Retract-driven bracket swing + umbilical
+                          // shapes. Brackets release outward; umbilical
+                          // whips right toward the console then drops.
+                          const ease = 1 - (1 - retractT) * (1 - retractT);
+                          const brRel = ease * 24; // bracket release px
+                          const brDrop = ease * 10; // bracket drop px
+                          const brRot = ease * 22; // bracket tilt deg
+                          const umbEndX = W * 0.5 + (1 - retractT) * (-0 - 0) + ease * (W * 0.2);
+                          const umbLeftX = W * 0.5 - 60 + ease * 90; // left end slides right
+                          const umbDrop = ease * 24; // whole whip sags down
+                          const umbWhip =
+                            retractT > 0 && retractT < 1
+                              ? Math.sin(retractT * Math.PI) * -10
+                              : 0;
                           return (
                             <G key="pad">
                               {/* Launch pad deck + brace */}
                               <Rect x={W * 0.14} y={y} width={W * 0.72} height={16} fill="#3B2415" />
                               <Rect x={W * 0.14} y={y + 16} width={W * 0.72} height={4} fill="#F97316" />
-                              {/* Stage brackets grabbing the ship base */}
-                              <Rect x={W * 0.3} y={y - 30} width={6} height={32} fill="#78350F" />
-                              <Rect x={W * 0.7 - 6} y={y - 30} width={6} height={32} fill="#78350F" />
+                              {/* Stage brackets grabbing the ship base —
+                                  swing outward + tilt + drop as the ship
+                                  lifts off. */}
+                              <G
+                                transform={`translate(${-brRel},${brDrop}) rotate(${-brRot},${W * 0.3 + 3},${y - 14})`}
+                              >
+                                <Rect x={W * 0.3} y={y - 30} width={6} height={32} fill="#78350F" />
+                              </G>
+                              <G
+                                transform={`translate(${brRel},${brDrop}) rotate(${brRot},${W * 0.7 - 3},${y - 14})`}
+                              >
+                                <Rect x={W * 0.7 - 6} y={y - 30} width={6} height={32} fill="#78350F" />
+                              </G>
                               {/* Storage crates (left) */}
                               <Rect x={W * 0.16} y={y - 26} width={32} height={26} fill="#92400E" />
                               <Rect x={W * 0.18} y={y - 22} width={10} height={6} fill="#FBBF24" opacity={0.6} />
@@ -2207,25 +2231,63 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
                                   />
                                 </G>
                               ) : null}
-                              {/* Umbilical plume between console and ship —
-                                  glowing arc shows fuel arriving on the pad. */}
-                              {fuelActive ? (
-                                <G opacity={fuelGlow}>
+                              {/* Umbilical plume — connected while loading,
+                                  snaps away at LIFTOFF and whips back toward
+                                  the console over ~240ms, then fades out. */}
+                              {umbilicalVisible ? (
+                                <G opacity={fuelGlow * (1 - retractT * 0.6)}>
                                   <Rect
-                                    x={W * 0.5 - 60}
-                                    y={y - 6}
-                                    width={120}
+                                    x={umbLeftX}
+                                    y={y - 6 + umbDrop + umbWhip}
+                                    width={Math.max(0, umbEndX - umbLeftX)}
                                     height={6}
                                     fill="#F97316"
                                     opacity={0.35 + 0.35 * fuelPulse}
                                   />
+                                  {/* Trailing whip line that sags more at
+                                      the loose end */}
+                                  {retractT > 0 && retractT < 1 ? (
+                                    <Rect
+                                      x={umbLeftX}
+                                      y={y - 6 + umbDrop + umbWhip + 4}
+                                      width={Math.max(0, umbEndX - umbLeftX) * 0.6}
+                                      height={2}
+                                      fill="#F59E0B"
+                                      opacity={0.6}
+                                    />
+                                  ) : null}
+                                  {/* Ship-side bulb — glows while connected,
+                                      dims + shrinks as it detaches. */}
                                   <Circle
-                                    cx={W * 0.5}
-                                    cy={y - 4}
-                                    r={14 + 6 * fuelPulse}
+                                    cx={umbLeftX - 4}
+                                    cy={y - 4 + umbDrop + umbWhip}
+                                    r={(14 + 6 * fuelPulse) * (1 - retractT * 0.85)}
                                     fill="#F97316"
-                                    opacity={0.25 + 0.3 * fuelPulse}
+                                    opacity={(0.25 + 0.3 * fuelPulse) * (1 - retractT)}
                                   />
+                                </G>
+                              ) : null}
+                              {/* Snap flash at the ship base — bright spark
+                                  on the instant of disconnection. */}
+                              {retractT > 0 && retractT < 0.3 ? (
+                                <G opacity={1 - retractT / 0.3}>
+                                  <Circle cx={W * 0.5} cy={y - 10} r={18} fill="#FDE68A" opacity={0.8} />
+                                  <Circle cx={W * 0.5} cy={y - 10} r={28} fill="#F97316" opacity={0.35} />
+                                  {Array.from({ length: 8 }).map((_, i) => {
+                                    const ang = (i / 8) * Math.PI * 2;
+                                    const r = 24;
+                                    return (
+                                      <Rect
+                                        key={`snap-${i}`}
+                                        x={W * 0.5 + Math.cos(ang) * r - 1}
+                                        y={y - 10 + Math.sin(ang) * r - 1}
+                                        width={2}
+                                        height={10}
+                                        fill="#FDE68A"
+                                        transform={`rotate(${(ang * 180) / Math.PI + 90},${W * 0.5 + Math.cos(ang) * r},${y - 10 + Math.sin(ang) * r})`}
+                                      />
+                                    );
+                                  })}
                                 </G>
                               ) : null}
                             </G>

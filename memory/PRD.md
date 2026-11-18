@@ -33,3 +33,8 @@ Space launch fuel & hatch polish (Iteration 90):
 
 1. Pre-launch fuel-loading vignette: FUEL LOAD gauge on the engage prompt animates 72→98% continuously; pad console LEDs sweep (green→amber→red cycle); horizontal pipe shows a golden bubble travelling left→right; vertical risers show fuel bubbles travelling bottom→up toward the ship; umbilical plume at the ship base glows + pulses in orange.
 2. Hatch grind SFX: during ascent progress 0.38→0.50 the blast doors slide apart with mechanical shake (both halves jitter in anti-phase), golden sparks puff from each scraping edge, a growing sunlight bleed floods the shaft above, chevron rails stay on the doors. Audibly a `launch` thud fires once when the doors begin opening then rapid `alert` ticks + 12 Hz haptic selection ticks for the open duration — reads as scraping metal on device.
+
+Space launch umbilical-retract + hatch camera shake (Iteration 91):
+
+1. Umbilical retract: at LIFTOFF (ascent > 0) the orange fuel plume + ship-side bulb snap away over ~240ms. The left end slides right toward the console, the whole whip sags down, a mid-segment sine bobble gives it a cable-whip, and the ship-side bulb shrinks + fades. A one-shot bright snap flash (yellow burst with 8 radiating sparks) fires at the ship base. Stage brackets simultaneously swing outward + tilt + drop so they read as releasing.
+2. Hatch camera shake: when ascent crosses HATCH_OPEN_START the cockpit rumble gets a one-shot 2.2× RUMBLE_AMP_PX kick decaying over 500ms on top of the regular launch rumble envelope. Combined with the launch beep thud + 12 Hz haptic grind already shipped, the shaft punch-through now reads physically on device.
