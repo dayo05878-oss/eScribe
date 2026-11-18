@@ -51,6 +51,7 @@ import Svg, {
   RadialGradient,
   Rect,
   Stop,
+  Text as SvgText,
 } from "react-native-svg";
 
 import { useMGC, type MGCControlState } from "@/src/games/mgc/console";
@@ -2980,6 +2981,136 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
                 <Rect x={shipX + 10} y={shipY - 1} width={14} height={2} fill="#67E8F9" opacity={0.7} />
               </G>
             ) : null}
+
+            {/* ----- Launch overlay (in-SVG) -------------------------
+                The React-Native <View> overlay for the countdown
+                refused to render above the cockpit canopy on some
+                Android devices (z-order/elevation quirks against
+                react-native-svg), so the engage prompt + countdown
+                numbers are also drawn right into the game SVG. SVG
+                z-order is strict within one tree — whatever we draw
+                last paints on top of every earlier element.          */}
+            {phase === "launch" ? (
+              <G>
+                {/* Dim the shaft slightly so the text pops */}
+                <Rect x={0} y={0} width={W} height={H} fill="#000" opacity={0.18} />
+                {!launchArmed ? (
+                  <G>
+                    <Rect
+                      x={W / 2 - 150}
+                      y={H / 2 - 70}
+                      width={300}
+                      height={140}
+                      rx={14}
+                      fill="#0F0023"
+                      opacity={0.92}
+                    />
+                    <Rect
+                      x={W / 2 - 150}
+                      y={H / 2 - 70}
+                      width={300}
+                      height={140}
+                      rx={14}
+                      fill="none"
+                      stroke="#F97316"
+                      strokeWidth={2}
+                    />
+                    <SvgText
+                      x={W / 2}
+                      y={H / 2 - 32}
+                      textAnchor="middle"
+                      fontSize={28}
+                      fontWeight="900"
+                      fill="#FDE68A"
+                    >
+                      T-5 · HOLD
+                    </SvgText>
+                    <SvgText
+                      x={W / 2}
+                      y={H / 2 - 12}
+                      textAnchor="middle"
+                      fontSize={10}
+                      fontWeight="700"
+                      fill="#CBD5E1"
+                    >
+                      Underground launchpad · 1000 ft below surface
+                    </SvgText>
+                    <Rect
+                      x={W / 2 - 100}
+                      y={H / 2 + 4}
+                      width={200}
+                      height={10}
+                      fill="#000"
+                      opacity={0.6}
+                      rx={4}
+                    />
+                    <Rect
+                      x={W / 2 - 100}
+                      y={H / 2 + 4}
+                      width={
+                        200 * (0.72 + 0.26 * (0.5 + 0.5 * Math.sin(elapsedRef.current * 2.0)))
+                      }
+                      height={10}
+                      fill="#F97316"
+                      rx={4}
+                    />
+                    <SvgText
+                      x={W / 2}
+                      y={H / 2 + 36}
+                      textAnchor="middle"
+                      fontSize={13}
+                      fontWeight="900"
+                      fill="#F97316"
+                    >
+                      OPEN THROTTLE TO ENGAGE LAUNCH
+                    </SvgText>
+                    <SvgText
+                      x={W / 2}
+                      y={H / 2 + 54}
+                      textAnchor="middle"
+                      fontSize={10}
+                      fontWeight="700"
+                      fill="#CBD5E1"
+                    >
+                      push throttle up
+                    </SvgText>
+                  </G>
+                ) : (
+                  <G>
+                    <SvgText
+                      x={W / 2}
+                      y={H / 2 - 44}
+                      textAnchor="middle"
+                      fontSize={14}
+                      fontWeight="900"
+                      fill="#FDE68A"
+                    >
+                      {countdown > 0 ? "LAUNCHING IN" : ""}
+                    </SvgText>
+                    <SvgText
+                      x={W / 2}
+                      y={H / 2 + 36}
+                      textAnchor="middle"
+                      fontSize={countdown > 0 ? 110 : 48}
+                      fontWeight="900"
+                      fill="#FDE68A"
+                    >
+                      {countdown > 0 ? String(countdown) : "LIFTOFF"}
+                    </SvgText>
+                    <SvgText
+                      x={W / 2}
+                      y={H / 2 + 66}
+                      textAnchor="middle"
+                      fontSize={12}
+                      fontWeight="700"
+                      fill="#F5E9FF"
+                    >
+                      {countdown > 0 ? "Clear the gantry — hold tight" : "Climbing through the shaft"}
+                    </SvgText>
+                  </G>
+                )}
+              </G>
+            ) : null}
           </G>
         </Svg>
 
@@ -3058,52 +3189,13 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
         </View>
       ) : null}
 
-      {/* Launch countdown + engagement prompt */}
-      {phase === "launch" ? (
-        <View style={styles.countdown} pointerEvents="none">
-          {!launchArmed ? (
-            <View style={styles.engagePrompt}>
-              <Text style={styles.engageTitle}>T‑5 · HOLD</Text>
-              <Text style={styles.engageBody}>
-                Underground launchpad · 1000 ft below surface
-              </Text>
-              {/* Fuel-load gauge — animates between 72–98% so the
-                  pad reads as alive while the writer stalls. */}
-              <View style={styles.fuelGaugeRow}>
-                <Text style={styles.fuelGaugeLabel}>FUEL LOAD</Text>
-                <View style={styles.fuelGaugeTrack}>
-                  <View
-                    style={[
-                      styles.fuelGaugeFill,
-                      {
-                        width: `${72 + 26 * (0.5 + 0.5 * Math.sin(elapsedRef.current * 2.0))}%`,
-                      },
-                    ]}
-                  />
-                </View>
-              </View>
-              <Text style={styles.engageCta}>
-                OPEN THROTTLE TO ENGAGE LAUNCH
-              </Text>
-              <Text style={[styles.engageBody, { marginTop: 6 }]}>
-                ▲ push throttle up ▲
-              </Text>
-            </View>
-          ) : (
-            <>
-              <Text style={styles.countdownLabel}>
-                {countdown > 0 ? "LAUNCHING IN" : ""}
-              </Text>
-              <Text style={styles.countdownNum}>
-                {countdown > 0 ? countdown : "LIFTOFF"}
-              </Text>
-              <Text style={styles.countdownSub}>
-                {countdown > 0 ? "Clear the gantry — hold tight" : "Climbing through the shaft"}
-              </Text>
-            </>
-          )}
-        </View>
-      ) : null}
+      {/* Launch countdown + engagement prompt is now drawn inside
+          the game SVG (see "Launch overlay (in-SVG)" above) so it
+          renders reliably on every Android/iOS device. The React-
+          Native <View> version used to vanish on some phones due
+          to z-order quirks between react-native-svg and the cockpit
+          canopy. Kept intentionally empty here so future additions
+          to the overlay are easy to spot. */}
 
       {/* Level-start flash — pulses "LEVEL N" three times centre-screen
           whenever a new level begins (or the writer jumps via +/-).
