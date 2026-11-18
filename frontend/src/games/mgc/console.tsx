@@ -40,7 +40,6 @@ import {
   useState,
 } from "react";
 import {
-  Alert,
   Animated,
   Easing,
   LayoutChangeEvent,
@@ -588,14 +587,14 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
     });
   }, [pitch, bank, throttle, direction, level, handedness, paused, onControlChange]);
 
-  // Hand-swap gesture — two "both banks tapped together" combos
-  // within 1.5s.
+  // Hand-swap gesture — ONE simultaneous double-tap on both bank
+  // bars (within 350ms) flips every cluster from left↔right. No
+  // lock dialog any more: writers can swap back at any time with
+  // the same gesture, so the "session / lock" choice became noise.
   const bothTapRef = useRef<{ left: number; right: number }>({
     left: 0,
     right: 0,
   });
-  const comboCountRef = useRef(0);
-  const comboTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const triggerSwap = useCallback(() => {
     setFlashVisible(true);
     Animated.sequence([
@@ -614,55 +613,20 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
     ]).start(() => setFlashVisible(false));
     const next: Handedness = handedness === "right" ? "left" : "right";
     setHandedness(next);
-    // Lock / Session dialog (per spec).
-    setTimeout(() => {
-      Alert.alert(
-        "Controls flipped",
-        `Left and right clusters have swapped. Lock this as your default for every game, or try it just for this one?`,
-        [
-          {
-            text: "Session (this game)",
-            onPress: () => {
-              /* already set locally — nothing more to do */
-            },
-          },
-          {
-            text: "Lock (all games)",
-            onPress: () => {
-              // Future wiring: persist via writer-prefs so every
-              // MGC mount defaults to this handedness. For scaffold
-              // we only hold the choice in-memory.
-            },
-            style: "default",
-          },
-        ],
-        { cancelable: false },
-      );
-    }, 450);
   }, [flashAnim, handedness]);
 
   const noteBankTap = useCallback(
     (side: "left" | "right") => {
       const now = Date.now();
       bothTapRef.current[side] = now;
-      const other = side === "left" ? bothTapRef.current.right : bothTapRef.current.left;
+      const other =
+        side === "left" ? bothTapRef.current.right : bothTapRef.current.left;
       if (other && now - other < 350) {
-        // Both bank bars double-tapped together within 350ms — count
-        // one combo.
-        comboCountRef.current += 1;
-        if (comboCountRef.current >= 2) {
-          comboCountRef.current = 0;
-          if (comboTimerRef.current) {
-            clearTimeout(comboTimerRef.current);
-            comboTimerRef.current = null;
-          }
-          triggerSwap();
-          return;
-        }
-        if (comboTimerRef.current) clearTimeout(comboTimerRef.current);
-        comboTimerRef.current = setTimeout(() => {
-          comboCountRef.current = 0;
-        }, 1500);
+        // Reset so the next swap requires a fresh combo rather
+        // than coasting on the previous timestamps.
+        bothTapRef.current.left = 0;
+        bothTapRef.current.right = 0;
+        triggerSwap();
       }
     },
     [triggerSwap],
@@ -873,20 +837,31 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
         edges={Platform.OS === "web" ? [] : ["top", "bottom"]}
       >
         {/* Top HUD strip — Level + Pause per spec. We also
-            softly surface title + letter for context. */}
+            softly surface title + letter for context. The pause
+            chip and the SCORE/LIVES readout mirror their sides
+            when handedness flips, matching the left/right cluster
+            swap below. */}
         <View style={styles.hud}>
-          <TouchableOpacity
-            onPress={() => setPaused((p) => !p)}
-            style={styles.hudPause}
-            testID="mgc-pause"
-            accessibilityLabel={paused ? "Resume" : "Pause"}
-          >
-            <Feather
-              name={paused ? "play" : "pause"}
-              size={16}
-              color={colors.onSurface}
-            />
-          </TouchableOpacity>
+          {handedness === "right" ? (
+            <TouchableOpacity
+              onPress={() => setPaused((p) => !p)}
+              style={styles.hudPause}
+              testID="mgc-pause"
+              accessibilityLabel={paused ? "Resume" : "Pause"}
+            >
+              <Feather
+                name={paused ? "play" : "pause"}
+                size={16}
+                color={colors.onSurface}
+              />
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.hudRight}>
+              {/* Games push into these via `ref.setHud({...})` */}
+              <Text style={styles.hudStat}>SCORE {hud.score}</Text>
+              <Text style={styles.hudStat}>LIVES {hud.lives}</Text>
+            </View>
+          )}
           <View style={styles.hudCenter}>
             <Text style={styles.hudTitle}>
               <Text style={styles.hudLetter}>{letter}</Text>
@@ -897,11 +872,26 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
               LEVEL <Text style={styles.hudLevelNum}>{level}</Text> / {maxLevel}
             </Text>
           </View>
-          <View style={styles.hudRight}>
-            {/* Games push into these via `ref.setHud({...})` */}
-            <Text style={styles.hudStat}>SCORE {hud.score}</Text>
-            <Text style={styles.hudStat}>LIVES {hud.lives}</Text>
-          </View>
+          {handedness === "right" ? (
+            <View style={styles.hudRight}>
+              {/* Games push into these via `ref.setHud({...})` */}
+              <Text style={styles.hudStat}>SCORE {hud.score}</Text>
+              <Text style={styles.hudStat}>LIVES {hud.lives}</Text>
+            </View>
+          ) : (
+            <TouchableOpacity
+              onPress={() => setPaused((p) => !p)}
+              style={styles.hudPause}
+              testID="mgc-pause"
+              accessibilityLabel={paused ? "Resume" : "Pause"}
+            >
+              <Feather
+                name={paused ? "play" : "pause"}
+                size={16}
+                color={colors.onSurface}
+              />
+            </TouchableOpacity>
+          )}
         </View>
 
         {/* Three-column body */}

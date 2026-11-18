@@ -69,3 +69,8 @@ Space controls + coord card polish (Iteration 93d):
 1. Pitch / Bank / Throttle sliders are now fully continuous — the ±10% centre-snap detent on pitch and bank, and the throttle-floor detent on throttle, were removed. Writers can fine-tune mid-manoeuvre without the thumb springing to a lock. Visual tick markers at centre (pitch/bank) and the current throttle floor are retained so the targets are still readable. The throttle-floor clamp still lives in game logic — step() forces `effectiveThrottle = max(floor, ctrl.throttle)` — so pushing below the floor is harmless, just not sticky.
 2. L2 Coord-Lock card scaled up and loud: 400×220 card (was 340×160), 22pt title with ⚠ prefix, pulsing orange/purple border that swaps colour every 0.5 s, 20-elevation shadow with an orange glow for depth, and a darker 55% backdrop so the surrounding game is unmistakably paused-looking.
 3. Coord-Lock window extended from 5 s → 15 s — writers reported the card dismissing before they could spot it mid-ascent. L8 fatal if ignored still fires, so the stakes are intact; they just have a real window to react.
+
+MGC side-swap polish (Iteration 93e):
+
+1. Hand-swap gesture simplified — a SINGLE simultaneous double-tap on both bank bars (within 350 ms of each other) now flips the entire console L↔R. The old "two combos within 1.5 s" + Alert "Session/Lock" dialog has been removed; writers can swap back any time with the same gesture, so the lock prompt added nothing but friction.
+2. HUD strip now also mirrors on swap: the pause chip and the SCORE/LIVES readout trade sides along with the left/right clusters, so after a swap every control, label and chip is where the writer's dominant thumb expects it. The "CONTROLS INVERTED" flash is retained as confirmation.
