@@ -737,14 +737,11 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
           label="PITCH"
           labelSide="right"
           testID="mgc-pitch"
-          // No spring-back — the game's own physics decides how
-          // quickly the ship recentres. Spring-back made sustained
-          // climbs or dives impossible: the moment the finger lifted
-          // the ship drifted back to level and controls felt dead.
-          // The centre-snap detent below is enough to make wings-
-          // level one-tap easy without stealing authority.
-          snapTargets={[0]}
-          snapThreshold={0.1}
+          // Smooth, detent-free control — writers reported the old
+          // ±10% centre-snap deadzone was swallowing fine pitch
+          // corrections during the panic moments. The centre tick
+          // stays as a visual marker so wings-level is still a
+          // clear target, but the thumb no longer locks to it.
           tickValues={[0]}
         />
       </View>
@@ -756,10 +753,8 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
         onDoubleTap={() => noteBankTap("left")}
         label="BANK"
         testID="mgc-bank-left"
-        // No spring-back: a sustained bank is how you turn. The
-        // detent below keeps wings-level one-tap easy.
-        snapTargets={[0]}
-        snapThreshold={0.1}
+        // Smooth / detent-free (see pitch note). Centre tick kept
+        // as a visual marker so wings-level is still legible.
         tickValues={[0]}
       />
     </View>
@@ -818,10 +813,13 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
             testID="mgc-throttle"
             trackColor={colors.border}
             thumbColor={colors.brandPrimary}
-            // Detent + visible tick at the current level's throttle
-            // floor. Lets the writer rest the thumb at the lowest
-            // legal power without peeking at the HUD mid-game.
-            snapTargets={throttleFloor ? [throttleFloor(level)] : undefined}
+            // Visible tick at the current level's throttle floor so
+            // writers can still see where the legal minimum sits.
+            // The detent that used to park the thumb there is gone
+            // — the floor clamp still lives in game logic (step()
+            // forces `effectiveThrottle = max(floor, ctrl.throttle)`),
+            // but the slider itself is now fully continuous for
+            // fine-grained speed control during tight dodges.
             tickValues={throttleFloor ? [throttleFloor(level)] : undefined}
           />
         </View>
@@ -858,8 +856,8 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
         onDoubleTap={() => noteBankTap("right")}
         label="BANK"
         testID="mgc-bank-right"
-        snapTargets={[0]}
-        snapThreshold={0.1}
+        // Smooth / detent-free (see pitch note). Centre tick kept
+        // as a visual marker so wings-level is still legible.
         tickValues={[0]}
       />
     </View>

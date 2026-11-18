@@ -82,7 +82,7 @@ export const LEVELS: readonly LevelSpec[] = [
     skyMid: "#0B0236",
     skyBottom: "#1A0944",
     sprites: { inkwell: 1.1 },
-    intro: "Orbit acquired. Try PITCH, BANK, THROTTLE. Lock Earth's coords within 5 s — ignore it and it will go fatal later.",
+    intro: "Orbit acquired. Try PITCH, BANK, THROTTLE. Lock Earth's coords within 15 s — ignore it and it will go fatal later.",
   },
   {
     n: 3,

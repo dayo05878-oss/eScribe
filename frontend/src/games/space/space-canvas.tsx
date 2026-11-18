@@ -88,8 +88,11 @@ const RUMBLE_FULL = 2.0;      // seconds of full-amp rumble
 const RUMBLE_TOTAL = 4.5;     // rumble tail length
 const RUMBLE_AMP_PX = 6;      // peak translate in pixels
 
-// Coord-lock prompt
-const COORD_WINDOW_SEC = 5;
+// Coord-lock prompt — bumped from 5s to 15s so writers actually
+// have a chance to notice and tap LOCK IT before the window
+// closes. The L8 fatal still fires if the window elapses without
+// a lock, keeping the gameplay stakes intact.
+const COORD_WINDOW_SEC = 15;
 const COORD_FATAL_LEVEL = 8;  // when the ignored coord fault triggers
 
 // L5 / L6 creature drill
@@ -3375,11 +3378,10 @@ export default function SpaceCanvas({ state, onExit }: SpaceCanvasProps) {
         </View>
       ) : null}
 
-      {/* L2 — Coord lock prompt hit-boxes (visual card is drawn
-          inside the game SVG above). These invisible Pressables are
-          positioned to match the SVG buttons so taps register even
-          when Android's z-order quirks eat the React-Native View
-          overlay. */}
+      {/* L2 Coord-Lock card — fully native overlay that sits above
+          the SVG (which runs pointerEvents="none"). Enlarged + bright
+          orange border so it's unmissable, and the 15s window gives
+          writers a real chance to spot it mid-manoeuvre. */}
       {coordPromptOpen && phase === "play" ? (
         <View
           style={[
@@ -3398,7 +3400,7 @@ export default function SpaceCanvas({ state, onExit }: SpaceCanvasProps) {
               top: 0,
               width: W,
               height: H,
-              backgroundColor: "rgba(0,0,0,0.35)",
+              backgroundColor: "rgba(0,0,0,0.55)",
             }}
             pointerEvents="none"
           />
@@ -3406,30 +3408,46 @@ export default function SpaceCanvas({ state, onExit }: SpaceCanvasProps) {
           <View
             style={{
               position: "absolute",
-              left: W / 2 - 170,
-              top: H / 2 - 80,
-              width: 340,
-              height: 160,
-              borderRadius: 14,
+              left: W / 2 - 200,
+              top: H / 2 - 110,
+              width: 400,
+              height: 220,
+              borderRadius: 16,
               backgroundColor: "#140C2E",
-              borderWidth: 2,
-              borderColor: "#7C3AED",
-              padding: 14,
+              borderWidth: 3,
+              // Pulse the border between orange and purple every
+              // half-second so the card reads as "DEMANDING your
+              // attention". `elapsedRef.current` is the game clock
+              // which ticks every frame.
+              borderColor:
+                Math.floor(elapsedRef.current * 2) % 2 === 0
+                  ? "#F97316"
+                  : "#7C3AED",
+              padding: 18,
+              // Android needs elevation for shadows; iOS/web uses
+              // shadowOpacity. Both are set so the card lifts off
+              // the game canvas visually.
+              elevation: 20,
+              shadowColor: "#F97316",
+              shadowOpacity: 0.6,
+              shadowRadius: 20,
+              shadowOffset: { width: 0, height: 0 },
             }}
           >
-            <Text style={styles.coordCardTag}>MEE AI</Text>
-            <Text style={styles.coordCardTitle}>Lock Earth coordinates?</Text>
-            <Text style={styles.coordCardBody}>
-              I can pin the home vector now so we can always find our way back. Skip and the fix won&apos;t be there later.
+            <Text style={[styles.coordCardTag, { fontSize: 11 }]}>MEE AI · PRIORITY</Text>
+            <Text style={[styles.coordCardTitle, { fontSize: 22 }]}>⚠ Lock Earth coordinates?</Text>
+            <Text style={[styles.coordCardBody, { fontSize: 12, lineHeight: 17 }]}>
+              I can pin the home vector right now so we can always find our way back. Skip and the fix won&apos;t be there when we need it.
             </Text>
-            <View style={styles.coordCardRow}>
-              <Text style={styles.coordCardTimer}>{Math.ceil(coordTimerLeft)}s</Text>
-              <View style={{ flexDirection: "row", gap: 8 }}>
+            <View style={[styles.coordCardRow, { marginTop: 14 }]}>
+              <Text style={[styles.coordCardTimer, { fontSize: 28 }]}>{Math.ceil(coordTimerLeft)}s</Text>
+              <View style={{ flexDirection: "row", gap: 10 }}>
                 <Pressable
                   onPress={dismissCoords}
-                  hitSlop={12}
+                  hitSlop={14}
                   style={({ pressed }) => [
                     styles.coordBtnGhost,
+                    { paddingHorizontal: 18, paddingVertical: 10 },
                     pressed && { opacity: 0.65 },
                   ]}
                   testID="space-coord-dismiss"
@@ -3438,14 +3456,15 @@ export default function SpaceCanvas({ state, onExit }: SpaceCanvasProps) {
                 </Pressable>
                 <Pressable
                   onPress={lockCoords}
-                  hitSlop={12}
+                  hitSlop={14}
                   style={({ pressed }) => [
                     styles.coordBtnPrimary,
+                    { paddingHorizontal: 22, paddingVertical: 10 },
                     pressed && { opacity: 0.8 },
                   ]}
                   testID="space-coord-lock"
                 >
-                  <Text style={styles.coordBtnPrimaryLabel}>LOCK IT</Text>
+                  <Text style={[styles.coordBtnPrimaryLabel, { fontSize: 14 }]}>LOCK IT</Text>
                 </Pressable>
               </View>
             </View>
@@ -4153,10 +4172,6 @@ const styles = StyleSheet.create({
     paddingVertical: 9,
     borderRadius: 999,
     borderWidth: 1,
-  },
-  coordBtnGhost: {
-    borderColor: "#4C1D95",
-    backgroundColor: "transparent",
   },
   coordBtnLock: {
     borderColor: "#F97316",

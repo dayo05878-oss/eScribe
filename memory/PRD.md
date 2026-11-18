@@ -63,3 +63,9 @@ Space native overlays + perspective rush (Iteration 93c):
 3. Obstacle depth rush: asteroids / satellites / debris now spawn as tiny specks at horizon (screenNx ≈ 1.6) and swell to full scale as they close on the ship. Both the physics collision loop and the SVG render path share the same perspective mapping (depth = 1 - screenNx, perspY = depth^1.9, scale = 0.12 → 1.3) so the hit-box is always where the sprite looks.
 4. Throttle actually accelerates now: base scroll rate bumped from 0.65 to 0.95 world-units/sec and per-level speed ramp from 6% to 10% per level. L12 flies ~2.1× the L1 pace at identical throttle, L8's wreckage choke is noticeably more frantic than L3's open belt.
 5. Spawn density ramps 12% per level on top of the per-level spec rates, so difficulty escalates automatically without edits to levels.ts.
+
+Space controls + coord card polish (Iteration 93d):
+
+1. Pitch / Bank / Throttle sliders are now fully continuous — the ±10% centre-snap detent on pitch and bank, and the throttle-floor detent on throttle, were removed. Writers can fine-tune mid-manoeuvre without the thumb springing to a lock. Visual tick markers at centre (pitch/bank) and the current throttle floor are retained so the targets are still readable. The throttle-floor clamp still lives in game logic — step() forces `effectiveThrottle = max(floor, ctrl.throttle)` — so pushing below the floor is harmless, just not sticky.
+2. L2 Coord-Lock card scaled up and loud: 400×220 card (was 340×160), 22pt title with ⚠ prefix, pulsing orange/purple border that swaps colour every 0.5 s, 20-elevation shadow with an orange glow for depth, and a darker 55% backdrop so the surrounding game is unmistakably paused-looking.
+3. Coord-Lock window extended from 5 s → 15 s — writers reported the card dismissing before they could spot it mid-ascent. L8 fatal if ignored still fires, so the stakes are intact; they just have a real window to react.
