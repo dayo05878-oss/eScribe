@@ -353,6 +353,11 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
   const coordsLockedRef = useRef<boolean | null>(null);
   const coordPromptStartRef = useRef(0);
   const coordPromptActiveRef = useRef(false);
+  // Last integer-second value we pushed into `coordTimerLeft` state.
+  // Used to gate the per-frame setter inside step() so we only
+  // trigger a React re-render when the displayed countdown
+  // (ceil'd) actually ticks — not on every RAF frame.
+  const lastCoordDisplayedRef = useRef<number>(COORD_WINDOW_SEC);
   const oxygenRef = useRef(1);
   const creaturesRef = useRef<Creature[]>([]);
   const shakeEnergyRef = useRef(0);
@@ -579,6 +584,7 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
     if (levelN === 2) {
       coordPromptActiveRef.current = true;
       coordPromptStartRef.current = elapsedRef.current;
+      lastCoordDisplayedRef.current = COORD_WINDOW_SEC;
       setCoordPromptOpen(true);
       setCoordTimerLeft(COORD_WINDOW_SEC);
       beeps.play("warn");
@@ -1301,12 +1307,22 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
     }
 
     // --- Coord-lock countdown -------------------------------------
+    // Only push a fresh state value when the DISPLAYED second changes
+    // (we only render `Math.ceil(coordTimerLeft)`). Without this gate
+    // the ref-float was updating React state at 60 Hz which, combined
+    // with the setFrame + setLevelN scheduling, could push the
+    // component past React's nested-update ceiling on Android/Hermes
+    // and crash with "Maximum update depth exceeded."
     if (coordPromptActiveRef.current) {
       const left = Math.max(
         0,
         COORD_WINDOW_SEC - (elapsedRef.current - coordPromptStartRef.current),
       );
-      setCoordTimerLeft(left);
+      const displayed = Math.ceil(left);
+      if (displayed !== lastCoordDisplayedRef.current) {
+        lastCoordDisplayedRef.current = displayed;
+        setCoordTimerLeft(left);
+      }
       if (left <= 0) dismissCoords();
     }
 
