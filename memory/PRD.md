@@ -90,3 +90,9 @@ MGC jitter filter rollback (Iteration 93h):
 
 1. Removed the "<1% delta" jitter filter from MGCSlider commits. It was swallowing legitimate slow drags — writers couldn't bank right because small progressive moves fell under the threshold and the ship never saw the bank value grow. Native touch streams aren't jittery enough to need software filtering; the game loop's LERP on ship position already smooths the output.
 2. Spring-back retained on pitch + bank (joystick feel preserved). Throttle stays sticky.
+
+Space bank + pitch authority boost (Iteration 93i):
+
+1. Bank lateral-drift authority raised from 0.45 → 1.4 world-units/sec at max bank. A 0.5-second hold at full bank now travels ~70% of screen width (was ~22%). Writers were reporting being "sitting ducks" because a quick nudge with spring-back on barely moved the ship before the thumb lift sprang the stick back to centre; with the new authority a half-second flick is enough to actually dodge oncoming asteroids.
+2. Pitch authority raised from ±0.38 vertical range to ±0.5, LERP rate 4 → 6, bank-rotation LERP 8 → 10 — the whole feel is snappier so short joystick-style nudges register visibly.
+3. Spring-back on pitch + bank retained (joystick feel kept); throttle stays sticky.

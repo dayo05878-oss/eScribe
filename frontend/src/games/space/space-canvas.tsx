@@ -1373,15 +1373,24 @@ export default function SpaceCanvas({ state, onExit }: SpaceCanvasProps) {
     const worldSpeed = effectiveThrottle * 0.95 * worldDir * levelSpeedMult;
     scrollRef.current += worldSpeed * dt;
 
-    // Pitch → vertical
-    const targetY = 0.5 - c.pitch * 0.38;
-    shipYRef.current += (targetY - shipYRef.current) * clamp01(dt * 4);
+    // Pitch → vertical. Boosted authority (±0.5 range, LERP 6/s)
+    // so a quick nudge actually moves the ship visibly in the 0.3-s
+    // window writers use mid-dodge — the old ±0.38 / LERP-4 target
+    // felt sluggish at normal pitch inputs.
+    const targetY = 0.5 - c.pitch * 0.5;
+    shipYRef.current += (targetY - shipYRef.current) * clamp01(dt * 6);
 
-    // Bank → horizontal drift + visual rotation
-    const bankDrift = c.bank * 0.45;
+    // Bank → horizontal drift + visual rotation. Authority bumped
+    // from 0.45 to 1.4 world-units/sec at max bank — writers
+    // reported being "sitting ducks" because a short bank nudge
+    // produced only ~2-3 % lateral movement before the thumb lift
+    // sprang the stick back to centre. 1.4 means a half-second
+    // hold at full bank travels ~70 % of screen width, enough to
+    // actually dodge oncoming asteroids.
+    const bankDrift = c.bank * 1.4;
     shipXRef.current = clamp(0.1, shipXRef.current + bankDrift * dt, 0.9);
     const targetRot = c.bank * 28;
-    shipRotRef.current += (targetRot - shipRotRef.current) * clamp01(dt * 8);
+    shipRotRef.current += (targetRot - shipRotRef.current) * clamp01(dt * 10);
 
     // L9: gravity pull drags the ship toward the black hole (which
     // sits at 0.72/0.5). Throttle fights the pull, bank nudges
