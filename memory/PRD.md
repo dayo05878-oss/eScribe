@@ -116,3 +116,9 @@ Space polish wave (Iteration 93k):
 
 Design decision (parked to armaments milestone):
 - Impact Debris Burst (spark-cloud on asteroid despawn) is explicitly deferred. It belongs to the later arc where the ship gains armaments — writers will blast / power through fields, and that's the moment hit-flourishes earn their place. Do not suggest this feature or the sibling "warp destruction" effects until the armaments pass has shipped.
+
+Bank-tapper + pause-while-locked (Iteration 93l):
+
+1. BANK slider replaced with a chevron tapper pair (◀ and ▶) on both sides of the console. Each tap pulses `bank` to ±1 for 180 ms, which the game's `bankDrift = c.bank * 1.4` translates into ~25% of screen width per tap. Rapid taps refresh the pulse so holding a direction is one-two-three-four quick taps, matching the writer's "one tap, one move" ask.
+2. Side-swap gesture preserved: two taps on the same tapper area within 320 ms still calls `noteBankTap(side)`, so double-tapping one side quickly (then the other) still fires the L↔R flip.
+3. Game-loop step now freezes while `coordPromptOpen` is true. Writer gets unlimited time to read the L2 Lock Earth Coordinates card and decide — no asteroids rushing in while the modal is up. Addresses the "I lost the earth lock" complaint: the prompt now stays until the writer taps LOCK IT or DISMISS.

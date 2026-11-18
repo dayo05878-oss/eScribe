@@ -439,6 +439,10 @@ export default function SpaceCanvas({ state, onExit }: SpaceCanvasProps) {
   // itself without re-subscribing — otherwise L11 would keep
   // advancing behind the branch picker.
   const l12BranchModalOpenRef = useRef(false);
+  // Mirror of `coordPromptOpen` state as a ref — used by the game-
+  // loop tick (which runs outside React render) to freeze physics
+  // while the L2 coord-lock card is open.
+  const coordPromptOpenRef = useRef(false);
   // Touchdown flourish — a short cinematic star-trails window shown
   // when the mission ends on "Touchdown. Home coordinates matched.".
   // Delays the recap card so the ending lands with more weight.
@@ -475,6 +479,11 @@ export default function SpaceCanvas({ state, onExit }: SpaceCanvasProps) {
   useEffect(() => {
     l12BranchModalOpenRef.current = l12BranchModalOpen;
   }, [l12BranchModalOpen]);
+  // Same pattern for the coord-lock card — the RAF loop uses this
+  // ref to freeze physics while the writer decides.
+  useEffect(() => {
+    coordPromptOpenRef.current = coordPromptOpen;
+  }, [coordPromptOpen]);
   // Drive the touchdown flourish timer in React state so we can
   // trigger the recap card once it elapses. We only need rough
   // (~15 fps) resolution because the visual tween is already
@@ -1280,12 +1289,15 @@ export default function SpaceCanvas({ state, onExit }: SpaceCanvasProps) {
       // Freeze the world (no physics, no scrolling, no spawning) when
       // the writer taps the PAUSE pill on the MGC console. The HUD +
       // SVG still render so the pause overlay sits on a static scene.
+      // The L2 coord-lock prompt also freezes gameplay so the writer
+      // can calmly read + tap LOCK IT without dodging simultaneously.
       const isPaused = ctrlRef.current?.paused === true;
       if (
         !fatalMsgRef.current
         && phase === "play"
         && !briefingPendingRef.current
         && !l12BranchModalOpenRef.current
+        && !coordPromptOpenRef.current
         && !isPaused
       ) step(dt);
       // Advance the touchdown-flourish clock regardless of pause

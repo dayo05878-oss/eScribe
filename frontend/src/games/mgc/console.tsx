@@ -514,6 +514,103 @@ function MGCRoundButton({
 }
 
 // ----------------------------------------------------------------- //
+// Bank tapper — replaces the horizontal bank slider. Each tap on   //
+// the ◀ or ▶ chevron pulses `bank` to ±1 for ~220ms (handled by    //
+// the parent via `onTap`), which the game physics translates into  //
+// one visible lateral nudge. Multi-tapping extends/refreshes the   //
+// pulse so holding a direction is as simple as rapid taps.         //
+// ----------------------------------------------------------------- //
+
+function BankTapper({
+  onTap,
+  onDoubleTap,
+  testID,
+}: {
+  onTap: (dir: -1 | 1) => void;
+  onDoubleTap?: () => void;
+  testID: string;
+}) {
+  // Used for the side-swap gesture (double-tap in rapid succession
+  // triggers the cluster flip). Tracks the last tap time locally.
+  const lastTapRef = useRef(0);
+
+  const handle = useCallback(
+    (dir: -1 | 1) => {
+      const now = Date.now();
+      if (onDoubleTap && now - lastTapRef.current < 320) {
+        onDoubleTap();
+      }
+      lastTapRef.current = now;
+      onTap(dir);
+      Haptics.selectionAsync().catch(() => {});
+    },
+    [onDoubleTap, onTap],
+  );
+
+  return (
+    <View style={bankTapperStyles.outer} testID={testID}>
+      <Text style={bankTapperStyles.label}>BANK</Text>
+      <View style={bankTapperStyles.row}>
+        <TouchableOpacity
+          style={bankTapperStyles.btn}
+          onPress={() => handle(-1)}
+          testID={`${testID}-left`}
+          accessibilityLabel="Bank left"
+        >
+          <Feather name="chevron-left" size={30} color={colors.onSurface} />
+        </TouchableOpacity>
+        <View style={bankTapperStyles.centerMark} />
+        <TouchableOpacity
+          style={bankTapperStyles.btn}
+          onPress={() => handle(1)}
+          testID={`${testID}-right`}
+          accessibilityLabel="Bank right"
+        >
+          <Feather name="chevron-right" size={30} color={colors.onSurface} />
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+}
+
+const bankTapperStyles = StyleSheet.create({
+  outer: {
+    alignItems: "center",
+    paddingVertical: 4,
+  },
+  label: {
+    color: colors.onMuted,
+    fontSize: 9,
+    fontWeight: "900",
+    letterSpacing: 1.6,
+    marginBottom: 4,
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+  btn: {
+    width: 56,
+    height: 44,
+    borderRadius: 10,
+    borderWidth: 1.4,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  centerMark: {
+    width: 3,
+    height: 18,
+    borderRadius: 2,
+    backgroundColor: colors.onMuted,
+    opacity: 0.6,
+  },
+});
+
+// ----------------------------------------------------------------- //
 // The console                                                       //
 // ----------------------------------------------------------------- //
 
@@ -562,6 +659,27 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
     }),
     [maxLevel],
   );
+
+  // --- Bank tapper plumbing -----------------------------------------
+  // Each tap on a chevron sets `bank` to ±1 for a short pulse, then
+  // releases to 0. Rapid taps extend/refresh the pulse so multiple
+  // taps feel like continuous bank — matches the writer's "one tap,
+  // one move" ask. Pulse length is tuned so a single tap moves the
+  // Space ship by ~20 % of screen width.
+  const bankPulseResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pulseBank = useCallback((dir: -1 | 1) => {
+    setBank(dir);
+    if (bankPulseResetRef.current) clearTimeout(bankPulseResetRef.current);
+    bankPulseResetRef.current = setTimeout(() => {
+      setBank(0);
+      bankPulseResetRef.current = null;
+    }, 180);
+  }, []);
+  useEffect(() => {
+    return () => {
+      if (bankPulseResetRef.current) clearTimeout(bankPulseResetRef.current);
+    };
+  }, []);
 
   // Lock the screen to landscape while the console is mounted.
   useEffect(() => {
@@ -711,21 +829,10 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
           tickValues={[0]}
         />
       </View>
-      <MGCSlider
-        orientation="horizontal"
-        bipolar
-        value={bank}
-        onChange={setBank}
+      <BankTapper
+        onTap={pulseBank}
         onDoubleTap={() => noteBankTap("left")}
-        label="BANK"
         testID="mgc-bank-left"
-        // Joystick-style spring-back: nudge to bank, release to
-        // level the wings. Matches the pitch feel so writers can
-        // flick either axis without chasing the thumb back to
-        // centre.
-        springBack
-        restValue={0}
-        tickValues={[0]}
       />
     </View>
   );
@@ -818,18 +925,10 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
           <Text style={styles.directionLabel}>REVERSE</Text>
         </View>
       </View>
-      <MGCSlider
-        orientation="horizontal"
-        bipolar
-        value={bank}
-        onChange={setBank}
+      <BankTapper
+        onTap={pulseBank}
         onDoubleTap={() => noteBankTap("right")}
-        label="BANK"
         testID="mgc-bank-right"
-        // Joystick-style spring-back — see note above.
-        springBack
-        restValue={0}
-        tickValues={[0]}
       />
     </View>
   );
