@@ -113,3 +113,6 @@ Space polish wave (Iteration 93k):
    - Lives=0 (destroyed): octagonal fireball of orange + yellow circles expanding from the ship, fading over ~0.5 s.
 4. Danger ping — the first time any hazard (`rock-l`/`rock-s`/`sat`/`debris`) enters the visible band (screenNx between 0.6 and 1.0), fire a soft `alert` SFX once. `sp.pinged` flag prevents re-trigger.
 5. Lock-success flourish — tapping LOCK IT now pulses a big "✓ COORDS LOCKED" neon-green pill in the viewport centre, fires the chime SFX, triggers the mechanic banner, and auto-dismisses after 1.4 s.
+
+Design decision (parked to armaments milestone):
+- Impact Debris Burst (spark-cloud on asteroid despawn) is explicitly deferred. It belongs to the later arc where the ship gains armaments — writers will blast / power through fields, and that's the moment hit-flourishes earn their place. Do not suggest this feature or the sibling "warp destruction" effects until the armaments pass has shipped.
