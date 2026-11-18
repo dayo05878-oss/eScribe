@@ -323,6 +323,11 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
   // --- Latest control snapshot --------------------------------------
   const ctrlRef = useRef<MGCControlState | null>(state);
   ctrlRef.current = state;
+  // Tracks the last `c.level` value the console actually emitted so
+  // the game loop's level-sync only fires on real player taps, not
+  // every frame the console lags behind our launch-tick's
+  // `mgc.setLevel(2)` round-trip.
+  const lastConsoleLevelRef = useRef<number>(state?.level ?? 1);
 
   // --- Core world refs ----------------------------------------------
   const shipYRef = useRef(0.5);
@@ -825,18 +830,11 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
         // so skip straight into L2 "Orbit" where the ship can actually
         // look around. The L2 drill is the coord-lock prompt which
         // fires via the level-entry effect below.
-        //
-        // We have to update THREE things synchronously so the game
-        // loop's player-driven level-sync (which runs on the very
-        // next RAF frame) doesn't pull us back to L1 before the
-        // console state round-trip finishes:
-        //   1. mgc.setLevel(2)      — the MGC console's state
-        //   2. ctrlRef.current.level = 2 — the mirror the step() loop reads
-        //   3. levelNRef / setLevelN — SpaceCanvas's own state/ref
         mgc.setLevel(2);
-        if (ctrlRef.current) {
-          ctrlRef.current = { ...ctrlRef.current, level: 2 };
-        }
+        // Mark "we expect the console to be on L2 next" so the game
+        // loop's level-sync won't fight us while the console's state
+        // round-trips back through React.
+        lastConsoleLevelRef.current = 2;
         setPhase("play");
         setLevelN(2);
         levelNRef.current = 2;
@@ -1280,14 +1278,19 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
     const spec = levelSpec(levelN);
 
     // --- Player-driven level change -------------------------------
-    // Watch the live MGC control state for +/- level taps. We sync
-    // via the game loop (not a useEffect dep) to avoid React re-entry
-    // when the console's own level changes cascade back through
-    // onControlChange → parent → state prop.
+    // The MGC console drives level via its +/- buttons. We mirror
+    // `c.level` into `levelN` state, but ONLY when the console
+    // actually emits a new value — comparing against our own
+    // `levelNRef` would fight the launch-tick auto-advance (which
+    // calls `mgc.setLevel(2)` just before React's state round-trip
+    // has a chance to propagate back).
     {
       const c = ctrlRef.current;
-      if (c && c.level !== levelNRef.current) {
-        setLevelN(c.level);
+      if (c && c.level !== lastConsoleLevelRef.current) {
+        lastConsoleLevelRef.current = c.level;
+        if (c.level !== levelNRef.current) {
+          setLevelN(c.level);
+        }
       }
     }
 
@@ -3369,7 +3372,10 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
           overlay. */}
       {coordPromptOpen && phase === "play" ? (
         <View
-          style={StyleSheet.absoluteFillObject}
+          style={[
+            StyleSheet.absoluteFillObject,
+            { zIndex: 90, elevation: 90 },
+          ]}
           pointerEvents="box-none"
           testID="space-coord-hitboxes"
         >
