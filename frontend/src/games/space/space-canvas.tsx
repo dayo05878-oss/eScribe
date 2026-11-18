@@ -1780,16 +1780,15 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
 
     // --- Spawn regular sprites -----------------------------------
     if (worldDir > 0 && effectiveThrottle > 0.05 && spec.sprites) {
-      // Bumped a further 2.5–3× so asteroids, debris and satellites
-      // read as *massive* on a phone viewport — big rocks now
-      // 75–115 px, small rocks 42–58 px, satellites 50–68 px,
-      // debris 32–46 px. The collision radius scales with sp.size
-      // so bigger visuals = bigger hit-boxes.
-      maybeSpawn("inkwell", spec.sprites.inkwell, 8, "ink", 14);
-      maybeSpawn("asteroidLarge", spec.sprites.asteroidLarge, 75, "rock-l", 115);
-      maybeSpawn("asteroidSmall", spec.sprites.asteroidSmall, 42, "rock-s", 58);
-      maybeSpawn("satellite", spec.sprites.satellite, 50, "sat", 68);
-      maybeSpawn("debris", spec.sprites.debris, 32, "debris", 46);
+      // GIANT sprites — these fill the viewport so the writer can
+      // actually see what they're dodging: big rocks 130–180 px,
+      // small rocks 65–90 px, satellites 75–105 px, debris 48–68 px.
+      // Collision radii follow sp.size automatically.
+      maybeSpawn("inkwell", spec.sprites.inkwell, 10, "ink", 18);
+      maybeSpawn("asteroidLarge", spec.sprites.asteroidLarge, 130, "rock-l", 180);
+      maybeSpawn("asteroidSmall", spec.sprites.asteroidSmall, 65, "rock-s", 90);
+      maybeSpawn("satellite", spec.sprites.satellite, 75, "sat", 105);
+      maybeSpawn("debris", spec.sprites.debris, 48, "debris", 68);
     }
 
     // --- Collide + cull sprites ----------------------------------
@@ -3007,18 +3006,19 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
 
       {/* ---- Non-shaking UI overlays ----------------------------- */}
 
-      {/* Level banner — title is persistent HUD, intro body auto-
-          dismisses 4.5s into each level so the writer stops seeing
-          "Launch sequence engaged. Hold tight." fifteen seconds
-          into gameplay. Launch phase always shows the body. */}
-      <View style={styles.levelBanner} pointerEvents="none">
-        <Text style={styles.levelBannerTitle}>
-          LVL {levelN} · {spec.name.toUpperCase()}
-        </Text>
-        {phase === "launch" || levelTimerRef.current < 4.5 ? (
-          <Text style={styles.levelBannerBody}>{spec.intro}</Text>
-        ) : null}
-      </View>
+      {/* Level banner — stays visible through launch phase and the
+          first 5 s of each new level, then fades out completely so
+          the "LVL 1 · LAUNCH" title stops persisting on screen. */}
+      {phase === "launch" || levelTimerRef.current < 5 ? (
+        <View style={styles.levelBanner} pointerEvents="none">
+          <Text style={styles.levelBannerTitle}>
+            LVL {levelN} · {spec.name.toUpperCase()}
+          </Text>
+          {phase === "launch" || levelTimerRef.current < 4.5 ? (
+            <Text style={styles.levelBannerBody}>{spec.intro}</Text>
+          ) : null}
+        </View>
+      ) : null}
 
       {/* Mechanic banner — flashes briefly when a new scripted
           mechanic kicks in (COORD LOCK, OXYGEN LEAK, QUASAR, etc.)
@@ -3080,11 +3080,14 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
             </View>
           ) : (
             <>
+              <Text style={styles.countdownLabel}>
+                {countdown > 0 ? "LAUNCHING IN" : ""}
+              </Text>
               <Text style={styles.countdownNum}>
                 {countdown > 0 ? countdown : "LIFTOFF"}
               </Text>
               <Text style={styles.countdownSub}>
-                {countdown > 0 ? "Launch sequence · clearing the gantry" : "Climbing through the shaft"}
+                {countdown > 0 ? "Clear the gantry — hold tight" : "Climbing through the shaft"}
               </Text>
             </>
           )}
@@ -3357,29 +3360,34 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
         </View>
       ) : null}
 
-      {/* Debug buttons */}
-      <View style={styles.debug} pointerEvents="box-none">
-        <Pressable
-          onLongPress={() => jumpToLevel(levelN + 1)}
-          delayLongPress={500}
-          style={styles.debugBtn}
-          testID="space-debug-next"
-        >
-          <Text style={styles.debugText}>
-            DBG ▸ L{Math.min(LEVELS.length, levelN + 1)}
-          </Text>
-        </Pressable>
-        {levelN > 1 ? (
+      {/* Debug buttons — hidden by default; the MGC console's +/-
+          level pills already provide quick level jumping, so these
+          floating chips were just clutter. Flip DEBUG_LEVEL_JUMP
+          back to `true` to restore them for a dev session. */}
+      {false ? (
+        <View style={styles.debug} pointerEvents="box-none">
           <Pressable
-            onLongPress={() => jumpToLevel(levelN - 1)}
+            onLongPress={() => jumpToLevel(levelN + 1)}
             delayLongPress={500}
             style={styles.debugBtn}
-            testID="space-debug-prev"
+            testID="space-debug-next"
           >
-            <Text style={styles.debugText}>DBG ◂ L{levelN - 1}</Text>
+            <Text style={styles.debugText}>
+              DBG ▸ L{Math.min(LEVELS.length, levelN + 1)}
+            </Text>
           </Pressable>
-        ) : null}
-      </View>
+          {levelN > 1 ? (
+            <Pressable
+              onLongPress={() => jumpToLevel(levelN - 1)}
+              delayLongPress={500}
+              style={styles.debugBtn}
+              testID="space-debug-prev"
+            >
+              <Text style={styles.debugText}>DBG ◂ L{levelN - 1}</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
 
       {/* Touchdown Starfield Finale — a short cinematic window played
           after a successful L12 landing before the Mission Replay
@@ -3652,18 +3660,28 @@ const styles = StyleSheet.create({
   countdown: {
     ...StyleSheet.absoluteFillObject,
     alignItems: "center",
-    justifyContent: "flex-start",
-    paddingTop: 36,
+    justifyContent: "center",
     backgroundColor: "rgba(5,0,23,0.0)",
+  },
+  countdownLabel: {
+    color: "#FDE68A",
+    fontSize: 13,
+    fontWeight: "900",
+    letterSpacing: 4,
+    marginBottom: 4,
+    textShadowColor: "rgba(0,0,0,0.9)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
   countdownNum: {
     color: "#FDE68A",
-    fontSize: 80,
+    fontSize: 120,
     fontWeight: "900",
     letterSpacing: 2,
     textShadowColor: "rgba(249,115,22,0.95)",
     textShadowOffset: { width: 0, height: 0 },
-    textShadowRadius: 28,
+    textShadowRadius: 36,
+    lineHeight: 130,
   },
   countdownSub: {
     color: "#F5E9FF",
