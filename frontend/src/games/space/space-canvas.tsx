@@ -699,8 +699,11 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
       // triggered mid-briefing-dismiss.
       if (!launchArmedRef.current) {
         // Advance a fuel-load clock so the pipes and console pulse.
+        // (The game-loop effect's RAF calls setFrame every frame
+        // regardless of phase, so we only need to update the ref —
+        // doubling setFrame here would exhaust React's update guard
+        // on slower Android devices.)
         elapsedRef.current = t / 1000;
-        setFrame((f) => (f + 1) & 0xffff);
         const c = ctrlRef.current;
         if (c && !c.paused && c.throttle > 0.1) {
           launchArmedRef.current = true;
@@ -779,7 +782,8 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
           }
         }
       }
-      setFrame((f) => (f + 1) & 0xffff);
+      // (setFrame is driven by the pre-existing game-loop RAF — see
+      // the comment above the pre-arm branch.)
       if (elapsed >= TOTAL_SEC + 0.1) {
         setPhase("play");
         mgc.setHud({ score: 0, lives: 3 });
