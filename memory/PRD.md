@@ -102,3 +102,14 @@ Space dodge playability (Iteration 93j):
 1. Ship-response lag eliminated. Pitch LERP rate 6 → 20 and bank-rotation LERP 10 → 18. Writers now hit ~95% of the target position within 150 ms of flicking the stick, so a joystick-style nudge feels direct instead of chasing a laggy reticle.
 2. Hazard sprites capped so none exceeds ~1/3 of the viewport at peak scale. Asteroid-large base sizeMax dropped from 180 → 85, asteroid-small 90 → 46, satellite 105 → 58, debris 68 → 40. On a 390-px tall viewport the biggest rock is now ~110 px at closest approach — easily side-stepped.
 3. Every `rock-l` spawn now pairs with a small escort rock in a lane ≥0.4 units away. The writer sees two silhouettes with clear sky between them instead of a single monolithic wall, guaranteeing a navigable gap through the asteroid field.
+
+Space polish wave (Iteration 93k):
+
+1. Ship icon rewritten as a proper SVG rocket — purple fins at base, grey fuselage, orange nose cone, cyan cockpit window, grey belt detail. Replaces the old reticle entirely.
+2. Thrust flame trail drawn behind the fuselage. Length + flicker driven by live throttle (3 nested orange/yellow/white polygons), so writers can read their forward rush without peeking at the throttle lever.
+3. Damage progression tied to `livesRef.current`:
+   - Lives=2 (1st hit): a "chewed-out" dark polygon on the back-left third of the hull + four cyan O₂ bubbles streaming backward on a 1.4-Hz loop.
+   - Lives=1 (2nd hit): adds a second dark chewed polygon on the mid-right + five grey smoke puffs on a 1.1-Hz loop.
+   - Lives=0 (destroyed): octagonal fireball of orange + yellow circles expanding from the ship, fading over ~0.5 s.
+4. Danger ping — the first time any hazard (`rock-l`/`rock-s`/`sat`/`debris`) enters the visible band (screenNx between 0.6 and 1.0), fire a soft `alert` SFX once. `sp.pinged` flag prevents re-trigger.
+5. Lock-success flourish — tapping LOCK IT now pulses a big "✓ COORDS LOCKED" neon-green pill in the viewport centre, fires the chime SFX, triggers the mechanic banner, and auto-dismisses after 1.4 s.

@@ -187,6 +187,10 @@ type Sprite = {
   size: number;
   rot: number;
   satVy: number;
+  // True once the sprite has entered the visible band and the
+  // danger-ping SFX has fired. Prevents spamming the beep every
+  // frame while the hazard is on-screen.
+  pinged?: boolean;
 };
 
 type Burst = {
@@ -1038,6 +1042,13 @@ export default function SpaceCanvas({ state, onExit }: SpaceCanvasProps) {
     [beeps],
   );
 
+  // --- Lock-success flourish ------------------------------------
+  // Green "COORDS LOCKED" pulse shown briefly after the writer
+  // confirms the L2 coord lock. Visible for `COORD_LOCK_FLASH_SEC`;
+  // the game clock drives the opacity in render.
+  const [coordLockFlash, setCoordLockFlash] = useState(false);
+  const coordLockFlashStartRef = useRef(0);
+
   // --- Scripted-action helpers --------------------------------------
   const lockCoords = useCallback(() => {
     coordsLockedRef.current = true;
@@ -1047,7 +1058,14 @@ export default function SpaceCanvas({ state, onExit }: SpaceCanvasProps) {
     // Reward: a small score blip for finishing the drill correctly.
     scoreRef.current += 12;
     mgc.setHud({ score: Math.floor(scoreRef.current) });
-  }, [beeps, mgc]);
+    // Fire the on-screen flourish — cleared ~1.4s later by a
+    // timeout so the SVG pulse clears itself without needing a
+    // per-frame state check.
+    coordLockFlashStartRef.current = elapsedRef.current;
+    setCoordLockFlash(true);
+    setTimeout(() => setCoordLockFlash(false), 1400);
+    flashMechanicBanner("COORDS LOCKED");
+  }, [beeps, mgc, flashMechanicBanner]);
 
   const dismissCoords = useCallback(() => {
     coordsLockedRef.current = false;
@@ -1906,6 +1924,20 @@ export default function SpaceCanvas({ state, onExit }: SpaceCanvasProps) {
         sp.y > 1.1
       ) continue;
       if (elapsedRef.current - sp.born > 14) continue;
+
+      // Danger ping — the first time a hazard enters the visible
+      // viewport fire a soft alert so the writer gets an audio
+      // heads-up a beat before their eye catches the silhouette.
+      // Inkwells are score pickups, not hazards; skip them.
+      if (
+        !sp.pinged
+        && sp.kind !== "ink"
+        && screenNx < 1.0
+        && screenNx > 0.6
+      ) {
+        sp.pinged = true;
+        beeps.play("alert");
+      }
 
       const dx = sx - shipPxX;
       const dy = sy - shipPxY;
@@ -3095,14 +3127,191 @@ export default function SpaceCanvas({ state, onExit }: SpaceCanvasProps) {
               );
             })}
 
-            {/* Reticle */}
+            {/* ----- Ship (rocket) ---------------------------------
+                Drawn as a native SVG rocket pointing up-screen
+                (forward-flight direction). Damage state is read
+                off `livesRef.current` each frame — the ship takes
+                visible "bites" on the first and second hits, and
+                explodes on the third. Throttle drives a flame
+                thrust trail behind the fuselage.                  */}
             {phase === "play" ? (
-              <G opacity={shipOpacity}>
-                <Circle cx={shipX} cy={shipY} r={SHIP_RADIUS} fill="none" stroke="#67E8F9" strokeWidth={1.3} opacity={0.6} />
-                <Rect x={shipX - 1} y={shipY - 24} width={2} height={14} fill="#67E8F9" opacity={0.7} />
-                <Rect x={shipX - 1} y={shipY + 10} width={2} height={14} fill="#67E8F9" opacity={0.7} />
-                <Rect x={shipX - 24} y={shipY - 1} width={14} height={2} fill="#67E8F9" opacity={0.7} />
-                <Rect x={shipX + 10} y={shipY - 1} width={14} height={2} fill="#67E8F9" opacity={0.7} />
+              <G
+                opacity={shipOpacity}
+                transform={`translate(${shipX},${shipY}) rotate(${shipRotRef.current})`}
+              >
+                {/* --- Thrust flame trail (grows with throttle) --- */}
+                {(() => {
+                  const thr = Math.max(
+                    0,
+                    Math.min(1, ctrl?.throttle ?? 0),
+                  );
+                  if (thr < 0.06) return null;
+                  // Flicker amplitude + length driven by throttle.
+                  const flick =
+                    1 + Math.sin(elapsedRef.current * 30) * 0.1;
+                  const len = 18 + thr * 42 * flick;
+                  const w = 7 + thr * 3;
+                  return (
+                    <G>
+                      <Polygon
+                        points={`-${w * 1.2},16 ${w * 1.2},16 0,${16 + len * 1.15}`}
+                        fill="#F97316"
+                        opacity={0.85}
+                      />
+                      <Polygon
+                        points={`-${w * 0.7},16 ${w * 0.7},16 0,${16 + len * 0.85}`}
+                        fill="#FDE68A"
+                        opacity={0.95}
+                      />
+                      <Polygon
+                        points={`-${w * 0.35},16 ${w * 0.35},16 0,${16 + len * 0.55}`}
+                        fill="#FFFFFF"
+                        opacity={0.95}
+                      />
+                    </G>
+                  );
+                })()}
+
+                {/* --- Rocket body (pristine shape) --- */}
+                {livesRef.current > 0 ? (
+                  <G>
+                    {/* Fins (base) */}
+                    <Polygon
+                      points="-11,8 -19,18 -8,14"
+                      fill="#7C3AED"
+                      stroke="#2D1B69"
+                      strokeWidth={1}
+                    />
+                    <Polygon
+                      points="11,8 19,18 8,14"
+                      fill="#7C3AED"
+                      stroke="#2D1B69"
+                      strokeWidth={1}
+                    />
+                    {/* Fuselage */}
+                    <Polygon
+                      points="-8,-20 8,-20 10,10 -10,10"
+                      fill="#E5E7EB"
+                      stroke="#64748B"
+                      strokeWidth={1.2}
+                    />
+                    {/* Nose cone */}
+                    <Polygon
+                      points="-8,-20 8,-20 0,-32"
+                      fill="#F97316"
+                      stroke="#9A3412"
+                      strokeWidth={1.2}
+                    />
+                    {/* Cockpit window */}
+                    <Circle cx={0} cy={-10} r={4} fill="#67E8F9" stroke="#0F172A" strokeWidth={1} />
+                    <Circle cx={-1.2} cy={-11.2} r={1.1} fill="#F0F9FF" />
+                    {/* Belt detail */}
+                    <Rect x={-10} y={-2} width={20} height={2} fill="#9CA3AF" />
+
+                    {/* --- 1st-bite damage (lives = 2): back-left
+                            third chewed out + O2 bubbles trailing --- */}
+                    {livesRef.current <= 2 ? (
+                      <G>
+                        {/* Bite polygon on back-left third */}
+                        <Polygon
+                          points="-10,4 -2,6 -5,10 -10,10"
+                          fill="#0F0023"
+                        />
+                        <Polygon
+                          points="-11,5 -3,7 -4,9 -10,9"
+                          fill="none"
+                          stroke="#1C1917"
+                          strokeWidth={0.8}
+                        />
+                        {/* O2 bubbles trail — use `elapsedRef` to drift
+                            them backwards and fade */}
+                        {[0, 1, 2, 3].map((i) => {
+                          const t =
+                            (elapsedRef.current * 1.4 + i * 0.3) % 1;
+                          return (
+                            <Circle
+                              key={`o2-${i}`}
+                              cx={-8 - t * 6}
+                              cy={10 + t * 28}
+                              r={2.3 + t * 1.8}
+                              fill="#67E8F9"
+                              opacity={0.65 * (1 - t)}
+                              stroke="#22D3EE"
+                              strokeWidth={0.6}
+                            />
+                          );
+                        })}
+                      </G>
+                    ) : null}
+
+                    {/* --- 2nd-bite damage (lives = 1): add mid-right
+                            chunk + grey smoke trail --- */}
+                    {livesRef.current <= 1 ? (
+                      <G>
+                        <Polygon
+                          points="10,-6 4,-4 8,2 10,2"
+                          fill="#0F0023"
+                        />
+                        <Polygon
+                          points="11,-5 5,-3 7,1 10,1"
+                          fill="none"
+                          stroke="#1C1917"
+                          strokeWidth={0.8}
+                        />
+                        {/* Grey smoke puffs */}
+                        {[0, 1, 2, 3, 4].map((i) => {
+                          const t =
+                            (elapsedRef.current * 1.1 + i * 0.22) % 1;
+                          return (
+                            <Circle
+                              key={`sm-${i}`}
+                              cx={9 + t * 4}
+                              cy={-3 + t * 34}
+                              r={3 + t * 4}
+                              fill="#64748B"
+                              opacity={0.55 * (1 - t)}
+                            />
+                          );
+                        })}
+                      </G>
+                    ) : null}
+                  </G>
+                ) : (
+                  /* --- Lives = 0 → explosion animation --- */
+                  <G>
+                    {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+                      const ang = (i / 8) * Math.PI * 2;
+                      const t = Math.min(
+                        1,
+                        (elapsedRef.current - (lastHitAtRef.current || 0)) * 2,
+                      );
+                      const dist = t * 42;
+                      return (
+                        <Circle
+                          key={`ex-${i}`}
+                          cx={Math.cos(ang) * dist}
+                          cy={Math.sin(ang) * dist}
+                          r={6 + t * 10}
+                          fill={i % 2 === 0 ? "#F97316" : "#FDE68A"}
+                          opacity={Math.max(0, 1 - t)}
+                        />
+                      );
+                    })}
+                    <Circle
+                      cx={0}
+                      cy={0}
+                      r={10}
+                      fill="#FFFFFF"
+                      opacity={Math.max(
+                        0,
+                        1 -
+                          (elapsedRef.current -
+                            (lastHitAtRef.current || 0)) *
+                            3,
+                      )}
+                    />
+                  </G>
+                )}
               </G>
             ) : null}
 
@@ -3366,6 +3575,46 @@ export default function SpaceCanvas({ state, onExit }: SpaceCanvasProps) {
       {mechanicBanner && !coordPromptOpen ? (
         <View style={styles.mechanicBanner} pointerEvents="none">
           <Text style={styles.mechanicBannerText}>{mechanicBanner}</Text>
+        </View>
+      ) : null}
+
+      {/* Lock-success flourish — large green pulse that fills the
+          viewport the moment LOCK IT confirms. Opacity + scale read
+          off `elapsedRef.current` so the animation plays entirely
+          through SVG without a per-frame React state tick. */}
+      {coordLockFlash ? (
+        <View
+          style={[
+            StyleSheet.absoluteFillObject,
+            { zIndex: 88, elevation: 88, alignItems: "center", justifyContent: "center" },
+          ]}
+          pointerEvents="none"
+        >
+          <View
+            style={{
+              paddingHorizontal: 32,
+              paddingVertical: 16,
+              borderRadius: 999,
+              backgroundColor: "rgba(34,197,94,0.92)",
+              borderWidth: 3,
+              borderColor: "#86EFAC",
+              shadowColor: "#22C55E",
+              shadowOpacity: 0.8,
+              shadowRadius: 24,
+              elevation: 24,
+            }}
+          >
+            <Text
+              style={{
+                color: "#042F13",
+                fontSize: 24,
+                fontWeight: "900",
+                letterSpacing: 2,
+              }}
+            >
+              ✓ COORDS LOCKED
+            </Text>
+          </View>
         </View>
       ) : null}
 
