@@ -1590,11 +1590,16 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
 
     // --- Spawn regular sprites -----------------------------------
     if (worldDir > 0 && effectiveThrottle > 0.05 && spec.sprites) {
-      maybeSpawn("inkwell", spec.sprites.inkwell, 4, "ink", 7);
-      maybeSpawn("asteroidLarge", spec.sprites.asteroidLarge, 16, "rock-l", 22);
-      maybeSpawn("asteroidSmall", spec.sprites.asteroidSmall, 8, "rock-s", 11);
-      maybeSpawn("satellite", spec.sprites.satellite, 10, "sat", 14);
-      maybeSpawn("debris", spec.sprites.debris, 6, "debris", 9);
+      // Bump every sprite size roughly 1.8× so items read clearly
+      // on phone-scale viewports — the forward-flight flip made them
+      // look tiny because the old sideways-scroll compressed them
+      // along the shorter axis. Big rocks are now ~29–40px, small
+      // rocks ~15–20px, satellites ~18–25px, debris ~11–16px.
+      maybeSpawn("inkwell", spec.sprites.inkwell, 7, "ink", 12);
+      maybeSpawn("asteroidLarge", spec.sprites.asteroidLarge, 29, "rock-l", 40);
+      maybeSpawn("asteroidSmall", spec.sprites.asteroidSmall, 15, "rock-s", 20);
+      maybeSpawn("satellite", spec.sprites.satellite, 18, "sat", 25);
+      maybeSpawn("debris", spec.sprites.debris, 11, "debris", 16);
     }
 
     // --- Collide + cull sprites ----------------------------------
@@ -2040,12 +2045,17 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
                 );
               }
               if (sp.kind === "sat") {
+                // Scale the hard-coded body / solar-panel rects to the
+                // sprite's live `size` so satellites visibly grow
+                // when spec picks a bigger seed — otherwise every
+                // satellite looked tiny regardless of level.
+                const s = sp.size / 14; // 14 was the pre-bump midpoint
                 return (
                   <G key={sp.id} transform={`translate(${sx},${sy})`}>
-                    <Rect x={-6} y={-4} width={12} height={8} fill="#D8CFB8" />
-                    <Rect x={-16} y={-2} width={10} height={4} fill="#1E3A8A" />
-                    <Rect x={6} y={-2} width={10} height={4} fill="#1E3A8A" />
-                    <Circle cx={0} cy={0} r={1.5} fill="#F97316" />
+                    <Rect x={-6 * s} y={-4 * s} width={12 * s} height={8 * s} fill="#D8CFB8" />
+                    <Rect x={-16 * s} y={-2 * s} width={10 * s} height={4 * s} fill="#1E3A8A" />
+                    <Rect x={6 * s} y={-2 * s} width={10 * s} height={4 * s} fill="#1E3A8A" />
+                    <Circle cx={0} cy={0} r={1.5 * s} fill="#F97316" />
                   </G>
                 );
               }

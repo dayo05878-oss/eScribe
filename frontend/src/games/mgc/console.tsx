@@ -727,12 +727,12 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
           label="PITCH"
           labelSide="right"
           testID="mgc-pitch"
-          springBack
-          // Snap PITCH to 0 whenever the finger is within the middle
-          // 20% of the track (±0.1 of raw value). Makes trimming
-          // level flight one-tap easy — you don't have to hunt for
-          // the exact centre. Combined with spring-back, this means
-          // a quick tap on the middle third parks pitch at neutral.
+          // No spring-back — the game's own physics decides how
+          // quickly the ship recentres. Spring-back made sustained
+          // climbs or dives impossible: the moment the finger lifted
+          // the ship drifted back to level and controls felt dead.
+          // The centre-snap detent below is enough to make wings-
+          // level one-tap easy without stealing authority.
           snapTargets={[0]}
           snapThreshold={0.1}
           tickValues={[0]}
@@ -746,9 +746,8 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
         onDoubleTap={() => noteBankTap("left")}
         label="BANK"
         testID="mgc-bank-left"
-        springBack
-        // Snap wings-level in the middle 20% of the pedal so a
-        // one-tap centre-touch recovers level flight even mid-roll.
+        // No spring-back: a sustained bank is how you turn. The
+        // detent below keeps wings-level one-tap easy.
         snapTargets={[0]}
         snapThreshold={0.1}
         tickValues={[0]}
@@ -828,7 +827,6 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
         onDoubleTap={() => noteBankTap("right")}
         label="BANK"
         testID="mgc-bank-right"
-        springBack
         snapTargets={[0]}
         snapThreshold={0.1}
         tickValues={[0]}
