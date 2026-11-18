@@ -55,10 +55,12 @@ function emit() {
 }
 
 async function getStoredTier(): Promise<Tier> {
-  // TESTING OVERRIDE (Jun 2026 QA session): default to "carpet" so the
-  // SALIHUB High Seas game (requires Carpet tier) is unlocked for the
-  // automated E2E gameplay run. Revert to "blueprint" when QA is done.
-  const DEFAULT_TIER: Tier = "carpet";
+  // Default tier for a fresh install. Blueprint is the free entry
+  // tier — writers can upgrade to Author/Studio/Carpet in-app.
+  // (A previous QA session temporarily hard-coded "carpet" here to
+  // speed up High Seas E2E testing; that override has been
+  // reverted so the Writer / Tier chooser actually sticks.)
+  const DEFAULT_TIER: Tier = "blueprint";
   const v = (await storage.getItem<string>(PAID_TIER_KEY, DEFAULT_TIER)) as Tier | null;
   if (v && TIER_ORDER.includes(v)) return v;
   return DEFAULT_TIER;

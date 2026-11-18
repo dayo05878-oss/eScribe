@@ -68,6 +68,9 @@ export type MGCControlState = {
   direction: "forward" | "neutral" | "reverse";
   level: number;     // current difficulty level (1-based)
   handedness: Handedness;
+  /** True when the writer tapped the PAUSE pill — games must freeze
+   *  their RAF step while this is set so the scene stops scrolling. */
+  paused: boolean;
 };
 
 export type Handedness = "right" | "left";
@@ -581,8 +584,9 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
       direction,
       level,
       handedness,
+      paused,
     });
-  }, [pitch, bank, throttle, direction, level, handedness, onControlChange]);
+  }, [pitch, bank, throttle, direction, level, handedness, paused, onControlChange]);
 
   // Hand-swap gesture — two "both banks tapped together" combos
   // within 1.5s.
@@ -683,11 +687,12 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
       direction,
       level,
       handedness,
+      paused,
       setHud: (p) => setHud((prev) => ({ ...prev, ...p })),
       setLevel: (n) =>
         setLevel(Math.max(1, Math.min(maxLevel, Math.floor(n)))),
     }),
-    [pitch, bank, throttle, direction, level, handedness, maxLevel],
+    [pitch, bank, throttle, direction, level, handedness, paused, maxLevel],
   );
 
   // Build the two clusters, then swap them on left-handed mode.

@@ -656,11 +656,25 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
     if (briefingPending) return;
     let raf: number | null = null;
     let t0: number | null = null;
+    let pausedAt: number | null = null; // wall-clock when pause began
+    let totalPaused = 0; // seconds spent paused this launch
     let lastCount = 6;
     let lastHaptic = -1;
     const tick = (t: number) => {
       if (t0 == null) t0 = t;
-      const elapsed = (t - t0) / 1000;
+      // PAUSE handling: track paused duration and subtract it from
+      // `elapsed` so the countdown + starfield freeze in place
+      // instead of fast-forwarding when the writer resumes.
+      if (ctrlRef.current?.paused) {
+        if (pausedAt == null) pausedAt = t;
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+      if (pausedAt != null) {
+        totalPaused += (t - pausedAt) / 1000;
+        pausedAt = null;
+      }
+      const elapsed = (t - t0) / 1000 - totalPaused;
       const left = Math.max(0, 5 - elapsed);
       const next = Math.ceil(left);
       if (next < lastCount) {
@@ -1082,11 +1096,16 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
       const t = nowSeconds();
       const dt = Math.min(0.05, Math.max(0, t - last));
       last = t;
+      // Freeze the world (no physics, no scrolling, no spawning) when
+      // the writer taps the PAUSE pill on the MGC console. The HUD +
+      // SVG still render so the pause overlay sits on a static scene.
+      const isPaused = ctrlRef.current?.paused === true;
       if (
         !fatalMsgRef.current
         && phase === "play"
         && !briefingPendingRef.current
         && !l12BranchModalOpenRef.current
+        && !isPaused
       ) step(dt);
       // Advance the touchdown-flourish clock regardless of pause
       // gates so the star-trails overlay animates smoothly.
