@@ -74,3 +74,9 @@ MGC side-swap polish (Iteration 93e):
 
 1. Hand-swap gesture simplified — a SINGLE simultaneous double-tap on both bank bars (within 350 ms of each other) now flips the entire console L↔R. The old "two combos within 1.5 s" + Alert "Session/Lock" dialog has been removed; writers can swap back any time with the same gesture, so the lock prompt added nothing but friction.
 2. HUD strip now also mirrors on swap: the pause chip and the SCORE/LIVES readout trade sides along with the left/right clusters, so after a swap every control, label and chip is where the writer's dominant thumb expects it. The "CONTROLS INVERTED" flash is retained as confirmation.
+
+MGC control smoothing (Iteration 93f):
+
+1. Pitch slider now springs back to centre on release (`springBack`, `restValue=0`). Writers reported the ship kept pitching after they lifted the thumb because `pitch` persisted at its last value; returning to 0 on release stops the pitching cleanly without having to drag back to centre manually.
+2. Universal jitter filter on all sliders: commits whose delta is <1% of the range are now swallowed, so finger-on-glass wobble no longer broadcasts micro-moves into the game. Snap-landing writes always get through (not that any slider still uses snaps). Cache resets at the start of every new gesture so the first touch of a fresh drag always lands.
+3. Throttle and bank stay sticky (no spring-back) — throttle is a power setting and bank is how you hold a turn; both are already correctly non-returning.
