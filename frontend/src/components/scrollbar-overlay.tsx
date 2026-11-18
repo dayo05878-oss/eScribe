@@ -152,6 +152,10 @@ type TrackProps = {
   // The refs bundle returned by useScrollbarThumb. Omitting it falls
   // back to a non-interactive (read-only) indicator.
   interactive?: ReturnType<typeof useScrollbarThumb>["_refs"];
+  // Positions (0..1 along the scrollable content) to paint fixed
+  // notch markers on the track — used by the editor to show where
+  // H1/H2/H3 headings sit so writers can jump straight to a chapter.
+  markers?: number[];
 };
 
 export function ScrollbarTrack({
@@ -167,6 +171,7 @@ export function ScrollbarTrack({
   thumbColor = "#EA580C",
   trackColor = "rgba(234,88,12,0.22)",
   interactive,
+  markers,
 }: TrackProps) {
   const trackW = thick ? TRACK_WIDTH_THICK : TRACK_WIDTH;
   const trackRef = useRef<React.ComponentRef<typeof View>>(null);
@@ -280,6 +285,22 @@ export function ScrollbarTrack({
       hitSlop={{ left: 10, right: 6, top: 0, bottom: 0 }}
       testID="chunky-scrollbar"
     >
+      {/* Heading-break notches — drawn on the track behind the thumb
+          so writers can see where every chapter sits at a glance.
+          Positions are 0..1 along the scrollable content. */}
+      {markers?.map((m, i) => {
+        const pct = Math.max(0, Math.min(1, m)) * 100;
+        return (
+          <View
+            key={`marker-${i}`}
+            pointerEvents="none"
+            style={[
+              styles.marker,
+              { top: `${pct}%` },
+            ]}
+          />
+        );
+      })}
       <Animated.View
         style={[
           styles.thumb,
@@ -333,5 +354,16 @@ const styles = StyleSheet.create({
     height: 2,
     borderRadius: 1,
     backgroundColor: "rgba(255,255,255,0.9)",
+  },
+  // Heading-break notch: a dark horizontal bar painted across the
+  // orange track so the writer sees where every H1/H2/H3 lives.
+  marker: {
+    position: "absolute",
+    left: 1,
+    right: 1,
+    height: 2,
+    marginTop: -1,
+    backgroundColor: "rgba(15,23,42,0.6)",
+    borderRadius: 1,
   },
 });

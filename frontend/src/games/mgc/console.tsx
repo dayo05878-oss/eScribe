@@ -52,6 +52,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import * as Haptics from "expo-haptics";
 
 import { colors } from "@/src/theme";
 
@@ -209,7 +210,9 @@ function MGCSlider({
   );
 
   // Convert a pointer offset (0..extent) to a value in the configured
-  // range, clamped, then apply any detent snapping.
+  // range, clamped, then apply any detent snapping. Returns both the
+  // resolved value AND whether a snap happened so the caller can fire
+  // haptics only when the thumb detents (not on every drag frame).
   const offsetToValue = useCallback(
     (offset: number) => {
       const t = Math.max(0, Math.min(1, offset / extent));
@@ -220,20 +223,32 @@ function MGCSlider({
       if (snapTargets && snapTargets.length) {
         for (const target of snapTargets) {
           if (Math.abs(raw - target) <= snapThreshold) {
-            return target;
+            return { value: target, snapped: true };
           }
         }
       }
-      return raw;
+      return { value: raw, snapped: false };
     },
     [extent, bipolar, orientation, snapTargets, snapThreshold],
   );
 
+  // Track whether the *previous* commit landed on a snap target so a
+  // continuous drag through a detent fires haptics once (on entry)
+  // instead of on every move frame.
+  const wasSnappedRef = useRef(false);
+
   const commit = useCallback(
     (locationX: number, locationY: number) => {
-      onChange(
-        offsetToValue(orientation === "horizontal" ? locationX : locationY),
+      const res = offsetToValue(
+        orientation === "horizontal" ? locationX : locationY,
       );
+      if (res.snapped && !wasSnappedRef.current) {
+        // Only trigger on the leading edge — the moment the thumb
+        // *enters* the detent, not for every frame it dwells there.
+        Haptics.selectionAsync().catch(() => {});
+      }
+      wasSnappedRef.current = res.snapped;
+      onChange(res.value);
     },
     [offsetToValue, onChange, orientation],
   );
@@ -732,6 +747,11 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
         label="BANK"
         testID="mgc-bank-left"
         springBack
+        // Snap wings-level in the middle 20% of the pedal so a
+        // one-tap centre-touch recovers level flight even mid-roll.
+        snapTargets={[0]}
+        snapThreshold={0.1}
+        tickValues={[0]}
       />
     </View>
   );
@@ -809,6 +829,9 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
         label="BANK"
         testID="mgc-bank-right"
         springBack
+        snapTargets={[0]}
+        snapThreshold={0.1}
+        tickValues={[0]}
       />
     </View>
   );

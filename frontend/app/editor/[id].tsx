@@ -108,6 +108,70 @@ export default function EditorScreen() {
   const [charCount, setCharCount] = useState(0);
   const [saving, setSaving] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
+  // Heading-break markers for the orange scrollbar. On web we scan the
+  // contentEditable surface for H1/H2/H3 after each edit and map their
+  // offsets to [0..1] fractions of the scroll range, which the chunky
+  // scrollbar paints as dark notches on its orange track so writers
+  // can see where every chapter lives at a glance.
+  const [headingMarkers, setHeadingMarkers] = useState<number[]>([]);
+  useEffect(() => {
+    if (Platform.OS !== "web") return;
+    let rafId = 0;
+    const scan = () => {
+      try {
+        const surface = document.querySelector<HTMLDivElement>(
+          '[data-testid="web-editor-surface"]',
+        );
+        // Walk upward to find the nearest scrollable ancestor — that's
+        // the ScrollView the chunky bar is attached to and the frame
+        // we want percentages against.
+        let scrollEl: HTMLElement | null = surface;
+        while (scrollEl && scrollEl !== document.body) {
+          const s = window.getComputedStyle(scrollEl);
+          if (
+            (s.overflowY === "auto" || s.overflowY === "scroll") &&
+            scrollEl.scrollHeight > scrollEl.clientHeight
+          )
+            break;
+          scrollEl = scrollEl.parentElement;
+        }
+        if (!surface || !scrollEl || scrollEl === document.body) {
+          setHeadingMarkers([]);
+          return;
+        }
+        const total = scrollEl.scrollHeight - scrollEl.clientHeight;
+        if (total <= 0) {
+          setHeadingMarkers([]);
+          return;
+        }
+        const scrollRect = scrollEl.getBoundingClientRect();
+        const heads = Array.from(
+          surface.querySelectorAll<HTMLElement>("h1,h2,h3"),
+        );
+        const next = heads
+          .map((h) => {
+            const r = h.getBoundingClientRect();
+            const offsetFromTop =
+              r.top - scrollRect.top + scrollEl.scrollTop;
+            return Math.max(0, Math.min(1, offsetFromTop / total));
+          })
+          .filter((v, i, arr) => arr.indexOf(v) === i);
+        setHeadingMarkers(next);
+      } catch {
+        setHeadingMarkers([]);
+      }
+    };
+    const schedule = () => {
+      cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(scan);
+    };
+    schedule();
+    const t = setTimeout(schedule, 400);
+    return () => {
+      cancelAnimationFrame(rafId);
+      clearTimeout(t);
+    };
+  }, [latestHtml.current]);
   const [showMore, setShowMore] = useState(false);
   const [showFileOps, setShowFileOps] = useState(false);
   // Transient toast surfaced after a successful save/export so writers
@@ -1409,6 +1473,7 @@ export default function EditorScreen() {
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.editorScrollContent}
             testID="editor-scroll"
+            markers={headingMarkers}
           >
             <GestureDetector gesture={pinchGesture}>
               <Animated.View

@@ -1605,9 +1605,19 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
     for (const sp of spritesRef.current) {
       if (sp.kind === "sat") sp.y += sp.satVy * dt;
       const screenNx = sp.wx - scrollRef.current;
-      const sx = screenNx * safe.w;
-      const sy = sp.y * safe.h;
-      if (sx < -60 || sx > safe.w + 60 || sp.y < -0.1 || sp.y > 1.1) continue;
+      // Forward-flight mapping: objects ahead of the ship appear
+      // near the top of the viewport (sy ≈ 0) and stream toward the
+      // bottom as the ship closes the distance — same cue as the
+      // starfield's downward scroll so the whole scene reads as
+      // forward motion. `sp.y` (0..1) is the lateral lane.
+      const sx = sp.y * safe.w;
+      const sy = (1 - screenNx) * safe.h;
+      if (
+        sy < -60 ||
+        sy > safe.h + 60 ||
+        sp.y < -0.1 ||
+        sp.y > 1.1
+      ) continue;
       if (elapsedRef.current - sp.born > 14) continue;
 
       const dx = sx - shipPxX;
@@ -2003,9 +2013,13 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
 
             {/* Regular sprites */}
             {spritesRef.current.map((sp) => {
-              const sx = (sp.wx - scrollX) * W;
-              const sy = sp.y * H;
-              if (sx < -50 || sx > W + 50) return null;
+              // Match the physics loop's forward-flight mapping:
+              // `sp.y` is the lateral lane (X), while `sp.wx` - scroll
+              // sets how far ahead the sprite is (Y near 0 = far
+              // ahead → streams down toward the bottom).
+              const sx = sp.y * W;
+              const sy = (1 - (sp.wx - scrollX)) * H;
+              if (sy < -50 || sy > H + 50) return null;
               if (sp.kind === "ink") {
                 return (
                   <G key={sp.id}>

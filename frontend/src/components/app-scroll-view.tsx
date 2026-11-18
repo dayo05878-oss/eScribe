@@ -28,7 +28,7 @@ import {
 
 import { ScrollbarTrack, useScrollbarThumb } from "./scrollbar-overlay";
 
-export const AppScrollView = forwardRef<ScrollView, ScrollViewProps>(
+export const AppScrollView = forwardRef<ScrollView, ScrollViewProps & { markers?: number[] }>(
   function AppScrollView(props, ref) {
     const {
       children,
@@ -40,6 +40,7 @@ export const AppScrollView = forwardRef<ScrollView, ScrollViewProps>(
       horizontal,
       showsVerticalScrollIndicator = true,
       contentContainerStyle,
+      markers,
       ...rest
     } = props;
 
@@ -113,6 +114,7 @@ export const AppScrollView = forwardRef<ScrollView, ScrollViewProps>(
             thumbHeight={bar.thumbHeight}
             thumbTop={bar.thumbTop}
             interactive={bar._refs}
+            markers={markers}
           />
         ) : null}
       </View>
