@@ -96,3 +96,9 @@ Space bank + pitch authority boost (Iteration 93i):
 1. Bank lateral-drift authority raised from 0.45 → 1.4 world-units/sec at max bank. A 0.5-second hold at full bank now travels ~70% of screen width (was ~22%). Writers were reporting being "sitting ducks" because a quick nudge with spring-back on barely moved the ship before the thumb lift sprang the stick back to centre; with the new authority a half-second flick is enough to actually dodge oncoming asteroids.
 2. Pitch authority raised from ±0.38 vertical range to ±0.5, LERP rate 4 → 6, bank-rotation LERP 8 → 10 — the whole feel is snappier so short joystick-style nudges register visibly.
 3. Spring-back on pitch + bank retained (joystick feel kept); throttle stays sticky.
+
+Space dodge playability (Iteration 93j):
+
+1. Ship-response lag eliminated. Pitch LERP rate 6 → 20 and bank-rotation LERP 10 → 18. Writers now hit ~95% of the target position within 150 ms of flicking the stick, so a joystick-style nudge feels direct instead of chasing a laggy reticle.
+2. Hazard sprites capped so none exceeds ~1/3 of the viewport at peak scale. Asteroid-large base sizeMax dropped from 180 → 85, asteroid-small 90 → 46, satellite 105 → 58, debris 68 → 40. On a 390-px tall viewport the biggest rock is now ~110 px at closest approach — easily side-stepped.
+3. Every `rock-l` spawn now pairs with a small escort rock in a lane ≥0.4 units away. The writer sees two silhouettes with clear sky between them instead of a single monolithic wall, guaranteeing a navigable gap through the asteroid field.

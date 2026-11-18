@@ -1373,24 +1373,19 @@ export default function SpaceCanvas({ state, onExit }: SpaceCanvasProps) {
     const worldSpeed = effectiveThrottle * 0.95 * worldDir * levelSpeedMult;
     scrollRef.current += worldSpeed * dt;
 
-    // Pitch → vertical. Boosted authority (±0.5 range, LERP 6/s)
-    // so a quick nudge actually moves the ship visibly in the 0.3-s
-    // window writers use mid-dodge — the old ±0.38 / LERP-4 target
-    // felt sluggish at normal pitch inputs.
+    // Pitch → vertical. LERP rate 20/s so the ship reaches ~95 %
+    // of the target position within 150 ms. Writers reported a
+    // perceptible lag between flicking pitch and the icon moving;
+    // at this rate a short joystick nudge feels direct.
     const targetY = 0.5 - c.pitch * 0.5;
-    shipYRef.current += (targetY - shipYRef.current) * clamp01(dt * 6);
+    shipYRef.current += (targetY - shipYRef.current) * clamp01(dt * 20);
 
-    // Bank → horizontal drift + visual rotation. Authority bumped
-    // from 0.45 to 1.4 world-units/sec at max bank — writers
-    // reported being "sitting ducks" because a short bank nudge
-    // produced only ~2-3 % lateral movement before the thumb lift
-    // sprang the stick back to centre. 1.4 means a half-second
-    // hold at full bank travels ~70 % of screen width, enough to
-    // actually dodge oncoming asteroids.
+    // Bank → horizontal drift + visual rotation. Authority boost
+    // + fast rotation LERP so sideways nudges dodge visibly.
     const bankDrift = c.bank * 1.4;
     shipXRef.current = clamp(0.1, shipXRef.current + bankDrift * dt, 0.9);
     const targetRot = c.bank * 28;
-    shipRotRef.current += (targetRot - shipRotRef.current) * clamp01(dt * 10);
+    shipRotRef.current += (targetRot - shipRotRef.current) * clamp01(dt * 18);
 
     // L9: gravity pull drags the ship toward the black hole (which
     // sits at 0.72/0.5). Throttle fights the pull, bank nudges
@@ -1870,11 +1865,17 @@ export default function SpaceCanvas({ state, onExit }: SpaceCanvasProps) {
       // actually see what they're dodging: big rocks 130–180 px,
       // small rocks 65–90 px, satellites 75–105 px, debris 48–68 px.
       // Collision radii follow sp.size automatically.
+      // Hazard sprite sizes reduced so no obstacle at peak scale
+      // exceeds ~1/3 of the viewport height. With the perspective
+      // render multiplier capped at 1.3, these mins/maxes keep
+      // every asteroid / debris at <= ~110 px on a 390 px tall
+      // viewport, leaving room on either side for the ship to
+      // weave through.
       maybeSpawn("inkwell", spec.sprites.inkwell, 10, "ink", 18);
-      maybeSpawn("asteroidLarge", spec.sprites.asteroidLarge, 130, "rock-l", 180);
-      maybeSpawn("asteroidSmall", spec.sprites.asteroidSmall, 65, "rock-s", 90);
-      maybeSpawn("satellite", spec.sprites.satellite, 75, "sat", 105);
-      maybeSpawn("debris", spec.sprites.debris, 48, "debris", 68);
+      maybeSpawn("asteroidLarge", spec.sprites.asteroidLarge, 65, "rock-l", 85);
+      maybeSpawn("asteroidSmall", spec.sprites.asteroidSmall, 32, "rock-s", 46);
+      maybeSpawn("satellite", spec.sprites.satellite, 42, "sat", 58);
+      maybeSpawn("debris", spec.sprites.debris, 28, "debris", 40);
     }
 
     // --- Collide + cull sprites ----------------------------------
@@ -2077,6 +2078,7 @@ export default function SpaceCanvas({ state, onExit }: SpaceCanvasProps) {
     if (now - last < 1 / (rate * densityMult)) return;
     spawnTimersRef.current[bucket] = now;
     const id = nextSpriteIdRef.current++;
+    const primaryY = 0.12 + pseudo(id * 31 + bucket.length) * 0.76;
     spritesRef.current.push({
       id,
       // Spawn farther ahead so writers get a longer runway to see
@@ -2085,13 +2087,38 @@ export default function SpaceCanvas({ state, onExit }: SpaceCanvasProps) {
       // the screen as "approach" room before the thing even enters
       // the visible band.
       wx: scrollRef.current + 1.6,
-      y: 0.12 + pseudo(id * 31 + bucket.length) * 0.76,
+      y: primaryY,
       born: now,
       kind,
       size: sizeMin + pseudo(id * 53) * (sizeMax - sizeMin),
       rot: pseudo(id * 17) * 360,
       satVy: kind === "sat" ? (pseudo(id * 97) - 0.5) * 0.08 : 0,
     });
+    // Large asteroids are paired with a small escort in a distant
+    // lane. This guarantees a navigable gap: the writer sees two
+    // smaller silhouettes with clear sky between them instead of
+    // one monolithic wall, which was the "wall of rock" complaint.
+    if (kind === "rock-l") {
+      // Pick a lane >=0.4 away from the primary, wrapping around.
+      // Multiplying by 0.4 and offsetting past the primary keeps
+      // the escort visually separated regardless of where the
+      // large rock landed.
+      const escortId = nextSpriteIdRef.current++;
+      const escortY =
+        primaryY > 0.5
+          ? Math.max(0.12, primaryY - 0.4)
+          : Math.min(0.88, primaryY + 0.4);
+      spritesRef.current.push({
+        id: escortId,
+        wx: scrollRef.current + 1.6,
+        y: escortY,
+        born: now,
+        kind: "rock-s",
+        size: 30 + pseudo(escortId * 53) * 14, // 30-44 px
+        rot: pseudo(escortId * 17) * 360,
+        satVy: 0,
+      });
+    }
   }
 
   // ----------------------------------------------------------------- //
