@@ -263,6 +263,27 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
   const [mechanicBanner, setMechanicBanner] = useState<string | null>(null);
   const mechanicBannerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Life-loss banner — flashes "-1 LIFE" with the hit kind the
+  // instant anything shaves a life off the HUD. Kept for ~1.4s then
+  // cleared so the next hit can re-trigger cleanly.
+  const [lifeLoss, setLifeLoss] = useState<
+    { id: number; kind: string } | null
+  >(null);
+  const lifeLossTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const triggerLifeLoss = useCallback((kind: string) => {
+    if (lifeLossTimerRef.current) clearTimeout(lifeLossTimerRef.current);
+    setLifeLoss({ id: Date.now(), kind });
+    lifeLossTimerRef.current = setTimeout(() => {
+      setLifeLoss(null);
+      lifeLossTimerRef.current = null;
+    }, 1400);
+  }, []);
+  useEffect(() => {
+    return () => {
+      if (lifeLossTimerRef.current) clearTimeout(lifeLossTimerRef.current);
+    };
+  }, []);
+
   // Flash a label (e.g. "COORD LOCK", "GRAVITY PULL") for ~1.6s.
   const flashMechanicBanner = useCallback((label: string) => {
     if (mechanicBannerTimerRef.current) {
@@ -1740,6 +1761,7 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
         if (invulnRef.current <= 0) {
           burstHits += 1;
           invulnRef.current = INVULN_SECONDS;
+          triggerLifeLoss("QUASAR BURST");
           continue;
         }
       }
@@ -1749,16 +1771,16 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
 
     // --- Spawn regular sprites -----------------------------------
     if (worldDir > 0 && effectiveThrottle > 0.05 && spec.sprites) {
-      // Bump every sprite size roughly 1.8× so items read clearly
-      // on phone-scale viewports — the forward-flight flip made them
-      // look tiny because the old sideways-scroll compressed them
-      // along the shorter axis. Big rocks are now ~29–40px, small
-      // rocks ~15–20px, satellites ~18–25px, debris ~11–16px.
-      maybeSpawn("inkwell", spec.sprites.inkwell, 7, "ink", 12);
-      maybeSpawn("asteroidLarge", spec.sprites.asteroidLarge, 29, "rock-l", 40);
-      maybeSpawn("asteroidSmall", spec.sprites.asteroidSmall, 15, "rock-s", 20);
-      maybeSpawn("satellite", spec.sprites.satellite, 18, "sat", 25);
-      maybeSpawn("debris", spec.sprites.debris, 11, "debris", 16);
+      // Bumped a further 2.5–3× so asteroids, debris and satellites
+      // read as *massive* on a phone viewport — big rocks now
+      // 75–115 px, small rocks 42–58 px, satellites 50–68 px,
+      // debris 32–46 px. The collision radius scales with sp.size
+      // so bigger visuals = bigger hit-boxes.
+      maybeSpawn("inkwell", spec.sprites.inkwell, 8, "ink", 14);
+      maybeSpawn("asteroidLarge", spec.sprites.asteroidLarge, 75, "rock-l", 115);
+      maybeSpawn("asteroidSmall", spec.sprites.asteroidSmall, 42, "rock-s", 58);
+      maybeSpawn("satellite", spec.sprites.satellite, 50, "sat", 68);
+      maybeSpawn("debris", spec.sprites.debris, 32, "debris", 46);
     }
 
     // --- Collide + cull sprites ----------------------------------
@@ -1796,6 +1818,15 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
         if (invulnRef.current <= 0) {
           hudLivesDelta -= 1;
           invulnRef.current = INVULN_SECONDS;
+          triggerLifeLoss(
+            sp.kind === "rock-l"
+              ? "LARGE ASTEROID"
+              : sp.kind === "rock-s"
+                ? "ASTEROID"
+                : sp.kind === "sat"
+                  ? "SATELLITE"
+                  : "SPACE DEBRIS",
+          );
           continue;
         }
       }
@@ -2794,11 +2825,28 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
               }
               if (sp.kind === "rock-l" || sp.kind === "rock-s") {
                 const r = sp.size;
+                // Jagged outer silhouette gives the big rocks a
+                // craggy, menacing read now that they take up
+                // real estate on screen.
+                const edge = `${-r},-${r * 0.4} ${-r * 0.65},-${r * 0.9} ${-r * 0.1},-${r} ${r * 0.55},-${r * 0.8} ${r},-${r * 0.2} ${r * 0.75},${r * 0.55} ${r * 0.15},${r} ${-r * 0.5},${r * 0.9} ${-r * 0.9},${r * 0.35}`;
                 return (
                   <G key={sp.id} transform={`translate(${sx},${sy}) rotate(${sp.rot})`}>
-                    <Circle cx={0} cy={0} r={r} fill="#78716C" />
-                    <Circle cx={-r * 0.3} cy={-r * 0.2} r={r * 0.2} fill="#A8A29E" />
-                    <Circle cx={r * 0.35} cy={r * 0.25} r={r * 0.15} fill="#57534E" />
+                    {/* Warning halo */}
+                    <Circle cx={0} cy={0} r={r * 1.15} fill="#F87171" opacity={0.08} />
+                    {/* Craggy body */}
+                    <Polygon points={edge} fill="#57534E" stroke="#1C1917" strokeWidth={Math.max(1, r * 0.04)} />
+                    <Polygon
+                      points={`${-r * 0.7},-${r * 0.3} ${-r * 0.1},-${r * 0.75} ${r * 0.5},-${r * 0.5} ${r * 0.3},${r * 0.2} ${-r * 0.35},${r * 0.4}`}
+                      fill="#78716C"
+                    />
+                    {/* Craters */}
+                    <Circle cx={-r * 0.3} cy={-r * 0.25} r={r * 0.22} fill="#3F3A32" />
+                    <Circle cx={-r * 0.28} cy={-r * 0.3} r={r * 0.12} fill="#1C1917" />
+                    <Circle cx={r * 0.4} cy={r * 0.1} r={r * 0.18} fill="#3F3A32" />
+                    <Circle cx={r * 0.38} cy={r * 0.08} r={r * 0.09} fill="#1C1917" />
+                    <Circle cx={-r * 0.1} cy={r * 0.5} r={r * 0.12} fill="#44403C" />
+                    {/* Rim highlight */}
+                    <Circle cx={-r * 0.45} cy={-r * 0.45} r={r * 0.1} fill="#A8A29E" opacity={0.7} />
                   </G>
                 );
               }
@@ -2808,23 +2856,70 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
                 // when spec picks a bigger seed — otherwise every
                 // satellite looked tiny regardless of level.
                 const s = sp.size / 14; // 14 was the pre-bump midpoint
+                const blink = Math.floor(elapsedRef.current * 4) % 2 === 0;
                 return (
                   <G key={sp.id} transform={`translate(${sx},${sy})`}>
-                    <Rect x={-6 * s} y={-4 * s} width={12 * s} height={8 * s} fill="#D8CFB8" />
-                    <Rect x={-16 * s} y={-2 * s} width={10 * s} height={4 * s} fill="#1E3A8A" />
-                    <Rect x={6 * s} y={-2 * s} width={10 * s} height={4 * s} fill="#1E3A8A" />
-                    <Circle cx={0} cy={0} r={1.5 * s} fill="#F97316" />
+                    {/* Warning halo */}
+                    <Circle cx={0} cy={0} r={18 * s} fill="#60A5FA" opacity={0.08} />
+                    {/* Solar panels (wider) */}
+                    <Rect x={-22 * s} y={-3 * s} width={14 * s} height={6 * s} fill="#1E3A8A" />
+                    <Rect x={8 * s} y={-3 * s} width={14 * s} height={6 * s} fill="#1E3A8A" />
+                    {/* Panel grid lines */}
+                    {Array.from({ length: 3 }).map((_, gi) => (
+                      <Rect
+                        key={`gl-${gi}`}
+                        x={-22 * s + gi * 5 * s}
+                        y={-3 * s}
+                        width={0.6 * s}
+                        height={6 * s}
+                        fill="#60A5FA"
+                        opacity={0.5}
+                      />
+                    ))}
+                    {Array.from({ length: 3 }).map((_, gi) => (
+                      <Rect
+                        key={`gr-${gi}`}
+                        x={8 * s + gi * 5 * s}
+                        y={-3 * s}
+                        width={0.6 * s}
+                        height={6 * s}
+                        fill="#60A5FA"
+                        opacity={0.5}
+                      />
+                    ))}
+                    {/* Body */}
+                    <Rect x={-7 * s} y={-5 * s} width={14 * s} height={10 * s} fill="#D8CFB8" />
+                    <Rect x={-6 * s} y={-4 * s} width={12 * s} height={8 * s} fill="#A8A197" />
+                    {/* Dish antenna */}
+                    <Circle cx={0} cy={-8 * s} r={3 * s} fill="#E7E5E4" />
+                    <Rect x={-0.4 * s} y={-8 * s} width={0.8 * s} height={3 * s} fill="#78716C" />
+                    {/* Blinking indicator light */}
+                    <Circle
+                      cx={0}
+                      cy={0}
+                      r={1.8 * s}
+                      fill={blink ? "#F97316" : "#7F1D1D"}
+                    />
                   </G>
                 );
               }
               return (
                 <G key={sp.id} transform={`translate(${sx},${sy}) rotate(${sp.rot})`}>
+                  {/* Warning halo */}
+                  <Circle cx={0} cy={0} r={sp.size * 0.95} fill="#FCA5A5" opacity={0.08} />
                   <Polygon
                     points={`-${sp.size},-${sp.size * 0.3} ${sp.size * 0.8},-${sp.size * 0.6} ${sp.size * 0.6},${sp.size * 0.4} -${sp.size * 0.4},${sp.size * 0.7}`}
                     fill="#8E8575"
                     stroke="#2B261A"
-                    strokeWidth={0.8}
+                    strokeWidth={Math.max(1, sp.size * 0.05)}
                   />
+                  {/* Hazard stripes */}
+                  <Rect x={-sp.size * 0.5} y={-sp.size * 0.1} width={sp.size * 1.0} height={sp.size * 0.08} fill="#FACC15" opacity={0.9} />
+                  <Rect x={-sp.size * 0.5} y={sp.size * 0.08} width={sp.size * 1.0} height={sp.size * 0.08} fill="#1C1917" opacity={0.7} />
+                  {/* Rivets */}
+                  <Circle cx={-sp.size * 0.65} cy={-sp.size * 0.15} r={sp.size * 0.06} fill="#3F3A32" />
+                  <Circle cx={sp.size * 0.45} cy={-sp.size * 0.35} r={sp.size * 0.06} fill="#3F3A32" />
+                  <Circle cx={sp.size * 0.3} cy={sp.size * 0.3} r={sp.size * 0.06} fill="#3F3A32" />
                 </G>
               );
             })}
@@ -2890,6 +2985,23 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
       {mechanicBanner && !coordPromptOpen ? (
         <View style={styles.mechanicBanner} pointerEvents="none">
           <Text style={styles.mechanicBannerText}>{mechanicBanner}</Text>
+        </View>
+      ) : null}
+
+      {/* Life-loss banner — vivid red flash the instant anything
+          shaves a life off the HUD. Centred, pulses twice, auto-
+          dismisses after ~1.4s. */}
+      {lifeLoss ? (
+        <View style={styles.lifeLossOverlay} pointerEvents="none">
+          <View style={styles.lifeLossCard}>
+            <Text style={styles.lifeLossBig}>−1 LIFE</Text>
+            <Text style={styles.lifeLossKind}>{lifeLoss.kind} HIT</Text>
+            <Text style={styles.lifeLossMeta}>
+              {livesRef.current > 0
+                ? `${livesRef.current} ${livesRef.current === 1 ? "LIFE" : "LIVES"} REMAINING`
+                : "NO LIVES LEFT"}
+            </Text>
+          </View>
         </View>
       ) : null}
 
@@ -3451,6 +3563,49 @@ const styles = StyleSheet.create({
     textShadowColor: "rgba(0,0,0,0.5)",
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 2,
+  },
+  lifeLossOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 70,
+    elevation: 70,
+  },
+  lifeLossCard: {
+    paddingHorizontal: 22,
+    paddingVertical: 14,
+    borderRadius: 14,
+    backgroundColor: "rgba(69,10,10,0.92)",
+    borderWidth: 3,
+    borderColor: "#F87171",
+    alignItems: "center",
+    shadowColor: "#EF4444",
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 1,
+    shadowRadius: 24,
+  },
+  lifeLossBig: {
+    color: "#FEF2F2",
+    fontSize: 42,
+    fontWeight: "900",
+    letterSpacing: 6,
+    textShadowColor: "#B91C1C",
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 18,
+  },
+  lifeLossKind: {
+    color: "#FCA5A5",
+    fontSize: 14,
+    fontWeight: "900",
+    letterSpacing: 2.4,
+    marginTop: 2,
+  },
+  lifeLossMeta: {
+    color: "#FEE2E2",
+    fontSize: 11,
+    fontWeight: "800",
+    letterSpacing: 1.4,
+    marginTop: 6,
   },
   countdown: {
     ...StyleSheet.absoluteFillObject,

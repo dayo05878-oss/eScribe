@@ -38,3 +38,9 @@ Space launch umbilical-retract + hatch camera shake (Iteration 91):
 
 1. Umbilical retract: at LIFTOFF (ascent > 0) the orange fuel plume + ship-side bulb snap away over ~240ms. The left end slides right toward the console, the whole whip sags down, a mid-segment sine bobble gives it a cable-whip, and the ship-side bulb shrinks + fades. A one-shot bright snap flash (yellow burst with 8 radiating sparks) fires at the ship base. Stage brackets simultaneously swing outward + tilt + drop so they read as releasing.
 2. Hatch camera shake: when ascent crosses HATCH_OPEN_START the cockpit rumble gets a one-shot 2.2× RUMBLE_AMP_PX kick decaying over 500ms on top of the regular launch rumble envelope. Combined with the launch beep thud + 12 Hz haptic grind already shipped, the shaft punch-through now reads physically on device.
+
+Space sprite scale + life-loss readout (Iteration 92):
+
+1. Sprite sizes bumped 2.5–3× so asteroids/satellites/debris read as *massive* on phone viewports: large rocks 75–115 px, small rocks 42–58 px, satellites 50–68 px, debris 32–46 px. Collision radii follow sp.size automatically.
+2. Sprite art beefed up to match the new scale: rocks get a craggy 9-point jagged silhouette with inset lighter polygon, 3 visible craters with dark pits, rim highlight. Satellites get wider solar panels with 3 grid lines each side, a taller body with inner highlight, dish antenna with post, and a blinking orange/red indicator light. Debris keeps its polygon but adds yellow/black hazard stripes + 3 rivet dots. All non-ink sprites get a faint colored warning halo.
+3. Life-loss banner: the instant anything shaves a life off the HUD a big red card centres with "−1 LIFE" (42 px, red glow), the hit kind ("LARGE ASTEROID HIT" / "ASTEROID HIT" / "SATELLITE HIT" / "SPACE DEBRIS HIT" / "QUASAR BURST HIT"), and "N LIVES REMAINING". Auto-dismisses after 1.4 s and is re-triggerable for back-to-back hits.
