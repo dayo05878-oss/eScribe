@@ -238,12 +238,6 @@ function MGCSlider({
   // continuous drag through a detent fires haptics once (on entry)
   // instead of on every move frame.
   const wasSnappedRef = useRef(false);
-  // Jitter filter: Android (and finger-on-glass in general) produces
-  // ±1 px pointer wobble that the slider used to broadcast straight
-  // into the game. We cache the last emitted value and swallow any
-  // commit that moves <1 % of the range — too small to matter on
-  // screen but enough to eliminate the "jumpy" feel writers reported.
-  const lastEmittedRef = useRef<number | null>(null);
 
   const commit = useCallback(
     (locationX: number, locationY: number) => {
@@ -256,18 +250,6 @@ function MGCSlider({
         Haptics.selectionAsync().catch(() => {});
       }
       wasSnappedRef.current = res.snapped;
-      // Skip micro-moves unless this is the first commit of a gesture
-      // (lastEmittedRef == null) or we hit a snap target (always
-      // want the snap to land cleanly).
-      const prev = lastEmittedRef.current;
-      if (
-        prev !== null
-        && !res.snapped
-        && Math.abs(res.value - prev) < 0.01
-      ) {
-        return;
-      }
-      lastEmittedRef.current = res.value;
       onChange(res.value);
     },
     [offsetToValue, onChange, orientation],
@@ -285,31 +267,19 @@ function MGCSlider({
             onDoubleTap();
           }
           lastTapRef.current = now;
-          // Reset the jitter cache so the first commit of a fresh
-          // gesture always lands, even if the finger touches down
-          // on nearly the same value as the previous drag.
-          lastEmittedRef.current = null;
           commit(evt.nativeEvent.locationX, evt.nativeEvent.locationY);
         },
         onPanResponderMove: (evt) => {
           commit(evt.nativeEvent.locationX, evt.nativeEvent.locationY);
         },
         onPanResponderRelease: () => {
-          // Spring-back axes (pitch) centre themselves when the
-          // finger lifts so the aircraft doesn't drift while the
-          // writer is thinking about the next move. Throttle +
-          // bank are left alone — throttle is a sticky power
-          // setting and bank is how you hold a turn.
-          if (springBack) {
-            lastEmittedRef.current = restValue;
-            onChange(restValue);
-          }
+          // Spring-back axes (pitch + bank) centre themselves when
+          // the finger lifts so the aircraft doesn't drift. Throttle
+          // is left alone — it's a sticky power setting by design.
+          if (springBack) onChange(restValue);
         },
         onPanResponderTerminate: () => {
-          if (springBack) {
-            lastEmittedRef.current = restValue;
-            onChange(restValue);
-          }
+          if (springBack) onChange(restValue);
         },
       }),
     [commit, onDoubleTap, springBack, restValue, onChange],

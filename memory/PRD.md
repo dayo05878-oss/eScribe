@@ -85,3 +85,8 @@ Bank joystick-style spring-back (Iteration 93g):
 
 1. Bank slider now also springs back to centre on release (matches pitch). Writers can nudge the bank bar to roll into a turn and the ship will return to wings-level the instant the thumb lifts — exactly the joystick action the user asked for.
 2. Game physics are unchanged: Space's `bankDrift = c.bank * 0.45` is velocity-based, so bank = 0 on release means lateral drift stops cleanly, and the ship roll LERPs back to zero automatically. Same contract reused across Air / Land / High-Seas / Innards since they all read from `c.bank`.
+
+MGC jitter filter rollback (Iteration 93h):
+
+1. Removed the "<1% delta" jitter filter from MGCSlider commits. It was swallowing legitimate slow drags — writers couldn't bank right because small progressive moves fell under the threshold and the ship never saw the bank value grow. Native touch streams aren't jittery enough to need software filtering; the game loop's LERP on ship position already smooths the output.
+2. Spring-back retained on pitch + bank (joystick feel preserved). Throttle stays sticky.
