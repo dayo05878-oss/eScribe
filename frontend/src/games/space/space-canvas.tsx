@@ -57,7 +57,7 @@ import { useMGC, type MGCControlState } from "@/src/games/mgc/console";
 import Cockpit from "./cockpit";
 import { LEVELS, level as levelSpec, throttleFloor } from "./levels";
 import { useBeeps } from "./beeps";
-import { hapticSelection } from "./haptics";
+import { hapticSelection, haptic } from "./haptics";
 import { recordRun } from "./highscores";
 import GameOverCard, {
   type BestMoment,
@@ -273,6 +273,15 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
   const triggerLifeLoss = useCallback((kind: string) => {
     if (lifeLossTimerRef.current) clearTimeout(lifeLossTimerRef.current);
     setLifeLoss({ id: Date.now(), kind });
+    // Stamp the physics hit clock so the rumble envelope + red
+    // cockpit flash in the render path can pulse for 400 ms.
+    lastHitAtRef.current = elapsedRef.current;
+    // Extra heavy haptic — the regular "warn" beep's haptic fires
+    // alongside this via the HUD delta logic, so this stacks on top
+    // for a sharper "you felt that" kick on device.
+    try {
+      haptic("heavy");
+    } catch {}
     lifeLossTimerRef.current = setTimeout(() => {
       setLifeLoss(null);
       lifeLossTimerRef.current = null;
@@ -2039,6 +2048,21 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
       rumbleAmp = Math.max(rumbleAmp, QUASAR_RUMBLE_AMP * (1 - sinceBurst / 0.4));
     }
   }
+  // Impact rumble pulse — the instant a life is lost, the cockpit
+  // gets a hard 2.6× amplitude kick decaying over 400 ms so the
+  // hit reads physically in the writer's hands.
+  const sinceHit = elapsedRef.current - lastHitAtRef.current;
+  if (lastHitAtRef.current > 0 && sinceHit >= 0 && sinceHit < 0.4) {
+    rumbleAmp = Math.max(
+      rumbleAmp,
+      RUMBLE_AMP_PX * 2.6 * (1 - sinceHit / 0.4),
+    );
+  }
+  // Red cockpit flash — bright red tint, same 400 ms decay.
+  const impactFlash =
+    lastHitAtRef.current > 0 && sinceHit >= 0 && sinceHit < 0.4
+      ? 0.55 * (1 - sinceHit / 0.4)
+      : 0;
   const rumbleX = Math.sin(elapsedRef.current * 83) * rumbleAmp;
   const rumbleY = Math.cos(elapsedRef.current * 71) * rumbleAmp * 0.7;
 
@@ -2958,6 +2982,19 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
           throttleStuck={stuckFlash > 0}
         />
 
+        {/* Impact red-flash — tints the whole cockpit crimson for
+            400 ms whenever the writer loses a life. Sits inside the
+            rumble host so it shakes with the frame. */}
+        {impactFlash > 0 ? (
+          <View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFillObject,
+              { backgroundColor: "#EF4444", opacity: impactFlash },
+            ]}
+          />
+        ) : null}
+
         {/* Creature overlay — cling onto the canopy frame edges */}
         {creaturesRef.current.length > 0 ? (
           <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -2970,12 +3007,17 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
 
       {/* ---- Non-shaking UI overlays ----------------------------- */}
 
-      {/* Level banner */}
+      {/* Level banner — title is persistent HUD, intro body auto-
+          dismisses 4.5s into each level so the writer stops seeing
+          "Launch sequence engaged. Hold tight." fifteen seconds
+          into gameplay. Launch phase always shows the body. */}
       <View style={styles.levelBanner} pointerEvents="none">
         <Text style={styles.levelBannerTitle}>
           LVL {levelN} · {spec.name.toUpperCase()}
         </Text>
-        <Text style={styles.levelBannerBody}>{spec.intro}</Text>
+        {phase === "launch" || levelTimerRef.current < 4.5 ? (
+          <Text style={styles.levelBannerBody}>{spec.intro}</Text>
+        ) : null}
       </View>
 
       {/* Mechanic banner — flashes briefly when a new scripted
