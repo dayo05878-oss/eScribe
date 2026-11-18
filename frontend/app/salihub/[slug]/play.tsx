@@ -113,7 +113,10 @@ export default function SaliPlayScreen() {
         {game.slug === "space" ? (
           // First shipped doodle. Tech-demo surface; see
           // src/games/space/space.tsx for what each control drives.
-          <SpaceGame state={ctrl} />
+          <SpaceGame
+            state={ctrl}
+            onExit={() => router.replace(`/salihub/${game.slug}` as any)}
+          />
         ) : game.slug === "air" ? (
           // Second shipped doodle. Cockpit-first flight sim.
           <AirGame state={ctrl} />

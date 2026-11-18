@@ -13,8 +13,9 @@ import type { MGCControlState } from "@/src/games/mgc/console";
 
 type SpaceGameProps = {
   state: MGCControlState | null;
+  onExit?: () => void;
 };
 
-export default function SpaceGame({ state }: SpaceGameProps) {
-  return <SpaceCanvas state={state} />;
+export default function SpaceGame({ state, onExit }: SpaceGameProps) {
+  return <SpaceCanvas state={state} onExit={onExit} />;
 }

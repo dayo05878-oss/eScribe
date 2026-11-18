@@ -219,9 +219,12 @@ type Creature = {
 
 export type SpaceCanvasProps = {
   state: MGCControlState | null;
+  // Called when the writer taps EXIT on the Mission Replay card.
+  // Optional: when absent the EXIT button is hidden.
+  onExit?: () => void;
 };
 
-export default function SpaceCanvas({ state }: SpaceCanvasProps) {
+export default function SpaceCanvas({ state, onExit }: SpaceCanvasProps) {
   const mgc = useMGC();
   const beeps = useBeeps();
 
@@ -1354,13 +1357,17 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
     let worldDir = 1;
     if (c.direction === "neutral") worldDir = 0.3;
     if (c.direction === "reverse") worldDir = -1;
-    // Per-level speed multiplier — each level climbs 6 %, so L12
-    // runs ~1.66× the base pace of L1 at identical throttle. The
+    // Per-level speed multiplier — each level climbs 10 %, so L12
+    // runs ~2.1× the base pace of L1 at identical throttle. The
     // level's `startThrottle` floor already keeps slow play from
     // bottoming out at high levels, and sprite budgets scale too,
     // so the play field feels measurably faster per level.
-    const levelSpeedMult = 1 + (levelNRef.current - 1) * 0.06;
-    const worldSpeed = effectiveThrottle * 0.65 * worldDir * levelSpeedMult;
+    const levelSpeedMult = 1 + (levelNRef.current - 1) * 0.10;
+    // Base scroll rate boosted to 0.95 (was 0.65) so the throttle
+    // lever reads as a real accelerator — pushing full throttle
+    // under forward now sends the viewport rushing visibly, which
+    // was the writer's "no speedup feel" complaint.
+    const worldSpeed = effectiveThrottle * 0.95 * worldDir * levelSpeedMult;
     scrollRef.current += worldSpeed * dt;
 
     // Pitch → vertical
@@ -1866,13 +1873,19 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
     for (const sp of spritesRef.current) {
       if (sp.kind === "sat") sp.y += sp.satVy * dt;
       const screenNx = sp.wx - scrollRef.current;
-      // Forward-flight mapping: objects ahead of the ship appear
-      // near the top of the viewport (sy ≈ 0) and stream toward the
-      // bottom as the ship closes the distance — same cue as the
-      // starfield's downward scroll so the whole scene reads as
-      // forward motion. `sp.y` (0..1) is the lateral lane.
+      // Perspective mapping: things far ahead (screenNx near 1.6
+      // at spawn) read as small specks near the horizon line; as
+      // the ship closes the gap (screenNx → 0) they rush downward
+      // and swell to full size. Matches the render path below so
+      // collision radii line up with what the writer actually sees.
+      const depth = Math.max(0, 1 - screenNx);         // 0 far → 1 at ship, >1 past
+      const perspY = Math.pow(Math.max(0, depth), 1.9); // non-linear rush
       const sx = sp.y * safe.w;
-      const sy = (1 - screenNx) * safe.h;
+      const sy = perspY * safe.h;
+      // Scale from a tiny speck at spawn up to full sp.size at the
+      // ship, with a touch of over-shoot for sprites that drift
+      // past so they look like they whooshed by.
+      const scale = 0.12 + Math.min(1.3, depth * 1.25);
       if (
         sy < -60 ||
         sy > safe.h + 60 ||
@@ -1884,7 +1897,8 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
       const dx = sx - shipPxX;
       const dy = sy - shipPxY;
       const d2 = dx * dx + dy * dy;
-      const hitR = SHIP_RADIUS + sp.size - 4;
+      const onScreenR = sp.size * scale;
+      const hitR = SHIP_RADIUS + onScreenR - 4;
       if (d2 < hitR * hitR) {
         if (sp.kind === "ink") {
           hudScoreDelta += 1;
@@ -2044,12 +2058,21 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
     if (!rate) return;
     const now = elapsedRef.current;
     const last = spawnTimersRef.current[bucket] ?? 0;
-    if (now - last < 1 / rate) return;
+    // Density ramps ~12% per level beyond L1 — so L8's wreckage
+    // field hurls ~2× the per-second budget of L3's asteroid belt
+    // at the writer, without needing a per-level spec edit.
+    const densityMult = 1 + (levelNRef.current - 1) * 0.12;
+    if (now - last < 1 / (rate * densityMult)) return;
     spawnTimersRef.current[bucket] = now;
     const id = nextSpriteIdRef.current++;
     spritesRef.current.push({
       id,
-      wx: scrollRef.current + 1.1,
+      // Spawn farther ahead so writers get a longer runway to see
+      // the obstacle grow before it closes on the ship. The old 1.1
+      // placed sprites barely above the viewport; 1.6 gives ~45% of
+      // the screen as "approach" room before the thing even enters
+      // the visible band.
+      wx: scrollRef.current + 1.6,
       y: 0.12 + pseudo(id * 31 + bucket.length) * 0.76,
       born: now,
       kind,
@@ -2897,24 +2920,31 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
 
             {/* Regular sprites */}
             {spritesRef.current.map((sp) => {
-              // Match the physics loop's forward-flight mapping:
-              // `sp.y` is the lateral lane (X), while `sp.wx` - scroll
-              // sets how far ahead the sprite is (Y near 0 = far
-              // ahead → streams down toward the bottom).
+              // Must match the physics loop's perspective mapping so
+              // the hit-box is where the writer thinks it is. `depth`
+              // reads 0 when the sprite first appears (far ahead) and
+              // 1 as it reaches the ship; `perspY` compresses the
+              // approach (slow at horizon, rushes near the ship) for
+              // a believable depth cue.
+              const screenNx = sp.wx - scrollX;
+              const depth = Math.max(0, 1 - screenNx);
+              const perspY = Math.pow(Math.max(0, depth), 1.9);
+              const scale = 0.12 + Math.min(1.3, depth * 1.25);
               const sx = sp.y * W;
-              const sy = (1 - (sp.wx - scrollX)) * H;
+              const sy = perspY * H;
               if (sy < -50 || sy > H + 50) return null;
               if (sp.kind === "ink") {
+                const r = sp.size * scale;
                 return (
                   <G key={sp.id}>
-                    <Circle cx={sx} cy={sy} r={sp.size * 1.6} fill="#22D3EE" opacity={0.15} />
-                    <Circle cx={sx} cy={sy} r={sp.size} fill="#67E8F9" />
-                    <Circle cx={sx - 1.5} cy={sy - 1.5} r={1.5} fill="#F0F9FF" />
+                    <Circle cx={sx} cy={sy} r={r * 1.6} fill="#22D3EE" opacity={0.15} />
+                    <Circle cx={sx} cy={sy} r={r} fill="#67E8F9" />
+                    <Circle cx={sx - r * 0.15} cy={sy - r * 0.15} r={r * 0.15} fill="#F0F9FF" />
                   </G>
                 );
               }
               if (sp.kind === "rock-l" || sp.kind === "rock-s") {
-                const r = sp.size;
+                const r = sp.size * scale;
                 // Jagged outer silhouette gives the big rocks a
                 // craggy, menacing read now that they take up
                 // real estate on screen.
@@ -2945,7 +2975,7 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
                 // sprite's live `size` so satellites visibly grow
                 // when spec picks a bigger seed — otherwise every
                 // satellite looked tiny regardless of level.
-                const s = sp.size / 14; // 14 was the pre-bump midpoint
+                const s = (sp.size * scale) / 14; // 14 was the pre-bump midpoint
                 const blink = Math.floor(elapsedRef.current * 4) % 2 === 0;
                 return (
                   <G key={sp.id} transform={`translate(${sx},${sy})`}>
@@ -2996,20 +3026,20 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
               return (
                 <G key={sp.id} transform={`translate(${sx},${sy}) rotate(${sp.rot})`}>
                   {/* Warning halo */}
-                  <Circle cx={0} cy={0} r={sp.size * 0.95} fill="#FCA5A5" opacity={0.08} />
+                  <Circle cx={0} cy={0} r={sp.size * scale * 0.95} fill="#FCA5A5" opacity={0.08} />
                   <Polygon
-                    points={`-${sp.size},-${sp.size * 0.3} ${sp.size * 0.8},-${sp.size * 0.6} ${sp.size * 0.6},${sp.size * 0.4} -${sp.size * 0.4},${sp.size * 0.7}`}
+                    points={`-${sp.size * scale},-${sp.size * scale * 0.3} ${sp.size * scale * 0.8},-${sp.size * scale * 0.6} ${sp.size * scale * 0.6},${sp.size * scale * 0.4} -${sp.size * scale * 0.4},${sp.size * scale * 0.7}`}
                     fill="#8E8575"
                     stroke="#2B261A"
-                    strokeWidth={Math.max(1, sp.size * 0.05)}
+                    strokeWidth={Math.max(1, sp.size * scale * 0.05)}
                   />
                   {/* Hazard stripes */}
-                  <Rect x={-sp.size * 0.5} y={-sp.size * 0.1} width={sp.size * 1.0} height={sp.size * 0.08} fill="#FACC15" opacity={0.9} />
-                  <Rect x={-sp.size * 0.5} y={sp.size * 0.08} width={sp.size * 1.0} height={sp.size * 0.08} fill="#1C1917" opacity={0.7} />
+                  <Rect x={-sp.size * scale * 0.5} y={-sp.size * scale * 0.1} width={sp.size * scale * 1.0} height={sp.size * scale * 0.08} fill="#FACC15" opacity={0.9} />
+                  <Rect x={-sp.size * scale * 0.5} y={sp.size * scale * 0.08} width={sp.size * scale * 1.0} height={sp.size * scale * 0.08} fill="#1C1917" opacity={0.7} />
                   {/* Rivets */}
-                  <Circle cx={-sp.size * 0.65} cy={-sp.size * 0.15} r={sp.size * 0.06} fill="#3F3A32" />
-                  <Circle cx={sp.size * 0.45} cy={-sp.size * 0.35} r={sp.size * 0.06} fill="#3F3A32" />
-                  <Circle cx={sp.size * 0.3} cy={sp.size * 0.3} r={sp.size * 0.06} fill="#3F3A32" />
+                  <Circle cx={-sp.size * scale * 0.65} cy={-sp.size * scale * 0.15} r={sp.size * scale * 0.06} fill="#3F3A32" />
+                  <Circle cx={sp.size * scale * 0.45} cy={-sp.size * scale * 0.35} r={sp.size * scale * 0.06} fill="#3F3A32" />
+                  <Circle cx={sp.size * scale * 0.3} cy={sp.size * scale * 0.3} r={sp.size * scale * 0.06} fill="#3F3A32" />
                 </G>
               );
             })}
@@ -3166,132 +3196,14 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
                 )}
               </G>
             ) : null}
-            {/* ----- L2 Coord-Lock card (in-SVG) ----------------------
-                Same trick as the launch overlay: Android often refuses
-                to paint the React-Native card above the cockpit, so
-                we draw the visual card right into the SVG. The RN
-                <View> modal below holds the actual TouchableOpacity
-                hit-boxes at the matching screen coordinates, so taps
-                still work even when the overlay is invisible on
-                the writer's device.                                  */}
-            {coordPromptOpen && phase === "play" ? (
-              <G>
-                {/* Dim background */}
-                <Rect x={0} y={0} width={W} height={H} fill="#000" opacity={0.35} />
-                {/* Card */}
-                <Rect
-                  x={W / 2 - 170}
-                  y={H / 2 - 80}
-                  width={340}
-                  height={160}
-                  rx={14}
-                  fill="#140C2E"
-                  opacity={0.97}
-                />
-                <Rect
-                  x={W / 2 - 170}
-                  y={H / 2 - 80}
-                  width={340}
-                  height={160}
-                  rx={14}
-                  fill="none"
-                  stroke="#7C3AED"
-                  strokeWidth={2}
-                />
-                <SvgText
-                  x={W / 2 - 154}
-                  y={H / 2 - 56}
-                  fontSize={10}
-                  fontWeight="900"
-                  fill="#67E8F9"
-                >
-                  MEE AI
-                </SvgText>
-                <SvgText
-                  x={W / 2 - 154}
-                  y={H / 2 - 32}
-                  fontSize={18}
-                  fontWeight="900"
-                  fill="#F5E9FF"
-                >
-                  Lock Earth coordinates?
-                </SvgText>
-                <SvgText
-                  x={W / 2 - 154}
-                  y={H / 2 - 10}
-                  fontSize={11}
-                  fill="#C4B5FD"
-                >
-                  I can pin the home vector now so we can
-                </SvgText>
-                <SvgText
-                  x={W / 2 - 154}
-                  y={H / 2 + 4}
-                  fontSize={11}
-                  fill="#C4B5FD"
-                >
-                  always find our way back. Skip and the
-                </SvgText>
-                <SvgText
-                  x={W / 2 - 154}
-                  y={H / 2 + 18}
-                  fontSize={11}
-                  fill="#C4B5FD"
-                >
-                  fix won&apos;t be there later.
-                </SvgText>
-                {/* Timer */}
-                <SvgText
-                  x={W / 2 - 154}
-                  y={H / 2 + 58}
-                  fontSize={22}
-                  fontWeight="900"
-                  fill="#F97316"
-                >
-                  {Math.ceil(coordTimerLeft)}s
-                </SvgText>
-                {/* DISMISS button background */}
-                <Rect
-                  x={W / 2 - 10}
-                  y={H / 2 + 36}
-                  width={82}
-                  height={32}
-                  rx={6}
-                  fill="none"
-                  stroke="#C4B5FD"
-                  strokeWidth={1.5}
-                />
-                <SvgText
-                  x={W / 2 + 31}
-                  y={H / 2 + 57}
-                  textAnchor="middle"
-                  fontSize={12}
-                  fontWeight="900"
-                  fill="#C4B5FD"
-                >
-                  DISMISS
-                </SvgText>
-                {/* LOCK IT button background */}
-                <Rect
-                  x={W / 2 + 80}
-                  y={H / 2 + 36}
-                  width={82}
-                  height={32}
-                  rx={6}
-                  fill="#F97316"
-                />
-                <SvgText
-                  x={W / 2 + 121}
-                  y={H / 2 + 57}
-                  textAnchor="middle"
-                  fontSize={12}
-                  fontWeight="900"
-                  fill="#0F0023"
-                >
-                  LOCK IT
-                </SvgText>
-              </G>
-            ) : null}
+            {/* ----- L2 Coord-Lock card — DRAWN AS A NATIVE VIEW ----
+                The SVG version was invisible on some Android builds
+                and its invisible Pressable overlay refused to catch
+                the tap. We now render the card below as a real
+                React-Native <View> sibling of the Svg; because the
+                Svg uses pointerEvents="none", taps on the LOCK IT
+                Pressable arrive reliably on both Expo-Go iOS and
+                Android.                                              */}
             {/* ----- Life-loss banner (in-SVG) -----------------------
                 React-Native View overlay was invisible on Android;
                 this SVG version pops a crimson card centred on the
@@ -3353,97 +3265,10 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
               </G>
             ) : null}
 
-            {/* ----- Mission Replay (in-SVG) -------------------------
-                Mirrors the React-Native GameOverCard so writers can
-                still see why the run ended on devices where the
-                View overlay doesn't paint. The REPLAY tap-box is a
-                Pressable positioned over this SVG rect below.       */}
-            {gameOver ? (
-              <G>
-                <Rect x={0} y={0} width={W} height={H} fill="#000" opacity={0.5} />
-                <Rect
-                  x={W / 2 - 200}
-                  y={H / 2 - 110}
-                  width={400}
-                  height={230}
-                  rx={16}
-                  fill="#140C2E"
-                  opacity={0.98}
-                />
-                <Rect
-                  x={W / 2 - 200}
-                  y={H / 2 - 110}
-                  width={400}
-                  height={230}
-                  rx={16}
-                  fill="none"
-                  stroke="#7C3AED"
-                  strokeWidth={2}
-                />
-                <SvgText
-                  x={W / 2}
-                  y={H / 2 - 78}
-                  textAnchor="middle"
-                  fontSize={20}
-                  fontWeight="900"
-                  fill="#F5E9FF"
-                >
-                  MISSION REPLAY
-                </SvgText>
-                <SvgText
-                  x={W / 2}
-                  y={H / 2 - 58}
-                  textAnchor="middle"
-                  fontSize={11}
-                  fontWeight="700"
-                  fill="#C4B5FD"
-                >
-                  Level {levelN} · {spec.name}
-                </SvgText>
-                {/* Wrap the reason over up to 4 lines (~60 chars each) */}
-                {gameOver.match(/.{1,60}(\s|$)/g)?.slice(0, 4).map((line, i) => (
-                  <SvgText
-                    key={`gr-${i}`}
-                    x={W / 2}
-                    y={H / 2 - 30 + i * 15}
-                    textAnchor="middle"
-                    fontSize={11}
-                    fill="#E5D8FF"
-                  >
-                    {line.trim()}
-                  </SvgText>
-                ))}
-                <SvgText
-                  x={W / 2}
-                  y={H / 2 + 50}
-                  textAnchor="middle"
-                  fontSize={28}
-                  fontWeight="900"
-                  fill="#FDE68A"
-                >
-                  SCORE {Math.floor(scoreRef.current)}
-                </SvgText>
-                {/* REPLAY button */}
-                <Rect
-                  x={W / 2 - 60}
-                  y={H / 2 + 72}
-                  width={120}
-                  height={36}
-                  rx={8}
-                  fill="#F97316"
-                />
-                <SvgText
-                  x={W / 2}
-                  y={H / 2 + 96}
-                  textAnchor="middle"
-                  fontSize={14}
-                  fontWeight="900"
-                  fill="#0F0023"
-                >
-                  REPLAY
-                </SvgText>
-              </G>
-            ) : null}
+            {/* Mission Replay is drawn as a native <View> below so
+                the REPLAY <Pressable> actually registers taps on
+                Android (SVG-overlaid invisible hit-boxes were
+                being swallowed by the native touch pipeline). */}
           </G>
         </Svg>
 
@@ -3562,44 +3387,69 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
             { zIndex: 90, elevation: 90 },
           ]}
           pointerEvents="box-none"
-          testID="space-coord-hitboxes"
+          testID="space-coord-card"
         >
-          {/* DISMISS hit-box — matches SVG rect at (W/2-10, H/2+36, 82×32) */}
-          <Pressable
-            onPress={dismissCoords}
-            hitSlop={12}
+          {/* Dim backdrop — NOT pressable so taps pass through to the
+              buttons sitting above it. */}
+          <View
             style={{
               position: "absolute",
-              left: W / 2 - 10,
-              top: H / 2 + 36,
-              width: 82,
-              height: 32,
-              // Transparent-but-present backgroundColor so Android's
-              // hit-tester actually registers the touch. Pure
-              // zero-opacity Views can get skipped by Android's
-              // native touch pipeline even with pointerEvents on.
-              backgroundColor: "rgba(0,0,0,0.001)",
-              zIndex: 91,
-              elevation: 91,
+              left: 0,
+              top: 0,
+              width: W,
+              height: H,
+              backgroundColor: "rgba(0,0,0,0.35)",
             }}
-            testID="space-coord-dismiss"
+            pointerEvents="none"
           />
-          {/* LOCK IT hit-box — matches SVG rect at (W/2+80, H/2+36, 82×32) */}
-          <Pressable
-            onPress={lockCoords}
-            hitSlop={12}
+          {/* Centered card */}
+          <View
             style={{
               position: "absolute",
-              left: W / 2 + 80,
-              top: H / 2 + 36,
-              width: 82,
-              height: 32,
-              backgroundColor: "rgba(0,0,0,0.001)",
-              zIndex: 91,
-              elevation: 91,
+              left: W / 2 - 170,
+              top: H / 2 - 80,
+              width: 340,
+              height: 160,
+              borderRadius: 14,
+              backgroundColor: "#140C2E",
+              borderWidth: 2,
+              borderColor: "#7C3AED",
+              padding: 14,
             }}
-            testID="space-coord-lock"
-          />
+          >
+            <Text style={styles.coordCardTag}>MEE AI</Text>
+            <Text style={styles.coordCardTitle}>Lock Earth coordinates?</Text>
+            <Text style={styles.coordCardBody}>
+              I can pin the home vector now so we can always find our way back. Skip and the fix won&apos;t be there later.
+            </Text>
+            <View style={styles.coordCardRow}>
+              <Text style={styles.coordCardTimer}>{Math.ceil(coordTimerLeft)}s</Text>
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <Pressable
+                  onPress={dismissCoords}
+                  hitSlop={12}
+                  style={({ pressed }) => [
+                    styles.coordBtnGhost,
+                    pressed && { opacity: 0.65 },
+                  ]}
+                  testID="space-coord-dismiss"
+                >
+                  <Text style={styles.coordBtnGhostLabel}>DISMISS</Text>
+                </Pressable>
+                <Pressable
+                  onPress={lockCoords}
+                  hitSlop={12}
+                  style={({ pressed }) => [
+                    styles.coordBtnPrimary,
+                    pressed && { opacity: 0.8 },
+                  ]}
+                  testID="space-coord-lock"
+                >
+                  <Text style={styles.coordBtnPrimaryLabel}>LOCK IT</Text>
+                </Pressable>
+              </View>
+            </View>
+          </View>
         </View>
       ) : null}
 
@@ -3900,8 +3750,9 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
         </View>
       ) : null}
 
-      {/* Mission Replay REPLAY tap hit-box — invisible, matches the
-          orange SVG REPLAY rect inside the game surface. */}
+      {/* Mission Replay — native card. The in-SVG rect was removed
+          and the cockpit is pointerEvents="none", so the REPLAY /
+          EXIT buttons inside <GameOverCard> catch taps directly. */}
       {gameOver ? (
         <View
           style={[
@@ -3910,34 +3761,17 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
           ]}
           pointerEvents="box-none"
         >
-          <Pressable
-            onPress={reset}
-            hitSlop={12}
-            style={{
-              position: "absolute",
-              left: W / 2 - 60,
-              top: H / 2 + 72,
-              width: 120,
-              height: 36,
-              backgroundColor: "rgba(0,0,0,0.001)",
-              zIndex: 96,
-              elevation: 96,
-            }}
-            testID="space-replay"
+          <GameOverCard
+            reason={gameOver}
+            recap={recap}
+            fallbackLevel={levelN}
+            fallbackLevelName={spec.name}
+            fallbackScore={Math.floor(scoreRef.current)}
+            viewportH={H}
+            onReplay={reset}
+            onExit={onExit}
           />
         </View>
-      ) : null}
-
-      {gameOver ? (
-        <GameOverCard
-          reason={gameOver}
-          recap={recap}
-          fallbackLevel={levelN}
-          fallbackLevelName={spec.name}
-          fallbackScore={Math.floor(scoreRef.current)}
-          viewportH={H}
-          onReplay={reset}
-        />
       ) : null}
 
       {briefingPending ? (
@@ -4609,6 +4443,61 @@ const styles = StyleSheet.create({
     letterSpacing: 1.6,
     marginTop: 6,
     textAlign: "center",
+  },
+  // ----- Native L2 Coord-Lock card ---------------------------------
+  coordCardTag: {
+    color: "#67E8F9",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: 1.4,
+  },
+  coordCardTitle: {
+    color: "#F5E9FF",
+    fontSize: 18,
+    fontWeight: "900",
+    marginTop: 4,
+  },
+  coordCardBody: {
+    color: "#C4B5FD",
+    fontSize: 11,
+    lineHeight: 15,
+    marginTop: 6,
+  },
+  coordCardRow: {
+    marginTop: 10,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  coordCardTimer: {
+    color: "#F97316",
+    fontSize: 22,
+    fontWeight: "900",
+  },
+  coordBtnGhost: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: "#C4B5FD",
+  },
+  coordBtnGhostLabel: {
+    color: "#C4B5FD",
+    fontSize: 12,
+    fontWeight: "900",
+    letterSpacing: 1.1,
+  },
+  coordBtnPrimary: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 6,
+    backgroundColor: "#F97316",
+  },
+  coordBtnPrimaryLabel: {
+    color: "#0F0023",
+    fontSize: 12,
+    fontWeight: "900",
+    letterSpacing: 1.1,
   },
 });
 void Platform;
