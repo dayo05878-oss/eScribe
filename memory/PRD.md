@@ -21,3 +21,10 @@ App-wide chunky scrollbar (Iteration 90):
 2. Tap-to-jump on the track centres the thumb on the tap; thumb-drag scrubs 1:1; thumb-drag-release no longer snaps to top.
 3. Fix is centralised in `src/components/scrollbar-overlay.tsx` so both `AppScrollView` and `AppFlatList` wrappers inherit it, which covers Documents library, Fonts, Templates picker, Settings, Licences, Editor meta sheets, Covers, Home templates list, Environment list, and every other list in the app.
 4. SALIHUB landing page reuses the same visual language inline (same orange, same thickness, same grip dots).
+
+Space minigame launch overhaul (Iteration 89):
+
+1. Launchpad is positioned 1000 ft underground. Pre-arm view shows the ship sitting in the shaft with pad floor + storage crates + control console below, piping bundles with valve wheels above, work platforms + worker silhouettes, more pipes with exhaust vents, two dormant adjacent vessels, and surface blast doors at the top of the shaft.
+2. Entire scene is STATIC until the writer opens the throttle (> 10%). A prominent "T-5 · HOLD — OPEN THROTTLE TO ENGAGE LAUNCH" prompt sits at the top of the viewport.
+3. When throttle crosses the threshold the countdown ticks 5 → 0 (LIFTOFF). The ship then climbs for 3 seconds: underground structures scroll downward past the camera, the hatch opens, dawn sky + greenery flash through, atmospheric blue peaks, finally orbit (black sky + Earth disc).
+4. Pause button halts the countdown + ascent at any point.

@@ -240,6 +240,14 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
   const [countdown, setCountdown] = useState(5);
   const [, setFrame] = useState(0);
 
+  // --- Launch engagement gate --------------------------------------
+  // The underground launchpad scene stays STATIC until the writer
+  // opens the throttle (first time it crosses ~10%). Only then does
+  // the countdown begin ticking and the structures begin scrolling
+  // past as the ship climbs through the pad shaft.
+  const launchArmedRef = useRef(false);
+  const [launchArmed, setLaunchArmed] = useState(false);
+
   // Pre-launch throttle-floor brief gate. Holds the launch countdown
   // and gameplay tick until the writer dismisses the first-time
   // throttle-floor explainer.
@@ -651,6 +659,18 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
   }, [levelN, phase]);
 
   // --- Lifecycle: launch sequence -----------------------------------
+  // Flow:
+  //   1. phase === "launch" + briefing dismissed → wait for writer to
+  //      open throttle above ~10%. Scene is STATIC on an underground
+  //      launchpad (ship sits in the shaft, piping/platforms/vessels
+  //      visible around it). No countdown ticks yet.
+  //   2. Throttle crosses threshold → launchArmed = true, countdown
+  //      5→0 over 5 seconds. Ship still underground, scene static.
+  //   3. LIFTOFF → 3-second ascent cinematic. Ship climbs through the
+  //      pad shaft (pipes, work platforms, dormant vessels, blast
+  //      doors), emerges at the surface, blasts through the dawn sky
+  //      and into orbit.
+  //   4. phase → "play". Gameplay begins.
   useEffect(() => {
     if (phase !== "launch") return;
     if (briefingPending) return;
@@ -660,10 +680,27 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
     let totalPaused = 0; // seconds spent paused this launch
     let lastCount = 6;
     let lastHaptic = -1;
+    const COUNTDOWN_SEC = 5;
+    const ASCENT_SEC = 3;
+    const TOTAL_SEC = COUNTDOWN_SEC + ASCENT_SEC;
     const tick = (t: number) => {
+      // --- Arming gate: hold everything until the writer opens
+      // the throttle. We keep calling RAF so `paused` is respected
+      // and the arm can still be triggered mid-briefing-dismiss.
+      if (!launchArmedRef.current) {
+        const c = ctrlRef.current;
+        if (c && !c.paused && c.throttle > 0.1) {
+          launchArmedRef.current = true;
+          setLaunchArmed(true);
+          beeps.play("alert");
+          hapticSelection();
+        }
+        raf = requestAnimationFrame(tick);
+        return;
+      }
       if (t0 == null) t0 = t;
       // PAUSE handling: track paused duration and subtract it from
-      // `elapsed` so the countdown + starfield freeze in place
+      // `elapsed` so the countdown + ascent freeze in place
       // instead of fast-forwarding when the writer resumes.
       if (ctrlRef.current?.paused) {
         if (pausedAt == null) pausedAt = t;
@@ -675,19 +712,20 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
         pausedAt = null;
       }
       const elapsed = (t - t0) / 1000 - totalPaused;
-      const left = Math.max(0, 5 - elapsed);
+      const left = Math.max(0, COUNTDOWN_SEC - elapsed);
       const next = Math.ceil(left);
       if (next < lastCount) {
         lastCount = next;
         if (next > 0) beeps.play("alert");
         else beeps.play("launch");
       }
+      // Ascent progress (0→1) begins once the countdown hits zero.
+      const ascent = Math.max(0, Math.min(1, (elapsed - COUNTDOWN_SEC) / ASCENT_SEC));
+      launchProgressRef.current = ascent;
       // Rumble haptics — tick ~8×/s during the first 2s after
-      // ignition (elapsed >= 5s is actually post-countdown, but the
-      // visual rumble starts from launchProgress≈1 onward). We fire
-      // from t=3s onward (last 2s of countdown + first 2s of ascent)
-      // to give the "ignition is rattling the capsule" feeling.
-      const sinceIgnition = elapsed - 3;
+      // ignition (i.e. elapsed >= COUNTDOWN_SEC). Gives the capsule
+      // the "clearing the gantry" rattle.
+      const sinceIgnition = elapsed - COUNTDOWN_SEC;
       if (sinceIgnition >= 0 && sinceIgnition < RUMBLE_FULL + 1) {
         const bucket = Math.floor(sinceIgnition * 8);
         if (bucket !== lastHaptic) {
@@ -696,8 +734,7 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
         }
       }
       setCountdown(next);
-      launchProgressRef.current = Math.min(1, elapsed / 5);
-      if (elapsed >= 5.1) {
+      if (elapsed >= TOTAL_SEC + 0.1) {
         setPhase("play");
         mgc.setHud({ score: 0, lives: 3 });
         return;
@@ -793,6 +830,8 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
     setLevelN(1);
     setPhase("launch");
     setCountdown(5);
+    launchArmedRef.current = false;
+    setLaunchArmed(false);
     mgc.setHud({ score: 0, lives: 3 });
   }, [mgc]);
 
@@ -1963,27 +2002,234 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
             <Rect x={0} y={0} width={W} height={H} fill="url(#sky)" />
 
             {/* Multi-stage launch cinematic:
-                  0.00–0.35  →  on the pad: warm dawn sky, trees + hills
-                                visibly shrink below as the ship climbs.
-                  0.35–0.70  →  through the blue: sky darkens, Earth
-                                curve at bottom with greenery receding.
-                  0.70–1.00  →  into space: black star field above,
-                                full Earth disc below with the atmosphere
-                                glowing cyan along its upper limb.
+                  Pre-arm & 0.00       →  underground launchpad: ship sits
+                                          in the shaft, piping + work
+                                          platforms + dormant vessels +
+                                          blast doors stacked above.
+                                          All structures static until the
+                                          writer opens the throttle.
+                  0.00–0.55  →  ascent through the shaft: pad floor sinks,
+                                piping/work decks/vessels slide past as
+                                the ship climbs 1000 ft to the surface.
+                  0.45–0.75  →  through the blue: dawn sky + greenery,
+                                blast doors recede below.
+                  0.65–0.90  →  atmospheric blue peak.
+                  0.80–1.00  →  into space: black star field above,
+                                full Earth disc below with cyan limb.
                 Each stage fades into the next so the ride reads as one
-                continuous climb from ground to orbit. */}
+                continuous climb from pad to orbit. */}
             {phase === "launch" ? (() => {
-              const lp = launchProgressRef.current;
-              const groundOp = Math.max(0, 1 - lp / 0.35);
-              const skyOp = Math.max(0, 1 - Math.abs(lp - 0.5) / 0.4);
-              const spaceOp = Math.max(0, (lp - 0.55) / 0.45);
-              // Shrink + sink the ground so the greenery recedes into
-              // the lower horizon as the ship climbs.
-              const groundShrink = 1 - lp * 0.6;
-              const groundShiftY = lp * H * 0.45;
+              const lp = launchProgressRef.current; // 0 → 1 across 3s ascent
+              // Underground visible from pre-arm through ~55% ascent.
+              const underOp = Math.max(0, 1 - Math.max(0, lp - 0.1) / 0.45);
+              const groundOp = Math.max(0, Math.min(1, (lp - 0.4) / 0.2))
+                * Math.max(0, 1 - Math.max(0, lp - 0.6) / 0.2);
+              const skyOp = Math.max(0, Math.min(1, (lp - 0.55) / 0.15))
+                * Math.max(0, 1 - Math.max(0, lp - 0.8) / 0.15);
+              const spaceOp = Math.max(0, (lp - 0.78) / 0.22);
+              // 1000 ft shaft mapped to ascent 0 → 0.55.
+              const altitudeFt = (lp / 0.55) * 1000;
+              const pxPerFt = H / 420; // controls how fast layers scroll
+              // Structural bands at virtual altitudes measured in ft.
+              // Ship is at alt = 0 (screen centre) and rises. Negative
+              // altitudes sit BELOW the ship (the pad floor); positive
+              // altitudes stack ABOVE the ship (pipes, platforms,
+              // vessels, blast doors at the surface). Screen y:
+              //   y = H/2 - (bandAlt - altitudeFt) * pxPerFt
+              // So as altitudeFt grows, every band slides downward
+              // past the camera.
+              const bands = [
+                { alt: -40, key: "pad" as const },
+                { alt: 160, key: "pipes1" as const },
+                { alt: 320, key: "work" as const },
+                { alt: 500, key: "pipes2" as const },
+                { alt: 700, key: "vessels" as const },
+                { alt: 920, key: "hatch" as const },
+              ];
+              const groundShrink = 1 - Math.max(0, lp - 0.4) * 1.2;
+              const groundShiftY = Math.max(0, lp - 0.4) * H * 0.9;
               return (
                 <G>
-                  {/* Stage 1 — warm dawn pad + greenery */}
+                  {/* Stage 0 — underground shaft. Dark walls + rivet
+                      rings + bands of pad machinery that slide down
+                      past the camera as the ship rises. */}
+                  {underOp > 0 ? (
+                    <G opacity={underOp}>
+                      {/* Shaft fill (overrides sky gradient) */}
+                      <Rect x={0} y={0} width={W} height={H} fill="#0F0806" />
+                      {/* Shaft walls (left/right concrete) */}
+                      <Rect x={0} y={0} width={W * 0.12} height={H} fill="#2B1810" />
+                      <Rect x={W * 0.88} y={0} width={W * 0.12} height={H} fill="#2B1810" />
+                      <Rect x={W * 0.12} y={0} width={4} height={H} fill="#F97316" opacity={0.4} />
+                      <Rect x={W * 0.88 - 4} y={0} width={4} height={H} fill="#F97316" opacity={0.4} />
+                      {/* Depth rivet rings scrolling with altitude */}
+                      {Array.from({ length: 10 }).map((_, i) => {
+                        const ringAlt = 60 + i * 110;
+                        const dy = (ringAlt - altitudeFt) * pxPerFt;
+                        const y = H / 2 - dy;
+                        if (y < -10 || y > H + 10) return null;
+                        return (
+                          <G key={`ring-${i}`}>
+                            <Rect x={W * 0.12} y={y - 2} width={W * 0.76} height={4} fill="#4A2817" />
+                            <Rect x={W * 0.12} y={y} width={W * 0.76} height={1} fill="#F59E0B" opacity={0.5} />
+                          </G>
+                        );
+                      })}
+                      {/* Structural bands at specific altitudes */}
+                      {bands.map((b) => {
+                        const dy = (b.alt - altitudeFt) * pxPerFt;
+                        const y = H / 2 - dy;
+                        if (y < -140 || y > H + 140) return null;
+                        if (b.key === "pad") {
+                          return (
+                            <G key="pad">
+                              {/* Launch pad deck + brace */}
+                              <Rect x={W * 0.14} y={y} width={W * 0.72} height={16} fill="#3B2415" />
+                              <Rect x={W * 0.14} y={y + 16} width={W * 0.72} height={4} fill="#F97316" />
+                              {/* Stage brackets grabbing the ship base */}
+                              <Rect x={W * 0.3} y={y - 30} width={6} height={32} fill="#78350F" />
+                              <Rect x={W * 0.7 - 6} y={y - 30} width={6} height={32} fill="#78350F" />
+                              {/* Storage crates (left) */}
+                              <Rect x={W * 0.16} y={y - 26} width={32} height={26} fill="#92400E" />
+                              <Rect x={W * 0.18} y={y - 22} width={10} height={6} fill="#FBBF24" opacity={0.6} />
+                              <Rect x={W * 0.25} y={y - 20} width={24} height={20} fill="#78350F" />
+                              {/* Control console (right) */}
+                              <Rect x={W * 0.70} y={y - 24} width={38} height={24} fill="#1F2937" />
+                              <Rect x={W * 0.72} y={y - 20} width={30} height={10} fill="#0B1220" />
+                              <Circle cx={W * 0.74} cy={y - 8} r={3} fill="#10B981" />
+                              <Circle cx={W * 0.78} cy={y - 8} r={3} fill="#F59E0B" />
+                              <Circle cx={W * 0.82} cy={y - 8} r={3} fill="#EF4444" />
+                            </G>
+                          );
+                        }
+                        if (b.key === "pipes1") {
+                          return (
+                            <G key="pipes1">
+                              <Rect x={W * 0.12} y={y - 6} width={W * 0.76} height={12} fill="#64748B" />
+                              <Rect x={W * 0.12} y={y - 4} width={W * 0.76} height={2} fill="#CBD5E1" opacity={0.7} />
+                              <Rect x={W * 0.12} y={y + 3} width={W * 0.76} height={2} fill="#1E293B" opacity={0.7} />
+                              {/* Valve wheels */}
+                              <Circle cx={W * 0.26} cy={y} r={10} fill="#DC2626" />
+                              <Circle cx={W * 0.26} cy={y} r={4} fill="#7F1D1D" />
+                              <Circle cx={W * 0.74} cy={y} r={10} fill="#DC2626" />
+                              <Circle cx={W * 0.74} cy={y} r={4} fill="#7F1D1D" />
+                              {/* Vertical risers above */}
+                              <Rect x={W * 0.2 - 3} y={y - 54} width={6} height={48} fill="#64748B" />
+                              <Rect x={W * 0.8 - 3} y={y - 54} width={6} height={48} fill="#64748B" />
+                            </G>
+                          );
+                        }
+                        if (b.key === "work") {
+                          return (
+                            <G key="work">
+                              {/* Grated walkway + yellow safety stripe */}
+                              <Rect x={W * 0.12} y={y} width={W * 0.76} height={6} fill="#4B5563" />
+                              <Rect x={W * 0.12} y={y - 2} width={W * 0.76} height={2} fill="#FBBF24" />
+                              {/* Railing uprights + top rail */}
+                              {Array.from({ length: 6 }).map((_, i) => (
+                                <Rect
+                                  key={`rail-${i}`}
+                                  x={W * 0.16 + i * W * 0.14}
+                                  y={y - 22}
+                                  width={2}
+                                  height={22}
+                                  fill="#9CA3AF"
+                                />
+                              ))}
+                              <Rect x={W * 0.14} y={y - 22} width={W * 0.72} height={2} fill="#9CA3AF" />
+                              {/* Two worker silhouettes */}
+                              <Rect x={W * 0.34 - 3} y={y - 18} width={6} height={14} fill="#F97316" />
+                              <Circle cx={W * 0.34} cy={y - 22} r={4} fill="#FCD34D" />
+                              <Rect x={W * 0.62 - 3} y={y - 16} width={6} height={12} fill="#1E40AF" />
+                              <Circle cx={W * 0.62} cy={y - 20} r={4} fill="#FCD34D" />
+                              {/* Equipment crate */}
+                              <Rect x={W * 0.74} y={y - 20} width={22} height={20} fill="#334155" />
+                              <Rect x={W * 0.76} y={y - 16} width={6} height={4} fill="#F97316" />
+                            </G>
+                          );
+                        }
+                        if (b.key === "pipes2") {
+                          return (
+                            <G key="pipes2">
+                              {/* Thicker pipe bundle */}
+                              <Rect x={W * 0.12} y={y - 10} width={W * 0.76} height={20} fill="#475569" />
+                              <Rect x={W * 0.12} y={y - 8} width={W * 0.76} height={3} fill="#1E293B" />
+                              <Rect x={W * 0.12} y={y + 5} width={W * 0.76} height={3} fill="#1E293B" />
+                              {/* Exhaust vents glowing orange */}
+                              <Rect x={W * 0.28} y={y - 24} width={20} height={14} fill="#1F2937" />
+                              <Circle cx={W * 0.28 + 10} cy={y - 17} r={5} fill="#F97316" opacity={0.7} />
+                              <Rect x={W * 0.52} y={y - 24} width={20} height={14} fill="#1F2937" />
+                              <Circle cx={W * 0.52 + 10} cy={y - 17} r={5} fill="#F97316" opacity={0.7} />
+                              <Rect x={W * 0.70} y={y - 24} width={20} height={14} fill="#1F2937" />
+                              <Circle cx={W * 0.70 + 10} cy={y - 17} r={5} fill="#F97316" opacity={0.7} />
+                            </G>
+                          );
+                        }
+                        if (b.key === "vessels") {
+                          return (
+                            <G key="vessels">
+                              {/* Two dormant vessels in adjacent shafts */}
+                              <Rect x={W * 0.14} y={y - 70} width={38} height={90} fill="#1E3A8A" rx={8} />
+                              <Rect x={W * 0.14 + 8} y={y - 50} width={22} height={5} fill="#60A5FA" opacity={0.7} />
+                              <Rect x={W * 0.14 + 8} y={y - 38} width={22} height={5} fill="#60A5FA" opacity={0.7} />
+                              <Rect x={W * 0.14 + 8} y={y - 26} width={22} height={5} fill="#60A5FA" opacity={0.7} />
+                              {/* Vessel's engine bell */}
+                              <Rect x={W * 0.14 + 12} y={y + 20} width={14} height={16} fill="#7F3F0C" />
+                              <Polygon
+                                points={`${W * 0.14 + 10},${y + 36} ${W * 0.14 + 28},${y + 36} ${W * 0.14 + 22},${y + 48} ${W * 0.14 + 16},${y + 48}`}
+                                fill="#4A2817"
+                              />
+                              {/* Second vessel */}
+                              <Rect x={W * 0.70} y={y - 80} width={44} height={100} fill="#581C87" rx={10} />
+                              <Rect x={W * 0.70 + 10} y={y - 60} width={24} height={5} fill="#C084FC" opacity={0.7} />
+                              <Rect x={W * 0.70 + 10} y={y - 48} width={24} height={5} fill="#C084FC" opacity={0.7} />
+                              <Rect x={W * 0.70 + 10} y={y - 36} width={24} height={5} fill="#C084FC" opacity={0.7} />
+                              <Rect x={W * 0.70 + 14} y={y + 20} width={16} height={18} fill="#7F3F0C" />
+                              <Polygon
+                                points={`${W * 0.70 + 12},${y + 38} ${W * 0.70 + 32},${y + 38} ${W * 0.70 + 26},${y + 52} ${W * 0.70 + 18},${y + 52}`}
+                                fill="#4A2817"
+                              />
+                              {/* Shaft dividers */}
+                              <Rect x={W * 0.52 - 2} y={y - 90} width={4} height={140} fill="#374151" />
+                              <Rect x={W * 0.52} y={y - 90} width={1} height={140} fill="#F59E0B" opacity={0.3} />
+                            </G>
+                          );
+                        }
+                        if (b.key === "hatch") {
+                          return (
+                            <G key="hatch">
+                              {/* Blast doors sliding open as the ship nears */}
+                              <Rect x={0} y={y - 6} width={W * 0.42} height={14} fill="#1F2937" />
+                              <Rect x={W * 0.58} y={y - 6} width={W * 0.42} height={14} fill="#1F2937" />
+                              <Rect x={0} y={y - 4} width={W * 0.42} height={2} fill="#FBBF24" />
+                              <Rect x={W * 0.58} y={y - 4} width={W * 0.42} height={2} fill="#FBBF24" />
+                              {/* Sunlight bleed from the surface opening */}
+                              <Rect x={W * 0.3} y={y - 48} width={W * 0.4} height={46} fill="#FDE68A" opacity={0.35} />
+                              <Rect x={W * 0.4} y={y - 70} width={W * 0.2} height={30} fill="#FEF3C7" opacity={0.25} />
+                            </G>
+                          );
+                        }
+                        return null;
+                      })}
+                      {/* Heat glow from the ship's thrust pooling at the
+                          base of the shaft (grows once armed). */}
+                      {launchArmedRef.current ? (
+                        <G>
+                          <Rect
+                            x={W * 0.3}
+                            y={H * 0.75}
+                            width={W * 0.4}
+                            height={H * 0.25}
+                            fill="#F97316"
+                            opacity={0.35 + 0.35 * Math.sin(elapsedRef.current * 18)}
+                          />
+                        </G>
+                      ) : null}
+                    </G>
+                  ) : null}
+
+                  {/* Stage 1 — warm dawn pad + greenery (reveals once
+                      the ship clears the hatch at ~45% ascent). */}
                   {groundOp > 0 ? (
                     <G opacity={groundOp}>
                       <Rect
@@ -2022,8 +2268,8 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
                     </G>
                   ) : null}
 
-                  {/* Stage 2 — atmospheric blue layer that peaks at the
-                      halfway mark. */}
+                  {/* Stage 2 — atmospheric blue layer that peaks in
+                      the second half of the ascent. */}
                   {skyOp > 0 ? (
                     <Rect
                       x={0}
@@ -2066,7 +2312,7 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
               );
             })() : null}
 
-            {phase === "launch"
+            {phase === "launch" && launchArmedRef.current && launchProgressRef.current > 0
               ? Array.from({ length: 24 }).map((_, i) => {
                   const u = (i / 24 + launchProgressRef.current * 0.9) % 1;
                   const fy = u * H;
@@ -2315,15 +2561,32 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
         </View>
       ) : null}
 
-      {/* Launch countdown */}
+      {/* Launch countdown + engagement prompt */}
       {phase === "launch" ? (
         <View style={styles.countdown} pointerEvents="none">
-          <Text style={styles.countdownNum}>
-            {countdown > 0 ? countdown : "LIFTOFF"}
-          </Text>
-          <Text style={styles.countdownSub}>
-            {countdown > 0 ? "Launch sequence" : "Climbing to orbit"}
-          </Text>
+          {!launchArmed ? (
+            <View style={styles.engagePrompt}>
+              <Text style={styles.engageTitle}>T‑5 · HOLD</Text>
+              <Text style={styles.engageBody}>
+                Underground launchpad · 1000 ft below surface
+              </Text>
+              <Text style={styles.engageCta}>
+                OPEN THROTTLE TO ENGAGE LAUNCH
+              </Text>
+              <Text style={[styles.engageBody, { marginTop: 6 }]}>
+                ▲ push throttle up ▲
+              </Text>
+            </View>
+          ) : (
+            <>
+              <Text style={styles.countdownNum}>
+                {countdown > 0 ? countdown : "LIFTOFF"}
+              </Text>
+              <Text style={styles.countdownSub}>
+                {countdown > 0 ? "Launch sequence · clearing the gantry" : "Climbing through the shaft"}
+              </Text>
+            </>
+          )}
         </View>
       ) : null}
 
@@ -2845,24 +3108,63 @@ const styles = StyleSheet.create({
   countdown: {
     ...StyleSheet.absoluteFillObject,
     alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(5,0,23,0.35)",
+    justifyContent: "flex-start",
+    paddingTop: 36,
+    backgroundColor: "rgba(5,0,23,0.0)",
   },
   countdownNum: {
     color: "#FDE68A",
-    fontSize: 72,
+    fontSize: 80,
     fontWeight: "900",
     letterSpacing: 2,
-    textShadowColor: "rgba(249,115,22,0.8)",
+    textShadowColor: "rgba(249,115,22,0.95)",
     textShadowOffset: { width: 0, height: 0 },
-    textShadowRadius: 24,
+    textShadowRadius: 28,
   },
   countdownSub: {
     color: "#F5E9FF",
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "800",
     letterSpacing: 2,
-    marginTop: 4,
+    marginTop: 6,
+    textShadowColor: "rgba(0,0,0,0.9)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
+  engagePrompt: {
+    backgroundColor: "rgba(15,0,35,0.88)",
+    borderWidth: 2,
+    borderColor: "#F97316",
+    borderRadius: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    alignItems: "center",
+    maxWidth: 300,
+  },
+  engageTitle: {
+    color: "#FDE68A",
+    fontSize: 22,
+    fontWeight: "900",
+    letterSpacing: 3,
+    textShadowColor: "rgba(249,115,22,0.95)",
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 16,
+  },
+  engageBody: {
+    color: "#CBD5E1",
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.6,
+    marginTop: 3,
+    textAlign: "center",
+  },
+  engageCta: {
+    color: "#F97316",
+    fontSize: 12,
+    fontWeight: "900",
+    letterSpacing: 1.6,
+    marginTop: 8,
+    textAlign: "center",
   },
   // Centre-screen "LEVEL N" flash that pulses three times whenever a
   // new level starts. Positioned above the play surface but under
