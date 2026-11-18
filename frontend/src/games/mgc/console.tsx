@@ -436,10 +436,7 @@ function MGCRoundButton({
   const bg = active ? tint ?? colors.brandPrimary : colors.surface;
   const fg = active ? "#fff" : colors.onSurface;
 
-  // Soft glow halo that pulses whenever this button is `active`.
-  // Used on the FORWARD / REVERSE pedals so the live direction
-  // reads at a glance — the button also changes colour but the
-  // halo is what the eye catches peripherally mid-play.
+  // Pulsing glow halo used on the FORWARD / REVERSE pedals.
   const glow = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     glow.stopAnimation();
@@ -467,42 +464,50 @@ function MGCRoundButton({
     return () => loop.stop();
   }, [active, glow]);
 
+  // When inactive we render the TouchableOpacity bare so nothing
+  // intercepts its click/pointer events. Only when active do we nest
+  // the halo under a wrapping View — the halo itself is pointer-
+  // events: none so the button stays clickable either way.
+  const button = (
+    <TouchableOpacity
+      onPress={onPress}
+      style={[
+        styles.roundBtn,
+        { backgroundColor: bg, borderColor: tint ?? colors.border },
+      ]}
+      testID={testID}
+      accessibilityLabel={label}
+    >
+      <Feather name={icon} size={18} color={fg} />
+    </TouchableOpacity>
+  );
+
+  if (!active) return button;
+
   return (
     <View style={styles.roundBtnWrap}>
-      {active ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.roundBtnGlow,
-            {
-              backgroundColor: tint ?? colors.brandPrimary,
-              opacity: glow.interpolate({
-                inputRange: [0, 1],
-                outputRange: [0.18, 0.55],
-              }),
-              transform: [
-                {
-                  scale: glow.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [1, 1.22],
-                  }),
-                },
-              ],
-            },
-          ]}
-        />
-      ) : null}
-      <TouchableOpacity
-        onPress={onPress}
+      <Animated.View
+        pointerEvents="none"
         style={[
-          styles.roundBtn,
-          { backgroundColor: bg, borderColor: tint ?? colors.border },
+          styles.roundBtnGlow,
+          {
+            backgroundColor: tint ?? colors.brandPrimary,
+            opacity: glow.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0.18, 0.55],
+            }),
+            transform: [
+              {
+                scale: glow.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [1, 1.22],
+                }),
+              },
+            ],
+          },
         ]}
-        testID={testID}
-        accessibilityLabel={label}
-      >
-        <Feather name={icon} size={18} color={fg} />
-      </TouchableOpacity>
+      />
+      {button}
     </View>
   );
 }
@@ -776,6 +781,27 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
             <Text style={styles.throttlePauseLabel}>
               {paused ? "RESUME" : "PAUSE"}
             </Text>
+          </TouchableOpacity>
+          {/* Level-flight button: zeroes pitch AND bank in one tap,
+              so a writer caught in a spiral can recover without
+              having to reach for both sliders separately. Pulses a
+              subtle orange tint when either axis is non-zero so the
+              affordance reads as "trim me" mid-manoeuvre. */}
+          <TouchableOpacity
+            onPress={() => {
+              setPitch(0);
+              setBank(0);
+              Haptics.selectionAsync().catch(() => {});
+            }}
+            style={[
+              styles.throttlePauseBtn,
+              (Math.abs(pitch) > 0.02 || Math.abs(bank) > 0.02) && styles.levelBtnActive,
+            ]}
+            testID="mgc-level"
+            accessibilityLabel="Level flight"
+          >
+            <Feather name="crosshair" size={16} color={colors.onSurface} />
+            <Text style={styles.throttlePauseLabel}>LEVEL</Text>
           </TouchableOpacity>
           <MGCSlider
             orientation="vertical"
@@ -1060,6 +1086,12 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: "900",
     letterSpacing: 1.1,
+  },
+  // Tinted outline when either pitch or bank is off-centre, hinting
+  // "tap me to trim level flight in one motion".
+  levelBtnActive: {
+    borderColor: "#EA580C",
+    backgroundColor: "rgba(234,88,12,0.12)",
   },
   roundBtn: {
     width: 44,

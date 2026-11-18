@@ -458,9 +458,48 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
   }, []);
 
   // --- Push current level to MGC HUD --------------------------------
+  // We only push when the game's own `levelN` state genuinely changes
+  // — NOT every time the `mgc` context object identity changes
+  // (which happens on every control tick because `ctxValue` is a
+  // useMemo with `pitch/bank/throttle/level/...` deps). The previous
+  // `[levelN, mgc]` dep array fired this effect on every single
+  // control update and overwrote the user's own `+ / –` taps the
+  // same frame they landed, stranding the HUD at Level 1 forever.
+  const mgcRef = useRef(mgc);
+  mgcRef.current = mgc;
   useEffect(() => {
-    mgc.setLevel(levelN);
-  }, [levelN, mgc]);
+    mgcRef.current.setLevel(levelN);
+  }, [levelN]);
+
+  // --- Level-start banner flash ------------------------------------
+  // Flashes "LEVEL N" three times centre-screen whenever a new level
+  // starts (or when the writer jumps via +/-). We track the last
+  // flashed level in a ref so switching levels mid-flash cleanly
+  // restarts the sequence without React re-entry loops.
+  const [levelFlash, setLevelFlash] = useState<{ n: number; step: number } | null>(
+    null,
+  );
+  const lastFlashedLevelRef = useRef(0);
+  useEffect(() => {
+    if (phase !== "play") return;
+    if (lastFlashedLevelRef.current === levelN) return;
+    lastFlashedLevelRef.current = levelN;
+    let cancelled = false;
+    let i = 0;
+    const timers: ReturnType<typeof setTimeout>[] = [];
+    const tick = () => {
+      if (cancelled) return;
+      setLevelFlash({ n: levelN, step: i });
+      i++;
+      if (i < 6) timers.push(setTimeout(tick, 260));
+      else timers.push(setTimeout(() => !cancelled && setLevelFlash(null), 300));
+    };
+    tick();
+    return () => {
+      cancelled = true;
+      timers.forEach(clearTimeout);
+    };
+  }, [levelN, phase]);
 
   // --- Level-entry scripting ---------------------------------------
   // Runs whenever we land on a new level. Each case sets up the
@@ -1076,6 +1115,18 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
     elapsedRef.current += dt;
     levelTimerRef.current += dt;
     const spec = levelSpec(levelN);
+
+    // --- Player-driven level change -------------------------------
+    // Watch the live MGC control state for +/- level taps. We sync
+    // via the game loop (not a useEffect dep) to avoid React re-entry
+    // when the console's own level changes cascade back through
+    // onControlChange → parent → state prop.
+    {
+      const c = ctrlRef.current;
+      if (c && c.level !== levelNRef.current) {
+        setLevelN(c.level);
+      }
+    }
 
     // --- Coord-lock countdown -------------------------------------
     if (coordPromptActiveRef.current) {
@@ -1892,6 +1943,110 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
           <G transform={`scale(${launchZoom})`}>
             <Rect x={0} y={0} width={W} height={H} fill="url(#sky)" />
 
+            {/* Multi-stage launch cinematic:
+                  0.00–0.35  →  on the pad: warm dawn sky, trees + hills
+                                visibly shrink below as the ship climbs.
+                  0.35–0.70  →  through the blue: sky darkens, Earth
+                                curve at bottom with greenery receding.
+                  0.70–1.00  →  into space: black star field above,
+                                full Earth disc below with the atmosphere
+                                glowing cyan along its upper limb.
+                Each stage fades into the next so the ride reads as one
+                continuous climb from ground to orbit. */}
+            {phase === "launch" ? (() => {
+              const lp = launchProgressRef.current;
+              const groundOp = Math.max(0, 1 - lp / 0.35);
+              const skyOp = Math.max(0, 1 - Math.abs(lp - 0.5) / 0.4);
+              const spaceOp = Math.max(0, (lp - 0.55) / 0.45);
+              // Shrink + sink the ground so the greenery recedes into
+              // the lower horizon as the ship climbs.
+              const groundShrink = 1 - lp * 0.6;
+              const groundShiftY = lp * H * 0.45;
+              return (
+                <G>
+                  {/* Stage 1 — warm dawn pad + greenery */}
+                  {groundOp > 0 ? (
+                    <G opacity={groundOp}>
+                      <Rect
+                        x={0}
+                        y={H * 0.55}
+                        width={W}
+                        height={H * 0.5}
+                        fill="#FBBF24"
+                        opacity={0.35}
+                      />
+                      <Rect
+                        x={0}
+                        y={H * 0.72}
+                        width={W}
+                        height={H * 0.3}
+                        fill="#7F3F0C"
+                      />
+                      {/* Receding trees — multiple copies shrunk and
+                          nudged downward by launch progress. */}
+                      {Array.from({ length: 7 }).map((_, i) => {
+                        const tx = (i / 6) * W;
+                        const treeScale = (0.6 + pseudo(i * 11) * 0.5) * groundShrink;
+                        const ty = H * 0.78 + groundShiftY * 0.4;
+                        return (
+                          <G
+                            key={`tree-${i}`}
+                            transform={`translate(${tx},${ty}) scale(${treeScale})`}
+                          >
+                            <Rect x={-2} y={-6} width={4} height={14} fill="#4A2C12" />
+                            <Circle cx={0} cy={-14} r={11} fill="#15803D" />
+                            <Circle cx={-6} cy={-10} r={8} fill="#166534" />
+                            <Circle cx={6} cy={-10} r={8} fill="#166534" />
+                          </G>
+                        );
+                      })}
+                    </G>
+                  ) : null}
+
+                  {/* Stage 2 — atmospheric blue layer that peaks at the
+                      halfway mark. */}
+                  {skyOp > 0 ? (
+                    <Rect
+                      x={0}
+                      y={0}
+                      width={W}
+                      height={H}
+                      fill="#1D4ED8"
+                      opacity={skyOp * 0.55}
+                    />
+                  ) : null}
+
+                  {/* Stage 3 — space + earth disc rising below */}
+                  {spaceOp > 0 ? (
+                    <G opacity={spaceOp}>
+                      <Rect x={0} y={0} width={W} height={H} fill="#030018" />
+                      <Rect
+                        x={0}
+                        y={H * 0.55}
+                        width={W}
+                        height={H * 0.6}
+                        fill="url(#earth)"
+                      />
+                      {/* Atmospheric limb */}
+                      <Rect
+                        x={0}
+                        y={H * 0.55}
+                        width={W}
+                        height={4}
+                        fill="#67E8F9"
+                        opacity={0.55}
+                      />
+                      {/* Green continents dimly visible through the
+                          blue at full orbit. */}
+                      <Circle cx={W * 0.28} cy={H * 0.78} r={18} fill="#14532D" opacity={0.65} />
+                      <Circle cx={W * 0.72} cy={H * 0.86} r={24} fill="#14532D" opacity={0.55} />
+                      <Circle cx={W * 0.48} cy={H * 0.95} r={28} fill="#166534" opacity={0.6} />
+                    </G>
+                  ) : null}
+                </G>
+              );
+            })() : null}
+
             {phase === "launch"
               ? Array.from({ length: 24 }).map((_, i) => {
                   const u = (i / 24 + launchProgressRef.current * 0.9) % 1;
@@ -1910,7 +2065,13 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
                 })
               : null}
 
-            {spec.theme === "launch" || spec.theme === "earth-orbit" ? (
+            {/* Standing earth-orbit backdrop — suppressed during
+                the launch cinematic because our staged ground →
+                sky → space sequence above is doing the work. We
+                only re-enable it once launch progress is past 0.9
+                so the transition into play reads continuously. */}
+            {(spec.theme === "launch" || spec.theme === "earth-orbit") &&
+            !(phase === "launch" && launchProgressRef.current < 0.9) ? (
               <G>
                 <Rect x={0} y={H * 0.55} width={W} height={H * 0.6} fill="url(#earth)" />
                 <Circle cx={W * 0.3} cy={H * 0.9} r={14} fill="#15803D" opacity={0.6} />
@@ -2143,6 +2304,26 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
           </Text>
           <Text style={styles.countdownSub}>
             {countdown > 0 ? "Launch sequence" : "Climbing to orbit"}
+          </Text>
+        </View>
+      ) : null}
+
+      {/* Level-start flash — pulses "LEVEL N" three times centre-screen
+          whenever a new level begins (or the writer jumps via +/-).
+          Even `step` frames are bright, odd frames are dim so the eye
+          sees three clear flashes over ~1.6s. */}
+      {levelFlash && phase === "play" && !coordPromptOpen ? (
+        <View
+          style={styles.levelFlash}
+          pointerEvents="none"
+        >
+          <Text
+            style={[
+              styles.levelFlashText,
+              { opacity: levelFlash.step % 2 === 0 ? 1 : 0.2 },
+            ]}
+          >
+            LEVEL {levelFlash.n}
           </Text>
         </View>
       ) : null}
@@ -2663,6 +2844,24 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     letterSpacing: 2,
     marginTop: 4,
+  },
+  // Centre-screen "LEVEL N" flash that pulses three times whenever a
+  // new level starts. Positioned above the play surface but under
+  // any modal (coord-lock, evasive, etc.) because we gate on those.
+  levelFlash: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: "center",
+    justifyContent: "center",
+    pointerEvents: "none",
+  },
+  levelFlashText: {
+    color: "#FDE68A",
+    fontSize: 60,
+    fontWeight: "900",
+    letterSpacing: 6,
+    textShadowColor: "rgba(249,115,22,0.95)",
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 28,
   },
   coordModal: {
     ...StyleSheet.absoluteFillObject,
