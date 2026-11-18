@@ -826,12 +826,17 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
         // look around. The L2 drill is the coord-lock prompt which
         // fires via the level-entry effect below.
         //
-        // Tell the MGC console first so its own level state (which
-        // the game loop reads back through ctrlRef) is already on L2
-        // by the time step() runs — otherwise step()'s "player
-        // changed level" sync tries to pull us back to L1 every frame
-        // and we hit React's update-depth guard.
+        // We have to update THREE things synchronously so the game
+        // loop's player-driven level-sync (which runs on the very
+        // next RAF frame) doesn't pull us back to L1 before the
+        // console state round-trip finishes:
+        //   1. mgc.setLevel(2)      — the MGC console's state
+        //   2. ctrlRef.current.level = 2 — the mirror the step() loop reads
+        //   3. levelNRef / setLevelN — SpaceCanvas's own state/ref
         mgc.setLevel(2);
+        if (ctrlRef.current) {
+          ctrlRef.current = { ...ctrlRef.current, level: 2 };
+        }
         setPhase("play");
         setLevelN(2);
         levelNRef.current = 2;
@@ -3125,6 +3130,132 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
                 )}
               </G>
             ) : null}
+            {/* ----- L2 Coord-Lock card (in-SVG) ----------------------
+                Same trick as the launch overlay: Android often refuses
+                to paint the React-Native card above the cockpit, so
+                we draw the visual card right into the SVG. The RN
+                <View> modal below holds the actual TouchableOpacity
+                hit-boxes at the matching screen coordinates, so taps
+                still work even when the overlay is invisible on
+                the writer's device.                                  */}
+            {coordPromptOpen && phase === "play" ? (
+              <G>
+                {/* Dim background */}
+                <Rect x={0} y={0} width={W} height={H} fill="#000" opacity={0.35} />
+                {/* Card */}
+                <Rect
+                  x={W / 2 - 170}
+                  y={H / 2 - 80}
+                  width={340}
+                  height={160}
+                  rx={14}
+                  fill="#140C2E"
+                  opacity={0.97}
+                />
+                <Rect
+                  x={W / 2 - 170}
+                  y={H / 2 - 80}
+                  width={340}
+                  height={160}
+                  rx={14}
+                  fill="none"
+                  stroke="#7C3AED"
+                  strokeWidth={2}
+                />
+                <SvgText
+                  x={W / 2 - 154}
+                  y={H / 2 - 56}
+                  fontSize={10}
+                  fontWeight="900"
+                  fill="#67E8F9"
+                >
+                  MEE AI
+                </SvgText>
+                <SvgText
+                  x={W / 2 - 154}
+                  y={H / 2 - 32}
+                  fontSize={18}
+                  fontWeight="900"
+                  fill="#F5E9FF"
+                >
+                  Lock Earth coordinates?
+                </SvgText>
+                <SvgText
+                  x={W / 2 - 154}
+                  y={H / 2 - 10}
+                  fontSize={11}
+                  fill="#C4B5FD"
+                >
+                  I can pin the home vector now so we can
+                </SvgText>
+                <SvgText
+                  x={W / 2 - 154}
+                  y={H / 2 + 4}
+                  fontSize={11}
+                  fill="#C4B5FD"
+                >
+                  always find our way back. Skip and the
+                </SvgText>
+                <SvgText
+                  x={W / 2 - 154}
+                  y={H / 2 + 18}
+                  fontSize={11}
+                  fill="#C4B5FD"
+                >
+                  fix won&apos;t be there later.
+                </SvgText>
+                {/* Timer */}
+                <SvgText
+                  x={W / 2 - 154}
+                  y={H / 2 + 58}
+                  fontSize={22}
+                  fontWeight="900"
+                  fill="#F97316"
+                >
+                  {Math.ceil(coordTimerLeft)}s
+                </SvgText>
+                {/* DISMISS button background */}
+                <Rect
+                  x={W / 2 - 10}
+                  y={H / 2 + 36}
+                  width={82}
+                  height={32}
+                  rx={6}
+                  fill="none"
+                  stroke="#C4B5FD"
+                  strokeWidth={1.5}
+                />
+                <SvgText
+                  x={W / 2 + 31}
+                  y={H / 2 + 57}
+                  textAnchor="middle"
+                  fontSize={12}
+                  fontWeight="900"
+                  fill="#C4B5FD"
+                >
+                  DISMISS
+                </SvgText>
+                {/* LOCK IT button background */}
+                <Rect
+                  x={W / 2 + 80}
+                  y={H / 2 + 36}
+                  width={82}
+                  height={32}
+                  rx={6}
+                  fill="#F97316"
+                />
+                <SvgText
+                  x={W / 2 + 121}
+                  y={H / 2 + 57}
+                  textAnchor="middle"
+                  fontSize={12}
+                  fontWeight="900"
+                  fill="#0F0023"
+                >
+                  LOCK IT
+                </SvgText>
+              </G>
+            ) : null}
           </G>
         </Svg>
 
@@ -3231,38 +3362,41 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
         </View>
       ) : null}
 
-      {/* L2 — Coord lock prompt */}
-      {coordPromptOpen ? (
-        <View style={styles.coordModal} pointerEvents="box-none">
-          <View style={styles.coordCard}>
-            <Text style={styles.coordEyebrow}>MEE AI</Text>
-            <Text style={styles.coordTitle}>Lock Earth coordinates?</Text>
-            <Text style={styles.coordBody}>
-              I can pin the home vector now so we can always find our
-              way back. Skip and the fix won&apos;t be there later.
-            </Text>
-            <View style={styles.coordRow}>
-              <Text style={styles.coordTimer}>
-                {Math.ceil(coordTimerLeft)}s
-              </Text>
-              <View style={styles.coordBtns}>
-                <TouchableOpacity
-                  onPress={dismissCoords}
-                  style={[styles.coordBtn, styles.coordBtnGhost]}
-                  testID="space-coord-dismiss"
-                >
-                  <Text style={[styles.coordBtnText, { color: "#C4B5FD" }]}>DISMISS</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  onPress={lockCoords}
-                  style={[styles.coordBtn, styles.coordBtnLock]}
-                  testID="space-coord-lock"
-                >
-                  <Text style={styles.coordBtnText}>LOCK IT</Text>
-                </TouchableOpacity>
-              </View>
-            </View>
-          </View>
+      {/* L2 — Coord lock prompt hit-boxes (visual card is drawn
+          inside the game SVG above). These invisible Pressables are
+          positioned to match the SVG buttons so taps register even
+          when Android's z-order quirks eat the React-Native View
+          overlay. */}
+      {coordPromptOpen && phase === "play" ? (
+        <View
+          style={StyleSheet.absoluteFillObject}
+          pointerEvents="box-none"
+          testID="space-coord-hitboxes"
+        >
+          {/* DISMISS hit-box — matches SVG rect at (W/2-10, H/2+36, 82×32) */}
+          <Pressable
+            onPress={dismissCoords}
+            style={{
+              position: "absolute",
+              left: W / 2 - 10,
+              top: H / 2 + 36,
+              width: 82,
+              height: 32,
+            }}
+            testID="space-coord-dismiss"
+          />
+          {/* LOCK IT hit-box — matches SVG rect at (W/2+80, H/2+36, 82×32) */}
+          <Pressable
+            onPress={lockCoords}
+            style={{
+              position: "absolute",
+              left: W / 2 + 80,
+              top: H / 2 + 36,
+              width: 82,
+              height: 32,
+            }}
+            testID="space-coord-lock"
+          />
         </View>
       ) : null}
 
@@ -3897,7 +4031,12 @@ const styles = StyleSheet.create({
     ...StyleSheet.absoluteFillObject,
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "rgba(5,0,23,0.4)",
+    backgroundColor: "rgba(5,0,23,0.0)",
+    // Explicit z-order so the invisible RN hit-boxes still receive
+    // taps on Android even though the visual card is drawn inside
+    // the SVG tree above.
+    zIndex: 80,
+    elevation: 80,
   },
   coordCard: {
     width: "72%",
