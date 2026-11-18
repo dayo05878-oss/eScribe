@@ -633,12 +633,18 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
 
     if (levelN === COORD_FATAL_LEVEL) {
       // Fatal error arms the moment we hit L8 if Earth coords were
-      // never locked. Gives one dramatic beat before mission end.
+      // never locked. We fire the game-over immediately so a stray
+      // asteroid hit on L8 entry doesn't mask the real cause (nav
+      // lock missing) with "Hull breach — mission end."
       if (coordsLockedRef.current === false) {
-        setTimeout(() => {
-          triggerGameOver("Navigation lost — Earth coordinates unset.");
-        }, 1800);
+        flashMechanicBanner("NAV LOCK MISSING · MISSION ABORT");
         beeps.play("warn");
+        triggerGameOver(
+          "Mission end — you dismissed the Earth-coordinate lock at L2, " +
+            "so by L8 the home vector is unreachable and the ship cannot " +
+            "navigate the Wreckage Field. Replay from L1 and tap LOCK IT " +
+            "when the orange card appears at orbit to unlock L9 and beyond.",
+        );
       }
     }
 
@@ -3259,6 +3265,158 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
                 </SvgText>
               </G>
             ) : null}
+            {/* ----- Life-loss banner (in-SVG) -----------------------
+                React-Native View overlay was invisible on Android;
+                this SVG version pops a crimson card centred on the
+                game surface the instant any life is shaved. Auto-
+                dismisses in 1.4s via the lifeLoss state timer.      */}
+            {lifeLoss && phase === "play" ? (
+              <G>
+                <Rect
+                  x={W / 2 - 150}
+                  y={H / 2 - 60}
+                  width={300}
+                  height={120}
+                  rx={14}
+                  fill="#450A0A"
+                  opacity={0.95}
+                />
+                <Rect
+                  x={W / 2 - 150}
+                  y={H / 2 - 60}
+                  width={300}
+                  height={120}
+                  rx={14}
+                  fill="none"
+                  stroke="#F87171"
+                  strokeWidth={3}
+                />
+                <SvgText
+                  x={W / 2}
+                  y={H / 2 - 4}
+                  textAnchor="middle"
+                  fontSize={42}
+                  fontWeight="900"
+                  fill="#FEF2F2"
+                >
+                  −1 LIFE
+                </SvgText>
+                <SvgText
+                  x={W / 2}
+                  y={H / 2 + 22}
+                  textAnchor="middle"
+                  fontSize={13}
+                  fontWeight="900"
+                  fill="#FCA5A5"
+                >
+                  {lifeLoss.kind} HIT
+                </SvgText>
+                <SvgText
+                  x={W / 2}
+                  y={H / 2 + 44}
+                  textAnchor="middle"
+                  fontSize={11}
+                  fontWeight="800"
+                  fill="#FEE2E2"
+                >
+                  {livesRef.current > 0
+                    ? `${livesRef.current} ${livesRef.current === 1 ? "LIFE" : "LIVES"} REMAINING`
+                    : "NO LIVES LEFT"}
+                </SvgText>
+              </G>
+            ) : null}
+
+            {/* ----- Mission Replay (in-SVG) -------------------------
+                Mirrors the React-Native GameOverCard so writers can
+                still see why the run ended on devices where the
+                View overlay doesn't paint. The REPLAY tap-box is a
+                Pressable positioned over this SVG rect below.       */}
+            {gameOver ? (
+              <G>
+                <Rect x={0} y={0} width={W} height={H} fill="#000" opacity={0.5} />
+                <Rect
+                  x={W / 2 - 200}
+                  y={H / 2 - 110}
+                  width={400}
+                  height={230}
+                  rx={16}
+                  fill="#140C2E"
+                  opacity={0.98}
+                />
+                <Rect
+                  x={W / 2 - 200}
+                  y={H / 2 - 110}
+                  width={400}
+                  height={230}
+                  rx={16}
+                  fill="none"
+                  stroke="#7C3AED"
+                  strokeWidth={2}
+                />
+                <SvgText
+                  x={W / 2}
+                  y={H / 2 - 78}
+                  textAnchor="middle"
+                  fontSize={20}
+                  fontWeight="900"
+                  fill="#F5E9FF"
+                >
+                  MISSION REPLAY
+                </SvgText>
+                <SvgText
+                  x={W / 2}
+                  y={H / 2 - 58}
+                  textAnchor="middle"
+                  fontSize={11}
+                  fontWeight="700"
+                  fill="#C4B5FD"
+                >
+                  Level {levelN} · {spec.name}
+                </SvgText>
+                {/* Wrap the reason over up to 4 lines (~60 chars each) */}
+                {gameOver.match(/.{1,60}(\s|$)/g)?.slice(0, 4).map((line, i) => (
+                  <SvgText
+                    key={`gr-${i}`}
+                    x={W / 2}
+                    y={H / 2 - 30 + i * 15}
+                    textAnchor="middle"
+                    fontSize={11}
+                    fill="#E5D8FF"
+                  >
+                    {line.trim()}
+                  </SvgText>
+                ))}
+                <SvgText
+                  x={W / 2}
+                  y={H / 2 + 50}
+                  textAnchor="middle"
+                  fontSize={28}
+                  fontWeight="900"
+                  fill="#FDE68A"
+                >
+                  SCORE {Math.floor(scoreRef.current)}
+                </SvgText>
+                {/* REPLAY button */}
+                <Rect
+                  x={W / 2 - 60}
+                  y={H / 2 + 72}
+                  width={120}
+                  height={36}
+                  rx={8}
+                  fill="#F97316"
+                />
+                <SvgText
+                  x={W / 2}
+                  y={H / 2 + 96}
+                  textAnchor="middle"
+                  fontSize={14}
+                  fontWeight="900"
+                  fill="#0F0023"
+                >
+                  REPLAY
+                </SvgText>
+              </G>
+            ) : null}
           </G>
         </Svg>
 
@@ -3700,6 +3858,30 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
                 : "Blind descent. You made it."}
             </Text>
           </View>
+        </View>
+      ) : null}
+
+      {/* Mission Replay REPLAY tap hit-box — invisible, matches the
+          orange SVG REPLAY rect inside the game surface. */}
+      {gameOver ? (
+        <View
+          style={[
+            StyleSheet.absoluteFillObject,
+            { zIndex: 95, elevation: 95 },
+          ]}
+          pointerEvents="box-none"
+        >
+          <Pressable
+            onPress={reset}
+            style={{
+              position: "absolute",
+              left: W / 2 - 60,
+              top: H / 2 + 72,
+              width: 120,
+              height: 36,
+            }}
+            testID="space-replay"
+          />
         </View>
       ) : null}
 
