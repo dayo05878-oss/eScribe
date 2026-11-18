@@ -749,8 +749,12 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
         onDoubleTap={() => noteBankTap("left")}
         label="BANK"
         testID="mgc-bank-left"
-        // Smooth / detent-free (see pitch note). Centre tick kept
-        // as a visual marker so wings-level is still legible.
+        // Joystick-style spring-back: nudge to bank, release to
+        // level the wings. Matches the pitch feel so writers can
+        // flick either axis without chasing the thumb back to
+        // centre.
+        springBack
+        restValue={0}
         tickValues={[0]}
       />
     </View>
@@ -852,8 +856,9 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
         onDoubleTap={() => noteBankTap("right")}
         label="BANK"
         testID="mgc-bank-right"
-        // Smooth / detent-free (see pitch note). Centre tick kept
-        // as a visual marker so wings-level is still legible.
+        // Joystick-style spring-back — see note above.
+        springBack
+        restValue={0}
         tickValues={[0]}
       />
     </View>

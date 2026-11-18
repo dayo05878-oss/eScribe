@@ -80,3 +80,8 @@ MGC control smoothing (Iteration 93f):
 1. Pitch slider now springs back to centre on release (`springBack`, `restValue=0`). Writers reported the ship kept pitching after they lifted the thumb because `pitch` persisted at its last value; returning to 0 on release stops the pitching cleanly without having to drag back to centre manually.
 2. Universal jitter filter on all sliders: commits whose delta is <1% of the range are now swallowed, so finger-on-glass wobble no longer broadcasts micro-moves into the game. Snap-landing writes always get through (not that any slider still uses snaps). Cache resets at the start of every new gesture so the first touch of a fresh drag always lands.
 3. Throttle and bank stay sticky (no spring-back) — throttle is a power setting and bank is how you hold a turn; both are already correctly non-returning.
+
+Bank joystick-style spring-back (Iteration 93g):
+
+1. Bank slider now also springs back to centre on release (matches pitch). Writers can nudge the bank bar to roll into a turn and the ship will return to wings-level the instant the thumb lifts — exactly the joystick action the user asked for.
+2. Game physics are unchanged: Space's `bankDrift = c.bank * 0.45` is velocity-based, so bank = 0 on release means lateral drift stops cleanly, and the ship roll LERPs back to zero automatically. Same contract reused across Air / Land / High-Seas / Innards since they all read from `c.bank`.
