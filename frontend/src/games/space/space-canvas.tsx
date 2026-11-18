@@ -1298,7 +1298,13 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
     let worldDir = 1;
     if (c.direction === "neutral") worldDir = 0.3;
     if (c.direction === "reverse") worldDir = -1;
-    const worldSpeed = effectiveThrottle * 0.65 * worldDir;
+    // Per-level speed multiplier — each level climbs 6 %, so L12
+    // runs ~1.66× the base pace of L1 at identical throttle. The
+    // level's `startThrottle` floor already keeps slow play from
+    // bottoming out at high levels, and sprite budgets scale too,
+    // so the play field feels measurably faster per level.
+    const levelSpeedMult = 1 + (levelNRef.current - 1) * 0.06;
+    const worldSpeed = effectiveThrottle * 0.65 * worldDir * levelSpeedMult;
     scrollRef.current += worldSpeed * dt;
 
     // Pitch → vertical
@@ -3667,6 +3673,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "rgba(5,0,23,0.0)",
+    // Explicit z-order so the overlay sits above the cockpit
+    // frame + SVG stack on Android (where the default render-order
+    // guarantee is softer than on iOS/web).
+    zIndex: 60,
+    elevation: 60,
   },
   countdownLabel: {
     color: "#FDE68A",
