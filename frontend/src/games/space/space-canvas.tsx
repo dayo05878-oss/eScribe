@@ -248,11 +248,16 @@ export default function SpaceCanvas({ state }: SpaceCanvasProps) {
   const launchArmedRef = useRef(false);
   const [launchArmed, setLaunchArmed] = useState(false);
 
-  // Pre-launch throttle-floor brief gate. Holds the launch countdown
-  // and gameplay tick until the writer dismisses the first-time
-  // throttle-floor explainer.
-  const briefingPendingRef = useRef(true);
-  const [briefingPending, setBriefingPending] = useState(true);
+  // Pre-launch throttle-floor brief — DEPRECATED. The new T-5 HOLD
+  // engage prompt + underground pad vignette teaches the throttle
+  // control in context (and does it every launch, not just once),
+  // so we start with briefingPending=false and skip the modal
+  // entirely. Writers who already saw the brief on older builds
+  // won't notice, and anyone whose AsyncStorage was hanging (which
+  // used to leave the countdown permanently suppressed) now sees
+  // the engage prompt immediately.
+  const briefingPendingRef = useRef(false);
+  const [briefingPending, setBriefingPending] = useState(false);
 
   // Scripted UI state that needs to drive React re-renders.
   const [coordPromptOpen, setCoordPromptOpen] = useState(false);
