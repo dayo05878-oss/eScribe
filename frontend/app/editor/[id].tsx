@@ -1209,6 +1209,16 @@ export default function EditorScreen() {
         margin: 0.4em 0;
       }
       ul, ol { padding-left: 24px; }
+      /* Cover sections — cap the editor-time height so writers can
+         actually see the template body that follows. The cover retains
+         page-break-after:always for print/export.  Before this cap, a
+         cover's own min-height:100vh plus the tablet viewport (~1200px)
+         hid the template body beneath a wall of empty space. */
+      section.mee-cover,
+      section.mee-cover-frame,
+      section.mee-cover-option {
+        min-height: 820px !important;
+      }
     `,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [], // Only apply once at mount; live changes go via injectJavascript above.
