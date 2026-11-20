@@ -122,3 +122,12 @@ Bank-tapper + pause-while-locked (Iteration 93l):
 1. BANK slider replaced with a chevron tapper pair (◀ and ▶) on both sides of the console. Each tap pulses `bank` to ±1 for 180 ms, which the game's `bankDrift = c.bank * 1.4` translates into ~25% of screen width per tap. Rapid taps refresh the pulse so holding a direction is one-two-three-four quick taps, matching the writer's "one tap, one move" ask.
 2. Side-swap gesture preserved: two taps on the same tapper area within 320 ms still calls `noteBankTap(side)`, so double-tapping one side quickly (then the other) still fires the L↔R flip.
 3. Game-loop step now freezes while `coordPromptOpen` is true. Writer gets unlimited time to read the L2 Lock Earth Coordinates card and decide — no asteroids rushing in while the modal is up. Addresses the "I lost the earth lock" complaint: the prompt now stays until the writer taps LOCK IT or DISMISS.
+
+EULA update (Iteration 93m):
+
+1. Replaced `EULA_TEXT`, `EULA_TITLE`, and `EULA_LAST_UPDATED` in `/app/frontend/src/lib/eula.ts` with GCA's Version 1.1.0 document dated November 20, 2026. Content includes:
+   - Full 16-section licence agreement (definitions, scope, use restrictions, compliance, maintenance, data collection, IP rights, authorised usage, payment tier table, termination, warranty, liability cap, export, miscellaneous).
+   - Explicit SALIHUB Games Carousel breakdown with all 7 games described.
+   - Four pricing tiers (Blueprint $9.99, Author $19.99, Studio $29.99, Carpet $39.99) plus Elite Level Unlock and All Seven Games pass pricing.
+   - Alberta-governing-law + choice-of-forum, Canadian export clauses, physical mailing address (P.O. Box 42180 RPO Millbourne, Edmonton AB T6K 4C4).
+2. EULA_VERSION kept at 1.1.0 as per the new document header. Writers who already accepted v1.1.0 will NOT be re-prompted; bump `EULA_VERSION` (e.g., to `1.1.1`) if any wording change requires re-acceptance.

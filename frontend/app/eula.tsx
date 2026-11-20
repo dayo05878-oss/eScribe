@@ -20,7 +20,6 @@ import { LogoWithTm } from "@/src/components/logo-with-tm";
 import {
   EULA_LAST_UPDATED,
   EULA_TEXT,
-  EULA_TITLE,
   EULA_VERSION,
 } from "@/src/lib/eula";
 import { markEulaAccepted } from "@/src/lib/eula-storage";
@@ -117,10 +116,12 @@ export default function EulaScreen() {
         <Text style={styles.eyebrow}>
           {isGate ? "PLEASE READ BEFORE FIRST USE" : "LEGAL"}
         </Text>
-        <Text style={styles.title}>{EULA_TITLE}</Text>
+        <Text style={styles.titleLine1}>My eScribe Engine™ (MEE™)</Text>
+        <Text style={styles.titleLine2}>Software End-User Licence Agreement</Text>
         <Text style={styles.meta}>
-          v{EULA_VERSION} · updated {EULA_LAST_UPDATED}
+          Version {EULA_VERSION}, Last updated {EULA_LAST_UPDATED}
         </Text>
+        <Text style={styles.copyright}>© 2026 GCA</Text>
       </View>
 
       <ScrollView
@@ -212,12 +213,32 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: -0.3,
   },
+  titleLine1: {
+    color: colors.onSurface,
+    fontSize: 20,
+    fontWeight: "700",
+    letterSpacing: -0.3,
+  },
+  titleLine2: {
+    color: colors.onSurface,
+    fontSize: 18,
+    fontWeight: "700",
+    letterSpacing: -0.2,
+    marginTop: 2,
+  },
   meta: {
     color: colors.muted,
     fontSize: 11,
     fontWeight: "700",
     letterSpacing: 1,
-    marginTop: 4,
+    marginTop: 6,
+  },
+  copyright: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 1,
+    marginTop: 2,
   },
   scroll: {
     flex: 1,
