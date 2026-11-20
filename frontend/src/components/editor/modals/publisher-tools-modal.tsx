@@ -111,7 +111,7 @@ export function PublisherToolsModal({
           testID="editor-publisher-tools"
         >
           <View style={styles.handle} />
-          <Text style={styles.title}>Publisher tools</Text>
+          <Text style={styles.title}>eScribe Tools</Text>
           <Text style={styles.subtitle}>
             Insert section breaks, running headers, footnotes and density
             changes at the current caret. Every pill is live — the editor

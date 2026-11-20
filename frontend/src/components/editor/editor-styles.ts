@@ -306,6 +306,11 @@ export const useEditorStyles = makeStyles((colors) => ({
     padding: spacing.lg,
     paddingBottom: spacing.xxl,
     gap: spacing.sm,
+    // Cap the sheet to ~85% of viewport so the inner ScrollView can
+    // actually scroll on small devices and web. Without this the sheet
+    // stretches to fit its content and the top entries get clipped
+    // above the visible viewport.
+    maxHeight: "85%",
   },
   moreTitle: { color: colors.onSurface, fontSize: 18, fontWeight: "700" },
   moreSubtitle: { color: colors.muted, fontSize: 12, marginBottom: spacing.sm, lineHeight: 17 },

@@ -226,7 +226,7 @@ export function MoreOptionsModal({
             >
               <Feather name="bookmark" size={18} color={colors.brandPrimary} />
               <View style={{ flex: 1 }}>
-                <Text style={styles.moreRowLabel}>Publisher tools</Text>
+                <Text style={styles.moreRowLabel}>eScribe Tools</Text>
                 <Text style={styles.moreRowHint}>
                   Section breaks, running headers, footnotes, mid-doc density
                   — everything a long-form manuscript needs
