@@ -13,12 +13,13 @@ import { useBottomTabBarHeight } from "expo-router/build/react-navigation/bottom
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppHeader } from "@/src/components/app-header";
+import { FontPreviewImage } from "@/src/components/font-preview-image";
 import { Paywall } from "@/src/components/paywall";
 import { api, FontItem, FontLicense, LicenseDetail } from "@/src/lib/api";
 import { useBackground } from "@/src/lib/background";
 import { useEntitlements, tierRank } from "@/src/lib/entitlements";
 import { TIER_INFO, type Tier } from "@/src/lib/iap";
-import { isFontLoaded, loadGoogleFont } from "@/src/lib/font-loader";
+import { loadGoogleFont } from "@/src/lib/font-loader";
 import { FONT_SIZES, PAGE_SIZES, useWriterPrefs, type FontSize, type PageSize } from "@/src/lib/writer-prefs";
 import { usesNativeTabs } from "@/src/navigation";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
@@ -127,7 +128,6 @@ export default function FontsScreen() {
   };
 
   const renderFontRow = ({ item }: { item: FontItem }) => {
-    const loaded = isFontLoaded(item.family);
     const isDefault = prefs.fontFamily === item.family;
     const locked = tierRank(ent.effectiveTier) < tierRank(item.min_tier as any);
     return (
@@ -156,43 +156,36 @@ export default function FontsScreen() {
         testID={`font-row-${item.family}`}
       >
         <View style={styles.fontRowMain}>
-          <Text
-            style={[
-              styles.fontName,
-              loaded && !locked ? { fontFamily: item.family } : undefined,
-              locked && { opacity: 0.55 },
-            ]}
-            numberOfLines={1}
-            key={`${item.family}-name-${loadedTick}`}
-          >
-            {item.family}
-          </Text>
-          {/* Glyph showcase — the capital/lowercase letters below have
-              the most distinctive shapes across families (double-storey
-              vs single-storey a/g, R-leg, Q-tail, ampersand). Rendering
-              them big makes family differences pop in the picker. */}
-          <Text
-            style={[
-              styles.fontGlyphs,
-              loaded && !locked ? { fontFamily: item.family } : undefined,
-              locked && { opacity: 0.55 },
-            ]}
-            numberOfLines={1}
-            key={`${item.family}-glyphs-${loadedTick}`}
-          >
-            Aa Gg Qq Rr &amp;
-          </Text>
-          <Text
-            style={[
-              styles.fontSample,
-              loaded && !locked ? { fontFamily: item.family } : undefined,
-              locked && { opacity: 0.55 },
-            ]}
-            numberOfLines={2}
-            key={`${item.family}-sample-${loadedTick}`}
-          >
-            The quick brown fox jumps over the lazy dog 0123456789
-          </Text>
+          {/* Family name + glyph showcase, rendered by the backend
+              with the real TTF. This is pixel-perfect on every build
+              and sidesteps Expo Go's runtime font quirks entirely. */}
+          <FontPreviewImage
+            family={item.family}
+            text={item.family}
+            width={320}
+            height={52}
+            fontSize={36}
+            fg={locked ? colors.muted : colors.onSurface}
+            style={locked ? { opacity: 0.55 } : undefined}
+          />
+          <FontPreviewImage
+            family={item.family}
+            text="Aa Gg Qq Rr &"
+            width={300}
+            height={48}
+            fontSize={34}
+            fg={locked ? colors.muted : colors.onSurface}
+            style={locked ? { opacity: 0.55, marginTop: 2 } : { marginTop: 2 }}
+          />
+          <FontPreviewImage
+            family={item.family}
+            text="The quick brown fox jumps over the lazy dog"
+            width={340}
+            height={28}
+            fontSize={18}
+            fg={locked ? colors.muted : colors.onSurfaceSecondary}
+            style={locked ? { opacity: 0.55, marginTop: 4 } : { marginTop: 4 }}
+          />
           <Text style={styles.fontDescription} numberOfLines={2}>
             {item.description}
           </Text>
@@ -420,54 +413,69 @@ export default function FontsScreen() {
                   style={styles.previewScroll}
                   contentContainerStyle={{ paddingBottom: spacing.md }}
                 >
-                  {isFontLoaded(previewFont.family) ? (
-                    <>
-                      <Text
-                        style={[
-                          styles.previewHeadline,
-                          { fontFamily: previewFont.family },
-                        ]}
-                      >
-                        Aa
-                      </Text>
-                      <Text
-                        style={[
-                          styles.previewAlphabet,
-                          { fontFamily: previewFont.family },
-                        ]}
-                      >
-                        ABCDEFGHIJKLMNOPQRSTUVWXYZ{"\n"}
-                        abcdefghijklmnopqrstuvwxyz{"\n"}
-                        0123456789 &amp; !? .,;:&apos;&quot;—
-                      </Text>
-                      <Text
-                        style={[
-                          styles.previewPangram,
-                          { fontFamily: previewFont.family },
-                        ]}
-                      >
-                        The quick brown fox jumps over the lazy dog.
-                      </Text>
-                      <Text
-                        style={[
-                          styles.previewParagraph,
-                          { fontFamily: previewFont.family },
-                        ]}
-                      >
-                        A picture is worth a thousand words, but a well-chosen
-                        typeface tells the story before the reader has read a
-                        single line. Elegant, workmanlike, or bold — the letters
-                        set the tone.
-                      </Text>
-                    </>
-                  ) : (
-                    <View style={styles.previewLoading}>
-                      <ActivityIndicator color={colors.brandPrimary} />
-                      <Text style={styles.previewLoadingText}>
-                        Loading {previewFont.family}…
-                      </Text>
-                    </View>
-                  )}
+                  {/* Server-rendered previews — these always render
+                      pixel-perfect regardless of platform build. */}
+                  <FontPreviewImage
+                    family={previewFont.family}
+                    text="Aa"
+                    width={240}
+                    height={110}
+                    fontSize={92}
+                    fg={colors.onSurface}
+                    style={{ marginBottom: spacing.sm }}
+                  />
+                  <FontPreviewImage
+                    family={previewFont.family}
+                    text="ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+                    width={420}
+                    height={32}
+                    fontSize={20}
+                    fg={colors.onSurfaceSecondary}
+                  />
+                  <FontPreviewImage
+                    family={previewFont.family}
+                    text="abcdefghijklmnopqrstuvwxyz"
+                    width={420}
+                    height={32}
+                    fontSize={22}
+                    fg={colors.onSurfaceSecondary}
+                    style={{ marginTop: 2 }}
+                  />
+                  <FontPreviewImage
+                    family={previewFont.family}
+                    text={`0123456789 & !? .,;:'"—`}
+                    width={420}
+                    height={30}
+                    fontSize={20}
+                    fg={colors.onSurfaceSecondary}
+                    style={{ marginTop: 2, marginBottom: spacing.md }}
+                  />
+                  <FontPreviewImage
+                    family={previewFont.family}
+                    text="The quick brown fox jumps over the lazy dog."
+                    width={420}
+                    height={36}
+                    fontSize={22}
+                    fg={colors.onSurface}
+                    style={{ marginBottom: spacing.md }}
+                  />
+                  <FontPreviewImage
+                    family={previewFont.family}
+                    text="A well-chosen typeface tells the story"
+                    width={420}
+                    height={28}
+                    fontSize={17}
+                    fg={colors.onSurfaceSecondary}
+                  />
+                  <FontPreviewImage
+                    family={previewFont.family}
+                    text="before the reader has read a single line."
+                    width={420}
+                    height={28}
+                    fontSize={17}
+                    fg={colors.onSurfaceSecondary}
+                    style={{ marginTop: 2, marginBottom: spacing.lg }}
+                  />
 
                   <View style={styles.previewMeta}>
                     <View style={styles.licenseBadge}>

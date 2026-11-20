@@ -618,41 +618,138 @@ async def _resolve_google_ttf_url(family: str) -> Optional[str]:
 @api_router.get("/fonts/ttf")
 async def get_font_ttf(family: str):
     """Stream the current TrueType bytes for a Google Font family."""
+    data = await _fetch_ttf_bytes(family)
+    if data is None:
+        raise HTTPException(status_code=404, detail=f"Font '{family}' not available")
+    safe_name = re.sub(r"[^A-Za-z0-9_-]", "_", family)
+    return StreamingResponse(
+        iter([data]),
+        media_type="font/ttf",
+        headers={
+            "Content-Disposition": f'inline; filename="{safe_name}.ttf"',
+            "Cache-Control": "public, max-age=2592000",  # 30d
+        },
+    )
+
+
+# ---------- Font preview PNG ----------
+#
+# React Native's `Text` on Expo Go Android does not reliably pick up
+# fonts registered at runtime via `Font.loadAsync({ uri })` — the TTF
+# downloads and registers, but the text engine keeps rendering in the
+# system fallback. That's a well-known Expo Go limitation (fixed only
+# in a dev/production build).
+#
+# To let writers actually SEE the fonts in the picker without forcing
+# a native build, we render a preview PNG server-side using Pillow +
+# the real TTF, and the mobile app displays the image. Pixel-perfect,
+# works in every environment, no client-side font magic needed.
+
+from io import BytesIO  # noqa: E402
+
+from PIL import Image, ImageDraw, ImageFont  # noqa: E402
+
+_ttf_bytes_cache: dict[str, bytes] = {}
+
+
+async def _fetch_ttf_bytes(family: str) -> Optional[bytes]:
+    """Resolves current Google TTF, downloads, verifies and caches."""
+    if family in _ttf_bytes_cache:
+        return _ttf_bytes_cache[family]
     url = await _resolve_google_ttf_url(family)
     if not url:
-        raise HTTPException(status_code=404, detail=f"Font '{family}' not available")
-
+        return None
     try:
         async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as c:
             r = await c.get(url, headers={"User-Agent": _LEGACY_UA})
             if r.status_code != 200 or not r.content:
-                raise HTTPException(
-                    status_code=502, detail=f"Could not fetch TTF for '{family}'",
-                )
-            # Sanity check: TTF starts with 0x00010000, OTF with "OTTO".
+                return None
             head = r.content[:4]
             if head != b"\x00\x01\x00\x00" and head != b"OTTO":
-                # Drop the bad cache so a retry can hit a fresh resolve.
                 _ttf_url_cache.pop(family, None)
-                raise HTTPException(
-                    status_code=502,
-                    detail=f"'{family}' did not resolve to a TrueType file",
-                )
-            safe_name = re.sub(r"[^A-Za-z0-9_-]", "_", family)
-            return StreamingResponse(
-                iter([r.content]),
-                media_type="font/ttf",
-                headers={
-                    # `font/ttf` is the IANA-registered type; some clients
-                    # still expect the older `application/font-sfnt`.
-                    "Content-Disposition": f'inline; filename="{safe_name}.ttf"',
-                    "Cache-Control": "public, max-age=2592000",  # 30d
-                },
-            )
-    except HTTPException:
-        raise
+                return None
+            _ttf_bytes_cache[family] = r.content
+            return r.content
+    except Exception:
+        return None
+
+
+# A small set of colors parsed from hex strings. Keeps styles aligned
+# with the app's cream canvas by default.
+def _parse_hex(hex_str: str, default: tuple) -> tuple:
+    try:
+        s = hex_str.lstrip("#")
+        if len(s) == 6:
+            return (int(s[0:2], 16), int(s[2:4], 16), int(s[4:6], 16))
+    except Exception:
+        pass
+    return default
+
+
+@api_router.get("/fonts/preview.png")
+async def font_preview_png(
+    family: str,
+    text: str = "Aa Gg Qq Rr & — The quick brown fox",
+    size: int = 48,
+    width: int = 900,
+    height: int = 120,
+    fg: str = "#1B0F02",
+    bg: str = "#FBF6E9",
+):
+    """Render `text` in `family` as a PNG and stream it back."""
+    ttf_bytes = await _fetch_ttf_bytes(family)
+    if not ttf_bytes:
+        raise HTTPException(status_code=404, detail=f"Font '{family}' not available")
+
+    # Clamp parameters to safe bounds — these are query strings from
+    # mobile clients so defend against absurd values.
+    size = max(10, min(200, int(size)))
+    width = max(80, min(1600, int(width)))
+    height = max(32, min(400, int(height)))
+    text = text[:180]
+
+    fg_rgb = _parse_hex(fg, (27, 15, 2))
+    bg_rgb = _parse_hex(bg, (251, 246, 233))
+
+    try:
+        pil_font = ImageFont.truetype(BytesIO(ttf_bytes), size=size)
     except Exception as e:
-        raise HTTPException(status_code=502, detail=f"Font fetch failed: {e}")
+        raise HTTPException(status_code=502, detail=f"Could not load TTF: {e}")
+
+    # 2x supersample for sharper edges on high-DPI phone screens.
+    scale = 2
+    img = Image.new("RGB", (width * scale, height * scale), bg_rgb)
+    draw = ImageDraw.Draw(img)
+    try:
+        scaled_font = ImageFont.truetype(BytesIO(ttf_bytes), size=size * scale)
+    except Exception:
+        scaled_font = pil_font
+
+    # Vertically centre the baseline. Pillow 10+ returns bbox; older
+    # Pillow has getsize. Try the new API first.
+    try:
+        bbox = draw.textbbox((0, 0), text, font=scaled_font)
+        text_h = bbox[3] - bbox[1]
+        y_offset = (height * scale - text_h) // 2 - bbox[1]
+    except Exception:
+        _, text_h = draw.textsize(text, font=scaled_font)  # type: ignore[attr-defined]
+        y_offset = (height * scale - text_h) // 2
+
+    draw.text((16 * scale, y_offset), text, fill=fg_rgb, font=scaled_font)
+
+    # Downscale with Lanczos for a sharp, anti-aliased final image.
+    img = img.resize((width, height), Image.Resampling.LANCZOS)
+
+    buf = BytesIO()
+    img.save(buf, format="PNG", optimize=True)
+    buf.seek(0)
+    return StreamingResponse(
+        iter([buf.getvalue()]),
+        media_type="image/png",
+        headers={
+            "Cache-Control": "public, max-age=2592000",  # 30d
+        },
+    )
 
 
 @api_router.get("/fonts/search", response_model=List[Font])
