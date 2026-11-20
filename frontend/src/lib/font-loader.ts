@@ -32,14 +32,13 @@ function safeFilename(family: string): string {
 }
 
 function localPathFor(family: string): string {
-  // v2 — `fonts/` held EOT files served by Google to the old IE-era
-  // User-Agent. Changing the dir forces every device to re-download
-  // into a clean folder with proper TrueType.
-  return `${FileSystem.documentDirectory ?? ""}fonts_v2/${safeFilename(family)}.ttf`;
+  // v3 — bumped again when we moved to the backend-proxied TTF stream
+  // to guarantee every device re-downloads through the new path.
+  return `${FileSystem.documentDirectory ?? ""}fonts_v3/${safeFilename(family)}.ttf`;
 }
 
 async function ensureFontDir() {
-  const dir = `${FileSystem.documentDirectory ?? ""}fonts_v2`;
+  const dir = `${FileSystem.documentDirectory ?? ""}fonts_v3`;
   try {
     const info = await FileSystem.getInfoAsync(dir);
     if (!info.exists) {
@@ -113,42 +112,56 @@ async function downloadThenLoad(
           await FileSystem.deleteAsync(dest, { idempotent: true });
         } catch { /* ignore */ }
       }
-      // Prefer the CURRENT URL from Google — the baked-in `fallbackUrl`
-      // from our backend may well be 404 by now.
+      // Preferred path: hit our backend proxy. It resolves the current
+      // Google Fonts URL server-side with a Safari-4 UA (so Google
+      // serves plain TTF, not EOT/WOFF2) and streams the TrueType
+      // bytes to the device. This bypasses RN Android fetch quirks
+      // around custom User-Agent headers.
+      const backend = process.env.EXPO_PUBLIC_BACKEND_URL;
+      const proxiedUrl = backend
+        ? `${backend}/api/fonts/ttf?family=${encodeURIComponent(family)}`
+        : null;
+      // Fallback chain: backend proxy -> direct resolve -> baked URL.
+      const resolveOrder: string[] = [];
+      if (proxiedUrl) resolveOrder.push(proxiedUrl);
       const resolved = await resolveCurrentTtfUrl(family);
-      const url = resolved ?? fallbackUrl;
-      if (!url) {
+      if (resolved) resolveOrder.push(resolved);
+      if (fallbackUrl && !resolveOrder.includes(fallbackUrl)) {
+        resolveOrder.push(fallbackUrl);
+      }
+      if (resolveOrder.length === 0) {
         if (__DEV__) {
           console.warn("[fonts] no URL could be resolved for", family);
         }
         return false;
       }
-      const dl = await FileSystem.downloadAsync(url, dest);
-      if (dl.status < 200 || dl.status >= 300) {
-        if (__DEV__) {
-          console.warn("[fonts] download failed", family, dl.status, url);
-        }
-        // If a resolved URL failed, try the backend fallback as a
-        // last-ditch attempt before giving up.
-        if (resolved && fallbackUrl && fallbackUrl !== url) {
-          const dl2 = await FileSystem.downloadAsync(fallbackUrl, dest);
-          if (dl2.status < 200 || dl2.status >= 300) return false;
-        } else {
-          return false;
-        }
-      }
-      // Final verification — if Google served us something that isn't
-      // TrueType (EOT, WOFF, HTML error), we must not hand it to
-      // Font.loadAsync as Android will silently fail to register it.
-      if (!(await fileLooksLikeTtf(dest))) {
-        if (__DEV__) {
-          console.warn("[fonts] downloaded file is not TTF", family, url);
-        }
+      let gotTtf = false;
+      for (const url of resolveOrder) {
         try {
-          await FileSystem.deleteAsync(dest, { idempotent: true });
-        } catch { /* ignore */ }
-        return false;
+          const dl = await FileSystem.downloadAsync(url, dest);
+          if (dl.status < 200 || dl.status >= 300) {
+            if (__DEV__) {
+              console.warn("[fonts] download failed", family, dl.status, url);
+            }
+            continue;
+          }
+          if (await fileLooksLikeTtf(dest)) {
+            gotTtf = true;
+            break;
+          }
+          if (__DEV__) {
+            console.warn("[fonts] not a TTF, trying next", family, url);
+          }
+          try {
+            await FileSystem.deleteAsync(dest, { idempotent: true });
+          } catch { /* ignore */ }
+        } catch (e) {
+          if (__DEV__) {
+            console.warn("[fonts] fetch error", family, url, e);
+          }
+        }
       }
+      if (!gotTtf) return false;
     }
     // Use the `{ uri }` object form — most reliable on Expo Go Android.
     await Font.loadAsync({ [family]: { uri: dest } });
@@ -158,20 +171,7 @@ async function downloadThenLoad(
     if (__DEV__) {
       console.warn("[fonts] failed to load", family, e);
     }
-    // Last-chance: try loading from the remote URI directly (expo-font
-    // can sometimes stream a font when the download step hiccups).
-    try {
-      const url = (await resolveCurrentTtfUrl(family)) ?? fallbackUrl;
-      if (!url) return false;
-      await Font.loadAsync({ [family]: { uri: url } });
-      loaded.add(family);
-      return true;
-    } catch (e2) {
-      if (__DEV__) {
-        console.warn("[fonts] direct-uri fallback also failed", family, e2);
-      }
-      return false;
-    }
+    return false;
   }
 }
 

@@ -562,6 +562,99 @@ async def list_licenses():
     return [LicenseDetail(**info) for info in LICENSE_INFO.values()]
 
 
+# ---------- Font TTF proxy ----------
+#
+# Resolves the current Google Fonts TTF for a family and streams the
+# TrueType bytes back to the mobile client. We do this server-side for
+# two reasons:
+#   1. React Native's `fetch` on Android has an unreliable track record
+#      with overriding the `User-Agent` header — and Google Fonts uses
+#      UA sniffing to decide whether to serve WOFF2 (modern browsers),
+#      EOT (IE), or plain TTF (Safari 4 / iOS 4). Here we control the
+#      request headers in Python so the UA actually lands.
+#   2. The gstatic `/v39/....ttf` URLs are version-pinned and go 404
+#      when Google bumps the version. Resolving through the CSS API
+#      every time is self-healing.
+#
+# The response is a static .ttf download that the mobile app saves to
+# its sandbox with expo-file-system.
+
+import re  # noqa: E402 — local import keeps the module-level block tidy
+
+from fastapi.responses import StreamingResponse  # noqa: E402
+
+# Safari 4 on Mac OS X 10.5 — Google Fonts answers with plain TTF for
+# this UA (modern browsers get WOFF2, IE gets EOT; this is the Goldilocks UA).
+_LEGACY_UA = (
+    "Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_5_7; en-us) "
+    "AppleWebKit/530.19 (KHTML, like Gecko) Version/4.0.2 Safari/530.19"
+)
+
+_ttf_url_cache: dict[str, str] = {}
+
+
+async def _resolve_google_ttf_url(family: str) -> Optional[str]:
+    """Hits the Google Fonts CSS API with a Safari-4 UA and returns the
+    first `url(...)` in the stylesheet. Cached per-family per-process.
+    """
+    if family in _ttf_url_cache:
+        return _ttf_url_cache[family]
+    css_url = f"https://fonts.googleapis.com/css?family={family.replace(' ', '+')}"
+    try:
+        async with httpx.AsyncClient(timeout=10.0, follow_redirects=True) as c:
+            r = await c.get(css_url, headers={"User-Agent": _LEGACY_UA})
+            if r.status_code != 200:
+                return None
+            match = re.search(r"url\(([^)]+)\)", r.text)
+            if not match:
+                return None
+            resolved = match.group(1).strip().strip("'\"")
+            _ttf_url_cache[family] = resolved
+            return resolved
+    except Exception:
+        return None
+
+
+@api_router.get("/fonts/ttf")
+async def get_font_ttf(family: str):
+    """Stream the current TrueType bytes for a Google Font family."""
+    url = await _resolve_google_ttf_url(family)
+    if not url:
+        raise HTTPException(status_code=404, detail=f"Font '{family}' not available")
+
+    try:
+        async with httpx.AsyncClient(timeout=15.0, follow_redirects=True) as c:
+            r = await c.get(url, headers={"User-Agent": _LEGACY_UA})
+            if r.status_code != 200 or not r.content:
+                raise HTTPException(
+                    status_code=502, detail=f"Could not fetch TTF for '{family}'",
+                )
+            # Sanity check: TTF starts with 0x00010000, OTF with "OTTO".
+            head = r.content[:4]
+            if head != b"\x00\x01\x00\x00" and head != b"OTTO":
+                # Drop the bad cache so a retry can hit a fresh resolve.
+                _ttf_url_cache.pop(family, None)
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"'{family}' did not resolve to a TrueType file",
+                )
+            safe_name = re.sub(r"[^A-Za-z0-9_-]", "_", family)
+            return StreamingResponse(
+                iter([r.content]),
+                media_type="font/ttf",
+                headers={
+                    # `font/ttf` is the IANA-registered type; some clients
+                    # still expect the older `application/font-sfnt`.
+                    "Content-Disposition": f'inline; filename="{safe_name}.ttf"',
+                    "Cache-Control": "public, max-age=2592000",  # 30d
+                },
+            )
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Font fetch failed: {e}")
+
+
 @api_router.get("/fonts/search", response_model=List[Font])
 async def search_fonts(q: str = ""):
     query = q.strip().lower()
