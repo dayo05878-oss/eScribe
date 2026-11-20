@@ -1,18 +1,28 @@
-// Print-time renderer for the Rotation and Page-Numbering pill markers
-// inserted by the editor. Splits the document HTML at each marker,
-// wraps segments in `<section>` blocks with named CSS `page:` rules so
-// that PDF export respects mixed orientation, and emits the right
-// counter-style + counter-reset for page numbering commands.
+// Print-time renderer for the Rotation, Page-Numbering, Section,
+// Running-header, Footnote and Density pill markers inserted by the
+// editor. Splits the document HTML along those markers, wraps segments
+// in `<section>` blocks with named CSS `page:` rules so that PDF export
+// respects mixed orientation and per-section numbering, and emits the
+// right counter-style + counter-reset for each section.
 
 import type {
   PageNumCommand,
   PageNumStyle,
   RotationMode,
+  SectionNumbering,
 } from "./editor-commands";
 
 type Rotation = "portrait" | "landscape";
 
 const STYLE_TO_CSS: Record<PageNumStyle, string> = {
+  "1": "decimal",
+  i: "lower-roman",
+  I: "upper-roman",
+  a: "lower-alpha",
+  A: "upper-alpha",
+};
+
+const NUMBERING_TO_CSS: Record<SectionNumbering, string> = {
   "1": "decimal",
   i: "lower-roman",
   I: "upper-roman",
@@ -92,14 +102,113 @@ export function extractPageNumConfig(html: string): PageNumConfig | null {
   };
 }
 
-// Strip the pill markers from HTML that will be embedded in the printed
-// document. We keep the markers visible in the editor but the printed
-// output should not show them.
-export function stripCommandPills(html: string): string {
-  return html.replace(
-    /<span[^>]*data-mee-cmd="(rotate|pgnum)"[^>]*>[\s\S]*?<\/span>(?:&nbsp;)?/gi,
-    "",
+// ---------- Publisher V5 section split ----------
+// A "Pub section" is introduced by a section pill and collects every
+// subsequent block until the next section pill (or the end of the
+// doc). Each section can carry its own numbering style, optional
+// counter reset, optional starting number and optional running header
+// title. Footnotes referenced inside the section are gathered into a
+// footer block appended AT THE END of the section (closest practical
+// approximation of per-page footnotes in print — browser `@footnote`
+// is not widely supported).
+
+interface PubSection {
+  index: number;             // 0-based index
+  numbering: SectionNumbering;
+  reset: boolean;
+  startAt?: number;
+  title: string;             // running-header text (optional)
+  html: string;              // raw inner HTML (still contains pills)
+}
+
+export function splitByPubSections(html: string): PubSection[] {
+  const marker = /<span[^>]*data-mee-cmd="section"[^>]*>[\s\S]*?<\/span>(?:&nbsp;)?/gi;
+  const sections: PubSection[] = [];
+  let lastIndex = 0;
+  let currentMeta: Omit<PubSection, "html" | "index"> = {
+    numbering: "1",
+    reset: false,
+    title: "",
+  };
+  let m: RegExpExecArray | null;
+
+  while ((m = marker.exec(html)) !== null) {
+    const before = html.slice(lastIndex, m.index);
+    // Push the segment that precedes this marker (first segment uses
+    // default meta — decimal numbering, no reset, no title).
+    sections.push({ index: sections.length, ...currentMeta, html: before });
+    const pill = m[0];
+    const nMatch = pill.match(/data-mee-numbering="([^"]+)"/i);
+    const rMatch = pill.match(/data-mee-reset="([^"]+)"/i);
+    const sMatch = pill.match(/data-mee-start="([^"]+)"/i);
+    const tMatch = pill.match(/data-mee-title="([^"]+)"/i);
+    currentMeta = {
+      numbering: (nMatch?.[1] ?? "1") as SectionNumbering,
+      reset: rMatch?.[1] === "1",
+      startAt: sMatch ? parseInt(sMatch[1], 10) : undefined,
+      title: tMatch?.[1] ? decodeAttr(tMatch[1]) : "",
+    };
+    lastIndex = m.index + m[0].length;
+  }
+  const tail = html.slice(lastIndex);
+  sections.push({ index: sections.length, ...currentMeta, html: tail });
+  return sections;
+}
+
+// Extract running-header pills inside a section (they can override the
+// section title mid-section). Returns the LAST header text encountered.
+export function extractLatestHeader(html: string, fallback: string): string {
+  const re = /<span[^>]*data-mee-cmd="header"[^>]*data-mee-text="([^"]*)"[^>]*>[\s\S]*?<\/span>(?:&nbsp;)?/gi;
+  let last = fallback;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) !== null) {
+    last = decodeAttr(m[1]);
+  }
+  return last;
+}
+
+function decodeAttr(s: string): string {
+  return s
+    .replace(/&quot;/g, '"')
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&amp;/g, "&");
+}
+
+// Convert footnote sup pills into real <sup>n</sup> references AND
+// collect the note bodies in order so we can append them as a notes
+// block. Returns the rewritten HTML + the ordered list of note bodies.
+export function renderFootnotes(
+  html: string,
+  startNum: number,
+): { html: string; notes: { num: number; text: string }[] } {
+  const notes: { num: number; text: string }[] = [];
+  let n = startNum;
+  const rewritten = html.replace(
+    /<sup[^>]*data-mee-cmd="footnote"[^>]*data-mee-text="([^"]*)"[^>]*>[\s\S]*?<\/sup>/gi,
+    (_full, raw: string) => {
+      const num = n++;
+      notes.push({ num, text: decodeAttr(raw) });
+      return `<sup class="mee-print-fn">${num}</sup>`;
+    },
   );
+  return { html: rewritten, notes };
+}
+
+// Strip all pill markers (including Publisher V5 ones) from the HTML
+// embedded in the printed document.
+export function stripCommandPills(html: string): string {
+  return html
+    .replace(
+      /<span[^>]*data-mee-cmd="(rotate|pgnum|section|header|density)"[^>]*>[\s\S]*?<\/span>(?:&nbsp;)?/gi,
+      "",
+    )
+    // Any remaining footnote sup pills (edge case where renderFootnotes
+    // didn't catch them — e.g. they lived inside a nested structure).
+    .replace(
+      /<sup[^>]*data-mee-cmd="footnote"[^>]*>[\s\S]*?<\/sup>/gi,
+      "",
+    );
 }
 
 // Emit the CSS + body wrappers for a print job.
@@ -111,6 +220,9 @@ export function buildPrintCss(params: {
   pageNumLocation: string; // one of writer-prefs PageNumLocation
   pageNumConfig: PageNumConfig | null;
   margins: number; // px
+  // Publisher sections — one named @page per section when we need to
+  // switch numbering style.
+  pubSections: PubSection[];
 }): { css: string; showNumbers: boolean } {
   const {
     pageSize,
@@ -120,6 +232,7 @@ export function buildPrintCss(params: {
     pageNumLocation,
     pageNumConfig,
     margins,
+    pubSections,
   } = params;
 
   const style = pageNumConfig?.style ?? "1";
@@ -128,37 +241,36 @@ export function buildPrintCss(params: {
   const showNumbers = pageNumbers && !(pageNumConfig?.suppress ?? false);
   const startAt = pageNumConfig?.startAt;
 
-  const numberedPageBlock = showNumbers
-    ? `@${cssLocation} {
-      content: counter(page, ${cssStyle});
+  const numberedPageBlock = (counterStyle: string) =>
+    showNumbers
+      ? `@${cssLocation} {
+      content: counter(page, ${counterStyle});
       font-size: 11px;
       color: #4D4B46;
       padding: 8px;
     }`
-    : "";
+      : "";
 
-  // Rotation blocks. Even without pill markers, we emit both @page
-  // rules so future edits work. When mixed rotation exists we set
-  // page-break-before on each section wrapper.
+  // Rotation blocks.
   const rotationBlocks = `
 @page portrait {
   size: ${pageSize} portrait;
   margin: ${margins}px;
-  ${numberedPageBlock}
+  ${numberedPageBlock(cssStyle)}
 }
 @page landscape {
   size: ${pageSize} landscape;
   margin: ${margins}px;
-  ${numberedPageBlock}
+  ${numberedPageBlock(cssStyle)}
 }
 `;
 
-  // Base @page rule (fallback for browsers that don't honour named pages)
+  // Base @page rule.
   const basePage = `
 @page {
   size: ${pageSize} ${defaultRotation};
   margin: ${margins}px;
-  ${numberedPageBlock}
+  ${numberedPageBlock(cssStyle)}
 }
 `;
 
@@ -166,7 +278,7 @@ export function buildPrintCss(params: {
     ? `body { counter-reset: page ${Math.max(0, startAt - 1)}; }`
     : "";
 
-  const sectionCss = hasMixedRotation
+  const rotationSectionCss = hasMixedRotation
     ? `
 .mee-section-portrait { page: portrait; page-break-before: always; }
 .mee-section-landscape { page: landscape; page-break-before: always; }
@@ -175,8 +287,66 @@ export function buildPrintCss(params: {
 `
     : "";
 
+  // Publisher section-level @page rules. We skip index 0 (no pill
+  // preceded it — base rule applies) and emit a named @page per
+  // section with its numbering style.
+  const pubPageRules = pubSections
+    .slice(1)
+    .map((s) => {
+      const counter = NUMBERING_TO_CSS[s.numbering];
+      return `
+@page pub-${s.index} {
+  size: ${pageSize} ${defaultRotation};
+  margin: ${margins}px;
+  ${numberedPageBlock(counter)}
+}
+.mee-pub-section-${s.index} {
+  page: pub-${s.index};
+  page-break-before: always;
+  ${s.reset ? `counter-reset: page ${Math.max(0, (s.startAt ?? 1) - 1)};` : ""}
+}
+.mee-pub-section-${s.index} .mee-section-running-header::after {
+  /* Running header displayed once at section start. */
+}
+`;
+    })
+    .join("\n");
+
+  // Footnote + running-header styling.
+  const extras = `
+.mee-section-running-header {
+  margin: 0 0 1em;
+  padding: 4px 8px;
+  font-size: 11px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #5B4F38;
+  border-bottom: 1px solid #C9C7BE;
+}
+.mee-print-footnotes {
+  margin-top: 2em;
+  padding-top: 8px;
+  border-top: 1px solid #C9C7BE;
+  font-size: 11px;
+  color: #4D4B46;
+  line-height: 1.5;
+}
+.mee-print-footnotes ol { padding-left: 1.4em; margin: 0; }
+sup.mee-print-fn {
+  color: #5B4F38;
+  font-weight: 700;
+}
+`;
+
   return {
-    css: [basePage, rotationBlocks, counterReset, sectionCss].join("\n"),
+    css: [
+      basePage,
+      rotationBlocks,
+      counterReset,
+      rotationSectionCss,
+      pubPageRules,
+      extras,
+    ].join("\n"),
     showNumbers,
   };
 }
@@ -198,6 +368,48 @@ export function wrapSections(segments: RotationSegment[]): string {
     .join("\n");
 }
 
+// Compose Publisher sections (numbering/header/footnotes) on top of
+// the already-rotation-wrapped body. Each section receives its own
+// wrapper DIV with the mee-pub-section-<i> class, so the @page rule
+// kicks in. Footnotes numbered sequentially across the doc.
+export function composePubBody(html: string): string {
+  const sections = splitByPubSections(html);
+  if (sections.length <= 1) {
+    // Single section — still strip footnotes into a block at the end.
+    const { html: fnHtml, notes } = renderFootnotes(html, 1);
+    const body = stripCommandPills(fnHtml);
+    if (notes.length === 0) return body;
+    return `${body}<div class="mee-print-footnotes"><ol>${notes
+      .map((n) => `<li value="${n.num}">${n.text}</li>`)
+      .join("")}</ol></div>`;
+  }
+  // Multi-section: process each section, carrying footnote numbering
+  // sequentially across sections.
+  let fnStart = 1;
+  const parts = sections.map((s) => {
+    const title = extractLatestHeader(s.html, s.title);
+    const { html: fnHtml, notes } = renderFootnotes(s.html, fnStart);
+    fnStart += notes.length;
+    const body = stripCommandPills(fnHtml);
+    const headerBlock = title
+      ? `<div class="mee-section-running-header">${title}</div>`
+      : "";
+    const footerBlock =
+      notes.length > 0
+        ? `<div class="mee-print-footnotes"><ol>${notes
+            .map((n) => `<li value="${n.num}">${n.text}</li>`)
+            .join("")}</ol></div>`
+        : "";
+    // index 0 has no section pill; render without the wrapper class so
+    // it uses the default @page (not pub-0).
+    if (s.index === 0) {
+      return `${headerBlock}${body}${footerBlock}`;
+    }
+    return `<section class="mee-pub-section-${s.index}">${headerBlock}${body}${footerBlock}</section>`;
+  });
+  return parts.join("\n");
+}
+
 export interface RenderOptions {
   html: string;
   title: string;
@@ -210,11 +422,12 @@ export interface RenderOptions {
   margins: number;
 }
 
-// Top-level: produce a print-ready HTML string honouring rotation +
-// page-number pills.
+// Top-level: produce a print-ready HTML string honouring rotation,
+// page-number, section, header, footnote and density pills.
 export function renderPrintableHtml(opts: RenderOptions): string {
   const segments = splitByRotation(opts.html, opts.defaultRotation);
   const pageNumConfig = extractPageNumConfig(opts.html);
+  const pubSections = splitByPubSections(opts.html);
   const hasMixedRotation = segments.some(
     (s) => s.rotation !== opts.defaultRotation,
   );
@@ -226,8 +439,12 @@ export function renderPrintableHtml(opts: RenderOptions): string {
     pageNumLocation: opts.pageNumLocation,
     pageNumConfig,
     margins: opts.margins,
+    pubSections,
   });
-  const body = wrapSections(segments);
+  // Rotation wrap first; then compose Publisher sections (footnotes,
+  // running headers, numbering style per section).
+  const rotatedBody = wrapSections(segments);
+  const body = composePubBody(rotatedBody);
   const safeFamily = opts.fontFamily.replace(/"/g, "");
   const googleFamily = safeFamily.replace(/\s+/g, "+");
   const safeTitle = opts.title.replace(/</g, "&lt;");
@@ -256,32 +473,30 @@ ul, ol { padding-left: 1.4em; }
 blockquote { margin: 0.5em 0; padding-left: 1em; border-left: 3px solid #C9C7BE; color: #4D4B46; }
 section { break-inside: auto; }
 
-/* ---------- Pagination keep-together rules ----------
-   Mirrors the editor's JS paginator so printed output breaks at the
-   same natural boundaries the writer sees on screen. */
-/* Never orphan a heading at the bottom of a page. */
+/* Density scope classes still render in print. */
+.mee-density-compact { font-size: 0.9em; line-height: 1.4; }
+.mee-density-comfortable { font-size: 1em; line-height: 1.6; }
+.mee-density-roomy { font-size: 1.1em; line-height: 1.8; }
+
+/* ---------- Pagination keep-together rules ---------- */
 h1, h2, h3, h4, h5, h6 {
   break-after: avoid;
   page-break-after: avoid;
   break-inside: avoid;
   page-break-inside: avoid;
 }
-/* Don't split a paragraph across pages if we can avoid it. */
 p, li, blockquote {
   orphans: 3;
   widows: 3;
 }
-/* Keep images and their captions together. */
 img, figure, figcaption {
   break-inside: avoid;
   page-break-inside: avoid;
 }
-/* Table rows should not split mid-row. */
 tr, th, td {
   break-inside: avoid;
   page-break-inside: avoid;
 }
-/* Table header rows repeat on continuation. */
 thead { display: table-header-group; }
 tfoot { display: table-footer-group; }
 </style>

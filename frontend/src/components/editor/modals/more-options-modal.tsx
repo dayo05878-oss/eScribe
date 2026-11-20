@@ -52,6 +52,7 @@ export type MoreOptionsModalProps = {
   density: Density;
   onDensityChange: (d: Density) => void;
   onInsertPageBreak: () => void;
+  onPublisherTools: () => void;
 
   hasFindReplace: boolean;
   hasUserTemplates: boolean;
@@ -84,6 +85,7 @@ export function MoreOptionsModal({
   density,
   onDensityChange,
   onInsertPageBreak,
+  onPublisherTools,
   hasFindReplace,
   hasUserTemplates,
   hasDocxImport,
@@ -213,6 +215,21 @@ export function MoreOptionsModal({
                 <Text style={styles.moreRowLabel}>Insert page break</Text>
                 <Text style={styles.moreRowHint}>
                   Force a new page here — the next line starts on a fresh page
+                </Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.moreRow}
+              onPress={onPublisherTools}
+              testID="editor-publisher-tools-open"
+            >
+              <Feather name="bookmark" size={18} color={colors.brandPrimary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.moreRowLabel}>Publisher tools</Text>
+                <Text style={styles.moreRowHint}>
+                  Section breaks, running headers, footnotes, mid-doc density
+                  — everything a long-form manuscript needs
                 </Text>
               </View>
             </TouchableOpacity>

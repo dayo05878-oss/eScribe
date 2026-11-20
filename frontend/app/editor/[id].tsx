@@ -81,6 +81,13 @@ import {
   DENSITY_SCALE,
   scaleHtmlFontSizes,
 } from "@/src/lib/density-scale";
+import {
+  buildPaginatorScript,
+  PAGE_HEIGHT_FOR_SIZE,
+  PAGE_WIDTH_FOR_SIZE,
+  PAGINATOR_CSS,
+} from "@/src/lib/editor-paginator";
+import { PublisherToolsModal } from "@/src/components/editor/modals/publisher-tools-modal";
 import { useCustomFonts } from "@/src/lib/custom-fonts";
 import { storage } from "@/src/utils/storage";
 import { useTheme } from "@/src/theme";
@@ -90,12 +97,79 @@ import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
 // out of a document's HTML before we persist or export it. Both are
 // view-only annotations injected at runtime; they must never land in
 // the saved content or exports.
+// Merges any runtime-split tables back into a single table before
+// persistence. The editor paginator splits a long table into an
+// origin + continuation pair (the continuation carries data-mee-split-
+// continuation=X; the origin carries data-mee-split-origin=X) so page
+// breaks can land between rows. Those duplicates must not leak into
+// saves or exports — this pass restores the original single table.
+//
+// Implementation note: we parse row-group open/close positions by
+// string scan rather than wiring up a full HTML parser. Templates we
+// support use well-formed `<tbody>` or implicit tbody; both cases
+// handled.
+function undoTableSplits(html: string): string {
+  if (!html || html.indexOf("data-mee-split-continuation") === -1) return html;
+  // For each continuation table, extract its <tr> rows and append
+  // them to the origin table's last tbody. Then remove the entire
+  // continuation table from the string.
+  const contRe = /<table[^>]*data-mee-split-continuation="([^"]+)"[^>]*>([\s\S]*?)<\/table>/gi;
+  const rowsBySplitId = new Map<string, string>();
+  let withoutCont = html.replace(contRe, (_full, id: string, inner: string) => {
+    // Extract the inner <tr>…</tr> rows (ignore thead/tfoot wrappers
+    // since the thead was cloned from the origin).
+    const trRe = /<tr[\s\S]*?<\/tr>/gi;
+    const bodyMatch = inner.match(/<tbody[^>]*>([\s\S]*?)<\/tbody>/i);
+    const source = bodyMatch ? bodyMatch[1] : inner;
+    const rows = source.match(trRe) || [];
+    rowsBySplitId.set(id, rows.join(""));
+    return "";
+  });
+  if (rowsBySplitId.size === 0) return withoutCont;
+  // Append the recovered rows to the matching origin table.
+  rowsBySplitId.forEach((rows, id) => {
+    const originRe = new RegExp(
+      `(<table[^>]*data-mee-split-origin="${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"[^>]*>)([\\s\\S]*?)(<\\/table>)`,
+      "i",
+    );
+    withoutCont = withoutCont.replace(originRe, (_m, open, inner, close) => {
+      // Try to insert inside the last </tbody>, else before </table>.
+      const tbodyClose = inner.lastIndexOf("</tbody>");
+      let patched;
+      if (tbodyClose >= 0) {
+        patched = inner.slice(0, tbodyClose) + rows + inner.slice(tbodyClose);
+      } else {
+        patched = inner + rows;
+      }
+      return open + patched + close;
+    });
+  });
+  return withoutCont;
+}
+
 function stripDocLegend(html: string): string {
   if (!html) return html;
-  return html
+  // First merge split tables back, THEN strip view-only chips so the
+  // stored HTML is a complete, publishable document.
+  let out = undoTableSplits(html);
+  out = out
     .replace(/<div\s+[^>]*class="[^"]*mee-doc-legend[^"]*"[^>]*>[\s\S]*?<\/div>\s*/gi, "")
     .replace(/<div\s+[^>]*data-mee-legend[^>]*>[\s\S]*?<\/div>\s*/gi, "")
-    .replace(/<div\s+[^>]*class="[^"]*mee-page-break-marker[^"]*"[^>]*>[\s\S]*?<\/div>\s*/gi, "");
+    .replace(/<div\s+[^>]*class="[^"]*mee-page-break-marker[^"]*"[^>]*>[\s\S]*?<\/div>\s*/gi, "")
+    .replace(/<div\s+[^>]*class="[^"]*mee-running-header[^"]*"[^>]*>[\s\S]*?<\/div>\s*/gi, "")
+    .replace(/<div\s+[^>]*class="[^"]*mee-footnotes[^"]*"[^>]*>[\s\S]*?<\/div>\s*/gi, "")
+    .replace(/\s+data-mee-split-(?:origin|continuation)="[^"]*"/gi, "")
+    .replace(/\s+data-mee-density-tagged="[^"]*"/gi, "");
+  // Also unwrap any density-tagged classes added as transient scopes
+  // (they live on the writer's actual blocks, not injected siblings).
+  out = out.replace(
+    / class="([^"]*)\bmee-density-(?:compact|comfortable|roomy)\b([^"]*)"/gi,
+    (_m, before: string, after: string) => {
+      const cleaned = `${before} ${after}`.replace(/\s+/g, " ").trim();
+      return cleaned ? ` class="${cleaned}"` : "";
+    },
+  );
+  return out;
 }
 
 export default function EditorScreen() {
@@ -221,6 +295,7 @@ export default function EditorScreen() {
   const [showThemePicker, setShowThemePicker] = useState(false);
   const [showRotationMenu, setShowRotationMenu] = useState(false);
   const [showNumberingMenu, setShowNumberingMenu] = useState(false);
+  const [showPublisherTools, setShowPublisherTools] = useState(false);
   const [showSpellcheck, setShowSpellcheck] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [showSaveAsTemplate, setShowSaveAsTemplate] = useState(false);
@@ -1201,142 +1276,23 @@ export default function EditorScreen() {
   // Inserts a real DOM sibling "— page break —" marker after every
   // element with page-break-after:always in its inline style, AND
   // auto-paginates long bodies by inserting markers every "page worth"
-  // of pixels (based on the writer's chosen page size). Done via JS
-  // so markers sit between blocks as siblings, not inside them.
-  // Markers are stripped from saves by stripDocLegend.
+  // of pixels (based on the writer's chosen page size). Delegates to
+  // the editor-paginator module for the DOM-walking algorithm —
+  // see /src/lib/editor-paginator for the full logic including
+  // Publisher V5 section/header/footnote/density handling.
   const applyPageBreakMarkers = useCallback(() => {
     if (!doc) return;
-    // Resolve the page height in CSS pixels at 96 dpi for the writer's
-    // chosen page size. These are the standard printed-page heights
-    // minus 1.5" of combined top + bottom margin to match what a
-    // typical renderer leaves for body content.
-    const pageHeightForSize: Record<string, number> = {
-      Letter: 1056 - 144, // 11in * 96 - 1.5in margins
-      Legal: 1344 - 144, // 14in
-      A4: 1123 - 144,
-      A5: 794 - 96,
-    };
-    const pageHeight = pageHeightForSize[prefs.pageSize] ?? 912;
-    const script = `(() => {
-      try {
-        var body = document.body;
-        if (!body) return;
-        // Enable the "paper" visual and expose the page height to CSS.
-        body.classList.add('mee-pages-on');
-        body.style.setProperty('--mee-page-h', ${pageHeight} + 'px');
-
-        // Remove old auto-markers first so we don't double-insert.
-        var olds = body.querySelectorAll('.mee-page-break-marker');
-        olds.forEach(function(n){ n.parentNode && n.parentNode.removeChild(n); });
-
-        // Running page counter — incremented as we insert each
-        // divider so the chip reads "page 2", "page 3", etc.
-        var pageNum = 1;
-        function mkMarker() {
-          pageNum += 1;
-          var m = document.createElement('div');
-          m.className = 'mee-page-break-marker';
-          m.setAttribute('contenteditable','false');
-          m.innerHTML = '— page break —' +
-            '<span class="mee-pg-num">PAGE ' + pageNum + '</span>';
-          return m;
-        }
-
-        // Pass 1 — explicit breaks: every element whose inline style
-        // declares page-break-after gets a marker right after it.
-        var explicit = body.querySelectorAll('[style*="page-break-after"]');
-        explicit.forEach(function(el){
-          if (!el.parentNode) return;
-          el.parentNode.insertBefore(mkMarker(), el.nextSibling);
-        });
-
-        // Pass 2 — auto-pagination: walk the body's TOP-LEVEL children
-        // and keep a running cumulative height. Every time the running
-        // sum crosses the page height, drop a marker after the current
-        // block and reset the counter.
-        //
-        // Keep-together: if the block we're about to break AFTER is a
-        // heading (h1..h6) or a block whose immediate next sibling is
-        // also tightly coupled (table caption → table), we move the
-        // break BEFORE the heading instead, so the heading stays with
-        // its following paragraph on the next page.
-        var pageH = ${pageHeight};
-        var kids = Array.prototype.slice.call(body.children);
-        function isHeading(el) {
-          if (!el || !el.tagName) return false;
-          var t = el.tagName.toUpperCase();
-          return t === 'H1' || t === 'H2' || t === 'H3' ||
-                 t === 'H4' || t === 'H5' || t === 'H6';
-        }
-        function nextRealSibling(start) {
-          var n = start && start.nextSibling;
-          while (n && (
-            n.nodeType === 3 && !n.textContent.trim() ||
-            n.classList && n.classList.contains('mee-page-break-marker')
-          )) n = n.nextSibling;
-          return n && n.nodeType === 1 ? n : null;
-        }
-        var running = 0;
-        for (var i = 0; i < kids.length; i++) {
-          var child = kids[i];
-          if (!child || !child.getBoundingClientRect) continue;
-          if (child.classList && (
-            child.classList.contains('mee-page-break-marker') ||
-            child.classList.contains('mee-doc-legend')
-          )) continue;
-          var r = child.getBoundingClientRect();
-          running += r.height;
-          if (running >= pageH) {
-            if (i >= kids.length - 1) continue; // nothing after — skip
-            // Keep-together: if THIS block is a heading, place the
-            // break BEFORE it (push the heading to the next page) so
-            // it doesn't orphan from the paragraph that follows.
-            var insertBeforeTarget = null;
-            if (isHeading(child)) {
-              insertBeforeTarget = child;
-              // Subtract this heading's height from the running sum
-              // so we don't double-count it on the next page.
-              running = r.height;
-            } else {
-              // Also keep-together: if the NEXT real sibling is a
-              // heading-with-no-following-content we're about to push
-              // the heading alone onto the next page. Prefer breaking
-              // one block earlier.
-              var nx = nextRealSibling(child);
-              if (isHeading(nx)) {
-                insertBeforeTarget = nx;
-                running = 0;
-              } else {
-                running = 0;
-              }
-            }
-            if (insertBeforeTarget) {
-              var nx2 = insertBeforeTarget.previousSibling;
-              var already = nx2 && nx2.classList &&
-                nx2.classList.contains('mee-page-break-marker');
-              if (!already) {
-                insertBeforeTarget.parentNode.insertBefore(
-                  mkMarker(), insertBeforeTarget,
-                );
-              }
-            } else {
-              var nxt = child.nextSibling;
-              while (nxt && nxt.nodeType === 3 && !nxt.textContent.trim()) nxt = nxt.nextSibling;
-              var alreadyMarker = nxt && nxt.classList &&
-                nxt.classList.contains('mee-page-break-marker');
-              if (!alreadyMarker) {
-                child.parentNode.insertBefore(mkMarker(), child.nextSibling);
-              }
-            }
-          }
-        }
-      } catch (e) { /* non-fatal */ }
-      true;
-    })();`;
+    const pageHeight = PAGE_HEIGHT_FOR_SIZE[prefs.pageSize] ?? 912;
+    const pageWidth = PAGE_WIDTH_FOR_SIZE[prefs.pageSize] ?? 816;
+    const script = buildPaginatorScript({
+      pageHeight,
+      pageWidth,
+      widthLock: prefs.pageWidthLock,
+    });
     try {
       editorRef.current?.injectJavascript?.(script);
     } catch { /* non-fatal */ }
-  }, [doc, prefs.pageSize]);
+  }, [doc, prefs.pageSize, prefs.pageWidthLock]);
 
   useEffect(() => {
     if (!doc) return;
@@ -1531,110 +1487,11 @@ export default function EditorScreen() {
         min-height: 0 !important;
       }
 
-      /* ---------- App-wide "— page break —" divider ---------- */
-      .mee-page-break-marker {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 10px;
-        margin: 4px -4px 4px;
-        padding: 8px 16px;
-        text-align: center;
-        font-family: -apple-system, system-ui, sans-serif;
-        font-size: 10px;
-        letter-spacing: 3px;
-        font-weight: 800;
-        color: #9B8E7A;
-        text-transform: uppercase;
-        pointer-events: none;
-        user-select: none;
-        border-top: 1px dashed #B9AF97;
-        border-bottom: 1px dashed #B9AF97;
-        background: repeating-linear-gradient(
-          90deg,
-          transparent 0,
-          transparent 10px,
-          rgba(185, 175, 151, 0.12) 10px,
-          rgba(185, 175, 151, 0.12) 11px
-        );
-      }
-      /* Running page-number badge injected on the divider's right side. */
-      .mee-page-break-marker .mee-pg-num {
-        position: absolute;
-        right: 14px;
-        padding: 2px 10px;
-        background: rgba(255,255,255,0.75);
-        border: 1px solid rgba(185, 175, 151, 0.4);
-        border-radius: 999px;
-        color: #5B4F38;
-        font-size: 10px;
-        letter-spacing: 1.5px;
-      }
-      .mee-page-break-marker { position: relative; }
-
-      /* ---------- Page frames ----------
-         Subtle horizontal rules at every page boundary and a faint
-         "paper" tint difference between odd/even stretches of content.
-         Combined with the dividers, this gives writers a visible sense
-         of "pages" without needing a heavy multi-container pagination
-         engine. Pure cosmetic, non-printing. */
-      body.mee-pages-on {
-        /* Vertical ruled "paper" look — a soft repeating background
-           that reinforces the pagination rhythm at the body level. */
-        background:
-          repeating-linear-gradient(
-            to bottom,
-            rgba(255, 253, 247, 0) 0,
-            rgba(255, 253, 247, 0) calc(var(--mee-page-h, 912px) - 1px),
-            rgba(185, 175, 151, 0.08) calc(var(--mee-page-h, 912px) - 1px),
-            rgba(185, 175, 151, 0.08) var(--mee-page-h, 912px)
-          ),
-          #FDFCF8;
-      }
-
-      @media print {
-        .mee-page-break-marker { display: none !important; }
-        .mee-doc-legend { display: none !important; }
-        body.mee-pages-on { background: #FFFFFF !important; }
-      }
-
-      /* ---------- Doc-state legend chip ----------
-         Uses a plain class selector (rather than an attribute selector)
-         because some rich-text editor sanitizers strip unknown data-*
-         attributes but preserve class names. */
-      .mee-doc-legend {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 6px;
-        margin: 0 0 20px 0;
-        padding: 8px 12px;
-        border: 1px dashed #B9AF97;
-        border-radius: 3px;
-        background: rgba(185, 175, 151, 0.08);
-        color: #7A6E55;
-        font-family: -apple-system, system-ui, sans-serif;
-        font-size: 10px;
-        letter-spacing: 1.5px;
-        font-weight: 700;
-        text-transform: uppercase;
-        user-select: none;
-        pointer-events: none;
-        line-height: 1.6;
-      }
-      .mee-doc-legend .mee-legend-label {
-        color: #9B8E7A;
-        margin-right: 6px;
-      }
-      .mee-doc-legend .mee-legend-pill {
-        display: inline-block;
-        padding: 2px 8px;
-        background: rgba(255,255,255,0.6);
-        border: 1px solid rgba(185, 175, 151, 0.4);
-        border-radius: 999px;
-        color: #5B4F38;
-        margin-right: 10px;
-      }
+      /* Pagination visuals (page break dividers, width lock, running
+         header, per-page footnote blocks, density scopes, legend chip)
+         live in the editor-paginator module so they can evolve
+         without touching this file. */
+      ${PAGINATOR_CSS}
     `,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [], // Only apply once at mount; live changes go via injectJavascript above.
@@ -1649,8 +1506,16 @@ export default function EditorScreen() {
       { key: "toolbar", label: t("editor.moreMenu.toolbar"), hint: t("editor.moreMenu.toolbarHint"), value: showToolbar, set: setShowToolbar },
       { key: "font", label: t("editor.moreMenu.fontPill"), hint: t("editor.moreMenu.fontPillHint"), value: showFontSelectorPill, set: setShowFontSelectorPill },
       { key: "guides", label: t("editor.moreMenu.guides"), hint: t("editor.moreMenu.guidesHint"), value: showGuides, set: setShowGuides },
+      {
+        key: "width-lock",
+        label: "Page width lock",
+        hint:
+          "Clamp the editor to the physical page width so lines wrap exactly as they will in print.",
+        value: prefs.pageWidthLock,
+        set: prefs.setPageWidthLock,
+      },
     ],
-    [t, showWordCount, showToolbar, showFontSelectorPill, showGuides],
+    [t, showWordCount, showToolbar, showFontSelectorPill, showGuides, prefs.pageWidthLock, prefs.setPageWidthLock],
   );
 
   if (isLoading || !doc) {
@@ -2145,6 +2010,12 @@ export default function EditorScreen() {
         toggles={moreToggles}
         density={prefs.density}
         onDensityChange={handleDensityChange}
+        onPublisherTools={() => {
+          setShowMore(false);
+          // Give the sheet a tick to unmount before mounting the next
+          // modal — same race workaround we use for MoreOptions.
+          setTimeout(() => setShowPublisherTools(true), 180);
+        }}
         onInsertPageBreak={() => {
           setShowMore(false);
           // Insert an empty div with page-break-after at the current
@@ -2393,6 +2264,16 @@ export default function EditorScreen() {
         visible={showNumberingMenu}
         onClose={() => setShowNumberingMenu(false)}
         onInsert={insertHtmlAtCaret}
+      />
+      <PublisherToolsModal
+        visible={showPublisherTools}
+        onClose={() => setShowPublisherTools(false)}
+        onInsert={(html) => {
+          insertHtmlAtCaret(html);
+          // Nudge the paginator so running headers / section resets
+          // reflow immediately.
+          setTimeout(() => applyPageBreakMarkers(), 180);
+        }}
       />
 
       <SpellcheckModal

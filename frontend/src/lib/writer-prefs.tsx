@@ -29,6 +29,7 @@ const COVER_OPTION_KEY = "writer.cover_option";
 const COVER_CONFIG_KEY = "writer.cover_config";
 const COVER_STEP_DONE_KEY = "writer.cover_step_done";
 const DENSITY_KEY = "writer.density";
+const PAGE_WIDTH_LOCK_KEY = "writer.page_width_lock";
 
 export const FONT_SIZES = [10, 11, 12, 13, 14, 15, 16, 18, 20, 24, 28, 32] as const;
 export type FontSize = typeof FONT_SIZES[number];
@@ -140,6 +141,7 @@ type WriterPrefs = {
   // the Home step-5 pill to light up ("your template is waiting").
   coverStepDone: boolean;
   density: Density;
+  pageWidthLock: boolean;
   setFontFamily: (v: string) => void;
   setFontSize: (v: FontSize) => void;
   setPageSize: (v: PageSize) => void;
@@ -153,6 +155,7 @@ type WriterPrefs = {
   setCoverConfig: (v: CoverConfig) => void;
   setCoverStepDone: (v: boolean) => void;
   setDensity: (v: Density) => void;
+  setPageWidthLock: (v: boolean) => void;
   ready: boolean;
 };
 
@@ -175,6 +178,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
   );
   const [coverStepDone, setCoverStepDoneState] = useState<boolean>(false);
   const [density, setDensityState] = useState<Density>("comfortable");
+  const [pageWidthLock, setPageWidthLockState] = useState<boolean>(false);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -195,6 +199,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       );
       const covStep = await storage.getItem<boolean>(COVER_STEP_DONE_KEY, false);
       const dn = await storage.getItem<string>(DENSITY_KEY, "comfortable");
+      const pwl = await storage.getItem<boolean>(PAGE_WIDTH_LOCK_KEY, false);
       if (f) setFontFamilyState(f);
       if (s && (FONT_SIZES as readonly number[]).includes(s)) setFontSizeState(s as FontSize);
       if (p && (PAGE_SIZES as readonly string[]).includes(p)) setPageSizeState(p as PageSize);
@@ -220,6 +225,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       if (dn && (DENSITIES as readonly string[]).includes(dn)) {
         setDensityState(dn as Density);
       }
+      if (typeof pwl === "boolean") setPageWidthLockState(pwl);
       setReady(true);
     })();
   }, []);
@@ -283,6 +289,10 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
     setDensityState(v);
     await storage.setItem(DENSITY_KEY, v);
   }, []);
+  const setPageWidthLock = useCallback(async (v: boolean) => {
+    setPageWidthLockState(v);
+    await storage.setItem(PAGE_WIDTH_LOCK_KEY, v);
+  }, []);
 
   const value = useMemo<WriterPrefs>(
     () => ({
@@ -299,6 +309,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       coverConfig,
       coverStepDone,
       density,
+      pageWidthLock,
       setFontFamily,
       setFontSize,
       setPageSize,
@@ -312,6 +323,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       setCoverConfig,
       setCoverStepDone,
       setDensity,
+      setPageWidthLock,
       ready,
     }),
     [
@@ -328,6 +340,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       coverConfig,
       coverStepDone,
       density,
+      pageWidthLock,
       setFontFamily,
       setFontSize,
       setPageSize,
@@ -341,6 +354,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       setCoverConfig,
       setCoverStepDone,
       setDensity,
+      setPageWidthLock,
       ready,
     ],
   );
@@ -367,6 +381,7 @@ export function useWriterPrefs(): WriterPrefs {
       coverConfig: defaultCoverConfig(),
       coverStepDone: false,
       density: "comfortable",
+      pageWidthLock: false,
       setFontFamily: () => {},
       setFontSize: () => {},
       setPageSize: () => {},
@@ -380,6 +395,7 @@ export function useWriterPrefs(): WriterPrefs {
       setCoverConfig: () => {},
       setCoverStepDone: () => {},
       setDensity: () => {},
+      setPageWidthLock: () => {},
       ready: false,
     };
   }

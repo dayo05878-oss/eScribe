@@ -1,14 +1,18 @@
 // Editor slash-command helpers.
 //
 // The Rich Text Editor exposes user-typed content as raw HTML. We
-// support four "command markers" that stay in the document as visible
-// pills so the writer can see where the command anchors, but the
-// downstream renderer (print / PDF / cloud sync) can act on their
-// semantics.
+// support several "command markers" that stay in the document as
+// visible pills so the writer can see where the command anchors, but
+// the downstream renderer (print / PDF / cloud sync) and the editor's
+// own paginator can act on their semantics.
 //
 // Markers:
-//   * Rotation lock / unlock                  → data-mee-cmd="rotate-lock" | "rotate-unlock"
-//   * Page-number style / command             → data-mee-cmd="pgnum"
+//   * Rotation lock / unlock       → data-mee-cmd="rotate"
+//   * Page-number style / command  → data-mee-cmd="pgnum"
+//   * Section (Publisher)          → data-mee-cmd="section"
+//   * Running header (Publisher)   → data-mee-cmd="header"
+//   * Footnote (Publisher)         → data-mee-cmd="footnote"
+//   * Mid-doc density (Publisher)  → data-mee-cmd="density"
 //
 // Two entry points:
 //   * `render*Marker()` — inserts a pill via editor.insertHTML from the
@@ -20,6 +24,24 @@
 export type RotationMode = "lock-landscape" | "lock-portrait" | "unlock";
 export type PageNumStyle = "1" | "i" | "I" | "a" | "A";
 export type PageNumCommand = "sequential" | "suppress" | "change-to" | "start-at";
+
+// ---------- Publisher V5 command types ----------
+export type SectionNumbering = "1" | "i" | "I" | "a" | "A";
+export type DensityLevel = "compact" | "comfortable" | "roomy";
+
+export const SECTION_NUMBERING_LABEL: Record<SectionNumbering, string> = {
+  "1": "1, 2, 3…",
+  i: "i, ii, iii…",
+  I: "I, II, III…",
+  a: "a, b, c…",
+  A: "A, B, C…",
+};
+
+export const DENSITY_LEVEL_LABEL: Record<DensityLevel, string> = {
+  compact: "Compact",
+  comfortable: "Comfortable",
+  roomy: "Roomy",
+};
 
 export const ROTATION_LABEL: Record<RotationMode, string> = {
   "lock-landscape": "↻ Landscape lock",
@@ -159,4 +181,90 @@ export function parseSlashCommands(html: string): {
   );
 
   return { html: out, changed };
+}
+
+// -----------------------------------------------------------------------------
+// Publisher V5 command markers.
+
+const SECTION_PILL_STYLE =
+  "display:inline-block;padding:3px 10px;margin:4px 2px;border-radius:4px;" +
+  "background:#2D2A24;color:#F7F1E3;font-size:10px;font-weight:700;" +
+  "letter-spacing:1.5px;text-transform:uppercase;user-select:none;";
+
+const HEADER_PILL_STYLE =
+  "display:inline-block;padding:3px 10px;margin:4px 2px;border-radius:4px;" +
+  "background:#5B4F38;color:#FFFCF2;font-size:10px;font-weight:700;" +
+  "letter-spacing:1.5px;text-transform:uppercase;user-select:none;";
+
+const DENSITY_PILL_STYLE =
+  "display:inline-block;padding:3px 10px;margin:4px 2px;border-radius:4px;" +
+  "background:#7A6E55;color:#FFFCF2;font-size:10px;font-weight:700;" +
+  "letter-spacing:1.5px;text-transform:uppercase;user-select:none;";
+
+const FOOTNOTE_SUP_STYLE =
+  "display:inline-block;padding:0 3px;margin:0 1px;border-radius:3px;" +
+  "background:#EFE9DE;color:#5B4F38;font-size:10px;font-weight:700;" +
+  "vertical-align:super;line-height:1;cursor:help;user-select:none;";
+
+function escAttr(s: string): string {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+export function renderSectionMarker(params: {
+  numbering: SectionNumbering;
+  reset: boolean;
+  startAt?: number;
+  title?: string;
+}): string {
+  const { numbering, reset, startAt, title } = params;
+  const parts: string[] = ["§ Section"];
+  if (title) parts.push(title);
+  parts.push(`Pages ${SECTION_NUMBERING_LABEL[numbering]}`);
+  if (reset) parts.push(startAt ? `restart at ${startAt}` : "restart at 1");
+  const label = parts.join(" · ");
+  const startAttr = startAt ? ` data-mee-start="${startAt}"` : "";
+  const titleAttr = title ? ` data-mee-title="${escAttr(title)}"` : "";
+  return (
+    `<span class="mee-cmd mee-cmd-section" data-mee-cmd="section" ` +
+    `data-mee-numbering="${numbering}" data-mee-reset="${reset ? 1 : 0}"` +
+    `${startAttr}${titleAttr} contenteditable="false" ` +
+    `style="${SECTION_PILL_STYLE}">${label}</span>&nbsp;`
+  );
+}
+
+export function renderHeaderMarker(text: string): string {
+  const safe = escAttr(text);
+  const label = `☰ Running: ${safe || "—"}`;
+  return (
+    `<span class="mee-cmd mee-cmd-header" data-mee-cmd="header" ` +
+    `data-mee-text="${safe}" contenteditable="false" ` +
+    `style="${HEADER_PILL_STYLE}">${label}</span>&nbsp;`
+  );
+}
+
+export function renderDensityMarker(level: DensityLevel): string {
+  const label = `▣ Density: ${DENSITY_LEVEL_LABEL[level]}`;
+  return (
+    `<span class="mee-cmd mee-cmd-density" data-mee-cmd="density" ` +
+    `data-mee-level="${level}" contenteditable="false" ` +
+    `style="${DENSITY_PILL_STYLE}">${label}</span>&nbsp;`
+  );
+}
+
+// Footnote marker is a superscript reference pill. The note text is
+// stored as a data attribute so the paginator can collect it onto the
+// page footer without a separate state store. The visible number is
+// computed at render time; the paginator renumbers all footnotes
+// across the doc so edits stay consistent.
+export function renderFootnoteMarker(text: string): string {
+  const safe = escAttr(text);
+  return (
+    `<sup class="mee-cmd mee-cmd-footnote" data-mee-cmd="footnote" ` +
+    `data-mee-text="${safe}" contenteditable="false" ` +
+    `style="${FOOTNOTE_SUP_STYLE}">[fn]</sup>`
+  );
 }

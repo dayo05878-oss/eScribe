@@ -131,3 +131,22 @@ EULA update (Iteration 93m):
    - Four pricing tiers (Blueprint $9.99, Author $19.99, Studio $29.99, Carpet $39.99) plus Elite Level Unlock and All Seven Games pass pricing.
    - Alberta-governing-law + choice-of-forum, Canadian export clauses, physical mailing address (P.O. Box 42180 RPO Millbourne, Edmonton AB T6K 4C4).
 2. EULA_VERSION kept at 1.1.0 as per the new document header. Writers who already accepted v1.1.0 will NOT be re-prompted; bump `EULA_VERSION` (e.g., to `1.1.1`) if any wording change requires re-acceptance.
+
+Publisher V5 pagination (Iteration 93n):
+
+1. Introduced a new editor-paginator module at `/app/frontend/src/lib/editor-paginator/` with:
+   - `styles.ts` — all paginator CSS (page break markers, running header strips, per-page footnote blocks, density scopes, width-lock, legend chip).
+   - `script.ts` — DOM walker that reads Publisher V5 pills and injects dividers + running headers + footnote blocks.
+   - `index.ts` — exposes `buildPaginatorScript`, `PAGINATOR_CSS`, `PAGE_HEIGHT_FOR_SIZE`, `PAGE_WIDTH_FOR_SIZE`.
+2. Extended `src/lib/editor-commands.ts` with new command markers: `section` (numbering style + reset + optional title), `header` (running header), `footnote` (superscript with hidden text body), `density` (mid-doc compact/comfortable/roomy).
+3. New `PublisherToolsModal` (`src/components/editor/modals/publisher-tools-modal.tsx`) — 4-tab bottom sheet (Section / Header / Footnote / Density) that inserts the corresponding pill at the caret and nudges the paginator so writers see the change live.
+4. Entry row added to the More menu: "Publisher tools — Section breaks, running headers, footnotes, mid-doc density".
+5. `src/lib/print-renderer.ts` now also honors Publisher pills:
+   - `splitByPubSections` splits HTML at each section pill.
+   - Each section gets its own named `@page pub-<i>` rule carrying the correct `counter(page, <style>)` and `counter-reset` for restart.
+   - Running headers rendered as a `<div class="mee-section-running-header">` at the top of each section.
+   - Footnotes gathered sequentially across sections into a per-section `<div class="mee-print-footnotes">` block.
+6. `stripDocLegend` updated to strip the new view-only paginator-injected nodes (`.mee-running-header`, `.mee-footnotes`, `data-mee-density-tagged`) and to unwrap density classes from writer blocks before saving.
+7. `editor/[id].tsx` lost ~300 lines of inline pagination script + CSS — now imports from the module.
+
+Design intent: writers can mark front-matter / body sections with their own numbering style (`i, ii, iii` → `1, 2, 3`), attach a running header per chapter, drop numbered footnotes inline with the note body rendered on the same page in the editor (and per-section in print), and change density mid-document.
