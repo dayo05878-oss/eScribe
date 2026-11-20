@@ -167,6 +167,26 @@ export function extractLatestHeader(html: string, fallback: string): string {
   return last;
 }
 
+// Chapter autofill: when a section has no explicit title, use the text
+// of the first heading (h1..h6) that appears in its HTML as the
+// running header. Mirrors `autofillFromNextHeading` in the editor's
+// paginator so print output matches on-screen behaviour.
+export function autofillHeadingTitle(html: string): string {
+  // Stop at the first header pill — if the writer explicitly set one
+  // we shouldn't borrow from a nearby heading.
+  const stopAt = html.search(/<span[^>]*data-mee-cmd="header"/i);
+  const scope = stopAt >= 0 ? html.slice(0, stopAt) : html;
+  const m = scope.match(/<h[1-6][^>]*>([\s\S]*?)<\/h[1-6]>/i);
+  if (!m) return "";
+  // Strip inner tags to recover plain text.
+  const text = m[1]
+    .replace(/<[^>]+>/g, "")
+    .replace(/&nbsp;/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  return text.substring(0, 120);
+}
+
 function decodeAttr(s: string): string {
   return s
     .replace(/&quot;/g, '"')
@@ -387,7 +407,12 @@ export function composePubBody(html: string): string {
   // sequentially across sections.
   let fnStart = 1;
   const parts = sections.map((s) => {
-    const title = extractLatestHeader(s.html, s.title);
+    // Running header precedence:
+    //   1. Explicit <header> pill inside the section (latest wins)
+    //   2. Section pill's own title attribute
+    //   3. Chapter autofill — first heading in the section
+    const autofilled = s.title ? s.title : autofillHeadingTitle(s.html);
+    const title = extractLatestHeader(s.html, autofilled);
     const { html: fnHtml, notes } = renderFootnotes(s.html, fnStart);
     fnStart += notes.length;
     const body = stripCommandPills(fnHtml);

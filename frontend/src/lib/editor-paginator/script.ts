@@ -192,7 +192,15 @@ export function buildPaginatorScript(opts: PaginatorOptions): string {
           var title = p.getAttribute('data-mee-title') || '';
           pageStyle = style;
           if (reset) pageInSection = Number.isFinite(startAt) ? startAt : 1;
-          if (title) runningHeader = title;
+          if (title) {
+            runningHeader = title;
+          } else {
+            // Chapter autofill: walk forward from THIS pill to the
+            // first heading (h1..h6) we can find; use its text as the
+            // running header until the next section/header pill.
+            var auto = autofillFromNextHeading(p);
+            if (auto) runningHeader = auto;
+          }
         });
         var headers = child.querySelectorAll
           ? child.querySelectorAll('[data-mee-cmd="header"]')
@@ -208,6 +216,44 @@ export function buildPaginatorScript(opts: PaginatorOptions): string {
           var level = p.getAttribute('data-mee-level') || '';
           densityClass = level ? ('mee-density-' + level) : '';
         });
+      }
+
+      // Walks forward from a section pill looking for the first
+      // heading (h1..h6) in subsequent top-level blocks. Used to
+      // auto-pick the running-header text when the writer leaves the
+      // Section title field blank. Returns "" if no heading is found
+      // before the next section/header pill.
+      function autofillFromNextHeading(sectionPill) {
+        // Find the top-level child that contains this pill.
+        var container = sectionPill;
+        while (container && container.parentNode !== body) {
+          container = container.parentNode;
+        }
+        if (!container) return '';
+        // Walk forward through siblings.
+        var n = container.nextSibling;
+        while (n) {
+          if (n.nodeType === 1) {
+            // Bail if we hit another section or header pill — that's
+            // a new heading context and we shouldn't borrow from it.
+            if (n.querySelector && (
+              n.querySelector('[data-mee-cmd="section"]') ||
+              n.querySelector('[data-mee-cmd="header"]')
+            )) return '';
+            // Heading check on the block itself or any heading inside.
+            var tag = (n.tagName || '').toUpperCase();
+            if (tag === 'H1' || tag === 'H2' || tag === 'H3' ||
+                tag === 'H4' || tag === 'H5' || tag === 'H6') {
+              return (n.textContent || '').trim().substring(0, 120);
+            }
+            if (n.querySelector) {
+              var h = n.querySelector('h1,h2,h3,h4,h5,h6');
+              if (h) return (h.textContent || '').trim().substring(0, 120);
+            }
+          }
+          n = n.nextSibling;
+        }
+        return '';
       }
 
       // Walk once on existing top-level children BEFORE inserting

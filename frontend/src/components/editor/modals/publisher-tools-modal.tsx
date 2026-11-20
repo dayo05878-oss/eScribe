@@ -226,6 +226,9 @@ export function PublisherToolsModal({
                 placeholderTextColor={colors.muted}
                 testID="pub-section-title"
               />
+              <Text style={[styles.rowHint, { marginTop: 4 }]}>
+                Leave blank to auto-fill from the next heading in the section.
+              </Text>
             </View>
           ) : null}
 

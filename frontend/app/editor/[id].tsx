@@ -1597,6 +1597,18 @@ export default function EditorScreen() {
             ) : (
               <View style={{ flex: 0 }} />
             )}
+            {/* eScribe Tools shortcut — always available so writers
+                can drop section breaks, running headers and footnotes
+                without diving into the overflow menu. */}
+            <TouchableOpacity
+              onPress={() => setShowPublisherTools(true)}
+              style={styles.cmdPill}
+              testID="editor-escribe-pill"
+              accessibilityLabel="eScribe Tools"
+            >
+              <Feather name="menu" size={12} color={colors.onBrandTertiary} />
+              <Text style={styles.cmdPillText}>eScribe</Text>
+            </TouchableOpacity>
             {prefs.pageRotation ? (
               <TouchableOpacity
                 onPress={() => setShowRotationMenu(true)}
