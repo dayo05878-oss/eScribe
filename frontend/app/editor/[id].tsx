@@ -192,6 +192,24 @@ export default function EditorScreen() {
   }, [latestHtml.current]);
   const [showMore, setShowMore] = useState(false);
   const [showFileOps, setShowFileOps] = useState(false);
+  // When "More tools…" is tapped inside the FileOps dropdown we want
+  // to close THAT modal and then open MoreOptionsModal. Chaining two
+  // Modal transitions back-to-back has a known race on Android where
+  // the second modal silently refuses to mount. We stash the intent
+  // here and open the second modal via a useEffect that fires only
+  // AFTER showFileOps has actually become false.
+  const [pendingMore, setPendingMore] = useState(false);
+  useEffect(() => {
+    if (!pendingMore) return;
+    if (showFileOps) return;
+    // FileOps modal is now gone — give the native host a frame to
+    // finish teardown before opening the next modal.
+    const h = setTimeout(() => {
+      setShowMore(true);
+      setPendingMore(false);
+    }, 180);
+    return () => clearTimeout(h);
+  }, [pendingMore, showFileOps]);
   // Transient toast surfaced after a successful save/export so writers
   // see the resulting file path. The `null` value hides the toast.
   const [toastMsg, setToastMsg] = useState<string | null>(null);
@@ -1960,13 +1978,12 @@ export default function EditorScreen() {
         onExport={onExportFormat}
         onPrint={onPrint}
         onMoreTools={() => {
+          // Close the FileOps dropdown and queue up More options via
+          // the pendingMore state. The useEffect above opens the
+          // second modal once the first has truly unmounted — the
+          // only reliable way on Android to avoid a silent-fail.
+          setPendingMore(true);
           setShowFileOps(false);
-          // Give the File-ops dropdown's backdrop time to fade out
-          // before we open the next modal. On some Android tablets a
-          // 50ms delay was too tight and the second Modal briefly
-          // ghost-backdropped or didn't open at all. 300ms is safely
-          // past the fade animation.
-          setTimeout(() => setShowMore(true), 300);
         }}
       />
 
