@@ -53,25 +53,16 @@ export function combineCoverAndBody(
     // Tame the cover's `min-height:100vh` for editor display. On a
     // tablet that literally means "fill the whole visible viewport",
     // which hides the template body behind a wall of empty space the
-    // writer has to guess exists. We keep the attribute so PRINT/EXPORT
-    // still gets a full-page cover, but swap the editor rendering to
-    // use a reasonable page-height variable that falls back to 820px.
-    // Writers can still see the cover as a page but it won't eat the
-    // whole screen before the body starts.
+    // writer has to guess exists. We keep `page-break-after:always`
+    // so PRINT/EXPORT still gets a full-page cover, and the editor
+    // relies on a global CSS `::after` rule (see editor styles) to
+    // render a visible "— page break —" divider for every
+    // page-break in the document.
     const tamedCover = customisedCoverHtml.replace(
       /min-height\s*:\s*100vh/gi,
       "min-height:820px",
     );
-    // Visible page divider so the writer can see at a glance where the
-    // cover ends and the document body begins. The divider is a thin
-    // dashed rule with a centred "DOCUMENT BEGINS ↓" tag; `contenteditable=false`
-    // keeps it out of the way while typing.
-    const divider = `<div contenteditable="false" style="display:flex;align-items:center;gap:12px;margin:24px 0;color:#9B8E7A;font-family:-apple-system,system-ui,sans-serif;font-size:10px;letter-spacing:3px;font-weight:700;text-transform:uppercase;pointer-events:none;user-select:none;">
-  <span style="flex:1;height:1px;background:repeating-linear-gradient(90deg,#B9AF97 0,#B9AF97 4px,transparent 4px,transparent 8px);"></span>
-  <span>Document begins</span>
-  <span style="flex:1;height:1px;background:repeating-linear-gradient(90deg,#B9AF97 0,#B9AF97 4px,transparent 4px,transparent 8px);"></span>
-</div>`;
-    return tamedCover + divider + bodyHtml;
+    return tamedCover + bodyHtml;
   }
   const palette = extractPalette(customisedCoverHtml);
   const bg = palette.bg ?? "#FFFDF7";

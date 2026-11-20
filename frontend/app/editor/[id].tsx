@@ -1209,6 +1209,7 @@ export default function EditorScreen() {
         margin: 0.4em 0;
       }
       ul, ol { padding-left: 24px; }
+
       /* Cover sections — cap the editor-time height so writers can
          actually see the template body that follows. The cover retains
          page-break-after:always for print/export.  Before this cap, a
@@ -1218,6 +1219,45 @@ export default function EditorScreen() {
       section.mee-cover-frame,
       section.mee-cover-option {
         min-height: 820px !important;
+      }
+
+      /* ---------- App-wide "— page break —" divider ----------
+         Every element in a document that declares `page-break-after:
+         always` (covers, section-breaks, etc.) gets a visible dashed
+         divider rendered via a pseudo-element. This is editor-only —
+         the \`@media print\` rule below hides the divider during print
+         and export, so printed pages are unchanged.
+
+         The attribute-selector `[style*="page-break-after"]` catches
+         both \`page-break-after: always\` and the un-spaced variant
+         \`page-break-after:always\` that templates write. */
+      [style*="page-break-after"]::after {
+        content: "— page break —";
+        display: block;
+        margin: 28px -4px 0;
+        padding: 10px 16px;
+        text-align: center;
+        font-family: -apple-system, system-ui, sans-serif;
+        font-size: 10px;
+        letter-spacing: 3px;
+        font-weight: 800;
+        color: #9B8E7A;
+        text-transform: uppercase;
+        pointer-events: none;
+        user-select: none;
+        border-top: 1px dashed #B9AF97;
+        border-bottom: 1px dashed #B9AF97;
+        background: repeating-linear-gradient(
+          90deg,
+          transparent 0,
+          transparent 10px,
+          rgba(185, 175, 151, 0.12) 10px,
+          rgba(185, 175, 151, 0.12) 11px
+        );
+      }
+      @media print {
+        /* Never print the editor's page-break divider. */
+        [style*="page-break-after"]::after { display: none !important; }
       }
     `,
     // eslint-disable-next-line react-hooks/exhaustive-deps
