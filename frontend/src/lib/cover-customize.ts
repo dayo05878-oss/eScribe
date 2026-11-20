@@ -112,13 +112,20 @@ const ORIENTATION_META: Record<CoverOrientation, string> = {
     '<style>@page{size:A4 landscape;}@media print{.mee-cover-option{aspect-ratio:1.414/1;}}</style>',
 };
 
-// Rewrites the H1's `font-family:` declaration to the picked font. Falls
-// back with a serif stack so any missing font degrades safely on print.
-function rewriteHeadingFont(html: string, family: string): string {
-  const stack = `'${family}',Georgia,serif`;
+// Rewrites EVERY `font-family:` declaration inside the cover so the
+// chosen heading font rules the whole composition — subtitle, kicker,
+// recipient, author, dateline, footer all follow the H1 instead of
+// defaulting to their template-specific body/meta families (Inter,
+// EB Garamond, etc.). The original fallback (serif / sans-serif) is
+// preserved at the end of each stack so missing-font degradation
+// still produces a category-appropriate face.
+function rewriteAllFonts(html: string, family: string): string {
   return html.replace(
-    /(<h1[^>]*style="[^"]*font-family:)([^;"]+)(;)/i,
-    `$1${stack}$3`,
+    /font-family:\s*('[^']+'|"[^"]+"|[^;"]+?)(,\s*[^;"]+)?(?=[;"])/gi,
+    (_match, _primary, fallback) => {
+      const tail = (fallback ?? "").toString();
+      return `font-family:'${family}'${tail}`;
+    },
   );
 }
 
@@ -150,8 +157,9 @@ export function customiseCoverHtml(html: string, config: CoverConfig): string {
     },
   );
 
-  // 3. Rewrite H1 font family if picked.
-  if (config.fontFamily) out = rewriteHeadingFont(out, config.fontFamily);
+  // 3. Rewrite every font-family so the picked font rules the entire
+  //    cover (subtitle, meta rows, footer) — not just the H1.
+  if (config.fontFamily) out = rewriteAllFonts(out, config.fontFamily);
 
   // 4. Add orientation meta and mark section with a class so print CSS
   //    can flip the aspect ratio in preview.

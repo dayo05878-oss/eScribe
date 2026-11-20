@@ -612,7 +612,7 @@ function CoverEditor({
             </ScrollView>
 
             {/* Font */}
-            <Text style={styles.groupLabel}>HEADING FONT</Text>
+            <Text style={styles.groupLabel}>COVER FONT</Text>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
