@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppHeader } from "@/src/components/app-header";
 import { CoverArtStudio } from "@/src/components/cover-art-studio";
+import { FontPreviewImage } from "@/src/components/font-preview-image";
 import { api } from "@/src/lib/api";
 import { useBackground } from "@/src/lib/background";
 import {
@@ -626,15 +627,18 @@ function CoverEditor({
                     onPress={() => applyFont(f)}
                     testID={`cover-font-${f}`}
                   >
-                    <Text
-                      style={[
-                        styles.fontChipText,
-                        active && styles.fontChipTextActive,
-                        Platform.OS === "web" ? ({ fontFamily: f } as any) : undefined,
-                      ]}
-                    >
-                      {f}
-                    </Text>
+                    {/* Chip label rendered server-side in the actual
+                        font so writers can SEE each option — not a
+                        bland system-font label. */}
+                    <FontPreviewImage
+                      family={f}
+                      text={f}
+                      width={120}
+                      height={24}
+                      fontSize={16}
+                      fg={active ? colors.onBrandPrimary : colors.onSurface}
+                      bg={active ? colors.brandPrimary : colors.surfaceSecondary}
+                    />
                   </TouchableOpacity>
                 );
               })}
@@ -839,30 +843,42 @@ function WebPreview({
         ]}
       >
         <View style={[styles.webPreviewRule, { backgroundColor: accent }]} />
-        <Text
-          style={[
-            styles.webPreviewTitle,
-            {
-              color: ink,
-              fontFamily: Platform.OS === "web" ? (fontFamily as any) : undefined,
-            },
-          ]}
-          numberOfLines={2}
-        >
-          {title}
-        </Text>
+        {/* Title rendered server-side in the chosen font so the preview
+            actually reflects what the writer picked — on every platform.
+            The previous Text-based approach only applied fontFamily on
+            web, leaving native users with a stuck system font. */}
+        <FontPreviewImage
+          family={fontFamily}
+          text={title}
+          width={orientation === "landscape" ? 300 : 220}
+          height={56}
+          fontSize={28}
+          fg={ink}
+          bg={bg}
+          style={{ marginBottom: 6 }}
+        />
         {subtitle ? (
-          <Text
-            style={[styles.webPreviewSubtitle, { color: muted }]}
-            numberOfLines={1}
-          >
-            {subtitle}
-          </Text>
+          <FontPreviewImage
+            family={fontFamily}
+            text={subtitle}
+            width={orientation === "landscape" ? 300 : 220}
+            height={22}
+            fontSize={13}
+            fg={muted}
+            bg={bg}
+          />
         ) : null}
         {footer ? (
-          <Text style={[styles.webPreviewFooter, { color: muted }]}>
-            {footer}
-          </Text>
+          <FontPreviewImage
+            family={fontFamily}
+            text={footer}
+            width={orientation === "landscape" ? 300 : 220}
+            height={20}
+            fontSize={11}
+            fg={muted}
+            bg={bg}
+            style={{ marginTop: 6 }}
+          />
         ) : null}
       </View>
     </View>
