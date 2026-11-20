@@ -192,6 +192,9 @@ export default function EditorScreen() {
   }, [latestHtml.current]);
   const [showMore, setShowMore] = useState(false);
   const [showFileOps, setShowFileOps] = useState(false);
+  // Ref-latched repaginator so scheduleSave can trigger it without
+  // depending on a function defined later in the component body.
+  const repaginateRef = useRef<(() => void) | null>(null);
   // When "More tools…" is tapped inside the FileOps dropdown we want
   // to close THAT modal and then open MoreOptionsModal. Chaining two
   // Modal transitions back-to-back has a known race on Android where
@@ -384,6 +387,14 @@ export default function EditorScreen() {
       if (saveTimer.current) clearTimeout(saveTimer.current);
       saveTimer.current = setTimeout(() => {
         saveMutation.mutate(partial);
+        // After each autosave settles, repaginate so dividers track
+        // the writer's current content length. The ref-latched call
+        // avoids a hook-ordering dependency: applyPageBreakMarkers is
+        // defined further down and would be undefined if we referenced
+        // it in the deps array of scheduleSave.
+        if (partial.content_html !== undefined) {
+          setTimeout(() => repaginateRef.current?.(), 50);
+        }
       }, AUTOSAVE_DELAY);
     },
     [saveMutation],
@@ -1188,47 +1199,96 @@ export default function EditorScreen() {
   }, [doc, applyDocLegend]);
 
   // Inserts a real DOM sibling "— page break —" marker after every
-  // element with page-break-after:always in its inline style. Done via
-  // JS so the marker sits BETWEEN the two pages (as a sibling) instead
-  // of being a pseudo-element pinned inside the page above it — which
-  // was making the ribbon float mid-cover. Markers are stripped from
-  // saves by stripDocLegend's sibling regex in the save path.
+  // element with page-break-after:always in its inline style, AND
+  // auto-paginates long bodies by inserting markers every "page worth"
+  // of pixels (based on the writer's chosen page size). Done via JS
+  // so markers sit between blocks as siblings, not inside them.
+  // Markers are stripped from saves by stripDocLegend.
   const applyPageBreakMarkers = useCallback(() => {
     if (!doc) return;
+    // Resolve the page height in CSS pixels at 96 dpi for the writer's
+    // chosen page size. These are the standard printed-page heights
+    // minus 1.5" of combined top + bottom margin to match what a
+    // typical renderer leaves for body content.
+    const pageHeightForSize: Record<string, number> = {
+      Letter: 1056 - 144, // 11in * 96 - 1.5in margins
+      Legal: 1344 - 144, // 14in
+      A4: 1123 - 144,
+      A5: 794 - 96,
+    };
+    const pageHeight = pageHeightForSize[prefs.pageSize] ?? 912;
     const script = `(() => {
       try {
         var body = document.body;
         if (!body) return;
-        // Remove old markers first so we don't double-insert.
+        // Remove old auto-markers first so we don't double-insert.
         var olds = body.querySelectorAll('.mee-page-break-marker');
         olds.forEach(function(n){ n.parentNode && n.parentNode.removeChild(n); });
-        // Find every element whose inline style declares a page break.
-        var breaks = body.querySelectorAll('[style*="page-break-after"]');
-        breaks.forEach(function(el){
+
+        // Pass 1 — explicit breaks: every element whose inline style
+        // declares page-break-after gets a marker right after it.
+        var explicit = body.querySelectorAll('[style*="page-break-after"]');
+        explicit.forEach(function(el){
           if (!el.parentNode) return;
-          // Skip if the next sibling is already a marker.
-          var nx = el.nextSibling;
-          while (nx && nx.nodeType === 3 && !nx.textContent.trim()) nx = nx.nextSibling;
-          if (nx && nx.classList && nx.classList.contains('mee-page-break-marker')) return;
           var m = document.createElement('div');
           m.className = 'mee-page-break-marker';
           m.setAttribute('contenteditable','false');
           m.textContent = '— page break —';
           el.parentNode.insertBefore(m, el.nextSibling);
         });
+
+        // Pass 2 — auto-pagination: walk the body's TOP-LEVEL children
+        // and keep a running cumulative height. Every time the running
+        // sum crosses the page height, drop a marker after the current
+        // block and reset the counter. Markers themselves are skipped
+        // from the measurement so they don't throw the sum off.
+        var pageH = ${pageHeight};
+        var kids = Array.prototype.slice.call(body.children);
+        var running = 0;
+        for (var i = 0; i < kids.length; i++) {
+          var child = kids[i];
+          if (!child || !child.getBoundingClientRect) continue;
+          // Skip our own injected view-only chips.
+          if (child.classList && (
+            child.classList.contains('mee-page-break-marker') ||
+            child.classList.contains('mee-doc-legend')
+          )) continue;
+          var r = child.getBoundingClientRect();
+          running += r.height;
+          if (running >= pageH) {
+            // Only add if the next sibling isn't already a marker.
+            var nx = child.nextSibling;
+            while (nx && nx.nodeType === 3 && !nx.textContent.trim()) nx = nx.nextSibling;
+            var alreadyMarker = nx && nx.classList && nx.classList.contains('mee-page-break-marker');
+            if (!alreadyMarker && i < kids.length - 1) {
+              var m2 = document.createElement('div');
+              m2.className = 'mee-page-break-marker';
+              m2.setAttribute('contenteditable','false');
+              m2.textContent = '— page break —';
+              child.parentNode.insertBefore(m2, child.nextSibling);
+            }
+            running = 0;
+          }
+        }
       } catch (e) { /* non-fatal */ }
       true;
     })();`;
     try {
       editorRef.current?.injectJavascript?.(script);
     } catch { /* non-fatal */ }
-  }, [doc]);
+  }, [doc, prefs.pageSize]);
 
   useEffect(() => {
     if (!doc) return;
     const h = setTimeout(applyPageBreakMarkers, 500);
     return () => clearTimeout(h);
   }, [doc, applyPageBreakMarkers]);
+
+  // Latch the paginator into a ref so scheduleSave (declared earlier
+  // in the component body) can trigger it after each autosave.
+  useEffect(() => {
+    repaginateRef.current = applyPageBreakMarkers;
+  }, [applyPageBreakMarkers]);
 
   // ---------- Per-doc density override ----------
   // Switches this document's density between Compact / Comfortable /
@@ -1399,15 +1459,16 @@ export default function EditorScreen() {
       }
       ul, ol { padding-left: 24px; }
 
-      /* Cover sections — cap the editor-time height so writers can
-         actually see the template body that follows. The cover retains
-         page-break-after:always for print/export.  Before this cap, a
-         cover's own min-height:100vh plus the tablet viewport (~1200px)
-         hid the template body beneath a wall of empty space. */
+      /* Cover sections — DON'T cap them to a full screen; let them
+         shrink to their actual content height so the body doesn't
+         get pushed into dead space. The old 100vh (full viewport) is
+         neutralised; the natural padding + content height is what you
+         see in the editor. Print/export still honour page-break-after
+         for a real page break. */
       section.mee-cover,
       section.mee-cover-frame,
       section.mee-cover-option {
-        min-height: 820px !important;
+        min-height: 0 !important;
       }
 
       /* ---------- App-wide "— page break —" divider ---------- */
