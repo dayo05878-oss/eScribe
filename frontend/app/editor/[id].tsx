@@ -74,11 +74,24 @@ import {
   saveDocAsUserTemplate,
 } from "@/src/lib/user-templates";
 import { useEntitlements } from "@/src/lib/entitlements";
-import { useWriterPrefs } from "@/src/lib/writer-prefs";
+import { useWriterPrefs, PAGE_NUM_LOCATION_LABEL } from "@/src/lib/writer-prefs";
+import { readDocOrientation } from "@/src/lib/orientation";
 import { useCustomFonts } from "@/src/lib/custom-fonts";
 import { storage } from "@/src/utils/storage";
 import { useTheme } from "@/src/theme";
 import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
+
+// Strips the non-printing doc-state legend chip out of a document's
+// HTML before we persist or export it. The chip is a view-only badge
+// injected by `applyDocLegend` at runtime; it must never land in the
+// saved content or the writer's exports.
+function stripDocLegend(html: string): string {
+  if (!html) return html;
+  return html.replace(
+    /<div\s+[^>]*data-mee-legend[^>]*>[\s\S]*?<\/div>\s*/gi,
+    "",
+  );
+}
 
 export default function EditorScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -336,6 +349,15 @@ export default function EditorScreen() {
       font_family?: string;
       font_size?: number;
     }) => {
+      // Strip the non-printing legend chip from any HTML we're about
+      // to persist — the chip is a view-only annotation injected by
+      // applyDocLegend and must never make it into the saved doc.
+      if (partial.content_html !== undefined) {
+        partial = {
+          ...partial,
+          content_html: stripDocLegend(partial.content_html),
+        };
+      }
       if (saveTimer.current) clearTimeout(saveTimer.current);
       saveTimer.current = setTimeout(() => {
         saveMutation.mutate(partial);
@@ -1076,6 +1098,72 @@ export default function EditorScreen() {
     return () => clearTimeout(h);
   }, [doc, readingTheme, fontSize, prefs.lineSpacing, applyReadingTheme]);
 
+  // ---------- Doc-state legend chip ----------
+  // Injects (or updates) a small non-printing badge at the very top
+  // of the editor body that summarises how this document is paginated
+  // — orientation, page size, page-number style and location. A
+  // writer glancing at the top of the doc can see "Portrait · Letter
+  // · Numbered 1 2 3 (bottom-centre)" without hunting through menus.
+  //
+  // The chip is keyed with `data-mee-legend` so we can remove or
+  // replace it on prefs change without touching the writer's actual
+  // content. It carries `contenteditable="false"` so the caret never
+  // lands inside it.
+  const applyDocLegend = useCallback(() => {
+    if (!doc) return;
+    const orientation = readDocOrientation(doc.content_html || "");
+    const parts: { label: string; value: string }[] = [
+      {
+        label: "Orientation",
+        value: orientation === "landscape" ? "Landscape" : "Portrait",
+      },
+      { label: "Page", value: prefs.pageSize },
+    ];
+    if (prefs.pageNumbers) {
+      const where = PAGE_NUM_LOCATION_LABEL[prefs.pageNumLocation] ?? "";
+      parts.push({
+        label: "Numbered",
+        value: `1 2 3 · ${where}`.trim(),
+      });
+    } else {
+      parts.push({ label: "Numbering", value: "Off" });
+    }
+    const pillsHtml = parts
+      .map(
+        (p) =>
+          `<span class="mee-legend-label">${p.label}</span>` +
+          `<span class="mee-legend-pill">${p.value}</span>`,
+      )
+      .join("");
+    const legendHtml =
+      `<div data-mee-legend="1" contenteditable="false">${pillsHtml}</div>`;
+    const script = `(() => {
+      try {
+        var body = document.body;
+        if (!body) return;
+        var old = body.querySelector('[data-mee-legend]');
+        if (old && old.parentNode === body) body.removeChild(old);
+        var tmp = document.createElement('div');
+        tmp.innerHTML = ${JSON.stringify(legendHtml)};
+        var chip = tmp.firstChild;
+        if (chip) body.insertBefore(chip, body.firstChild);
+      } catch (e) { /* non-fatal */ }
+      true;
+    })();`;
+    try {
+      editorRef.current?.injectJavascript?.(script);
+    } catch {
+      /* web preview — handled by useEffect below */
+    }
+  }, [doc, prefs.pageSize, prefs.pageNumbers, prefs.pageNumLocation]);
+
+  // Keep the legend in sync with the doc load and any pref changes.
+  useEffect(() => {
+    if (!doc) return;
+    const h = setTimeout(applyDocLegend, 450);
+    return () => clearTimeout(h);
+  }, [doc, applyDocLegend]);
+
   // ---------- Markdown / plain-text import ----------
   const handleImportText = () => {
     const text = importText;
@@ -1258,6 +1346,48 @@ export default function EditorScreen() {
       @media print {
         /* Never print the editor's page-break divider. */
         [style*="page-break-after"]::after { display: none !important; }
+        /* Never print the doc-state legend chip at the top. */
+        [data-mee-legend] { display: none !important; }
+      }
+
+      /* ---------- Doc-state legend chip ----------
+         A non-printing badge pinned to the top of the document that
+         tells the writer at a glance what paging/orientation rules
+         the doc is currently set up with: orientation, page size,
+         page-number style and location. Injected via JS (see
+         applyDocLegend) and keyed with \`data-mee-legend\` so we can
+         update or remove it without touching the writer's content. */
+      [data-mee-legend] {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin: 0 0 20px 0;
+        padding: 8px 12px;
+        border: 1px dashed #B9AF97;
+        border-radius: 3px;
+        background: rgba(185, 175, 151, 0.08);
+        color: #7A6E55;
+        font-family: -apple-system, system-ui, sans-serif;
+        font-size: 10px;
+        letter-spacing: 1.5px;
+        font-weight: 700;
+        text-transform: uppercase;
+        user-select: none;
+        pointer-events: none;
+        line-height: 1.6;
+      }
+      [data-mee-legend] .mee-legend-label {
+        color: #9B8E7A;
+        margin-right: 10px;
+      }
+      [data-mee-legend] .mee-legend-pill {
+        display: inline-block;
+        padding: 2px 8px;
+        background: rgba(255,255,255,0.6);
+        border: 1px solid rgba(185, 175, 151, 0.4);
+        border-radius: 999px;
+        color: #5B4F38;
+        margin-right: 6px;
       }
     `,
     // eslint-disable-next-line react-hooks/exhaustive-deps
