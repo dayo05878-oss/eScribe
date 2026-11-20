@@ -255,6 +255,35 @@ p { margin: 0.5em 0; }
 ul, ol { padding-left: 1.4em; }
 blockquote { margin: 0.5em 0; padding-left: 1em; border-left: 3px solid #C9C7BE; color: #4D4B46; }
 section { break-inside: auto; }
+
+/* ---------- Pagination keep-together rules ----------
+   Mirrors the editor's JS paginator so printed output breaks at the
+   same natural boundaries the writer sees on screen. */
+/* Never orphan a heading at the bottom of a page. */
+h1, h2, h3, h4, h5, h6 {
+  break-after: avoid;
+  page-break-after: avoid;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+/* Don't split a paragraph across pages if we can avoid it. */
+p, li, blockquote {
+  orphans: 3;
+  widows: 3;
+}
+/* Keep images and their captions together. */
+img, figure, figcaption {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+/* Table rows should not split mid-row. */
+tr, th, td {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+/* Table header rows repeat on continuation. */
+thead { display: table-header-group; }
+tfoot { display: table-footer-group; }
 </style>
 </head>
 <body>

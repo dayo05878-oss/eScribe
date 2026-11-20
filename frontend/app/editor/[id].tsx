@@ -1253,10 +1253,29 @@ export default function EditorScreen() {
         // Pass 2 — auto-pagination: walk the body's TOP-LEVEL children
         // and keep a running cumulative height. Every time the running
         // sum crosses the page height, drop a marker after the current
-        // block and reset the counter. Markers themselves are skipped
-        // from the measurement so they don't throw the sum off.
+        // block and reset the counter.
+        //
+        // Keep-together: if the block we're about to break AFTER is a
+        // heading (h1..h6) or a block whose immediate next sibling is
+        // also tightly coupled (table caption → table), we move the
+        // break BEFORE the heading instead, so the heading stays with
+        // its following paragraph on the next page.
         var pageH = ${pageHeight};
         var kids = Array.prototype.slice.call(body.children);
+        function isHeading(el) {
+          if (!el || !el.tagName) return false;
+          var t = el.tagName.toUpperCase();
+          return t === 'H1' || t === 'H2' || t === 'H3' ||
+                 t === 'H4' || t === 'H5' || t === 'H6';
+        }
+        function nextRealSibling(start) {
+          var n = start && start.nextSibling;
+          while (n && (
+            n.nodeType === 3 && !n.textContent.trim() ||
+            n.classList && n.classList.contains('mee-page-break-marker')
+          )) n = n.nextSibling;
+          return n && n.nodeType === 1 ? n : null;
+        }
         var running = 0;
         for (var i = 0; i < kids.length; i++) {
           var child = kids[i];
@@ -1268,13 +1287,47 @@ export default function EditorScreen() {
           var r = child.getBoundingClientRect();
           running += r.height;
           if (running >= pageH) {
-            var nx = child.nextSibling;
-            while (nx && nx.nodeType === 3 && !nx.textContent.trim()) nx = nx.nextSibling;
-            var alreadyMarker = nx && nx.classList && nx.classList.contains('mee-page-break-marker');
-            if (!alreadyMarker && i < kids.length - 1) {
-              child.parentNode.insertBefore(mkMarker(), child.nextSibling);
+            if (i >= kids.length - 1) continue; // nothing after — skip
+            // Keep-together: if THIS block is a heading, place the
+            // break BEFORE it (push the heading to the next page) so
+            // it doesn't orphan from the paragraph that follows.
+            var insertBeforeTarget = null;
+            if (isHeading(child)) {
+              insertBeforeTarget = child;
+              // Subtract this heading's height from the running sum
+              // so we don't double-count it on the next page.
+              running = r.height;
+            } else {
+              // Also keep-together: if the NEXT real sibling is a
+              // heading-with-no-following-content we're about to push
+              // the heading alone onto the next page. Prefer breaking
+              // one block earlier.
+              var nx = nextRealSibling(child);
+              if (isHeading(nx)) {
+                insertBeforeTarget = nx;
+                running = 0;
+              } else {
+                running = 0;
+              }
             }
-            running = 0;
+            if (insertBeforeTarget) {
+              var nx2 = insertBeforeTarget.previousSibling;
+              var already = nx2 && nx2.classList &&
+                nx2.classList.contains('mee-page-break-marker');
+              if (!already) {
+                insertBeforeTarget.parentNode.insertBefore(
+                  mkMarker(), insertBeforeTarget,
+                );
+              }
+            } else {
+              var nxt = child.nextSibling;
+              while (nxt && nxt.nodeType === 3 && !nxt.textContent.trim()) nxt = nxt.nextSibling;
+              var alreadyMarker = nxt && nxt.classList &&
+                nxt.classList.contains('mee-page-break-marker');
+              if (!alreadyMarker) {
+                child.parentNode.insertBefore(mkMarker(), child.nextSibling);
+              }
+            }
           }
         }
       } catch (e) { /* non-fatal */ }
@@ -2092,6 +2145,21 @@ export default function EditorScreen() {
         toggles={moreToggles}
         density={prefs.density}
         onDensityChange={handleDensityChange}
+        onInsertPageBreak={() => {
+          setShowMore(false);
+          // Insert an empty div with page-break-after at the current
+          // caret. The paginator will pick it up (Pass 1 explicit
+          // breaks) and the print engine honours it for real paper too.
+          const html =
+            '<div style="page-break-after:always;border-top:1px dashed #C7BFAE;margin:1em 0;"></div><p><br/></p>';
+          try {
+            if (isWeb) webEditorRef.current?.insertHTML?.(html);
+            else editorRef.current?.insertHTML?.(html);
+          } catch { /* non-fatal */ }
+          // Re-run the paginator so the new break shows immediately
+          // instead of waiting for the next autosave tick.
+          setTimeout(() => applyPageBreakMarkers(), 120);
+        }}
         hasFindReplace={ent.has("snippet_presets")}
         hasUserTemplates={ent.has("user_templates")}
         hasDocxImport={ent.has("docx_import")}

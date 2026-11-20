@@ -51,6 +51,7 @@ export type MoreOptionsModalProps = {
   // designer baked in (headings stay relatively bigger than body).
   density: Density;
   onDensityChange: (d: Density) => void;
+  onInsertPageBreak: () => void;
 
   hasFindReplace: boolean;
   hasUserTemplates: boolean;
@@ -82,6 +83,7 @@ export function MoreOptionsModal({
   toggles,
   density,
   onDensityChange,
+  onInsertPageBreak,
   hasFindReplace,
   hasUserTemplates,
   hasDocxImport,
@@ -200,6 +202,20 @@ export function MoreOptionsModal({
                 </View>
               </View>
             </View>
+
+            <TouchableOpacity
+              style={styles.moreRow}
+              onPress={onInsertPageBreak}
+              testID="editor-insert-page-break"
+            >
+              <Feather name="scissors" size={18} color={colors.brandPrimary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.moreRowLabel}>Insert page break</Text>
+                <Text style={styles.moreRowHint}>
+                  Force a new page here — the next line starts on a fresh page
+                </Text>
+              </View>
+            </TouchableOpacity>
 
             <TouchableOpacity
               style={styles.moreRow}
