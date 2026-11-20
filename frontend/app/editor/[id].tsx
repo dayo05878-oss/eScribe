@@ -1221,20 +1221,33 @@ export default function EditorScreen() {
       try {
         var body = document.body;
         if (!body) return;
+        // Enable the "paper" visual and expose the page height to CSS.
+        body.classList.add('mee-pages-on');
+        body.style.setProperty('--mee-page-h', ${pageHeight} + 'px');
+
         // Remove old auto-markers first so we don't double-insert.
         var olds = body.querySelectorAll('.mee-page-break-marker');
         olds.forEach(function(n){ n.parentNode && n.parentNode.removeChild(n); });
+
+        // Running page counter — incremented as we insert each
+        // divider so the chip reads "page 2", "page 3", etc.
+        var pageNum = 1;
+        function mkMarker() {
+          pageNum += 1;
+          var m = document.createElement('div');
+          m.className = 'mee-page-break-marker';
+          m.setAttribute('contenteditable','false');
+          m.innerHTML = '— page break —' +
+            '<span class="mee-pg-num">PAGE ' + pageNum + '</span>';
+          return m;
+        }
 
         // Pass 1 — explicit breaks: every element whose inline style
         // declares page-break-after gets a marker right after it.
         var explicit = body.querySelectorAll('[style*="page-break-after"]');
         explicit.forEach(function(el){
           if (!el.parentNode) return;
-          var m = document.createElement('div');
-          m.className = 'mee-page-break-marker';
-          m.setAttribute('contenteditable','false');
-          m.textContent = '— page break —';
-          el.parentNode.insertBefore(m, el.nextSibling);
+          el.parentNode.insertBefore(mkMarker(), el.nextSibling);
         });
 
         // Pass 2 — auto-pagination: walk the body's TOP-LEVEL children
@@ -1248,7 +1261,6 @@ export default function EditorScreen() {
         for (var i = 0; i < kids.length; i++) {
           var child = kids[i];
           if (!child || !child.getBoundingClientRect) continue;
-          // Skip our own injected view-only chips.
           if (child.classList && (
             child.classList.contains('mee-page-break-marker') ||
             child.classList.contains('mee-doc-legend')
@@ -1256,16 +1268,11 @@ export default function EditorScreen() {
           var r = child.getBoundingClientRect();
           running += r.height;
           if (running >= pageH) {
-            // Only add if the next sibling isn't already a marker.
             var nx = child.nextSibling;
             while (nx && nx.nodeType === 3 && !nx.textContent.trim()) nx = nx.nextSibling;
             var alreadyMarker = nx && nx.classList && nx.classList.contains('mee-page-break-marker');
             if (!alreadyMarker && i < kids.length - 1) {
-              var m2 = document.createElement('div');
-              m2.className = 'mee-page-break-marker';
-              m2.setAttribute('contenteditable','false');
-              m2.textContent = '— page break —';
-              child.parentNode.insertBefore(m2, child.nextSibling);
+              child.parentNode.insertBefore(mkMarker(), child.nextSibling);
             }
             running = 0;
           }
@@ -1472,13 +1479,11 @@ export default function EditorScreen() {
       }
 
       /* ---------- App-wide "— page break —" divider ---------- */
-      /* Kept empty on purpose — the divider is now inserted as a real
-         sibling element (class "mee-page-break-marker") via the JS
-         injector in applyPageBreakMarkers so it sits BETWEEN the two
-         pages instead of inside the one above it. Styles for the
-         inserted element are below. */
       .mee-page-break-marker {
-        display: block;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
         margin: 4px -4px 4px;
         padding: 8px 16px;
         text-align: center;
@@ -1500,11 +1505,44 @@ export default function EditorScreen() {
           rgba(185, 175, 151, 0.12) 11px
         );
       }
+      /* Running page-number badge injected on the divider's right side. */
+      .mee-page-break-marker .mee-pg-num {
+        position: absolute;
+        right: 14px;
+        padding: 2px 10px;
+        background: rgba(255,255,255,0.75);
+        border: 1px solid rgba(185, 175, 151, 0.4);
+        border-radius: 999px;
+        color: #5B4F38;
+        font-size: 10px;
+        letter-spacing: 1.5px;
+      }
+      .mee-page-break-marker { position: relative; }
+
+      /* ---------- Page frames ----------
+         Subtle horizontal rules at every page boundary and a faint
+         "paper" tint difference between odd/even stretches of content.
+         Combined with the dividers, this gives writers a visible sense
+         of "pages" without needing a heavy multi-container pagination
+         engine. Pure cosmetic, non-printing. */
+      body.mee-pages-on {
+        /* Vertical ruled "paper" look — a soft repeating background
+           that reinforces the pagination rhythm at the body level. */
+        background:
+          repeating-linear-gradient(
+            to bottom,
+            rgba(255, 253, 247, 0) 0,
+            rgba(255, 253, 247, 0) calc(var(--mee-page-h, 912px) - 1px),
+            rgba(185, 175, 151, 0.08) calc(var(--mee-page-h, 912px) - 1px),
+            rgba(185, 175, 151, 0.08) var(--mee-page-h, 912px)
+          ),
+          #FDFCF8;
+      }
 
       @media print {
-        /* Never print the page-break divider or the doc-state legend. */
         .mee-page-break-marker { display: none !important; }
         .mee-doc-legend { display: none !important; }
+        body.mee-pages-on { background: #FFFFFF !important; }
       }
 
       /* ---------- Doc-state legend chip ----------
