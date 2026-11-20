@@ -86,16 +86,16 @@ import { storage } from "@/src/utils/storage";
 import { useTheme } from "@/src/theme";
 import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
 
-// Strips the non-printing doc-state legend chip out of a document's
-// HTML before we persist or export it. The chip is a view-only badge
-// injected by `applyDocLegend` at runtime; it must never land in the
-// saved content or the writer's exports.
+// Strips the non-printing doc-state legend chip AND page-break markers
+// out of a document's HTML before we persist or export it. Both are
+// view-only annotations injected at runtime; they must never land in
+// the saved content or exports.
 function stripDocLegend(html: string): string {
   if (!html) return html;
-  return html.replace(
-    /<div\s+[^>]*data-mee-legend[^>]*>[\s\S]*?<\/div>\s*/gi,
-    "",
-  );
+  return html
+    .replace(/<div\s+[^>]*class="[^"]*mee-doc-legend[^"]*"[^>]*>[\s\S]*?<\/div>\s*/gi, "")
+    .replace(/<div\s+[^>]*data-mee-legend[^>]*>[\s\S]*?<\/div>\s*/gi, "")
+    .replace(/<div\s+[^>]*class="[^"]*mee-page-break-marker[^"]*"[^>]*>[\s\S]*?<\/div>\s*/gi, "");
 }
 
 export default function EditorScreen() {
@@ -1141,12 +1141,12 @@ export default function EditorScreen() {
       )
       .join("");
     const legendHtml =
-      `<div data-mee-legend="1" contenteditable="false">${pillsHtml}</div>`;
+      `<div class="mee-doc-legend" contenteditable="false">${pillsHtml}</div>`;
     const script = `(() => {
       try {
         var body = document.body;
         if (!body) return;
-        var old = body.querySelector('[data-mee-legend]');
+        var old = body.querySelector('.mee-doc-legend');
         if (old && old.parentNode === body) body.removeChild(old);
         var tmp = document.createElement('div');
         tmp.innerHTML = ${JSON.stringify(legendHtml)};
@@ -1168,6 +1168,49 @@ export default function EditorScreen() {
     const h = setTimeout(applyDocLegend, 450);
     return () => clearTimeout(h);
   }, [doc, applyDocLegend]);
+
+  // Inserts a real DOM sibling "— page break —" marker after every
+  // element with page-break-after:always in its inline style. Done via
+  // JS so the marker sits BETWEEN the two pages (as a sibling) instead
+  // of being a pseudo-element pinned inside the page above it — which
+  // was making the ribbon float mid-cover. Markers are stripped from
+  // saves by stripDocLegend's sibling regex in the save path.
+  const applyPageBreakMarkers = useCallback(() => {
+    if (!doc) return;
+    const script = `(() => {
+      try {
+        var body = document.body;
+        if (!body) return;
+        // Remove old markers first so we don't double-insert.
+        var olds = body.querySelectorAll('.mee-page-break-marker');
+        olds.forEach(function(n){ n.parentNode && n.parentNode.removeChild(n); });
+        // Find every element whose inline style declares a page break.
+        var breaks = body.querySelectorAll('[style*="page-break-after"]');
+        breaks.forEach(function(el){
+          if (!el.parentNode) return;
+          // Skip if the next sibling is already a marker.
+          var nx = el.nextSibling;
+          while (nx && nx.nodeType === 3 && !nx.textContent.trim()) nx = nx.nextSibling;
+          if (nx && nx.classList && nx.classList.contains('mee-page-break-marker')) return;
+          var m = document.createElement('div');
+          m.className = 'mee-page-break-marker';
+          m.setAttribute('contenteditable','false');
+          m.textContent = '— page break —';
+          el.parentNode.insertBefore(m, el.nextSibling);
+        });
+      } catch (e) { /* non-fatal */ }
+      true;
+    })();`;
+    try {
+      editorRef.current?.injectJavascript?.(script);
+    } catch { /* non-fatal */ }
+  }, [doc]);
+
+  useEffect(() => {
+    if (!doc) return;
+    const h = setTimeout(applyPageBreakMarkers, 500);
+    return () => clearTimeout(h);
+  }, [doc, applyPageBreakMarkers]);
 
   // ---------- Per-doc density override ----------
   // Switches this document's density between Compact / Comfortable /
@@ -1198,9 +1241,10 @@ export default function EditorScreen() {
       setTimeout(() => {
         applyReadingTheme(readingTheme);
         applyDocLegend();
+        applyPageBreakMarkers();
       }, 250);
     },
-    [prefs, isWeb, scheduleSave, applyReadingTheme, readingTheme, applyDocLegend],
+    [prefs, isWeb, scheduleSave, applyReadingTheme, readingTheme, applyDocLegend, applyPageBreakMarkers],
   );
 
   // ---------- Markdown / plain-text import ----------
@@ -1348,21 +1392,16 @@ export default function EditorScreen() {
         min-height: 820px !important;
       }
 
-      /* ---------- App-wide "— page break —" divider ----------
-         Every element in a document that declares page-break-after:
-         always (covers, section-breaks, etc.) gets a visible dashed
-         divider rendered via a pseudo-element. This is editor-only —
-         the @media print rule below hides the divider during print
-         and export, so printed pages are unchanged.
-
-         The attribute-selector style*="page-break-after" catches
-         both page-break-after: always and the un-spaced variant
-         page-break-after:always that templates write. */
-      [style*="page-break-after"]::after {
-        content: "— page break —";
+      /* ---------- App-wide "— page break —" divider ---------- */
+      /* Kept empty on purpose — the divider is now inserted as a real
+         sibling element (class "mee-page-break-marker") via the JS
+         injector in applyPageBreakMarkers so it sits BETWEEN the two
+         pages instead of inside the one above it. Styles for the
+         inserted element are below. */
+      .mee-page-break-marker {
         display: block;
-        margin: 28px -4px 0;
-        padding: 10px 16px;
+        margin: 4px -4px 4px;
+        padding: 8px 16px;
         text-align: center;
         font-family: -apple-system, system-ui, sans-serif;
         font-size: 10px;
@@ -1382,23 +1421,21 @@ export default function EditorScreen() {
           rgba(185, 175, 151, 0.12) 11px
         );
       }
+
       @media print {
-        /* Never print the editor's page-break divider. */
-        [style*="page-break-after"]::after { display: none !important; }
-        /* Never print the doc-state legend chip at the top. */
-        [data-mee-legend] { display: none !important; }
+        /* Never print the page-break divider or the doc-state legend. */
+        .mee-page-break-marker { display: none !important; }
+        .mee-doc-legend { display: none !important; }
       }
 
       /* ---------- Doc-state legend chip ----------
-         A non-printing badge pinned to the top of the document that
-         tells the writer at a glance what paging/orientation rules
-         the doc is currently set up with: orientation, page size,
-         page-number style and location. Injected via JS (see
-         applyDocLegend) and keyed with data-mee-legend so we can
-         update or remove it without touching the writer's content. */
-      [data-mee-legend] {
+         Uses a plain class selector (rather than an attribute selector)
+         because some rich-text editor sanitizers strip unknown data-*
+         attributes but preserve class names. */
+      .mee-doc-legend {
         display: flex;
         flex-wrap: wrap;
+        align-items: center;
         gap: 6px;
         margin: 0 0 20px 0;
         padding: 8px 12px;
@@ -1415,18 +1452,18 @@ export default function EditorScreen() {
         pointer-events: none;
         line-height: 1.6;
       }
-      [data-mee-legend] .mee-legend-label {
+      .mee-doc-legend .mee-legend-label {
         color: #9B8E7A;
-        margin-right: 10px;
+        margin-right: 6px;
       }
-      [data-mee-legend] .mee-legend-pill {
+      .mee-doc-legend .mee-legend-pill {
         display: inline-block;
         padding: 2px 8px;
         background: rgba(255,255,255,0.6);
         border: 1px solid rgba(185, 175, 151, 0.4);
         border-radius: 999px;
         color: #5B4F38;
-        margin-right: 6px;
+        margin-right: 10px;
       }
     `,
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1924,10 +1961,12 @@ export default function EditorScreen() {
         onPrint={onPrint}
         onMoreTools={() => {
           setShowFileOps(false);
-          // Give the backdrop a frame to fade before opening the next
-          // modal — simultaneous modal transitions can briefly ghost
-          // the backdrop on Android.
-          setTimeout(() => setShowMore(true), 50);
+          // Give the File-ops dropdown's backdrop time to fade out
+          // before we open the next modal. On some Android tablets a
+          // 50ms delay was too tight and the second Modal briefly
+          // ghost-backdropped or didn't open at all. 300ms is safely
+          // past the fade animation.
+          setTimeout(() => setShowMore(true), 300);
         }}
       />
 
