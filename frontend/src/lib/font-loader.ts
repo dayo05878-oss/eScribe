@@ -20,23 +20,26 @@ import { Platform } from "react-native";
 const loaded = new Set<string>();
 const inflight = new Map<string, Promise<boolean>>();
 
-// Ancient IE User-Agent coaxes Google Fonts into serving plain TTF
-// URLs rather than woff2 (which Android expo-font cannot parse).
+// Mac OS X 10.5 Safari User-Agent — Google Fonts serves plain TTF (not
+// EOT or WOFF) to this UA. An IE-era UA returns EOT which Android
+// cannot parse; a modern UA returns WOFF2 which Android expo-font
+// cannot parse. Safari 4 lands right in the sweet spot.
 const LEGACY_UA =
-  "Mozilla/4.0 (compatible; MSIE 8.0; Windows NT 6.1; Trident/4.0)";
+  "Mozilla/5.0 (Macintosh; U; Intel Mac OS X 10_5_7; en-us) AppleWebKit/530.19 (KHTML, like Gecko) Version/4.0.2 Safari/530.19";
 
 function safeFilename(family: string): string {
   return family.replace(/[^A-Za-z0-9_-]/g, "_");
 }
 
 function localPathFor(family: string): string {
-  // Always save as .ttf — Google's legacy-UA endpoint returns TrueType
-  // and expo-font recognises it on both platforms.
-  return `${FileSystem.documentDirectory ?? ""}fonts/${safeFilename(family)}.ttf`;
+  // v2 — `fonts/` held EOT files served by Google to the old IE-era
+  // User-Agent. Changing the dir forces every device to re-download
+  // into a clean folder with proper TrueType.
+  return `${FileSystem.documentDirectory ?? ""}fonts_v2/${safeFilename(family)}.ttf`;
 }
 
 async function ensureFontDir() {
-  const dir = `${FileSystem.documentDirectory ?? ""}fonts`;
+  const dir = `${FileSystem.documentDirectory ?? ""}fonts_v2`;
   try {
     const info = await FileSystem.getInfoAsync(dir);
     if (!info.exists) {
@@ -44,6 +47,25 @@ async function ensureFontDir() {
     }
   } catch {
     // Non-fatal — the Font.loadAsync step will surface any real error.
+  }
+}
+
+// Peeks at the first few bytes of a cached font file to confirm it's
+// a real TrueType / OpenType. A valid TTF starts with `\x00\x01\x00\x00`
+// (`0x00010000`) and an OTF starts with `OTTO` (`0x4F54544F`). Anything
+// else (EOT, WOFF, HTML error page) is treated as corrupt.
+async function fileLooksLikeTtf(uri: string): Promise<boolean> {
+  try {
+    const head = await FileSystem.readAsStringAsync(uri, {
+      encoding: FileSystem.EncodingType.Base64,
+      length: 4,
+      position: 0,
+    });
+    // Base64 of first 4 bytes. TTF magic `0x00010000` -> "AAEAAA==".
+    // OTF magic `OTTO` -> "T1RUTw==".
+    return head.startsWith("AAEAAA") || head.startsWith("T1RUTw");
+  } catch {
+    return false;
   }
 }
 
@@ -77,12 +99,14 @@ async function downloadThenLoad(
     await ensureFontDir();
     const dest = localPathFor(family);
     const info = await FileSystem.getInfoAsync(dest);
-    // Treat obviously-corrupt cached files (0-byte or tiny) as missing.
-    // The old loader silently wrote these when gstatic URLs started 404ing.
-    const existsAndSane =
+    // Treat obviously-corrupt cached files (0-byte or tiny) as missing,
+    // and verify the magic bytes so we don't trust an EOT/WOFF/HTML-error
+    // file that an older build may have saved under a `.ttf` name.
+    const bigEnough =
       info.exists &&
       typeof (info as { size?: number }).size === "number" &&
       ((info as { size?: number }).size ?? 0) > 2048;
+    const existsAndSane = bigEnough && (await fileLooksLikeTtf(dest));
     if (!existsAndSane) {
       if (info.exists) {
         try {
@@ -112,6 +136,18 @@ async function downloadThenLoad(
         } else {
           return false;
         }
+      }
+      // Final verification — if Google served us something that isn't
+      // TrueType (EOT, WOFF, HTML error), we must not hand it to
+      // Font.loadAsync as Android will silently fail to register it.
+      if (!(await fileLooksLikeTtf(dest))) {
+        if (__DEV__) {
+          console.warn("[fonts] downloaded file is not TTF", family, url);
+        }
+        try {
+          await FileSystem.deleteAsync(dest, { idempotent: true });
+        } catch { /* ignore */ }
+        return false;
       }
     }
     // Use the `{ uri }` object form — most reliable on Expo Go Android.
