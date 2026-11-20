@@ -10,6 +10,11 @@ import { useEditorStyles } from "@/src/components/editor/editor-styles";
 import type { ExportFormat } from "@/src/lib/exporters";
 import { useTheme } from "@/src/theme";
 import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
+import {
+  DENSITIES,
+  DENSITY_LABEL,
+  type Density,
+} from "@/src/lib/density-scale";
 
 type ToggleKey = "word" | "toolbar" | "font" | "guides";
 
@@ -41,6 +46,12 @@ export type MoreOptionsModalProps = {
 
   toggles: readonly MoreOptionsToggle[];
 
+  // Per-document density override. Switching rescales every font-size
+  // in the doc proportionally, preserving the hierarchy a template
+  // designer baked in (headings stay relatively bigger than body).
+  density: Density;
+  onDensityChange: (d: Density) => void;
+
   hasFindReplace: boolean;
   hasUserTemplates: boolean;
   hasDocxImport: boolean;
@@ -69,6 +80,8 @@ export function MoreOptionsModal({
   visible,
   onClose,
   toggles,
+  density,
+  onDensityChange,
   hasFindReplace,
   hasUserTemplates,
   hasDocxImport,
@@ -129,6 +142,64 @@ export function MoreOptionsModal({
                 />
               </View>
             ))}
+
+            {/* Density override — rescales every font-size in the
+                doc proportionally. The template designer's hierarchy
+                survives; the whole ramp just gets tighter or looser. */}
+            <View style={styles.moreRow} testID="editor-density">
+              <Feather name="maximize-2" size={18} color={colors.brandPrimary} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.moreRowLabel}>Density</Text>
+                <Text style={styles.moreRowHint}>
+                  Rescale every font size in this doc at once
+                </Text>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    marginTop: 8,
+                    gap: 6,
+                  }}
+                >
+                  {DENSITIES.map((d) => {
+                    const active = d === density;
+                    return (
+                      <TouchableOpacity
+                        key={d}
+                        onPress={() => onDensityChange(d)}
+                        testID={`density-${d}`}
+                        style={{
+                          flex: 1,
+                          paddingVertical: 8,
+                          paddingHorizontal: 10,
+                          borderRadius: 6,
+                          borderWidth: 1,
+                          borderColor: active
+                            ? colors.brandPrimary
+                            : colors.borderStrong,
+                          backgroundColor: active
+                            ? colors.brandPrimary
+                            : "transparent",
+                          alignItems: "center",
+                        }}
+                      >
+                        <Text
+                          style={{
+                            color: active
+                              ? colors.onBrandPrimary
+                              : colors.onSurface,
+                            fontSize: 12,
+                            fontWeight: "700",
+                            letterSpacing: 0.3,
+                          }}
+                        >
+                          {DENSITY_LABEL[d]}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+            </View>
 
             <TouchableOpacity
               style={styles.moreRow}

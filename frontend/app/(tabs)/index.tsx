@@ -8,7 +8,7 @@ import Feather from "@react-native-vector-icons/feather";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, Alert, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppHeader } from "@/src/components/app-header";
@@ -516,6 +516,25 @@ export default function HomeScreen() {
   };
 
   const selectedTpl = (templates ?? []).find((t) => t.id === prefs.templateId);
+  // For the Home recap pill: resolve the chosen cover's display name
+  // and the template's display name so writers can see the exact
+  // composition that tapping Go will launch. Cover Art Studio photo
+  // covers use a custom id that isn't in the templates list, so we
+  // fall back to the config's [Book Title] override or a generic
+  // "Photo cover" label.
+  const selectedCover = (templates ?? []).find(
+    (t) => t.id === prefs.coverOptionId,
+  );
+  const coverDisplayName = selectedCover
+    ? selectedCover.name
+    : prefs.coverOptionId.startsWith("coverart_")
+    ? prefs.coverConfig?.overrides?.["[Book Title]"] || "Photo cover"
+    : "";
+  const templateDisplayName = selectedTpl
+    ? selectedTpl.name
+    : !prefs.templateId || prefs.templateId === "blank" || prefs.templateId === "freestyle"
+    ? "Freestyle"
+    : "";
   const bottomPad = 160 + insets.bottom;
 
   return (
@@ -907,6 +926,55 @@ export default function HomeScreen() {
                       </>
                     )}
                   </Text>
+                </View>
+
+                {/* Composition recap — a read-only summary of exactly
+                    what tapping Go will build: the cover (customised
+                    palette + font) prepended to the template body.
+                    Shown dimmed until at least one of the two is
+                    picked. The live compact/comfortable/roomy density
+                    is included too so writers can see every setting
+                    their new doc inherits. */}
+                <View style={styles.recapPill} testID="home-composition-recap">
+                  <View style={styles.recapHead}>
+                    <Feather
+                      name="layers"
+                      size={11}
+                      color={colors.brandPrimary}
+                    />
+                    <Text style={styles.recapHeadText}>Composition</Text>
+                  </View>
+                  <View style={styles.recapRow}>
+                    <Text style={styles.recapLabel}>Cover</Text>
+                    <Text
+                      style={[
+                        styles.recapValue,
+                        !coverDisplayName && styles.recapValueDim,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {coverDisplayName || "None — plain first page"}
+                    </Text>
+                  </View>
+                  <View style={styles.recapRow}>
+                    <Text style={styles.recapLabel}>Template</Text>
+                    <Text
+                      style={[
+                        styles.recapValue,
+                        templateDisplayName === "Freestyle" && styles.recapValueDim,
+                      ]}
+                      numberOfLines={1}
+                    >
+                      {templateDisplayName || "Freestyle"}
+                    </Text>
+                  </View>
+                  <View style={styles.recapRow}>
+                    <Text style={styles.recapLabel}>Density</Text>
+                    <Text style={styles.recapValue}>
+                      {prefs.density.charAt(0).toUpperCase() +
+                        prefs.density.slice(1)}
+                    </Text>
+                  </View>
                 </View>
 
                 {parkedCount > 0 ? (
@@ -1466,6 +1534,57 @@ const useStyles = makeStyles((colors) => ({
     color: colors.onSurface,
     fontSize: 13,
     lineHeight: 18,
+  },
+
+  // --- Composition recap pill (step-5-ish; sits just above the Go FAB).
+  recapPill: {
+    marginHorizontal: spacing.lg,
+    marginTop: spacing.sm,
+    marginBottom: spacing.sm,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: colors.surfaceSecondary,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.border,
+  },
+  recapHead: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginBottom: 6,
+  },
+  recapHeadText: {
+    color: colors.brandPrimary,
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 1.5,
+    textTransform: "uppercase",
+  },
+  recapRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    paddingVertical: 2,
+    gap: 10,
+  },
+  recapLabel: {
+    color: colors.muted,
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+    width: 72,
+  },
+  recapValue: {
+    flex: 1,
+    color: colors.onSurface,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  recapValueDim: {
+    color: colors.muted,
+    fontWeight: "500",
+    fontStyle: "italic",
   },
 
   goFab: {

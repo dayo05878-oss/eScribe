@@ -76,6 +76,11 @@ import {
 import { useEntitlements } from "@/src/lib/entitlements";
 import { useWriterPrefs, PAGE_NUM_LOCATION_LABEL } from "@/src/lib/writer-prefs";
 import { readDocOrientation } from "@/src/lib/orientation";
+import {
+  type Density,
+  DENSITY_SCALE,
+  scaleHtmlFontSizes,
+} from "@/src/lib/density-scale";
 import { useCustomFonts } from "@/src/lib/custom-fonts";
 import { storage } from "@/src/utils/storage";
 import { useTheme } from "@/src/theme";
@@ -1164,6 +1169,40 @@ export default function EditorScreen() {
     return () => clearTimeout(h);
   }, [doc, applyDocLegend]);
 
+  // ---------- Per-doc density override ----------
+  // Switches this document's density between Compact / Comfortable /
+  // Roomy by rescaling every font-size in the current HTML at the
+  // RATIO of the new scale to the current scale. That way repeated
+  // toggles compose cleanly instead of compounding: comfortable (1.0)
+  // → roomy (1.1) → compact (0.9) ends at 0.9× the original, not at
+  // 0.9 × 1.1 × 1.0 = 0.99×.
+  const handleDensityChange = useCallback(
+    (next: Density) => {
+      if (next === prefs.density) return;
+      const currentScale = DENSITY_SCALE[prefs.density] ?? 1;
+      const nextScale = DENSITY_SCALE[next] ?? 1;
+      const ratio = nextScale / currentScale;
+      // Persist the new density choice for future doc creations too.
+      prefs.setDensity(next);
+      if (ratio === 1 || !latestHtml.current) return;
+      const rescaled = scaleHtmlFontSizes(latestHtml.current, ratio);
+      latestHtml.current = rescaled;
+      if (isWeb) webEditorRef.current?.setContentHTML?.(rescaled);
+      else editorRef.current?.setContentHTML?.(rescaled);
+      const plain = htmlToText(rescaled);
+      setCharCount(plain.length);
+      setWordCount(plain.trim() ? plain.trim().split(/\s+/).length : 0);
+      scheduleSave({ content_html: rescaled, content_text: plain });
+      // Nudge the reading theme + legend after the HTML swap so the
+      // injected styles still apply on the fresh DOM.
+      setTimeout(() => {
+        applyReadingTheme(readingTheme);
+        applyDocLegend();
+      }, 250);
+    },
+    [prefs, isWeb, scheduleSave, applyReadingTheme, readingTheme, applyDocLegend],
+  );
+
   // ---------- Markdown / plain-text import ----------
   const handleImportText = () => {
     const text = importText;
@@ -1896,6 +1935,8 @@ export default function EditorScreen() {
         visible={showMore}
         onClose={() => setShowMore(false)}
         toggles={moreToggles}
+        density={prefs.density}
+        onDensityChange={handleDensityChange}
         hasFindReplace={ent.has("snippet_presets")}
         hasUserTemplates={ent.has("user_templates")}
         hasDocxImport={ent.has("docx_import")}
