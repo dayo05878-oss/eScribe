@@ -14,6 +14,8 @@ import React, {
 
 import { storage } from "@/src/utils/storage";
 
+import { type Density, DENSITIES } from "./density-scale";
+
 const FONT_KEY = "writer.font_family";
 const SIZE_KEY = "writer.font_size";
 const PAGE_KEY = "writer.page_size";
@@ -26,6 +28,7 @@ const PAGE_ROTATION_KEY = "writer.page_rotation";
 const COVER_OPTION_KEY = "writer.cover_option";
 const COVER_CONFIG_KEY = "writer.cover_config";
 const COVER_STEP_DONE_KEY = "writer.cover_step_done";
+const DENSITY_KEY = "writer.density";
 
 export const FONT_SIZES = [10, 11, 12, 13, 14, 15, 16, 18, 20, 24, 28, 32] as const;
 export type FontSize = typeof FONT_SIZES[number];
@@ -136,6 +139,7 @@ type WriterPrefs = {
   // a cover or by tapping "No cover option" / "Skip / Clear". Used by
   // the Home step-5 pill to light up ("your template is waiting").
   coverStepDone: boolean;
+  density: Density;
   setFontFamily: (v: string) => void;
   setFontSize: (v: FontSize) => void;
   setPageSize: (v: PageSize) => void;
@@ -148,6 +152,7 @@ type WriterPrefs = {
   setCoverOptionId: (v: string) => void;
   setCoverConfig: (v: CoverConfig) => void;
   setCoverStepDone: (v: boolean) => void;
+  setDensity: (v: Density) => void;
   ready: boolean;
 };
 
@@ -169,6 +174,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
     defaultCoverConfig(),
   );
   const [coverStepDone, setCoverStepDoneState] = useState<boolean>(false);
+  const [density, setDensityState] = useState<Density>("comfortable");
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -188,6 +194,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
         defaultCoverConfig(),
       );
       const covStep = await storage.getItem<boolean>(COVER_STEP_DONE_KEY, false);
+      const dn = await storage.getItem<string>(DENSITY_KEY, "comfortable");
       if (f) setFontFamilyState(f);
       if (s && (FONT_SIZES as readonly number[]).includes(s)) setFontSizeState(s as FontSize);
       if (p && (PAGE_SIZES as readonly string[]).includes(p)) setPageSizeState(p as PageSize);
@@ -209,6 +216,9 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
         setCoverStepDoneState(covStep || Boolean(cov));
       } else if (cov) {
         setCoverStepDoneState(true);
+      }
+      if (dn && (DENSITIES as readonly string[]).includes(dn)) {
+        setDensityState(dn as Density);
       }
       setReady(true);
     })();
@@ -269,6 +279,10 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
     setCoverStepDoneState(v);
     await storage.setItem(COVER_STEP_DONE_KEY, v);
   }, []);
+  const setDensity = useCallback(async (v: Density) => {
+    setDensityState(v);
+    await storage.setItem(DENSITY_KEY, v);
+  }, []);
 
   const value = useMemo<WriterPrefs>(
     () => ({
@@ -284,6 +298,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       coverOptionId,
       coverConfig,
       coverStepDone,
+      density,
       setFontFamily,
       setFontSize,
       setPageSize,
@@ -296,6 +311,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       setCoverOptionId,
       setCoverConfig,
       setCoverStepDone,
+      setDensity,
       ready,
     }),
     [
@@ -311,6 +327,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       coverOptionId,
       coverConfig,
       coverStepDone,
+      density,
       setFontFamily,
       setFontSize,
       setPageSize,
@@ -323,6 +340,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       setCoverOptionId,
       setCoverConfig,
       setCoverStepDone,
+      setDensity,
       ready,
     ],
   );
@@ -348,6 +366,7 @@ export function useWriterPrefs(): WriterPrefs {
       coverOptionId: "",
       coverConfig: defaultCoverConfig(),
       coverStepDone: false,
+      density: "comfortable",
       setFontFamily: () => {},
       setFontSize: () => {},
       setPageSize: () => {},
@@ -360,6 +379,7 @@ export function useWriterPrefs(): WriterPrefs {
       setCoverOptionId: () => {},
       setCoverConfig: () => {},
       setCoverStepDone: () => {},
+      setDensity: () => {},
       ready: false,
     };
   }

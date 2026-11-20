@@ -15,6 +15,7 @@ import { AppHeader } from "@/src/components/app-header";
 import { api } from "@/src/lib/api";
 import { useBackground } from "@/src/lib/background";
 import { customiseCoverHtml } from "@/src/lib/cover-customize";
+import { scaleHtmlByDensity } from "@/src/lib/density-scale";
 import { combineCoverAndBody } from "@/src/lib/cover-frame";
 import { tierRank, tierVersion, useEntitlements } from "@/src/lib/entitlements";
 import { TIER_INFO, type Tier } from "@/src/lib/iap";
@@ -299,9 +300,14 @@ export default function HomeScreen() {
       const contentText = html
         ? html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()
         : "";
+      // Apply the writer's density scale (Compact / Comfortable / Roomy)
+      // uniformly across every font-size in the template HTML so the
+      // designer-set hierarchy is preserved while the whole ramp
+      // stretches or shrinks.
+      const scaledHtml = scaleHtmlByDensity(html, prefs.density);
       const doc = await api.createDocument({
         title,
-        content_html: html,
+        content_html: scaledHtml,
         content_text: contentText,
         font_family: prefs.fontFamily,
         font_size: prefs.fontSize,

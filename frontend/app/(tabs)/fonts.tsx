@@ -21,6 +21,12 @@ import { useEntitlements, tierRank } from "@/src/lib/entitlements";
 import { TIER_INFO, type Tier } from "@/src/lib/iap";
 import { loadGoogleFont } from "@/src/lib/font-loader";
 import { FONT_SIZES, PAGE_SIZES, useWriterPrefs, type FontSize, type PageSize } from "@/src/lib/writer-prefs";
+import {
+  DENSITIES,
+  DENSITY_DESCRIPTION,
+  DENSITY_LABEL,
+  DENSITY_SCALE,
+} from "@/src/lib/density-scale";
 import { usesNativeTabs } from "@/src/navigation";
 import { makeStyles, spacing, useTheme } from "@/src/theme";
 import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
@@ -282,6 +288,46 @@ export default function FontsScreen() {
             );
           })}
         </ScrollView>
+      </View>
+
+      {/* Template density — scales every font-size in a chosen
+          template up/down while preserving the designer's hierarchy. */}
+      <View style={styles.densityHead}>
+        <Text style={styles.miniLabel}>TEMPLATE DENSITY</Text>
+        <Text style={styles.densityHint} numberOfLines={1}>
+          {DENSITY_DESCRIPTION[prefs.density]}
+        </Text>
+      </View>
+      <View style={styles.densityRow}>
+        {DENSITIES.map((d) => {
+          const active = prefs.density === d;
+          return (
+            <TouchableOpacity
+              key={d}
+              onPress={() => prefs.setDensity(d)}
+              style={[styles.densityChip, active && styles.densityChipActive]}
+              testID={`density-chip-${d}`}
+              activeOpacity={0.85}
+            >
+              <Text
+                style={[
+                  styles.densityChipText,
+                  active && styles.densityChipTextActive,
+                ]}
+              >
+                {DENSITY_LABEL[d]}
+              </Text>
+              <Text
+                style={[
+                  styles.densityChipMultiplier,
+                  active && styles.densityChipMultiplierActive,
+                ]}
+              >
+                ×{DENSITY_SCALE[d].toFixed(1)}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
       </View>
 
       <Text style={styles.miniLabel}>DEFAULT FONT</Text>
@@ -641,6 +687,65 @@ const useStyles = makeStyles((colors) => ({
     gap: spacing.sm,
     paddingHorizontal: spacing.xl,
     alignItems: "center",
+  },
+
+  // Template density segment — three equal-width chips that fill the
+  // row width so Compact / Comfortable / Roomy feel balanced.
+  densityHead: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    paddingHorizontal: spacing.xl,
+    marginTop: spacing.md,
+    marginBottom: 6,
+    gap: spacing.sm,
+  },
+  densityHint: {
+    color: colors.muted,
+    fontSize: 11,
+    fontStyle: "italic",
+    flexShrink: 1,
+    textAlign: "right",
+  },
+  densityRow: {
+    flexDirection: "row",
+    paddingHorizontal: spacing.xl,
+    gap: spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  densityChip: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: spacing.md,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    gap: 2,
+  },
+  densityChipActive: {
+    backgroundColor: colors.brandPrimary,
+    borderColor: colors.brandPrimary,
+  },
+  densityChipText: {
+    color: colors.onSurface,
+    fontSize: 13,
+    fontWeight: "700",
+    letterSpacing: 0.2,
+  },
+  densityChipTextActive: {
+    color: colors.onBrandPrimary,
+  },
+  densityChipMultiplier: {
+    color: colors.muted,
+    fontSize: 10,
+    fontWeight: "600",
+    letterSpacing: 1,
+  },
+  densityChipMultiplierActive: {
+    color: colors.onBrandPrimary,
+    opacity: 0.85,
   },
 
   upsellFooter: {
