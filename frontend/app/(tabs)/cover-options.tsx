@@ -15,6 +15,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useBottomTabBarHeight } from "expo-router/build/react-navigation/bottom-tabs";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, Modal, Platform, Pressable, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { KeyboardAwareScrollView } from "react-native-keyboard-controller";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppHeader } from "@/src/components/app-header";
@@ -504,10 +505,14 @@ function CoverEditor({
             </TouchableOpacity>
           </View>
 
-          <ScrollView
-            style={{ flexGrow: 0 }}
+          <KeyboardAwareScrollView
+            style={{ flexGrow: 1, flexShrink: 1 }}
             contentContainerStyle={{ paddingBottom: spacing.lg }}
             keyboardShouldPersistTaps="handled"
+            // Push the focused input ~24pt above the keyboard so the
+            // writer can still see the label + a line of breathing room
+            // while typing.
+            bottomOffset={24}
           >
             {/* Preview */}
             <View style={styles.previewFrame}>
@@ -766,7 +771,7 @@ function CoverEditor({
                 Save your favourite palette+font combos here for one-tap reuse.
               </Text>
             ) : null}
-          </ScrollView>
+          </KeyboardAwareScrollView>
 
           <View style={styles.editorFoot}>
             <TouchableOpacity
