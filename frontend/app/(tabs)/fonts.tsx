@@ -167,16 +167,31 @@ export default function FontsScreen() {
           >
             {item.family}
           </Text>
+          {/* Glyph showcase — the capital/lowercase letters below have
+              the most distinctive shapes across families (double-storey
+              vs single-storey a/g, R-leg, Q-tail, ampersand). Rendering
+              them big makes family differences pop in the picker. */}
+          <Text
+            style={[
+              styles.fontGlyphs,
+              loaded && !locked ? { fontFamily: item.family } : undefined,
+              locked && { opacity: 0.55 },
+            ]}
+            numberOfLines={1}
+            key={`${item.family}-glyphs-${loadedTick}`}
+          >
+            Aa Gg Qq Rr &amp;
+          </Text>
           <Text
             style={[
               styles.fontSample,
               loaded && !locked ? { fontFamily: item.family } : undefined,
               locked && { opacity: 0.55 },
             ]}
-            numberOfLines={1}
+            numberOfLines={2}
             key={`${item.family}-sample-${loadedTick}`}
           >
-            AaBbCc — The quick brown fox jumps over 1234
+            The quick brown fox jumps over the lazy dog 0123456789
           </Text>
           <Text style={styles.fontDescription} numberOfLines={2}>
             {item.description}
@@ -691,14 +706,21 @@ const useStyles = makeStyles((colors) => ({
   fontRowSide: { alignItems: "flex-end", gap: 8 },
   fontName: {
     color: colors.onSurface,
-    fontSize: 24,
-    lineHeight: 32,
+    fontSize: 28,
+    lineHeight: 36,
     marginBottom: 2,
+  },
+  fontGlyphs: {
+    color: colors.onSurface,
+    fontSize: 32,
+    lineHeight: 40,
+    letterSpacing: 1,
+    marginBottom: 4,
   },
   fontSample: {
     color: colors.onSurfaceSecondary,
-    fontSize: 14,
-    lineHeight: 19,
+    fontSize: 16,
+    lineHeight: 22,
     marginBottom: 6,
   },
   fontDescription: {
