@@ -172,8 +172,22 @@ export function buildCoverPreviewHtml(
 ): string {
   const body = customiseCoverHtml(html, config);
   const isLandscape = config.orientation === "landscape";
+  // Inject Google Fonts stylesheet so the WebView actually loads
+  // the chosen heading face. Without this, the preview silently
+  // falls back to the system font and selecting "Libre Baskerville"
+  // or "Playfair Display" looks identical to picking "Fraunces".
+  const family = (config.fontFamily || "").trim();
+  const fontLink = family
+    ? `<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=${family.replace(
+        /\s+/g,
+        "+",
+      )}:ital,wght@0,400;0,700;1,400;1,700&display=swap" rel="stylesheet">`
+    : "";
   return `<!doctype html><html><head><meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
+${fontLink}
 <style>
   html,body{margin:0;padding:0;background:#EEE9DE;}
   .stage{width:100%;display:flex;justify-content:center;padding:16px;}
