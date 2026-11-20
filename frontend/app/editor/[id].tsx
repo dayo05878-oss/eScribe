@@ -1310,15 +1310,15 @@ export default function EditorScreen() {
       }
 
       /* ---------- App-wide "— page break —" divider ----------
-         Every element in a document that declares `page-break-after:
-         always` (covers, section-breaks, etc.) gets a visible dashed
+         Every element in a document that declares page-break-after:
+         always (covers, section-breaks, etc.) gets a visible dashed
          divider rendered via a pseudo-element. This is editor-only —
-         the \`@media print\` rule below hides the divider during print
+         the @media print rule below hides the divider during print
          and export, so printed pages are unchanged.
 
-         The attribute-selector `[style*="page-break-after"]` catches
-         both \`page-break-after: always\` and the un-spaced variant
-         \`page-break-after:always\` that templates write. */
+         The attribute-selector style*="page-break-after" catches
+         both page-break-after: always and the un-spaced variant
+         page-break-after:always that templates write. */
       [style*="page-break-after"]::after {
         content: "— page break —";
         display: block;
@@ -1355,7 +1355,7 @@ export default function EditorScreen() {
          tells the writer at a glance what paging/orientation rules
          the doc is currently set up with: orientation, page size,
          page-number style and location. Injected via JS (see
-         applyDocLegend) and keyed with \`data-mee-legend\` so we can
+         applyDocLegend) and keyed with data-mee-legend so we can
          update or remove it without touching the writer's content. */
       [data-mee-legend] {
         display: flex;
