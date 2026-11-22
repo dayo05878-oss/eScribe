@@ -241,6 +241,16 @@ export default function VersionsScreen() {
     return t("versions.ctaBuy", { tier: tierName, price });
   })();
 
+  // Live "preview tier" — the whole intro block re-paints in this
+  // tier's palette the moment a writer taps a card. Falls back to
+  // the owned tier only when no selection exists (which is rare —
+  // we pre-seed `selected` to `ent.tier` or blueprint on mount).
+  const previewTier: Tier = selected ?? ent.tier ?? "blueprint";
+  const previewPalette = TIER_PALETTES[previewTier];
+  const previewName = TIER_INFO[previewTier].name;
+  const previewVersion = tierVersion(previewTier);
+  const previewTagline = t(TIER_TAGLINE_KEY[previewTier]);
+
   return (
     <View
       style={[
@@ -269,21 +279,41 @@ export default function VersionsScreen() {
       </View>
 
       <View style={styles.introBlock}>
-        <Text style={styles.eyebrow}>
-          {isFirstRun
-            ? t("versions.eyebrowFirstRun")
-            : t("versions.eyebrow")}
-        </Text>
+        <View
+          style={[
+            styles.previewChip,
+            { backgroundColor: previewPalette.brandTertiary },
+          ]}
+        >
+          <View
+            style={[
+              styles.previewChipDot,
+              { backgroundColor: previewPalette.brandPrimary },
+            ]}
+          />
+          <Text
+            style={[
+              styles.previewChipText,
+              { color: previewPalette.onBrandTertiary },
+            ]}
+            numberOfLines={1}
+          >
+            {isFirstRun
+              ? t("versions.eyebrowFirstRun")
+              : `${t("versions.eyebrow")} · ${previewVersion} ${previewName}`}
+          </Text>
+        </View>
         <Text style={styles.title}>
-          {isFirstRun ? t("versions.titleFirstRun") : t("versions.title")}
+          {isFirstRun ? t("versions.titleFirstRun") : previewName}
         </Text>
         <Text style={styles.subtitle}>
           {isFirstRun
             ? t("versions.subtitleFirstRun")
-            : t("versions.subtitleReturning", {
-                tier: TIER_INFO[ent.tier].name,
-                version: tierVersion(ent.tier),
-              })}
+            : // Returning user: subtitle now reflects the SELECTED tier's
+              // tagline so tapping another card gives immediate preview
+              // feedback. The "You own X" context still lives on each card
+              // via the owned chip + is clear from the footer CTA.
+              previewTagline}
         </Text>
       </View>
 
@@ -606,6 +636,32 @@ const styles = StyleSheet.create({
   },
   introBlock: {
     marginBottom: 12,
+  },
+  // Live preview chip that re-paints in the currently-selected tier's
+  // palette. Gives writers an instant visual confirmation that their
+  // tap on a tier card actually registered — the whole header hue
+  // flips to that tier's accents.
+  previewChip: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    marginBottom: 8,
+    maxWidth: "100%",
+  },
+  previewChipDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 999,
+  },
+  previewChipText: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 1.6,
+    textTransform: "uppercase",
   },
   eyebrow: {
     color: colors.brandPrimary,

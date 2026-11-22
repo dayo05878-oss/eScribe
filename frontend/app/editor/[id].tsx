@@ -58,7 +58,7 @@ import { usePhotoInsertion } from "@/src/components/editor/use-photo-insertion";
 import { SaveAsTemplateSheet } from "@/src/components/save-as-template-sheet";
 import { VersionHistoryModal } from "@/src/components/editor/version-history-modal";
 import { textToInsertableHtml } from "@/src/lib/digital-ink";
-import { parseSlashCommands } from "@/src/lib/editor-commands";
+import { parseSlashCommands, renderSectionMarker } from "@/src/lib/editor-commands";
 import {
   clearSizeScript,
   fontFamilyScript,
@@ -86,6 +86,7 @@ import {
   buildReplacePillScript,
   extractEditRequest,
   extractFootnotePreview,
+  findActiveHeader,
   PAGE_HEIGHT_FOR_SIZE,
   PAGE_WIDTH_FOR_SIZE,
   PAGINATOR_CSS,
@@ -318,6 +319,17 @@ export default function EditorScreen() {
   // Snapshot of HTML used by the section jump list; kept in state so
   // the strip re-renders when sections are added, renamed or removed.
   const [htmlSnapshot, setHtmlSnapshot] = useState<string>("");
+  // Derived: the LATEST writer-defined running-header pill (if any).
+  // The paginator uses the most recent header pill as the active one
+  // for every page that follows, so we expose it as a one-tap-clear
+  // chip in the subBar.
+  const activeHeader = useMemo(
+    () => findActiveHeader(htmlSnapshot),
+    [htmlSnapshot],
+  );
+  // clearActiveHeader + handleInsertNewChapter are defined further
+  // down, after insertHtmlAtCaret and applyPageBreakMarkers (which
+  // they depend on).
   const [showSpellcheck, setShowSpellcheck] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [showSaveAsTemplate, setShowSaveAsTemplate] = useState(false);
@@ -1371,6 +1383,56 @@ export default function EditorScreen() {
     } catch { /* non-fatal */ }
   }, [doc, prefs.pageSize, prefs.pageWidthLock]);
 
+  // Remove the active running-header pill from the WebView DOM in a
+  // single pass. Falls back to a no-op when the pill has already
+  // vanished (writer edited it away while the chip was still showing).
+  const clearActiveHeader = useCallback(
+    (pillId: string) => {
+      const script = `(() => {
+        try {
+          var el = document.querySelector('[data-mee-pill-id="${pillId}"]');
+          if (el && el.parentNode) el.parentNode.removeChild(el);
+          document.body.dispatchEvent(new Event('input', { bubbles: true }));
+        } catch (e) {}
+        true;
+      })();`;
+      try {
+        if (isWeb) webEditorRef.current?.injectJavascript?.(script);
+        else editorRef.current?.injectJavascript?.(script);
+      } catch {}
+      setTimeout(() => applyPageBreakMarkers(), 160);
+    },
+    [isWeb, applyPageBreakMarkers],
+  );
+
+  // Insert a Section pill + fresh H1 in one tap. Section numbering
+  // style is inherited from the latest section pill in the doc so a
+  // "body" writer keeps decimal numbering; a "front matter" writer
+  // keeps roman. Falls back to decimal for empty docs.
+  const handleInsertNewChapter = useCallback(() => {
+    const numMatch = Array.from(
+      htmlSnapshot.matchAll(/data-mee-numbering="([^"]+)"/gi),
+    ).pop();
+    const numbering = (numMatch?.[1] ?? "1") as
+      | "1"
+      | "i"
+      | "I"
+      | "a"
+      | "A";
+    const h1s = htmlSnapshot.match(/<h1\b/gi)?.length ?? 0;
+    const chapterTitle = `Chapter ${h1s + 1}`;
+    const sectionHtml =
+      `<p>${renderSectionMarker({
+        numbering,
+        reset: false,
+        title: chapterTitle,
+      })}</p>` +
+      `<h1>${chapterTitle}</h1>` +
+      `<p><br></p>`;
+    insertHtmlAtCaret(sectionHtml);
+    setTimeout(() => applyPageBreakMarkers(), 160);
+  }, [htmlSnapshot, insertHtmlAtCaret, applyPageBreakMarkers]);
+
   useEffect(() => {
     if (!doc) return;
     const h = setTimeout(applyPageBreakMarkers, 500);
@@ -1686,6 +1748,35 @@ export default function EditorScreen() {
               <Feather name="menu" size={12} color={colors.onBrandTertiary} />
               <Text style={styles.cmdPillText}>eScribe</Text>
             </TouchableOpacity>
+            {/* New chapter shortcut — drops a Section pill with roman
+                numbering reset to 1 (matches "body resets to 1" habit)
+                plus a fresh H1 the writer can immediately overwrite. */}
+            <TouchableOpacity
+              onPress={handleInsertNewChapter}
+              style={styles.cmdPill}
+              testID="editor-new-chapter-pill"
+              accessibilityLabel="Insert new chapter"
+            >
+              <Feather name="plus" size={12} color={colors.onBrandTertiary} />
+              <Text style={styles.cmdPillText}>Chapter</Text>
+            </TouchableOpacity>
+            {/* Active running-header override chip — shown ONLY when a
+                writer-defined header pill is in effect. One tap clears
+                it, restoring the paginator's chapter-autofill behaviour. */}
+            {activeHeader && activeHeader.text ? (
+              <TouchableOpacity
+                onPress={() => clearActiveHeader(activeHeader.pillId)}
+                style={[styles.cmdPill, styles.cmdPillHeader]}
+                testID="editor-active-header-chip"
+                accessibilityLabel={`Running header: ${activeHeader.text}. Tap to clear.`}
+              >
+                <Feather name="menu" size={12} color={colors.onBrandPrimary} />
+                <Text style={styles.cmdPillHeaderText} numberOfLines={1}>
+                  {activeHeader.text}
+                </Text>
+                <Feather name="x" size={11} color={colors.onBrandPrimary} />
+              </TouchableOpacity>
+            ) : null}
             {prefs.pageRotation ? (
               <TouchableOpacity
                 onPress={() => setShowRotationMenu(true)}

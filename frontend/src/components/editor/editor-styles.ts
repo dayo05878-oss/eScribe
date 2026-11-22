@@ -61,6 +61,19 @@ export const useEditorStyles = makeStyles((colors) => ({
     fontWeight: "600",
     letterSpacing: 0.3,
   },
+  // Filled variant for the "active running header" chip — clearer
+  // signal that this pill reflects doc state, not an insertion tool.
+  cmdPillHeader: {
+    backgroundColor: colors.brandPrimary,
+    maxWidth: 180,
+  },
+  cmdPillHeaderText: {
+    color: colors.onBrandPrimary,
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.3,
+    maxWidth: 120,
+  },
   subBarMeta: { color: colors.muted, fontSize: 11, flex: 1 },
   savedLabel: { color: colors.muted, fontSize: 11, fontStyle: "italic" },
 

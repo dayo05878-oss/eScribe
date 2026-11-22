@@ -263,8 +263,29 @@ export function stripEditRequest(html: string): string {
     .replace(/\s+data-mee-fn-preview="1"/gi, "");
 }
 
-// Footnote tap: extract pill id + note body so React can show a
-// lightweight popover instead of opening the full eScribe modal.
+// Finds the LATEST (last-defined) running-header pill in the HTML.
+// The paginator treats the most recent header pill as the active one
+// for every page that follows, so this is the pill a writer would
+// want to clear when hitting an override chip.
+export function findActiveHeader(
+  html: string,
+): { pillId: string; text: string } | null {
+  if (!html) return null;
+  const re =
+    /<span[^>]*data-mee-cmd="header"[^>]*>[\s\S]*?<\/span>(?:&nbsp;)?/gi;
+  let last: RegExpExecArray | null = null;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(html)) !== null) last = m;
+  if (!last) return null;
+  const tag = last[0];
+  const idMatch = tag.match(/data-mee-pill-id="([^"]+)"/i);
+  const textMatch = tag.match(/data-mee-text="([^"]*)"/i);
+  if (!idMatch) return null;
+  return {
+    pillId: idMatch[1],
+    text: textMatch ? decode(textMatch[1]) : "",
+  };
+}
 export interface FootnotePreview {
   pillId: string;
   text: string;

@@ -13,6 +13,7 @@ export {
   buildReplacePillScript,
   extractEditRequest,
   extractFootnotePreview,
+  findActiveHeader,
   stripEditRequest,
   type EditRequest,
   type FootnotePreview,
