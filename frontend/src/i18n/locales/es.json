@@ -243,6 +243,24 @@
       "carpet2": "Resolución del consejo",
       "carpet3": "Lista de verificación de incorporación de empleados",
       "carpet4": "Lista de verificación de organización, aprovisionamiento y secuenciación de proyectos"
+    },
+    "sections": {
+      "escribeLabel": "HERRAMIENTAS eScribe · PAGINACIÓN PRO",
+      "escribe1": "Saltos de sección — estilo de numeración personalizado, reinicio en cualquier número, títulos por sección",
+      "escribe2": "Encabezados corrientes — banda de vista previa en directo, autorrelleno de capítulo desde el siguiente encabezado",
+      "escribe3": "Notas al pie — superíndice en línea, bloque de notas por página reunido al exportar",
+      "escribe4": "Cambios de densidad a mitad del documento en el cursor",
+      "escribe5": "Toca cualquier pastilla de eScribe para editarla en el sitio; mantén pulsado para eliminarla",
+      "navigationLabel": "NAVEGACIÓN",
+      "navigation1": "Panel de esquema del documento — lista deslizante de cada sección y encabezado, toca para ir",
+      "navigation2": "Barra de salto entre secciones — tira de chips bajo la barra de título, un toque desplaza a cualquier sección",
+      "navigation3": "Arrastra para reordenar secciones · contraer / expandir",
+      "authorMultilingualLabel": "+ MULTILINGÜE Y TEMAS",
+      "authorToolsLabel": "+ HERRAMIENTAS DE ESCRITURA",
+      "studioMultilingualLabel": "+ MULTILINGÜE Y TEMAS",
+      "studioProductionLabel": "+ PRODUCCIÓN PRO",
+      "carpetMultilingualLabel": "+ MULTILINGÜE Y TEMAS",
+      "carpetPolishLabel": "+ PRIVACIDAD Y REFINAMIENTO"
     }
   },
   "features": {

@@ -233,7 +233,13 @@
       "navigationLabel": "NAVIGATION",
       "navigation1": "Doc Outline Panel — slide-in list of every section and heading, tap-to-jump",
       "navigation2": "Section Jump Rail — chip strip under the title bar, one tap scrolls to any section",
-      "navigation3": "Drag-reorder sections · collapse / expand"
+      "navigation3": "Drag-reorder sections · collapse / expand",
+      "authorMultilingualLabel": "+ MULTILINGUAL & THEMES",
+      "authorToolsLabel": "+ WRITER TOOLS",
+      "studioMultilingualLabel": "+ MULTILINGUAL & THEMES",
+      "studioProductionLabel": "+ PRO PRODUCTION",
+      "carpetMultilingualLabel": "+ MULTILINGUAL & THEMES",
+      "carpetPolishLabel": "+ PRIVACY & POLISH"
     },
     "templates": {
       "blueprint1": "Freestyle Document",

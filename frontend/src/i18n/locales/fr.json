@@ -243,6 +243,24 @@
       "carpet2": "Résolution du conseil d’administration",
       "carpet3": "Liste de contrôle d’intégration des employés",
       "carpet4": "Liste de contrôle d’organisation, d’approvisionnement et de séquençage du projet"
+    },
+    "sections": {
+      "escribeLabel": "OUTILS ESCRIBE · PAGINATION PRO",
+      "escribe1": "Sauts de section — style de numérotation personnalisé, reprise à n’importe quel numéro, titres par section",
+      "escribe2": "En-têtes courants — bande d’aperçu en direct, remplissage automatique du chapitre depuis le titre suivant",
+      "escribe3": "Notes de bas de page — exposant en ligne, bloc de notes par page regroupé à l’export",
+      "escribe4": "Modifications de densité au milieu du document, au niveau du curseur",
+      "escribe5": "Touchez n’importe quelle pastille eScribe pour la modifier sur place ; appuyez longuement pour la supprimer",
+      "navigationLabel": "NAVIGATION",
+      "navigation1": "Panneau de plan du document — liste latérale de chaque section et titre, touchez pour y accéder",
+      "navigation2": "Barre de saut de section — bande de pastilles sous la barre de titre, un toucher fait défiler vers n’importe quelle section",
+      "navigation3": "Glissez pour réorganiser les sections · réduire / développer",
+      "authorMultilingualLabel": "+ MULTILINGUE ET THÈMES",
+      "authorToolsLabel": "+ OUTILS D’ÉCRITURE",
+      "studioMultilingualLabel": "+ MULTILINGUE ET THÈMES",
+      "studioProductionLabel": "+ PRODUCTION PRO",
+      "carpetMultilingualLabel": "+ MULTILINGUE ET THÈMES",
+      "carpetPolishLabel": "+ CONFIDENTIALITÉ ET FINITIONS"
     }
   },
   "features": {

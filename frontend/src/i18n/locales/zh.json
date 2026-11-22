@@ -243,6 +243,24 @@
       "carpet2": "董事会决议",
       "carpet3": "员工入职检查清单",
       "carpet4": "项目组织、资源配置和排序检查清单"
+    },
+    "sections": {
+      "escribeLabel": "ESCRIBE 工具 · 专业分页",
+      "escribe1": "分节符 — 自定义编号样式、从任意数字重新开始、按节设置标题",
+      "escribe2": "页眉 — 实时预览条，从下一个标题自动填充章节",
+      "escribe3": "脚注 — 行内上标，导出时汇集为每页注释块",
+      "escribe4": "在光标处更改文档中段落密度",
+      "escribe5": "轻点任意 eScribe 标签即可原地编辑；长按即可删除",
+      "navigationLabel": "导航",
+      "navigation1": "文档大纲面板 — 滑出式列表，显示每个章节和标题，轻点即可跳转",
+      "navigation2": "章节跳转栏 — 标题栏下方的标签条，轻点即可滚动至任意章节",
+      "navigation3": "拖动调整章节顺序 · 折叠 / 展开",
+      "authorMultilingualLabel": "+ 多语言与主题",
+      "authorToolsLabel": "+ 写作工具",
+      "studioMultilingualLabel": "+ 多语言与主题",
+      "studioProductionLabel": "+ 专业制作",
+      "carpetMultilingualLabel": "+ 多语言与主题",
+      "carpetPolishLabel": "+ 隐私与润色"
     }
   },
   "features": {

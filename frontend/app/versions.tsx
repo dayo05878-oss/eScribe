@@ -170,6 +170,73 @@ const TIER_SECTIONS: Partial<Record<Tier, TierSection[]>> = {
       ],
     },
   ],
+  author: [
+    {
+      labelKey: "versions.sections.authorMultilingualLabel",
+      bulletKeys: [
+        "features.spellcheck_author",
+        "features.multilingual_ui",
+        "features.themes_author",
+        "features.sepia_theme",
+      ],
+    },
+    {
+      labelKey: "versions.sections.authorToolsLabel",
+      bulletKeys: [
+        "features.tables",
+        "features.rtf",
+        "features.expanded_fonts",
+        "features.templates_author",
+        "features.user_templates",
+        "features.app_lock",
+      ],
+    },
+  ],
+  studio: [
+    {
+      labelKey: "versions.sections.studioMultilingualLabel",
+      bulletKeys: [
+        "features.spellcheck_studio",
+        "features.themes_studio",
+        "features.focus_theme",
+      ],
+    },
+    {
+      labelKey: "versions.sections.studioProductionLabel",
+      bulletKeys: [
+        "features.docx_import",
+        "features.print_ready_pdf",
+        "features.templates_studio",
+        "features.version_history_studio",
+        "features.distraction_timer",
+        "features.snippet_presets",
+        "features.recovery_code",
+        "features.cover_presets_device",
+      ],
+    },
+  ],
+  carpet: [
+    {
+      labelKey: "versions.sections.carpetMultilingualLabel",
+      bulletKeys: [
+        "features.spellcheck_carpet",
+        "features.themes_carpet",
+      ],
+    },
+    {
+      labelKey: "versions.sections.carpetPolishLabel",
+      bulletKeys: [
+        "features.auto_lock",
+        "features.locked_recents_mask",
+        "features.cover_preset_backup",
+        "features.custom_font_upload",
+        "features.handwriting",
+        "features.advanced_snippets",
+        "features.templates_carpet",
+        "features.version_history_carpet",
+      ],
+    },
+  ],
 };
 
 
@@ -490,7 +557,7 @@ export default function VersionsScreen() {
                 </View>
               ) : null}
 
-              {bullets.length > 0 ? (
+              {bullets.length > 0 && sections.length === 0 ? (
                 <View style={styles.bulletBox}>
                   {bullets.map((f) => (
                     <View key={f} style={styles.bulletRow}>

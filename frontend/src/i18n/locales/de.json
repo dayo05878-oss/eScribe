@@ -243,6 +243,24 @@
       "carpet2": "Vorstandsbeschluss",
       "carpet3": "Checkliste für Mitarbeitenden-Onboarding",
       "carpet4": "Checkliste für Projektorganisation, Bereitstellung und Ablaufplanung"
+    },
+    "sections": {
+      "escribeLabel": "ESCRIBE TOOLS · PRO-PAGINIERUNG",
+      "escribe1": "Abschnittsumbrüche — benutzerdefinierter Nummerierungsstil, bei jeder Zahl neu beginnen, Titel pro Abschnitt",
+      "escribe2": "Laufende Kopfzeilen — Live-Vorschauleiste, Kapitel automatisch aus der nächsten Überschrift ausfüllen",
+      "escribe3": "Fußnoten — hochgestellt im Text, beim Export gesammelter Notizblock pro Seite",
+      "escribe4": "Dichteänderungen mitten im Dokument an der Einfügemarke",
+      "escribe5": "Tippe auf einen beliebigen eScribe-Chip, um ihn direkt zu bearbeiten; lange drücken zum Löschen",
+      "navigationLabel": "NAVIGATION",
+      "navigation1": "Dokumentgliederungs-Panel — einblendbare Liste aller Abschnitte und Überschriften, antippen zum Springen",
+      "navigation2": "Abschnittssprung-Leiste — Chip-Leiste unter der Titelleiste, ein Tippen scrollt zu jedem Abschnitt",
+      "navigation3": "Abschnitte per Drag-and-drop neu anordnen · ein- / ausklappen",
+      "authorMultilingualLabel": "+ MEHRSPRACHIG & THEMEN",
+      "authorToolsLabel": "+ SCHREIBWERKZEUGE",
+      "studioMultilingualLabel": "+ MEHRSPRACHIG & THEMEN",
+      "studioProductionLabel": "+ PRO-PRODUKTION",
+      "carpetMultilingualLabel": "+ MEHRSPRACHIG & THEMEN",
+      "carpetPolishLabel": "+ DATENSCHUTZ & FEINSCHLIFF"
     }
   },
   "features": {
