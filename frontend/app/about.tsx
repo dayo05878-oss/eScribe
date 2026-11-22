@@ -1,20 +1,91 @@
 // About — the marketing / brand story page. Reachable via the "About"
 // pill on the Start screen. Static copy, single scroll, one Done pill.
 //
-// This is intentionally simple: no buy CTAs, no version pickers. If
-// the writer wants to purchase or upgrade, they go back to Start and
-// tap Versions. Keeping this page purely informational means we can
-// tell the app's story without pressure.
+// Paragraph body lives inline (not in i18n) so we can style fragments
+// — bold `My eScribe Engine™` and `SALIHUB`, a pressable `GCA` link —
+// as nested <Text> spans. The eyebrow, title, summary bullets and
+// footnote remain i18n-driven so other locales still localize those.
 
 import Feather from "@react-native-vector-icons/feather";
 import { router } from "expo-router";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import {
+  Linking,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LogoWithTm } from "@/src/components/logo-with-tm";
 import { useT } from "@/src/i18n";
 import { colors } from "@/src/theme";
 import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
+
+const GCA_URL = "https://www.gcazone.com/solutions.html";
+
+// Small inline fragments reused in the body — kept out of the render
+// tree so each paragraph stays readable as plain prose.
+const Brand = () => <Text style={styles.strong}>My eScribe Engine™</Text>;
+const Salihub = () => <Text style={styles.strong}>SALIHUB</Text>;
+const GcaLink = () => (
+  <Text
+    style={styles.link}
+    onPress={() => {
+      Linking.openURL(GCA_URL).catch(() => {});
+    }}
+    accessibilityRole="link"
+    accessibilityLabel="GCA — gcazone.com solutions"
+  >
+    GCA
+  </Text>
+);
+
+// Category lists in the body paragraph. Rendered as grouped bullet
+// rows so the four template categories read like they do in the
+// mockup — a small eyebrow label + indented bullets.
+const TEMPLATE_CATEGORIES: readonly {
+  label: string;
+  items: readonly string[];
+}[] = [
+  {
+    label: "Agility & Plans",
+    items: [
+      "Meeting Agenda",
+      "Daily and Weekly Task Planner",
+      "Daily and Weekly Meal Planner",
+      "Corporate Crisis Management Checklist",
+    ],
+  },
+  {
+    label: "Business & Office",
+    items: [
+      "Memorandum",
+      "Meeting Minutes",
+      "Competitive Analysis and Market Research",
+      "Business Case with Executive Summary",
+      "Board Resolution",
+    ],
+  },
+  {
+    label: "Career & Human Resources",
+    items: [
+      "Résumé",
+      "Cover Letter",
+      "Behavioural Interview Questions",
+      "Employee Onboarding Checklist",
+    ],
+  },
+  {
+    label: "Data & Forms",
+    items: [
+      "Grant or Funding Application",
+      "Project Risk Register",
+      "Online Community Code of Conduct",
+      "Project Organization, Provisioning and Sequencing Checklist",
+    ],
+  },
+];
 
 export default function AboutScreen() {
   const insets = useSafeAreaInsets();
@@ -65,9 +136,77 @@ export default function AboutScreen() {
         <Text style={styles.title}>{t("about.title")}</Text>
 
         <View style={styles.body}>
-          <Text style={styles.paragraph}>{t("about.paragraph1")}</Text>
-          <Text style={styles.paragraph}>{t("about.paragraph2")}</Text>
-          <Text style={styles.paragraph}>{t("about.paragraph3")}</Text>
+          <Text style={styles.paragraph}>
+            People travel, including us at <GcaLink />, sometimes locally and
+            sometimes far, and thanks to modern life and business, we often
+            need to stay busy and keep working. Sometimes, we really planned
+            to relax far from work and something came up, and at other times,
+            we fully intended to work, but left tools behind. Even without
+            travel, sketchy internet service, Cloud issues for those working
+            through Cloud, and unexpected work all conclude that you need an
+            App available or installed.
+          </Text>
+
+          <Text style={styles.paragraph}>
+            Over the years, Word Processing functions went from pre-installed,
+            through having to buy the disks separately for self-installation,
+            to having the very disk drives disappear and people turning
+            steadily to the proprietary Cloud. As we watched, we tired of the
+            available options for those wary of lock-in, with Word Processing
+            market variants heavy on advertising and watermarking, light on
+            functionality, and rushing to get you to and through that paywall.
+            And so, we built our own Word Processing Application, and Suite of
+            related tools. More recently, we see Clouds going down, hacked
+            apart, and glitching out, which justifies our early concerns and
+            doubts.
+          </Text>
+
+          <Text style={styles.paragraph}>
+            <Brand /> as we built it, is your local first / mobile first and
+            distraction-free word processing Application with much more. It
+            lives entirely offline and resides on your device, with no need
+            for monthly payments to any ghosting host. Across the 4 available
+            tiers or versions, we pack-in steadily growing piles of open-source
+            fonts, monogrammed paper styles, custom coverpages across 7
+            categories (reports, books, journals, newsletters, pitch-decks,
+            proposals, reports, and Theses), and over a dozen customized
+            templates, in the 4 categories, below:
+          </Text>
+
+          <View style={styles.categoryBox}>
+            {TEMPLATE_CATEGORIES.map((cat) => (
+              <View key={cat.label} style={styles.category}>
+                <Text style={styles.categoryLabel}>{cat.label}</Text>
+                {cat.items.map((item) => (
+                  <View key={item} style={styles.categoryRow}>
+                    <Text style={styles.categoryBullet}>•</Text>
+                    <Text style={styles.categoryItem}>{item}</Text>
+                  </View>
+                ))}
+              </View>
+            ))}
+          </View>
+
+          <Text style={styles.paragraph}>
+            With no tricks or surprises, we tell you up-front which templates
+            you get for each Version. Indeed, you might just find yourself
+            boxing-up the desktop, as you find that <Brand /> on your Tablet
+            or Smartphone does it best, and with far less stress. But, writing
+            is a very consuming task and can take a lot out of you, so to keep
+            it fun, we threw in a 7-option Games Carousel called &ldquo;
+            <Salihub />&rdquo;, standing for Space, Air, Land, Innards, High
+            Seas, Underwater, and Baby-Bash-a-Germ. Play freely through the
+            twists and surprises
+            galore, and the titles speak for themselves. So, pick a version
+            that fits, and every core writing tool opens up – no watermarks,
+            no capped word counts, and no annoying third-party ads.
+          </Text>
+
+          <Text style={styles.paragraph}>
+            <Brand /> was built by serious workers for those who want to do
+            serious work, anywhere or everywhere, and unconstrained, every
+            time.
+          </Text>
         </View>
 
         <View style={styles.bulletBox}>
@@ -139,6 +278,57 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
     fontSize: 14,
     lineHeight: 21,
+  },
+  // Inline bold span — used for `My eScribe Engine™` and `SALIHUB`.
+  strong: {
+    fontWeight: "800",
+    color: colors.onSurface,
+  },
+  // Hyperlink span — only `GCA` on this screen. Underlined + brand
+  // colour so it reads as a link without needing a visible chip.
+  link: {
+    color: colors.brandPrimary,
+    fontWeight: "700",
+    textDecorationLine: "underline",
+  },
+  categoryBox: {
+    marginTop: 4,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "rgba(0,0,0,0.08)",
+    backgroundColor: "rgba(255,255,255,0.6)",
+    gap: 12,
+  },
+  category: {
+    gap: 2,
+  },
+  categoryLabel: {
+    color: colors.brandPrimary,
+    fontSize: 12,
+    fontWeight: "800",
+    letterSpacing: 0.4,
+    marginBottom: 4,
+  },
+  categoryRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 8,
+    paddingLeft: 4,
+  },
+  categoryBullet: {
+    color: colors.onSurface,
+    fontSize: 14,
+    lineHeight: 20,
+    width: 10,
+  },
+  categoryItem: {
+    color: colors.onSurface,
+    fontSize: 13,
+    lineHeight: 20,
+    flex: 1,
+    flexWrap: "wrap",
   },
   bulletBox: {
     marginTop: 20,
