@@ -11,6 +11,7 @@ import React, { forwardRef, useEffect, useImperativeHandle, useRef } from "react
 import { Platform } from "react-native";
 
 import { tableCellDeleteScript } from "@/src/lib/table-cell-delete-script";
+import { TAP_BRIDGE_SCRIPT } from "@/src/lib/editor-paginator";
 
 export type WebEditorHandle = {
   setContentHTML: (html: string) => void;
@@ -89,6 +90,12 @@ export const WebEditor = forwardRef<WebEditorHandle, Props>(function WebEditor(
     if (typeof window !== "undefined") {
       try {
         new Function(tableCellDeleteScript)();
+      } catch {}
+      // eScribe pill tap-to-edit bridge — fires an input event on the
+      // editable div when the writer taps a pill, so React can open
+      // the eScribe Tools modal in edit mode.
+      try {
+        new Function(TAP_BRIDGE_SCRIPT)();
       } catch {}
     }
     // Scroll-runway pseudo-element — cross-hatched padding below the

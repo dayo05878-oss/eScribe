@@ -83,9 +83,14 @@ import {
 } from "@/src/lib/density-scale";
 import {
   buildPaginatorScript,
+  buildReplacePillScript,
+  extractEditRequest,
   PAGE_HEIGHT_FOR_SIZE,
   PAGE_WIDTH_FOR_SIZE,
   PAGINATOR_CSS,
+  stripEditRequest,
+  TAP_BRIDGE_SCRIPT,
+  type EditRequest,
 } from "@/src/lib/editor-paginator";
 import { PublisherToolsModal } from "@/src/components/editor/modals/publisher-tools-modal";
 import { useCustomFonts } from "@/src/lib/custom-fonts";
@@ -159,7 +164,8 @@ function stripDocLegend(html: string): string {
     .replace(/<div\s+[^>]*class="[^"]*mee-running-header[^"]*"[^>]*>[\s\S]*?<\/div>\s*/gi, "")
     .replace(/<div\s+[^>]*class="[^"]*mee-footnotes[^"]*"[^>]*>[\s\S]*?<\/div>\s*/gi, "")
     .replace(/\s+data-mee-split-(?:origin|continuation)="[^"]*"/gi, "")
-    .replace(/\s+data-mee-density-tagged="[^"]*"/gi, "");
+    .replace(/\s+data-mee-density-tagged="[^"]*"/gi, "")
+    .replace(/\s+data-mee-edit-request="[^"]*"/gi, "");
   // Also unwrap any density-tagged classes added as transient scopes
   // (they live on the writer's actual blocks, not injected siblings).
   out = out.replace(
@@ -296,6 +302,10 @@ export default function EditorScreen() {
   const [showRotationMenu, setShowRotationMenu] = useState(false);
   const [showNumberingMenu, setShowNumberingMenu] = useState(false);
   const [showPublisherTools, setShowPublisherTools] = useState(false);
+  // When set, the eScribe modal opens in "edit" mode pre-filled with
+  // the tapped pill's values; on commit, the editor replaces that pill
+  // in-place instead of inserting a new one at the caret.
+  const [editingPill, setEditingPill] = useState<EditRequest | null>(null);
   const [showSpellcheck, setShowSpellcheck] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [showSaveAsTemplate, setShowSaveAsTemplate] = useState(false);
@@ -487,6 +497,24 @@ export default function EditorScreen() {
           if (isWeb) webEditorRef.current?.setContentHTML?.(finalHtml);
           else editorRef.current?.setContentHTML?.(finalHtml);
         } catch {}
+      }
+      // Pill tap-to-edit bridge: when a pill carries the edit-request
+      // flag, open the eScribe modal pre-filled and strip the flag so
+      // nothing gets saved. See src/lib/editor-paginator/tap-bridge.ts.
+      const editReq = extractEditRequest(finalHtml);
+      if (editReq) {
+        setEditingPill(editReq);
+        setShowPublisherTools(true);
+        const cleaned = stripEditRequest(finalHtml);
+        try {
+          if (isWeb) webEditorRef.current?.setContentHTML?.(cleaned);
+          else
+            editorRef.current?.injectJavascript?.(
+              `document.querySelectorAll('[data-mee-edit-request]').forEach(function(p){p.removeAttribute('data-mee-edit-request');});true;`,
+            );
+        } catch {}
+        latestHtml.current = cleaned;
+        return;
       }
       latestHtml.current = finalHtml;
       const text = htmlToText(finalHtml);
@@ -1832,6 +1860,11 @@ export default function EditorScreen() {
                       try {
                         editorRef.current?.injectJavascript?.(tableCellDeleteScript);
                       } catch {}
+                      // Install the eScribe pill tap-to-edit bridge so
+                      // writers can tap any pill to re-open its editor.
+                      try {
+                        editorRef.current?.injectJavascript?.(TAP_BRIDGE_SCRIPT);
+                      } catch {}
                     }}
                     editorStyle={{
                       backgroundColor: "#FDFCF8",
@@ -2279,9 +2312,24 @@ export default function EditorScreen() {
       />
       <PublisherToolsModal
         visible={showPublisherTools}
-        onClose={() => setShowPublisherTools(false)}
-        onInsert={(html) => {
-          insertHtmlAtCaret(html);
+        onClose={() => {
+          setShowPublisherTools(false);
+          setEditingPill(null);
+        }}
+        editingPill={editingPill}
+        currentHtml={latestHtml.current}
+        onInsert={(html, pillId) => {
+          if (pillId) {
+            // Edit mode — replace the tapped pill in place.
+            try {
+              editorRef.current?.injectJavascript?.(
+                buildReplacePillScript(pillId, html),
+              );
+            } catch {}
+          } else {
+            insertHtmlAtCaret(html);
+          }
+          setEditingPill(null);
           // Nudge the paginator so running headers / section resets
           // reflow immediately.
           setTimeout(() => applyPageBreakMarkers(), 180);

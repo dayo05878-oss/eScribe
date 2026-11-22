@@ -150,3 +150,23 @@ Publisher V5 pagination (Iteration 93n):
 7. `editor/[id].tsx` lost ~300 lines of inline pagination script + CSS — now imports from the module.
 
 Design intent: writers can mark front-matter / body sections with their own numbering style (`i, ii, iii` → `1, 2, 3`), attach a running header per chapter, drop numbered footnotes inline with the note body rendered on the same page in the editor (and per-section in print), and change density mid-document.
+
+eScribe pill tap-to-edit + live header preview (Iteration 93o):
+
+1. New tap bridge module `/app/frontend/src/lib/editor-paginator/tap-bridge.ts`:
+   - `TAP_BRIDGE_SCRIPT` — injected once per editor WebView mount. Installs a capture-phase click handler that watches for taps on `[data-mee-cmd]` pills, stamps `data-mee-edit-request="1"` on the tapped pill and dispatches a synthetic `input` event on the nearest content-editable surface so pell-rich-editor / WebEditor fire their onChange.
+   - Also installs a MutationObserver that auto-assigns a stable `data-mee-pill-id` to every pill the moment it hits the DOM, so React can replace specific pills in-place by id.
+   - `extractEditRequest(html)` — React-side parser that detects the flag in the next onChange payload, pulls the pill's attributes out of the HTML and returns a typed `EditRequest`.
+   - `buildReplacePillScript(pillId, newHtml)` — generates an injectable JS snippet that swaps the pill with new HTML, strips the transient flag, and re-triggers input so the save pipeline picks up the fresh state.
+   - `stripEditRequest(html)` — safety net that removes any `data-mee-edit-request` attribute before HTML enters save payloads.
+2. `editor/[id].tsx` wiring:
+   - Injects `TAP_BRIDGE_SCRIPT` from `editorInitializedCallback` on native; `WebEditor` does the same in its mount effect via `new Function()`.
+   - New `editingPill` state; `onEditorChange` extracts the request, opens the modal in edit mode, strips the flag from HTML, and avoids triggering a save on the transient payload.
+   - On commit from the modal, if a `pillId` is returned, we inject `buildReplacePillScript(pillId, html)` to swap the pill DOM in-place; otherwise we fall back to the usual `insertHtmlAtCaret`.
+   - `stripDocLegend` also removes `data-mee-edit-request` just in case.
+3. `PublisherToolsModal` extended:
+   - New `editingPill` and `currentHtml` props.
+   - Title row now carries a compact "Editing pill" badge and swaps subtitle copy + CTA ("Save changes" + check icon) when editing.
+   - Non-matching tabs are visually dimmed and non-tappable in edit mode so writers edit the exact pill they tapped.
+   - Section tab now shows a left-accent preview strip — "Running header" — that reflects (a) the entered title, or (b) the chapter autofill from `autofillPreview(currentHtml, pillId)` when the title is blank. Hint underneath reads "from next heading · edit title to override".
+4. Print renderer mirror: `autofillHeadingTitle(html)` ensures PDF / HTML exports resolve the running header the same way the editor does, so print output matches what writers see.

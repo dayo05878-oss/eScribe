@@ -8,6 +8,13 @@
 
 export { PAGINATOR_CSS } from "./styles";
 export { buildPaginatorScript, type PaginatorOptions } from "./script";
+export {
+  TAP_BRIDGE_SCRIPT,
+  buildReplacePillScript,
+  extractEditRequest,
+  stripEditRequest,
+  type EditRequest,
+} from "./tap-bridge";
 
 export const PAGE_HEIGHT_FOR_SIZE: Record<string, number> = {
   Letter: 1056 - 144, // 11in * 96 − 1.5in margins
