@@ -214,6 +214,17 @@ function escAttr(s: string): string {
     .replace(/>/g, "&gt;");
 }
 
+// Generates a stable pill id at render time so chips in the subBar
+// and the tap-bridge replace path can target the pill immediately
+// (before the MutationObserver in the WebView stamps it).
+function genPillId(): string {
+  return (
+    "p" +
+    Math.random().toString(36).slice(2, 9) +
+    Date.now().toString(36).slice(-4)
+  );
+}
+
 export function renderSectionMarker(params: {
   numbering: SectionNumbering;
   reset: boolean;
@@ -228,8 +239,10 @@ export function renderSectionMarker(params: {
   const label = parts.join(" · ");
   const startAttr = startAt ? ` data-mee-start="${startAt}"` : "";
   const titleAttr = title ? ` data-mee-title="${escAttr(title)}"` : "";
+  const pillId = genPillId();
   return (
     `<span class="mee-cmd mee-cmd-section" data-mee-cmd="section" ` +
+    `data-mee-pill-id="${pillId}" ` +
     `data-mee-numbering="${numbering}" data-mee-reset="${reset ? 1 : 0}"` +
     `${startAttr}${titleAttr} contenteditable="false" ` +
     `style="${SECTION_PILL_STYLE}">${label}</span>&nbsp;`
@@ -239,8 +252,10 @@ export function renderSectionMarker(params: {
 export function renderHeaderMarker(text: string): string {
   const safe = escAttr(text);
   const label = `☰ Running: ${safe || "—"}`;
+  const pillId = genPillId();
   return (
     `<span class="mee-cmd mee-cmd-header" data-mee-cmd="header" ` +
+    `data-mee-pill-id="${pillId}" ` +
     `data-mee-text="${safe}" contenteditable="false" ` +
     `style="${HEADER_PILL_STYLE}">${label}</span>&nbsp;`
   );
@@ -248,8 +263,10 @@ export function renderHeaderMarker(text: string): string {
 
 export function renderDensityMarker(level: DensityLevel): string {
   const label = `▣ Density: ${DENSITY_LEVEL_LABEL[level]}`;
+  const pillId = genPillId();
   return (
     `<span class="mee-cmd mee-cmd-density" data-mee-cmd="density" ` +
+    `data-mee-pill-id="${pillId}" ` +
     `data-mee-level="${level}" contenteditable="false" ` +
     `style="${DENSITY_PILL_STYLE}">${label}</span>&nbsp;`
   );
@@ -262,8 +279,10 @@ export function renderDensityMarker(level: DensityLevel): string {
 // across the doc so edits stay consistent.
 export function renderFootnoteMarker(text: string): string {
   const safe = escAttr(text);
+  const pillId = genPillId();
   return (
     `<sup class="mee-cmd mee-cmd-footnote" data-mee-cmd="footnote" ` +
+    `data-mee-pill-id="${pillId}" ` +
     `data-mee-text="${safe}" contenteditable="false" ` +
     `style="${FOOTNOTE_SUP_STYLE}">[fn]</sup>`
   );

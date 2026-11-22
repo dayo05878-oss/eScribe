@@ -33,7 +33,7 @@ import {
   promptRotateForLandscape,
   withOrientationMarker,
 } from "@/src/lib/orientation";
-import { makeStyles, spacing, useTheme } from "@/src/theme";
+import { makeStyles, spacing, TIER_PALETTES, useTheme } from "@/src/theme";
 import { AppFlatList as FlatList } from "@/src/components/app-flat-list";
 
 export default function HomeScreen() {
@@ -199,6 +199,12 @@ export default function HomeScreen() {
   );
   const isCoverArt = prefs.coverOptionId?.startsWith("coverart_");
   const coverLabel = coverOption?.name ?? (isCoverArt ? "Photo cover" : "");
+  // Hero palette — repaints the Home hero block in the owned tier's
+  // accents so writers get an instant visual cue. Blueprint = orange,
+  // Author = chocolate, Studio = navy, Carpet = burgundy. Driven by
+  // the effective tier (so an active trial shows the trial tier's
+  // palette too, which matches the intent of a trial preview).
+  const tierPalette = TIER_PALETTES[ent.effectiveTier];
 
   // June 2026 flow rebuild: the "Start or Home?" chooser modal that
   // used to pop here was removed. Writers now always launch onto the
@@ -555,8 +561,48 @@ export default function HomeScreen() {
             contentContainerStyle={{ paddingBottom: bottomPad }}
             ListHeaderComponent={
               <View>
-                <View style={styles.hero}>
-                  <Text style={styles.heroEyebrow}>
+                {/* Hero block reads the effective tier's palette so the
+                    eyebrow accent, selection border and the two primary
+                    pills (Versions, Cover) visually match the tier you
+                    currently own. Writers get an instant visual cue —
+                    orange for Blueprint, chocolate for Author, navy for
+                    Studio, burgundy for Carpet. */}
+                <View
+                  style={[
+                    styles.hero,
+                    {
+                      backgroundColor: tierPalette.brandTertiary,
+                      borderLeftWidth: 3,
+                      borderLeftColor: tierPalette.brandPrimary,
+                    },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.heroTierBadge,
+                      { backgroundColor: tierPalette.brandPrimary },
+                    ]}
+                  >
+                    <Feather
+                      name="layers"
+                      size={11}
+                      color={tierPalette.onBrandPrimary}
+                    />
+                    <Text
+                      style={[
+                        styles.heroTierBadgeText,
+                        { color: tierPalette.onBrandPrimary },
+                      ]}
+                    >
+                      {`V${tierVersion(ent.effectiveTier).replace(/[Vv]/, "")} · ${TIER_INFO[ent.effectiveTier].name}`}
+                    </Text>
+                  </View>
+                  <Text
+                    style={[
+                      styles.heroEyebrow,
+                      { color: tierPalette.onBrandTertiary },
+                    ]}
+                  >
                     {t("home.heroEyebrow", { tier: TIER_INFO[ent.effectiveTier].name.toUpperCase() })}
                   </Text>
                   <Text style={styles.heroTitle}>{t("home.heroTitle")}</Text>
@@ -567,7 +613,10 @@ export default function HomeScreen() {
                   </Text>
                   <View style={styles.heroPillRow}>
                     <TouchableOpacity
-                      style={styles.versionsPill}
+                      style={[
+                        styles.versionsPill,
+                        { backgroundColor: tierPalette.brandPrimary },
+                      ]}
                       onPress={openVersions}
                       testID="home-versions-pill"
                       accessibilityLabel="Open the full-page versions picker"
@@ -575,28 +624,49 @@ export default function HomeScreen() {
                       <Feather
                         name="layers"
                         size={12}
-                        color={colors.onBrandPrimary}
+                        color={tierPalette.onBrandPrimary}
                       />
-                      <Text style={styles.versionsPillText}>
+                      <Text
+                        style={[
+                          styles.versionsPillText,
+                          { color: tierPalette.onBrandPrimary },
+                        ]}
+                      >
                         {t("home.versionsPill", { tier: TIER_INFO[ent.tier].name })}
                       </Text>
                       <Feather
                         name="chevron-right"
                         size={12}
-                        color={colors.onBrandPrimary}
+                        color={tierPalette.onBrandPrimary}
                       />
                     </TouchableOpacity>
                     {coverOption || isCoverArt ? (
                       <TouchableOpacity
-                        style={styles.coverPill}
+                        style={[
+                          styles.coverPill,
+                          { backgroundColor: tierPalette.brandSecondary },
+                        ]}
                         onPress={() => router.push("/(tabs)/cover-options" as any)}
                         testID="home-cover-pill"
                       >
-                        <Feather name="bookmark" size={12} color={colors.onBrandPrimary} />
-                        <Text style={styles.coverPillText}>
+                        <Feather
+                          name="bookmark"
+                          size={12}
+                          color={tierPalette.onBrandSecondary}
+                        />
+                        <Text
+                          style={[
+                            styles.coverPillText,
+                            { color: tierPalette.onBrandSecondary },
+                          ]}
+                        >
                           {t("home.coverPill", { label: coverLabel })}
                         </Text>
-                        <Feather name="edit-2" size={11} color={colors.onBrandPrimary} />
+                        <Feather
+                          name="edit-2"
+                          size={11}
+                          color={tierPalette.onBrandSecondary}
+                        />
                       </TouchableOpacity>
                     ) : null}
                     {/* SALIHUB pill — pocket of doodle games for the
@@ -1040,6 +1110,29 @@ const useStyles = makeStyles((colors) => ({
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.xl,
     paddingBottom: spacing.lg,
+    // Base radius / overlap: when the tier palette paints this block
+    // we want the tint to feel like a card, not a full-bleed stripe.
+    borderRadius: 8,
+    marginHorizontal: spacing.md,
+    marginTop: spacing.sm,
+  },
+  // Little tier chip that sits on the top-left of the hero block —
+  // reinforces which tier's palette is active.
+  heroTierBadge: {
+    alignSelf: "flex-start",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    marginBottom: spacing.sm,
+  },
+  heroTierBadgeText: {
+    fontSize: 10,
+    fontWeight: "800",
+    letterSpacing: 1.6,
+    textTransform: "uppercase",
   },
   heroEyebrow: {
     color: colors.brandPrimary,

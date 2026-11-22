@@ -191,3 +191,17 @@ Jump list · Footnote preview · Long-press delete · Lives pulse (Iteration 93p
    - `livesPulseAnim` Animated.Value watches `hud.lives`; when the value DECREASES, animates from 1→0 over 1000ms (ease-out quad). Initial mount / resets don't fire.
    - Both left and right HUD readouts now render LIVES via `Animated.Text` interpolating colour between the muted theme muted and vivid red (#EF4444), with a 1.0→1.18 scale bump so the counter visibly thumps on every hit.
    - Benefits every mini-game (space, land, air, high-seas, bonus, innards, underwater) that drives `mgc.setHud({ lives })`; no per-game plumbing required.
+
+Home hero tier palette · Doc outline · Running-header chip (Iteration 93q):
+
+1. Home hero block (`app/(tabs)/index.tsx`) now repaints in the effective tier's palette. Pulls from `TIER_PALETTES[ent.effectiveTier]` and applies `brandTertiary` as the hero background, a `brandPrimary` left-accent bar, a tier badge pill at the top (`V1.00 · BLUEPRINT`), and tier-coloured Versions / Cover pills. Every tier (Blueprint/orange, Author/chocolate, Studio/navy, Carpet/burgundy) gets its own hue.
+
+2. New `DocOutlinePanel` (`src/components/editor/doc-outline-panel.tsx`): right-anchored slide-in Modal that lists every eScribe section plus every H1/H2 inside it. Sections use the autofill title; headings outside any section fall under a synthetic "Document" bucket. Each entry jumps the WebView via `buildScrollToEntryScript` — pills jump by `data-mee-pill-id`, headings jump by nth-of-tag — with a 1.2s brand-coloured glow on the target. Bound to the editor's existing `htmlSnapshot` so it reflects doc state without extra plumbing.
+
+3. Outline entry point: `SectionJumpList` grew an "Outline" chip at the end of the strip; the strip now also renders when the doc has headings only (no sections) so a heading-only writer can still open the panel. The strip's visibility logic no longer requires sections.
+
+4. Running-header override chip verified. The chip now appears correctly thanks to pre-generated `data-mee-pill-id` attributes on every pill (section, header, footnote, density). Previously the MutationObserver stamped ids after insertion, so `findActiveHeader` returned null on the first `htmlSnapshot` refresh and the chip never rendered. `renderSectionMarker`, `renderHeaderMarker`, `renderDensityMarker`, `renderFootnoteMarker` now call a shared `genPillId()` at render time.
+
+5. `onEditorChange` snapshot invalidation extended to also refresh when header pill counts or `data-mee-text` values change (previously only section counts / titles triggered a refresh). This lets the override chip appear and vanish as writers add / clear header pills via the eScribe modal.
+
+6. "New chapter" quick button verified: taps drop a `<p>{sectionPill}</p><h1>Chapter N</h1><p><br></p>`. H1 count N is derived from the existing doc's H1 count + 1 so numbering stays predictable. Section numbering style is inherited from the latest section pill (decimal / roman / alpha).

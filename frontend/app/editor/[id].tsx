@@ -96,6 +96,7 @@ import {
   type FootnotePreview,
 } from "@/src/lib/editor-paginator";
 import { FootnotePreviewPopover } from "@/src/components/editor/footnote-preview-popover";
+import { DocOutlinePanel } from "@/src/components/editor/doc-outline-panel";
 import {
   SectionJumpList,
   buildScrollToPillScript,
@@ -316,6 +317,8 @@ export default function EditorScreen() {
   const [editingPill, setEditingPill] = useState<EditRequest | null>(null);
   // Footnote tap preview (popover with Edit/Delete).
   const [fnPreview, setFnPreview] = useState<FootnotePreview | null>(null);
+  // Slide-in Doc Outline Panel.
+  const [showOutline, setShowOutline] = useState(false);
   // Snapshot of HTML used by the section jump list; kept in state so
   // the strip re-renders when sections are added, renamed or removed.
   const [htmlSnapshot, setHtmlSnapshot] = useState<string>("");
@@ -559,16 +562,21 @@ export default function EditorScreen() {
         return;
       }
       latestHtml.current = finalHtml;
-      // Refresh the section jump snapshot ONLY when the number or
-      // identity of section/header pills changes, so chip taps stay
-      // responsive while heavy typing still flows through.
+      // Refresh the section jump + override chip snapshot ONLY when
+      // the identity of section, header or density pills changes, so
+      // chip taps stay responsive while heavy typing still flows
+      // through without re-rendering the whole subBar.
       setHtmlSnapshot((prev) => {
         if (!prev) return finalHtml;
-        const prevSigMatch = prev.match(/data-mee-cmd="section"/gi);
-        const nextSigMatch = finalHtml.match(/data-mee-cmd="section"/gi);
-        if ((prevSigMatch?.length ?? 0) !== (nextSigMatch?.length ?? 0))
-          return finalHtml;
-        // Also refresh on title edits.
+        const prevSecCount = (prev.match(/data-mee-cmd="section"/gi) ?? []).length;
+        const nextSecCount = (finalHtml.match(/data-mee-cmd="section"/gi) ?? []).length;
+        if (prevSecCount !== nextSecCount) return finalHtml;
+        // Header pills — same check so the override chip appears /
+        // disappears as writers add or clear header overrides.
+        const prevHdrCount = (prev.match(/data-mee-cmd="header"/gi) ?? []).length;
+        const nextHdrCount = (finalHtml.match(/data-mee-cmd="header"/gi) ?? []).length;
+        if (prevHdrCount !== nextHdrCount) return finalHtml;
+        // Also refresh on title edits + header-text edits.
         const prevTitles = Array.from(prev.matchAll(/data-mee-title="([^"]*)"/gi))
           .map((x) => x[1])
           .join("|");
@@ -576,6 +584,13 @@ export default function EditorScreen() {
           .map((x) => x[1])
           .join("|");
         if (prevTitles !== nextTitles) return finalHtml;
+        const prevTexts = Array.from(prev.matchAll(/data-mee-text="([^"]*)"/gi))
+          .map((x) => x[1])
+          .join("|");
+        const nextTexts = Array.from(finalHtml.matchAll(/data-mee-text="([^"]*)"/gi))
+          .map((x) => x[1])
+          .join("|");
+        if (prevTexts !== nextTexts) return finalHtml;
         return prev;
       });
       const text = htmlToText(finalHtml);
@@ -1840,6 +1855,7 @@ export default function EditorScreen() {
               else editorRef.current?.injectJavascript?.(script);
             } catch {}
           }}
+          onOpenOutline={() => setShowOutline(true)}
         />
       ) : null}
 
@@ -2525,6 +2541,17 @@ export default function EditorScreen() {
           } catch {}
           setFnPreview(null);
           setTimeout(() => applyPageBreakMarkers(), 160);
+        }}
+      />
+      <DocOutlinePanel
+        visible={showOutline}
+        html={htmlSnapshot}
+        onClose={() => setShowOutline(false)}
+        onJump={(script) => {
+          try {
+            if (isWeb) webEditorRef.current?.injectJavascript?.(script);
+            else editorRef.current?.injectJavascript?.(script);
+          } catch {}
         }}
       />
 

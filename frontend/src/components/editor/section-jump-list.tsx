@@ -19,6 +19,8 @@ export interface SectionJumpItem {
 export interface SectionJumpListProps {
   html: string;
   onJump: (pillId: string) => void;
+  /** Opens the full Doc Outline Panel. The caller owns the state. */
+  onOpenOutline?: () => void;
 }
 
 const NUMBERING_LABEL: Record<string, string> = {
@@ -82,11 +84,18 @@ function decode(s: string): string {
     .replace(/&amp;/g, "&");
 }
 
-export function SectionJumpList({ html, onJump }: SectionJumpListProps) {
+export function SectionJumpList({
+  html,
+  onJump,
+  onOpenOutline,
+}: SectionJumpListProps) {
   const styles = useStyles();
   const { colors } = useTheme();
   const items = useMemo(() => extractSectionList(html), [html]);
-  if (items.length === 0) return null;
+  // Also show the strip when there are headings but no sections so
+  // writers can still open the outline for a heading-only doc.
+  const hasHeadings = /<h[12]\b/i.test(html);
+  if (items.length === 0 && !hasHeadings) return null;
   return (
     <View style={styles.strip} testID="editor-section-jump-list">
       <View style={styles.leadIcon}>
@@ -112,6 +121,17 @@ export function SectionJumpList({ html, onJump }: SectionJumpListProps) {
           </TouchableOpacity>
         ))}
       </ScrollView>
+      {onOpenOutline ? (
+        <TouchableOpacity
+          style={styles.outlineBtn}
+          onPress={onOpenOutline}
+          testID="editor-open-outline"
+          accessibilityLabel="Open the document outline"
+        >
+          <Feather name="layout" size={11} color={colors.onBrandPrimary} />
+          <Text style={styles.outlineBtnText}>Outline</Text>
+        </TouchableOpacity>
+      ) : null}
     </View>
   );
 }
@@ -195,5 +215,21 @@ const useStyles = makeStyles((colors) => ({
     borderLeftWidth: 1,
     borderLeftColor: colors.divider,
     paddingHorizontal: 4,
+  },
+  outlineBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    marginLeft: 6,
+    borderRadius: 999,
+    backgroundColor: colors.brandPrimary,
+  },
+  outlineBtnText: {
+    color: colors.onBrandPrimary,
+    fontSize: 11,
+    fontWeight: "700",
+    letterSpacing: 0.3,
   },
 }));
