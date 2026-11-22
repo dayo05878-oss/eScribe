@@ -41,6 +41,26 @@ const GcaLink = () => (
   </Text>
 );
 
+// Version × language ladder displayed below the SALIHUB paragraph.
+// Each row maps a shipping tier to the speller / UI languages added
+// at that tier — Blueprint is English only, Author adds the first
+// Romance-language set, and so on. Kept here so the card is easy to
+// retune when a new tier ships.
+const VERSION_LANGUAGES: readonly {
+  version: string;
+  tier: string;
+  langs: string;
+}[] = [
+  { version: "1.00", tier: "Blueprint", langs: "English, only" },
+  {
+    version: "2.00",
+    tier: "Author",
+    langs: "adds: French, Portuguese, Spanish",
+  },
+  { version: "3.00", tier: "Studio", langs: "adds: Russian and Hindi" },
+  { version: "4.00", tier: "Carpet", langs: "adds: German and Mandarin" },
+];
+
 // Category lists in the body paragraph. Rendered as grouped bullet
 // rows so the four template categories read like they do in the
 // mockup — a small eyebrow label + indented bullets.
@@ -200,16 +220,31 @@ export default function AboutScreen() {
             it fun, we threw in a 7-option Games Carousel called &ldquo;
             <Salihub />&rdquo;, standing for Space, Air, Land, Innards, High
             Seas, Underwater, and Baby-Bash-a-Germ. Play freely through the
-            twists and surprises
-            galore, and the titles speak for themselves. So, pick a version
-            that fits, and every core writing tool opens up – no watermarks,
-            no capped word counts, and no annoying third-party ads.
+            twists and surprises galore, and the titles speak for themselves.
           </Text>
+
+          {/* Version × language ladder — four rows, each a bold label +
+              a plain-colour "adds:" tail. Lives inside the same cream
+              card as the templates panel so the two feel paired. */}
+          <View style={styles.versionBox}>
+            {VERSION_LANGUAGES.map((v) => (
+              <View key={v.version} style={styles.versionRow}>
+                <Text style={styles.versionLabel}>
+                  Version {v.version}
+                  <Text style={styles.versionSeparator}>  –  </Text>
+                  <Text style={styles.versionTier}>{v.tier}</Text>
+                </Text>
+                <Text style={styles.versionLangs}>({v.langs})</Text>
+              </View>
+            ))}
+          </View>
 
           <Text style={styles.paragraph}>
             <Brand /> was built by serious workers for those who want to do
             serious work, anywhere or everywhere, and unconstrained, every
-            time.
+            time. So, pick a version that fits, and every core writing tool
+            opens up – no watermarks, no capped word counts, and no annoying
+            third-party ads.
           </Text>
         </View>
 
@@ -338,6 +373,45 @@ const styles = StyleSheet.create({
     color: colors.onSurface,
     fontSize: 13,
     lineHeight: 20,
+    flex: 1,
+    flexWrap: "wrap",
+  },
+  // Version × language ladder card. Same cream fill and border as the
+  // templates panel so the two feel paired on the page.
+  versionBox: {
+    marginTop: 4,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "rgba(0,0,0,0.08)",
+    backgroundColor: "rgba(255,255,255,0.6)",
+    gap: 6,
+  },
+  versionRow: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  versionLabel: {
+    color: colors.onSurface,
+    fontSize: 13,
+    fontWeight: "700",
+    lineHeight: 19,
+  },
+  versionSeparator: {
+    color: colors.muted,
+    fontWeight: "600",
+  },
+  versionTier: {
+    color: colors.brandPrimary,
+    fontWeight: "800",
+  },
+  versionLangs: {
+    color: colors.onSurface,
+    fontSize: 13,
+    lineHeight: 19,
     flex: 1,
     flexWrap: "wrap",
   },
