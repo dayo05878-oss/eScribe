@@ -37,6 +37,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   BackHandler,
   Linking,
   Modal,
@@ -260,6 +261,26 @@ export default function StartScreen() {
         ) : null}
 
         <View style={styles.pillGrid}>
+          {/* Row 0 — centered speaking-head chip sitting above the
+              gap between Start and About. Action TBD; wired to a
+              placeholder alert until the writer specifies. */}
+          <TouchableOpacity
+            style={styles.pillSpeaker}
+            onPress={() =>
+              Alert.alert(
+                "Narrator",
+                "A spoken-voice feature for this screen is coming in a future release.",
+              )
+            }
+            hitSlop={8}
+            accessibilityLabel="Narrator"
+            testID="start-pill-speaker"
+          >
+            <Text style={styles.pillSpeakerEmoji} accessibilityElementsHidden>
+              🗣️
+            </Text>
+          </TouchableOpacity>
+
           {/* Row 1 — Start (primary) · About */}
           <View style={styles.pillRow}>
             <TouchableOpacity
@@ -731,6 +752,25 @@ const styles = StyleSheet.create({
   },
   pillGrid: {
     gap: 10,
+  },
+  // Centered speaking-head chip sitting above the gap between
+  // Start and About. Smaller than the ladder pills so it reads as
+  // a secondary affordance, not a third primary row.
+  pillSpeaker: {
+    alignSelf: "center",
+    width: 48,
+    height: 48,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 2,
+  },
+  pillSpeakerEmoji: {
+    fontSize: 24,
+    lineHeight: 28,
   },
   pillRow: {
     flexDirection: "row",
