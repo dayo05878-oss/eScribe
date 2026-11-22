@@ -5,8 +5,8 @@
 // document. Bump `EULA_VERSION` whenever the wording changes so
 // writers see the new terms on next launch and must re-accept.
 
-export const EULA_VERSION = "1.1.0";
-export const EULA_LAST_UPDATED = "November 20, 2026";
+export const EULA_VERSION = "1.2.0";
+export const EULA_LAST_UPDATED = "June 1, 2026";
 
 export const EULA_TITLE =
   "My eScribe Engine™ (MEE™) Software End-User Licence Agreement";
@@ -351,25 +351,27 @@ If Licensor repairs or replaces the Software, the warranty will continue to run 
 
 (d) Unless a later arrival is proved by the recipient including by delayed arrival through international mail or courier, all mailed Notices shall be deemed received seventy-two (72) hours from the time of sending if sender receives and retains the confirmation.
 
-16.5 Entire Agreement. This Agreement, together with the Order Form, and all other documents that are incorporated by reference herein, constitutes the sole and entire agreement between Licensee and Licensor with respect to the subject matter contained herein, and supersedes all prior and contemporaneous understandings, agreements, representations, and warranties, both written and oral, with respect to such subject matter.
+16.5 Governing Language. For all purposes, the English language version of this Agreement created by the Licensor shall be the original governing instrument and understanding of the parties hereto and the version used when interpreting or construing this Agreement.  The English language shall govern and be used in all correspondence and other documents pertaining to the contract and all such documents that are exchanged by the parties shall be written in the English language.  In the event of a conflict between the English language version of this Agreement created by the Licensor and any translation of this Agreement into another language or from another language into the English language wheresoever found and howsoever or by whomsoever created, the English language version created by the Licensor shall govern and control.
 
-16.6 Assignment. Licensee shall not assign or otherwise transfer any of its rights, or delegate or otherwise transfer any of its obligations or performance, under this Agreement, in each case whether voluntarily, involuntarily, by operation of law or otherwise, without Licensor's prior written consent, which consent Licensor may give or withhold in its sole discretion. For purposes of the preceding sentence, and without limiting its generality, any amalgamation, arrangement, or reorganization involving Licensee (regardless of whether Licensee is a surviving or disappearing entity) will be deemed to be a transfer of rights, obligations, or performance under this Agreement for which Licensor's prior written consent is required. No delegation or other transfer will relieve Licensee of any of its obligations or performance under this Agreement. Any purported assignment, delegation, or transfer in violation of this Section 16.6 is void. Licensor may freely assign or otherwise transfer all or any of its rights, or delegate or otherwise transfer all or any of its obligations or performance under this Agreement without Licensee's consent. This Agreement is binding upon and enures to the benefit of the parties hereto and their respective permitted successors and assigns.
+16.6 Entire Agreement. This Agreement, together with the Order Form, and all other documents that are incorporated by reference herein, constitutes the sole and entire agreement between Licensee and Licensor with respect to the subject matter contained herein, and supersedes all prior and contemporaneous understandings, agreements, representations, and warranties, both written and oral, with respect to such subject matter.
 
-16.7 Successors and Assigns; No Third-Party Beneficiaries. This Agreement is for the sole benefit of the parties hereto and their respective permitted successors and permitted assigns and nothing herein, express or implied, is intended to or shall confer on any other Person any legal or equitable right, benefit, or remedy of any nature whatsoever under or by reason of this Agreement.
+16.7 Assignment. Licensee shall not assign or otherwise transfer any of its rights, or delegate or otherwise transfer any of its obligations or performance, under this Agreement, in each case whether voluntarily, involuntarily, by operation of law or otherwise, without Licensor's prior written consent, which consent Licensor may give or withhold in its sole discretion. For purposes of the preceding sentence, and without limiting its generality, any amalgamation, arrangement, or reorganization involving Licensee (regardless of whether Licensee is a surviving or disappearing entity) will be deemed to be a transfer of rights, obligations, or performance under this Agreement for which Licensor's prior written consent is required. No delegation or other transfer will relieve Licensee of any of its obligations or performance under this Agreement. Any purported assignment, delegation, or transfer in violation of this Section 16.7 is void. Licensor may freely assign or otherwise transfer all or any of its rights, or delegate or otherwise transfer all or any of its obligations or performance under this Agreement without Licensee's consent. This Agreement is binding upon and enures to the benefit of the parties hereto and their respective permitted successors and assigns.
 
-16.8 Amendments and Modifications. GCA reserves the right, at any time and from time to time, to update, revise, supplement, and otherwise modify this Agreement and to impose new or additional rules, policies, terms, or conditions on your use of the Software. Such updates, revisions, supplements, modifications, and additional rules, policies, terms, and conditions (collectively referred to in this Agreement as "Additional Terms") will be effective immediately and incorporated into this Agreement.
+16.8 Successors and Assigns; No Third-Party Beneficiaries. This Agreement is for the sole benefit of the parties hereto and their respective permitted successors and permitted assigns and nothing herein, express or implied, is intended to or shall confer on any other Person any legal or equitable right, benefit, or remedy of any nature whatsoever under or by reason of this Agreement.
+
+16.9 Amendments and Modifications. GCA reserves the right, at any time and from time to time, to update, revise, supplement, and otherwise modify this Agreement and to impose new or additional rules, policies, terms, or conditions on your use of the Software. Such updates, revisions, supplements, modifications, and additional rules, policies, terms, and conditions (collectively referred to in this Agreement as "Additional Terms") will be effective immediately and incorporated into this Agreement.
 
 (a) By further and continued use of the Software, whether or not signifying assent to the specific Amendment or Modification of this Agreement, or to the amended language including technical edits and corrections, Licensee shall signify its acceptance of the modified terms and agree to be bound thereby;
 
 (b) Licensor shall signify its agreement to the amendment or modification or supplement as presented by itself, through the making of such presentation and by affixing a date and version as attestation of most recent modification;
 
-16.9 All additional terms are hereby incorporated into this Agreement by this reference.
+16.10 All additional terms are hereby incorporated into this Agreement by this reference.
 
-16.10 Waiver. No waiver by any party of any of the provisions hereof shall be effective unless explicitly set forth in writing and signed by the party so waiving. Except as otherwise set forth in this Agreement, no failure to exercise, or delay in exercising, any right, remedy, power, or privilege arising from this Agreement shall operate or be construed as a waiver thereof; nor shall any single or partial exercise of any right, remedy, power, or privilege hereunder preclude any other or further exercise thereof or the exercise of any other right, remedy, power, or privilege.
+16.11 Waiver. No waiver by any party of any of the provisions hereof shall be effective unless explicitly set forth in writing and signed by the party so waiving. Except as otherwise set forth in this Agreement, no failure to exercise, or delay in exercising, any right, remedy, power, or privilege arising from this Agreement shall operate or be construed as a waiver thereof; nor shall any single or partial exercise of any right, remedy, power, or privilege hereunder preclude any other or further exercise thereof or the exercise of any other right, remedy, power, or privilege.
 
-16.11 Severability. If any term or provision of this Agreement is invalid, illegal, or unenforceable in any jurisdiction, such invalidity, illegality, or unenforceability shall not affect any other term or provision of this Agreement or invalidate or render unenforceable such term or provision in any other jurisdiction.
+16.12 Severability. If any term or provision of this Agreement is invalid, illegal, or unenforceable in any jurisdiction, such invalidity, illegality, or unenforceability shall not affect any other term or provision of this Agreement or invalidate or render unenforceable such term or provision in any other jurisdiction.
 
-16.12 Interpretation. For purposes of this Agreement,
+16.13 Interpretation. For purposes of this Agreement,
 
 (a) the words "include," "includes," and "including" shall be deemed to be followed by the words "without limitation";
 
@@ -383,5 +385,5 @@ If Licensor repairs or replaces the Software, the warranty will continue to run 
 
 (iii) to a statute means such statute as amended from time to time and includes any successor legislation thereto and any regulations promulgated thereunder. This Agreement shall be construed without regard to any presumption or rule requiring construction or interpretation against the party drafting an instrument or causing any instrument to be drafted. The Order Form referred to herein shall be construed with, and as an integral part of, this Agreement to the same extent as if they were set forth verbatim herein. Unless otherwise stated, all dollar amounts referred to in this Agreement are stated in United States dollars.
 
-16.13 Headings. The headings in this Agreement are for reference only and do not affect the interpretation of this Agreement.
+16.14 Headings. The headings in this Agreement are for reference only and do not affect the interpretation of this Agreement.
 `;
