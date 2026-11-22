@@ -96,7 +96,7 @@ import {
   type FootnotePreview,
 } from "@/src/lib/editor-paginator";
 import { FootnotePreviewPopover } from "@/src/components/editor/footnote-preview-popover";
-import { DocOutlinePanel } from "@/src/components/editor/doc-outline-panel";
+import { DocOutlinePanel, buildReorderSectionsScript } from "@/src/components/editor/doc-outline-panel";
 import {
   SectionJumpList,
   buildScrollToPillScript,
@@ -1398,6 +1398,23 @@ export default function EditorScreen() {
     } catch { /* non-fatal */ }
   }, [doc, prefs.pageSize, prefs.pageWidthLock]);
 
+  // Cross-platform helper: inject a JS snippet into whichever editor
+  // is mounted. The native pell WebView exposes `injectJavascript`
+  // while our web contentEditable wrapper exposes `runScript`. All
+  // the eScribe / paginator / tap-bridge consumers go through this
+  // so behavior stays identical across platforms.
+  const injectEditorScript = useCallback(
+    (script: string) => {
+      try {
+        if (isWeb) webEditorRef.current?.runScript?.(script);
+        else editorRef.current?.injectJavascript?.(script);
+      } catch {
+        /* non-fatal */
+      }
+    },
+    [isWeb],
+  );
+
   // Remove the active running-header pill from the WebView DOM in a
   // single pass. Falls back to a no-op when the pill has already
   // vanished (writer edited it away while the chip was still showing).
@@ -1411,13 +1428,10 @@ export default function EditorScreen() {
         } catch (e) {}
         true;
       })();`;
-      try {
-        if (isWeb) webEditorRef.current?.injectJavascript?.(script);
-        else editorRef.current?.injectJavascript?.(script);
-      } catch {}
+      injectEditorScript(script);
       setTimeout(() => applyPageBreakMarkers(), 160);
     },
-    [isWeb, applyPageBreakMarkers],
+    [injectEditorScript, applyPageBreakMarkers],
   );
 
   // Insert a Section pill + fresh H1 in one tap. Section numbering
@@ -1849,11 +1863,7 @@ export default function EditorScreen() {
         <SectionJumpList
           html={htmlSnapshot}
           onJump={(pillId) => {
-            const script = buildScrollToPillScript(pillId);
-            try {
-              if (isWeb) webEditorRef.current?.injectJavascript?.(script);
-              else editorRef.current?.injectJavascript?.(script);
-            } catch {}
+            injectEditorScript(buildScrollToPillScript(pillId));
           }}
           onOpenOutline={() => setShowOutline(true)}
         />
@@ -2493,11 +2503,7 @@ export default function EditorScreen() {
         onInsert={(html, pillId) => {
           if (pillId) {
             // Edit mode — replace the tapped pill in place.
-            try {
-              editorRef.current?.injectJavascript?.(
-                buildReplacePillScript(pillId, html),
-              );
-            } catch {}
+            injectEditorScript(buildReplacePillScript(pillId, html));
           } else {
             insertHtmlAtCaret(html);
           }
@@ -2535,10 +2541,7 @@ export default function EditorScreen() {
             } catch (e) {}
             true;
           })();`;
-          try {
-            if (isWeb) webEditorRef.current?.injectJavascript?.(script);
-            else editorRef.current?.injectJavascript?.(script);
-          } catch {}
+          injectEditorScript(script);
           setFnPreview(null);
           setTimeout(() => applyPageBreakMarkers(), 160);
         }}
@@ -2547,11 +2550,13 @@ export default function EditorScreen() {
         visible={showOutline}
         html={htmlSnapshot}
         onClose={() => setShowOutline(false)}
-        onJump={(script) => {
-          try {
-            if (isWeb) webEditorRef.current?.injectJavascript?.(script);
-            else editorRef.current?.injectJavascript?.(script);
-          } catch {}
+        onJump={(script) => injectEditorScript(script)}
+        onReorderSections={(newOrder) => {
+          // Rebuild the WebView body to match the writer's new section
+          // order; the paginator is re-run on the next tick so page
+          // break markers follow the new arrangement.
+          injectEditorScript(buildReorderSectionsScript(newOrder));
+          setTimeout(() => applyPageBreakMarkers(), 220);
         }}
       />
 

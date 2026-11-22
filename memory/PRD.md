@@ -205,3 +205,24 @@ Home hero tier palette · Doc outline · Running-header chip (Iteration 93q):
 5. `onEditorChange` snapshot invalidation extended to also refresh when header pill counts or `data-mee-text` values change (previously only section counts / titles triggered a refresh). This lets the override chip appear and vanish as writers add / clear header pills via the eScribe modal.
 
 6. "New chapter" quick button verified: taps drop a `<p>{sectionPill}</p><h1>Chapter N</h1><p><br></p>`. H1 count N is derived from the existing doc's H1 count + 1 so numbering stays predictable. Section numbering style is inherited from the latest section pill (decimal / roman / alpha).
+
+Outline drag-reorder · Collapse-expand (Iteration 93r):
+
+1. Installed `react-native-draggable-flatlist@4.0.3` for the outline's drag-and-reorder affordance; it leverages the existing `react-native-reanimated` and `react-native-gesture-handler` already in the stack.
+
+2. `DocOutlinePanel` (`src/components/editor/doc-outline-panel.tsx`) rewritten:
+   - Sections rendered inside a `DraggableFlatList` with `GestureHandlerRootView` as the root so long-press pans propagate inside the Modal.
+   - Each row has three UI zones: caret button (collapse/expand), the clickable section body (jump + heading-count badge), and a drag handle (≡ icon) on the right. The handle fires `drag` on `onLongPress` with a 120ms delay.
+   - Pre-section "Document" bucket (orphan H1/H2 above the first section) is pinned at the top in a separate ScrollView — it can collapse like any other group but never participates in the drag order.
+   - `activeDragging` style applies an elevated card shadow and faint tint when a row is actively being dragged so writers see the pickup.
+   - `collapsed: Set<string>` keyed by DraggableFlatList key tracks per-section open/closed state; the caret chevron flips chevron-right ↔ chevron-down.
+   - Meta line adds `· Long-press ≡ to drag` when more than one section exists.
+
+3. `buildReorderSectionsScript(newOrder)` — injectable JS that walks `document.body.children`, groups them into section-content buckets (a group spans from the block carrying a section pill up to just before the next one), then re-appends them in `newOrder`. The pre-section group always stays at position zero. Any omitted section id falls through to the tail so edge-case desyncs never drop content. After mutation, a bubbling `input` event wakes the editor's onChange so React picks up the new HTML.
+
+4. Cross-platform injection unified via `injectEditorScript(script)`:
+   - Native: `editorRef.current.injectJavascript(script)` (pell-rich-editor RichEditor)
+   - Web: `webEditorRef.current.runScript(script)` (our custom WebEditor contentEditable wrapper)
+   - All eScribe / paginator / tap-bridge consumers now go through this helper; the web editor exposes `runScript`, not `injectJavascript`, so the previous `injectJavascript?.()` calls were silently no-oping on web. This single helper restores pill scrolling, outline jumps, pill delete, pill replace and section reorder on the web preview.
+
+5. Snapshot pipeline now invalidates on heading inserts too (not just section/header pills), ensuring the outline re-renders when writers add or rename H1/H2 blocks — the panel's hierarchy tracks live edits.
