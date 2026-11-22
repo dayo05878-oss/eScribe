@@ -170,7 +170,11 @@ export default function AboutScreen() {
             fonts, monogrammed paper styles, custom coverpages across 7
             categories (reports, books, journals, newsletters, pitch-decks,
             proposals, reports, and Theses), and over a dozen customized
-            templates, in the 4 categories, below:
+            templates, in the 4 categories, below.  Some are short, some are
+            long, but all are backed by hard research including sourcing with
+            acknowledgement from existing publications, well put together, and
+            real-world useful, honouring our belief in providing software{" "}
+            <Text style={styles.atEmphasis}>AT</Text> your service.
           </Text>
 
           <View style={styles.categoryBox}>
@@ -290,6 +294,13 @@ const styles = StyleSheet.create({
     color: colors.brandPrimary,
     fontWeight: "700",
     textDecorationLine: "underline",
+  },
+  // Inline italic + underlined "AT" — gives the service-pitch phrase
+  // the mockup's intended stress ("AT your service").
+  atEmphasis: {
+    fontStyle: "italic",
+    textDecorationLine: "underline",
+    fontWeight: "700",
   },
   categoryBox: {
     marginTop: 4,
