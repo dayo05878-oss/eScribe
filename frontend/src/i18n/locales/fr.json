@@ -367,9 +367,9 @@
     "screenTitle": "À propos",
     "eyebrow": "À PROPOS · MY ESCRIBE ENGINE",
     "title": "Des outils sérieux pour une écriture sérieuse.",
-    "paragraph1": "My eScribe Engine™ est une application de traitement de texte local-first / mobile-first et sans distraction, avec bien plus encore. Elle fonctionne entièrement hors ligne et réside sur votre appareil, sans nécessiter de paiements mensuels à un hébergeur, et elle propose de nombreuses polices open source et d’autres fonctionnalités remarquables. Vous pourriez bien ranger l’ordinateur de bureau, car l’eScribe Engine™ sur votre tablette ou smartphone fait tout au mieux, avec beaucoup moins de stress.",
-    "paragraph2": "Dans les 4 formules ou versions disponibles, nous proposons plus d’une douzaine de modèles personnalisés couvrant l’agilité et les plans, l’entreprise et le bureau, la carrière et les ressources humaines, ainsi que les données et formulaires. Sans astuces ni surprises, nous vous indiquons même à l’avance ceux que vous obtenez pour chaque version.",
-    "paragraph3": "Alors, choisissez une version qui vous convient, et tous les outils d’écriture essentiels s’ouvrent à vous – sans filigranes, sans limite de mots et sans publicités tierces agaçantes. Elle a été conçue par des personnes exigeantes pour celles et ceux qui veulent accomplir un travail sérieux, partout, à tout moment.",
+    "paragraph1": "Les gens voyagent, nous à __GCA__ compris, parfois près et parfois loin, et à cause de la vie et des affaires modernes, nous avons souvent besoin de rester actifs et de continuer à travailler. Parfois nous comptions nous détendre loin du travail et quelque chose est arrivé, et d’autres fois nous comptions pleinement travailler mais avons laissé nos outils derrière nous. Même sans voyager, une connexion Internet aléatoire, des problèmes de Cloud pour ceux qui travaillent via le Cloud, et un travail imprévu nous amènent tous à la même conclusion : il faut une application disponible ou installée.",
+    "paragraph2": "Au fil des années, les fonctions de traitement de texte sont passées de préinstallées à la vente de disques séparés pour auto-installation, jusqu’à la disparition des lecteurs eux-mêmes et à la migration continue vers le Cloud propriétaire. En observant cela, nous nous sommes lassés des options disponibles pour celles et ceux qui se méfient de l’enfermement — des variantes de traitement de texte lourdes en publicité et en filigranes, légères en fonctionnalités, pressées de vous pousser au paywall. Alors nous avons bâti notre propre application de traitement de texte et sa suite d’outils associés. Plus récemment, nous voyons des Clouds tomber, se faire pirater et dysfonctionner, ce qui justifie nos inquiétudes et nos doutes de la première heure.",
+    "paragraph3": "__BRAND__ tel que nous l’avons bâti est votre application de traitement de texte locale d’abord / mobile d’abord et sans distraction, et bien plus encore. Elle vit entièrement hors ligne et réside sur votre appareil, sans aucune mensualité à un hébergeur fantôme. À travers les 4 paliers ou versions disponibles, nous intégrons des piles sans cesse enrichies de polices open source, de papiers à monogramme, de couvertures personnalisées dans 7 catégories (rapports, livres, journaux, bulletins, pitch-decks, propositions, rapports et thèses), ainsi que plus d’une douzaine de modèles sur mesure, dans les 4 catégories ci-dessous.  Certains sont courts, d’autres longs, mais tous reposent sur une recherche sérieuse — avec citation des publications existantes —, sont bien composés et utiles dans la vie réelle, en accord avec notre conviction : offrir un logiciel __AT__ votre service.",
     "bullets": {
       "offline": "Écriture entièrement hors ligne sur votre appareil",
       "formats": "Formats prêts à l’export à tout moment (.txt, .html, .rtf, .pdf)",
@@ -377,7 +377,41 @@
       "oneTime": "Déverrouillage par paiement unique, jamais un abonnement"
     },
     "footNote": "Prêt à choisir une version ? Retournez dans Versions sur l’écran de démarrage.",
-    "backToStart": "Retour au démarrage"
+    "backToStart": "Retour au démarrage",
+    "paragraph4": "Sans astuces ni surprises, nous vous disons dès le départ quels modèles vous obtenez pour chaque Version. Vous pourriez même vous surprendre à remiser l’ordinateur de bureau, en constatant que __BRAND__ sur votre tablette ou smartphone fait mieux, et avec bien moins de stress. Mais écrire est une tâche exigeante qui peut vous épuiser, alors pour garder le plaisir intact, nous avons ajouté un carrousel de 7 jeux appelé « __SALIHUB__ », pour Space, Air, Land, Innards, High Seas, Underwater et Baby-Bash-a-Germ. Jouez librement au fil des rebondissements et des surprises à foison — les titres parlent d’eux-mêmes.",
+    "paragraph5": "__BRAND__ a été bâti par des travailleurs sérieux pour celles et ceux qui veulent accomplir un travail sérieux, partout ou en tout lieu, sans contrainte, à chaque fois. Alors choisissez la version qui vous convient : tous les outils d’écriture essentiels s’ouvrent — sans filigrane, sans plafond de mots, et sans la moindre publicité tierce agaçante.",
+    "categories": {
+      "agility": "Agilité et plans",
+      "business": "Affaires et bureau",
+      "career": "Carrière et ressources humaines",
+      "data": "Données et formulaires"
+    },
+    "templates": {
+      "meetingAgenda": "Ordre du jour de réunion",
+      "taskPlanner": "Planificateur de tâches quotidien et hebdomadaire",
+      "mealPlanner": "Planificateur de repas quotidien et hebdomadaire",
+      "crisis": "Liste de contrôle de gestion de crise en entreprise",
+      "memo": "Note de service",
+      "minutes": "Procès-verbal de réunion",
+      "competitive": "Analyse concurrentielle et étude de marché",
+      "businessCase": "Analyse de rentabilité avec résumé exécutif",
+      "boardRes": "Résolution du conseil d’administration",
+      "resume": "CV",
+      "coverLetter": "Lettre de motivation",
+      "interview": "Questions d’entretien comportemental",
+      "onboarding": "Liste de contrôle d’intégration d’un employé",
+      "grant": "Demande de subvention ou de financement",
+      "risk": "Registre des risques de projet",
+      "conduct": "Code de conduite de communauté en ligne",
+      "pops": "Liste de contrôle d’organisation, d’approvisionnement et de séquencement de projet"
+    },
+    "versions": {
+      "v1": "anglais uniquement",
+      "v2": "ajoute : français, portugais, espagnol",
+      "v3": "ajoute : russe et hindi",
+      "v4": "ajoute : allemand et mandarin"
+    },
+    "versionRowFmt": "Version {{num}}"
   },
   "languages": {
     "screenTitle": "Langues",

@@ -367,9 +367,9 @@
     "screenTitle": "Sobre",
     "eyebrow": "SOBRE · MY ESCRIBE ENGINE",
     "title": "Ferramentas sérias para escrita séria.",
-    "paragraph1": "My eScribe Engine™ é uma aplicação de processamento de texto local / pensada para dispositivos móveis, sem distrações e com muito mais. Funciona inteiramente offline e reside no seu dispositivo, sem necessidade de pagamentos mensais a qualquer serviço, e está repleta de tipos de letra open-source e outras excelentes funcionalidades. Poderá até guardar o computador de secretária, pois o eScribe Engine™ no seu tablet ou smartphone faz tudo melhor e com muito menos stress.",
-    "paragraph2": "Nos 4 níveis ou versões disponíveis, incluímos mais de uma dúzia de modelos personalizados que abrangem Agilidade e planos, Negócios e escritório, Carreira e recursos humanos, e Dados e formulários. Sem truques ou surpresas, dizemos-lhe desde logo quais recebe em cada versão.",
-    "paragraph3": "Por isso, escolha uma versão adequada e todas as ferramentas essenciais de escrita ficam disponíveis – sem marcas de água, limites de palavras ou anúncios irritantes de terceiros. Foi criada por trabalhadores sérios para quem quer fazer trabalho sério, em qualquer lugar e a qualquer hora.",
+    "paragraph1": "As pessoas viajam, inclusive nós da __GCA__, às vezes perto e às vezes longe, e, graças à vida e aos negócios modernos, muitas vezes precisamos continuar ativos e trabalhar. Às vezes planejamos mesmo relaxar longe do trabalho e algo aconteceu; outras vezes tínhamos toda a intenção de trabalhar, mas deixamos as ferramentas para trás. Mesmo sem viagem, uma conexão de Internet instável, problemas de Nuvem para quem trabalha pela Nuvem e um trabalho inesperado levam à mesma conclusão: você precisa de um aplicativo disponível ou instalado.",
+    "paragraph2": "Ao longo dos anos, as funções de processamento de texto passaram de pré-instaladas, por ter de comprar os discos separadamente para instalação própria, até os próprios drives desaparecerem e as pessoas migrarem continuamente para a Nuvem proprietária. Enquanto observávamos, nos cansamos das opções disponíveis para quem desconfia de aprisionamento — variantes de mercado pesadas em publicidade e marcas d’água, leves em funcionalidade e apressadas em empurrar você para o paywall. Então construímos nosso próprio Aplicativo de processamento de texto e um conjunto de ferramentas relacionadas. Mais recentemente, vemos Nuvens caindo, sendo invadidas e apresentando falhas, o que justifica nossas primeiras preocupações e dúvidas.",
+    "paragraph3": "__BRAND__ como o construímos é seu Aplicativo de processamento de texto local primeiro / móvel primeiro e sem distrações, com muito mais. Ele vive totalmente offline e reside no seu dispositivo, sem necessidade de mensalidades a nenhum provedor fantasma. Pelos 4 níveis ou versões disponíveis, incluímos pilhas sempre crescentes de fontes de código aberto, papéis com monograma, capas personalizadas em 7 categorias (relatórios, livros, diários, boletins, pitch-decks, propostas, relatórios e teses) e mais de uma dúzia de modelos sob medida, nas 4 categorias abaixo.  Alguns são curtos, outros longos, mas todos são respaldados por pesquisa sólida — incluindo fontes com reconhecimento de publicações existentes —, bem montados e úteis no mundo real, honrando nossa crença de oferecer software __AT__ seu serviço.",
     "bullets": {
       "offline": "Escrita totalmente offline no seu dispositivo",
       "formats": "Formatos prontos a exportar a qualquer momento (.txt, .html, .rtf, .pdf)",
@@ -377,7 +377,41 @@
       "oneTime": "Desbloqueio com pagamento único, nunca uma subscrição"
     },
     "footNote": "Pronto para escolher uma versão? Volte a Versões no ecrã inicial.",
-    "backToStart": "Voltar ao início"
+    "backToStart": "Voltar ao início",
+    "paragraph4": "Sem truques nem surpresas, dizemos de antemão quais modelos você recebe em cada Versão. Você pode até acabar aposentando o computador de mesa, ao descobrir que __BRAND__ no seu tablet ou smartphone faz melhor, e com muito menos estresse. Mas escrever é uma tarefa exigente que pode te esgotar, então, para manter a diversão, incluímos um carrossel de 7 jogos chamado «__SALIHUB__», sigla para Space, Air, Land, Innards, High Seas, Underwater e Baby-Bash-a-Germ. Jogue à vontade entre reviravoltas e surpresas aos montes — os títulos falam por si.",
+    "paragraph5": "__BRAND__ foi construído por trabalhadores sérios para quem quer fazer um trabalho sério, em qualquer lugar ou em todos os lugares, sem amarras, sempre. Então escolha a versão que combina: todas as ferramentas essenciais de escrita se abrem — sem marcas d’água, sem limite de palavras e sem anúncios de terceiros irritantes.",
+    "categories": {
+      "agility": "Agilidade e planos",
+      "business": "Negócios e escritório",
+      "career": "Carreira e recursos humanos",
+      "data": "Dados e formulários"
+    },
+    "templates": {
+      "meetingAgenda": "Pauta de reunião",
+      "taskPlanner": "Planejador de tarefas diário e semanal",
+      "mealPlanner": "Planejador de refeições diário e semanal",
+      "crisis": "Lista de verificação de gestão de crise corporativa",
+      "memo": "Memorando",
+      "minutes": "Ata de reunião",
+      "competitive": "Análise competitiva e pesquisa de mercado",
+      "businessCase": "Caso de negócio com resumo executivo",
+      "boardRes": "Resolução do conselho",
+      "resume": "Currículo",
+      "coverLetter": "Carta de apresentação",
+      "interview": "Perguntas de entrevista comportamental",
+      "onboarding": "Lista de verificação de integração de funcionário",
+      "grant": "Solicitação de subsídio ou financiamento",
+      "risk": "Registro de riscos do projeto",
+      "conduct": "Código de conduta de comunidade online",
+      "pops": "Lista de verificação de organização, provisionamento e sequenciamento de projeto"
+    },
+    "versions": {
+      "v1": "apenas inglês",
+      "v2": "adiciona: francês, português, espanhol",
+      "v3": "adiciona: russo e hindi",
+      "v4": "adiciona: alemão e mandarim"
+    },
+    "versionRowFmt": "Versão {{num}}"
   },
   "languages": {
     "screenTitle": "Idiomas",

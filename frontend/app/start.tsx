@@ -185,17 +185,18 @@ export default function StartScreen() {
 
   const onExitLongPress = () => commitExit();
 
+  // Pill & hint labels — pull from i18n so a writer who switched
+  // their language profile sees "Starten", "開始", etc. instead of
+  // the baseline English.
   const startPillLabel = lic.loading
-    ? "Loading…"
-    : lic.hasLicense
-      ? "Start"
-      : "Start";
+    ? t("start.loading")
+    : t("start.start");
 
   const startPillHint = lic.loading
-    ? "Checking your kit"
+    ? t("start.checkingKit")
     : lic.hasLicense
-      ? "Jump into Home"
-      : "Pick a version";
+      ? t("start.jumpIntoHome")
+      : t("start.pickVersion");
 
   return (
     <View

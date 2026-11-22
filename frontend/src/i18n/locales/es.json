@@ -367,9 +367,9 @@
     "screenTitle": "Acerca de",
     "eyebrow": "ACERCA DE · MY ESCRIBE ENGINE",
     "title": "Herramientas serias para escritura seria.",
-    "paragraph1": "My eScribe Engine™ es una aplicación de procesamiento de texto local y móvil, sin distracciones y con mucho más. Funciona completamente sin conexión y reside en tu dispositivo, sin necesidad de pagos mensuales a ningún proveedor, e incluye muchas fuentes de código abierto y otras funciones estupendas. Puede que acabes guardando el ordenador de escritorio, porque eScribe Engine™ en tu tableta o smartphone lo hace mejor y con mucho menos estrés.",
-    "paragraph2": "En los 4 niveles o versiones disponibles, incluimos más de una docena de plantillas personalizadas de Agilidad y planes, Empresa y oficina, Carrera y recursos humanos, y Datos y formularios. Sin trucos ni sorpresas, incluso te indicamos por adelantado cuáles recibes con cada versión.",
-    "paragraph3": "Así que elige una versión que te encaje y se abrirán todas las herramientas de escritura esenciales – sin marcas de agua, sin límites de palabras y sin molestos anuncios de terceros. La han creado profesionales para quienes quieren hacer un trabajo serio, en cualquier lugar y en cualquier momento.",
+    "paragraph1": "La gente viaja, incluidos quienes estamos en __GCA__, a veces cerca y a veces lejos, y, gracias a la vida y los negocios modernos, a menudo necesitamos mantenernos activos y seguir trabajando. A veces de verdad planeábamos descansar lejos del trabajo y surgió algo, y otras veces teníamos toda la intención de trabajar pero dejamos las herramientas atrás. Incluso sin viajar, una conexión a Internet poco fiable, los problemas de la nube para quienes trabajan a través de ella y los imprevistos laborales llevan a la misma conclusión: se necesita una aplicación disponible o instalada.",
+    "paragraph2": "Con los años, las funciones de procesamiento de textos pasaron de venir preinstaladas, a tener que comprar los discos por separado para instalarlas por cuenta propia, hasta que las propias unidades de disco desaparecieron y la gente migró sostenidamente a la nube propietaria. Mientras observábamos, nos cansamos de las opciones disponibles para quienes recelan del encierro: variantes del mercado cargadas de publicidad y marcas de agua, ligeras en funcionalidad y apuradas por empujarte al muro de pago. Así que creamos nuestra propia aplicación de procesamiento de textos y una suite de herramientas relacionadas. Más recientemente vemos nubes caerse, ser hackeadas y fallar, lo que justifica nuestras primeras preocupaciones y dudas.",
+    "paragraph3": "__BRAND__ tal como la construimos es tu aplicación de procesamiento de textos local primero / móvil primero y sin distracciones, con mucho más. Vive totalmente sin conexión y reside en tu dispositivo, sin pagos mensuales a ningún proveedor fantasma. A lo largo de los 4 niveles o versiones disponibles, incluimos pilas crecientes de fuentes de código abierto, papeles con monograma, portadas personalizadas en 7 categorías (informes, libros, diarios, boletines, pitch-decks, propuestas, informes y tesis) y más de una docena de plantillas a medida, en las 4 categorías de abajo.  Algunas son cortas, otras largas, pero todas están respaldadas por investigación sólida —incluyendo fuentes citadas de publicaciones existentes—, bien armadas y útiles en la vida real, honrando nuestra creencia de ofrecer software __AT__ tu servicio.",
     "bullets": {
       "offline": "Escritura completamente sin conexión en tu dispositivo",
       "formats": "Formatos listos para exportar en cualquier momento (.txt, .html, .rtf, .pdf)",
@@ -377,7 +377,41 @@
       "oneTime": "Desbloqueo con un único pago, nunca una suscripción"
     },
     "footNote": "¿Listo para elegir una versión? Vuelve a Versiones en la pantalla de inicio.",
-    "backToStart": "Volver al inicio"
+    "backToStart": "Volver al inicio",
+    "paragraph4": "Sin trucos ni sorpresas, te decimos de entrada qué plantillas obtienes en cada Versión. De hecho, podrías terminar guardando la computadora de escritorio al descubrir que __BRAND__ en tu tableta o teléfono lo hace mejor, y con mucho menos estrés. Pero escribir es una tarea exigente que puede agotarte, así que para mantenerlo divertido añadimos un carrusel de 7 juegos llamado «__SALIHUB__», siglas de Space, Air, Land, Innards, High Seas, Underwater y Baby-Bash-a-Germ. Juega libremente entre giros y sorpresas a raudales; los títulos hablan por sí solos.",
+    "paragraph5": "__BRAND__ fue construido por trabajadores serios para quienes quieren hacer un trabajo serio, en cualquier lugar o en todas partes, sin ataduras, siempre. Así que elige la versión que te encaje: todas las herramientas de escritura esenciales se abren —sin marcas de agua, sin límites de palabras y sin molestos anuncios de terceros.",
+    "categories": {
+      "agility": "Agilidad y planes",
+      "business": "Negocios y oficina",
+      "career": "Carrera y recursos humanos",
+      "data": "Datos y formularios"
+    },
+    "templates": {
+      "meetingAgenda": "Agenda de reunión",
+      "taskPlanner": "Planificador de tareas diario y semanal",
+      "mealPlanner": "Planificador de comidas diario y semanal",
+      "crisis": "Lista de verificación de gestión de crisis corporativa",
+      "memo": "Memorándum",
+      "minutes": "Acta de reunión",
+      "competitive": "Análisis competitivo e investigación de mercado",
+      "businessCase": "Caso de negocio con resumen ejecutivo",
+      "boardRes": "Resolución del consejo",
+      "resume": "Currículum",
+      "coverLetter": "Carta de presentación",
+      "interview": "Preguntas de entrevista conductual",
+      "onboarding": "Lista de verificación de incorporación de empleados",
+      "grant": "Solicitud de subvención o financiamiento",
+      "risk": "Registro de riesgos del proyecto",
+      "conduct": "Código de conducta de comunidad en línea",
+      "pops": "Lista de verificación de organización, aprovisionamiento y secuenciación de proyecto"
+    },
+    "versions": {
+      "v1": "solo inglés",
+      "v2": "añade: francés, portugués, español",
+      "v3": "añade: ruso e hindi",
+      "v4": "añade: alemán y mandarín"
+    },
+    "versionRowFmt": "Versión {{num}}"
   },
   "languages": {
     "screenTitle": "Idiomas",

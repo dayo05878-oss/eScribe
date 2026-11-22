@@ -115,7 +115,7 @@
     "versions": "Versionen",
     "exit": "Beenden",
     "minimize": "Minimieren",
-    "start": "Start",
+    "start": "Starten",
     "loading": "Lädt…",
     "checkingKit": "Ihr Paket wird geprüft",
     "jumpIntoHome": "Zu Home wechseln",
@@ -367,9 +367,9 @@
     "screenTitle": "Über",
     "eyebrow": "ÜBER · MY ESCRIBE ENGINE",
     "title": "Ernsthafte Werkzeuge für ernsthaftes Schreiben.",
-    "paragraph1": "My eScribe Engine™ ist eine lokale und mobile, ablenkungsfreie Textverarbeitungs-App mit vielem mehr. Sie läuft vollständig offline und befindet sich auf Ihrem Gerät, ohne monatliche Zahlungen an einen Host, und bietet viele Open-Source-Schriften sowie weitere großartige Funktionen. Vielleicht packen Sie Ihren Desktop bald ein, denn die eScribe Engine™ auf Ihrem Tablet oder Smartphone erledigt es am besten und mit deutlich weniger Stress.",
-    "paragraph2": "Über die 4 verfügbaren Stufen oder Versionen hinweg bieten wir mehr als ein Dutzend angepasster Vorlagen aus den Bereichen Agilität & Planung, Geschäft & Büro, Karriere & Personalwesen sowie Daten & Formulare. Ohne Tricks oder Überraschungen sagen wir Ihnen sogar vorab, welche Sie für jede Version erhalten.",
-    "paragraph3": "Wählen Sie also eine passende Version, und alle grundlegenden Schreibwerkzeuge stehen Ihnen offen – ohne Wasserzeichen, Wortlimits oder nervige Werbung von Drittanbietern. Entwickelt von ernsthaften Arbeitenden für alle, die überall und jederzeit ernsthaft arbeiten möchten.",
+    "paragraph1": "Menschen reisen, auch wir bei __GCA__, mal in der Nähe, mal weit weg, und durch das moderne Leben und Geschäft müssen wir oft aktiv bleiben und weiterarbeiten. Manchmal wollten wir wirklich fern der Arbeit entspannen, und etwas kam dazwischen; andere Male hatten wir voll die Absicht zu arbeiten, haben aber die Werkzeuge zurückgelassen. Auch ohne Reise führen eine wacklige Internetverbindung, Cloud-Probleme für alle, die über die Cloud arbeiten, und unerwartete Aufgaben alle zum selben Schluss: Sie brauchen eine App, die verfügbar oder installiert ist.",
+    "paragraph2": "Über die Jahre wanderten Textverarbeitungs-Funktionen von vorinstalliert über separat zu kaufende Disketten zur Selbstinstallation, bis die Laufwerke selbst verschwanden und die Leute stetig in die proprietäre Cloud wechselten. Als wir das beobachteten, wurden wir die verfügbaren Optionen für alle leid, die sich vor Lock-in hüten — Marktvarianten der Textverarbeitung, schwer in Werbung und Wasserzeichen, leicht in Funktionalität und hastig darauf aus, dich durch die Paywall zu treiben. Also haben wir unsere eigene Textverarbeitungs-App und eine Suite verwandter Werkzeuge gebaut. In jüngerer Zeit sehen wir Clouds ausfallen, gehackt werden und streiken, was unsere frühen Bedenken und Zweifel bestätigt.",
+    "paragraph3": "__BRAND__ ist, wie wir es gebaut haben, Ihre lokal-zuerst / mobil-zuerst und ablenkungsfreie Textverarbeitungs-App mit viel mehr. Sie lebt vollständig offline und wohnt auf Ihrem Gerät, ohne monatliche Zahlungen an einen Geisterhost. Über die 4 verfügbaren Stufen oder Versionen packen wir stetig wachsende Stapel an Open-Source-Schriften, Papieren mit Monogramm, maßgeschneiderte Titelseiten in 7 Kategorien (Berichte, Bücher, Journale, Newsletter, Pitch-Decks, Angebote, Berichte und Thesen) sowie über ein Dutzend maßgeschneiderter Vorlagen hinein, in den 4 Kategorien unten.  Manche sind kurz, manche lang, doch alle stützen sich auf solide Recherche — mit Quellen und Anerkennung bestehender Publikationen —, sind sauber zusammengestellt und in der Praxis nützlich, im Einklang mit unserer Überzeugung, Software __AT__ Ihrem Dienst anzubieten.",
     "bullets": {
       "offline": "Vollständiges Offline-Schreiben auf Ihrem Gerät",
       "formats": "Jederzeit exportbereite Formate (.txt, .html, .rtf, .pdf)",
@@ -377,7 +377,41 @@
       "oneTime": "Freischaltung mit Einmalzahlung, niemals ein Abo"
     },
     "footNote": "Bereit, eine Version auszuwählen? Gehen Sie auf dem Startbildschirm zurück zu Versionen.",
-    "backToStart": "Zurück zum Start"
+    "backToStart": "Zurück zum Start",
+    "paragraph4": "Ohne Tricks oder Überraschungen sagen wir Ihnen von vornherein, welche Vorlagen Sie in jeder Version erhalten. Sie könnten sich sogar dabei ertappen, den Desktop wegzupacken, wenn Sie feststellen, dass __BRAND__ auf Ihrem Tablet oder Smartphone es besser und mit weit weniger Stress erledigt. Doch Schreiben ist eine fordernde Aufgabe, die zehren kann — damit es Spaß bleibt, haben wir ein 7-Optionen-Spielekarussell namens „__SALIHUB__“ eingebaut, kurz für Space, Air, Land, Innards, High Seas, Underwater und Baby-Bash-a-Germ. Spielen Sie frei durch Wendungen und Überraschungen in Hülle und Fülle — die Titel sprechen für sich.",
+    "paragraph5": "__BRAND__ wurde von ernsthaften Menschen für alle gebaut, die ernsthafte Arbeit leisten wollen, überall oder allerorts, ungebunden, jedes Mal. Also wählen Sie eine passende Version: Alle zentralen Schreibwerkzeuge öffnen sich — ohne Wasserzeichen, ohne Wortlimit und ohne nervige Werbung Dritter.",
+    "categories": {
+      "agility": "Agilität und Pläne",
+      "business": "Geschäft und Büro",
+      "career": "Karriere und Personalwesen",
+      "data": "Daten und Formulare"
+    },
+    "templates": {
+      "meetingAgenda": "Besprechungstagesordnung",
+      "taskPlanner": "Tages- und Wochenaufgabenplaner",
+      "mealPlanner": "Tages- und Wochenmahlplan",
+      "crisis": "Checkliste zum unternehmerischen Krisenmanagement",
+      "memo": "Memorandum",
+      "minutes": "Sitzungsprotokoll",
+      "competitive": "Wettbewerbs- und Marktanalyse",
+      "businessCase": "Businesscase mit Managementzusammenfassung",
+      "boardRes": "Vorstandsbeschluss",
+      "resume": "Lebenslauf",
+      "coverLetter": "Anschreiben",
+      "interview": "Verhaltensbasierte Interviewfragen",
+      "onboarding": "Checkliste zum Mitarbeiter-Onboarding",
+      "grant": "Antrag auf Förder- oder Projektmittel",
+      "risk": "Projektrisikoregister",
+      "conduct": "Verhaltenskodex für Online-Community",
+      "pops": "Checkliste zu Projekt­organisation, ‑bereitstellung und ‑sequenzierung"
+    },
+    "versions": {
+      "v1": "nur Englisch",
+      "v2": "plus: Französisch, Portugiesisch, Spanisch",
+      "v3": "plus: Russisch und Hindi",
+      "v4": "plus: Deutsch und Mandarin"
+    },
+    "versionRowFmt": "Version {{num}}"
   },
   "languages": {
     "screenTitle": "Sprachen",

@@ -321,9 +321,9 @@
       "deleteAll": "Delete all",
       "deleteOne": "Delete",
       "deleteTemplateTitle": "Delete template?",
-      "deleteTemplateBody": "Remove \u201c{{name}}\u201d from your local templates. This won't touch documents you've already created from it.",
+      "deleteTemplateBody": "Remove “{{name}}” from your local templates. This won't touch documents you've already created from it.",
       "savedTitle": "Template saved",
-      "savedBody": "\u201c{{name}}\u201d is now under My Templates.",
+      "savedBody": "“{{name}}” is now under My Templates.",
       "saveFailedTitle": "Couldn't save",
       "saveFailedBody": "Failed to save the template.",
       "saveAsTemplateBtn": "Save as template"
@@ -367,9 +367,9 @@
     "screenTitle": "About",
     "eyebrow": "ABOUT · MY ESCRIBE ENGINE",
     "title": "Serious tools for serious writing.",
-    "paragraph1": "My eScribe Engine™ is a local first / mobile first and distraction-free word processing Application with much more. It lives entirely offline and resides on your device, with no need for monthly payments to any host, and it is packed with lots of open-source fonts and other awesome features. You might just find yourself boxing-up the desktop, as the eScribe Engine™ on your Tablet or Smartphone does it best, and with far less stress.",
-    "paragraph2": "Across the 4 available tiers or versions, we pack-in over a dozen customized templates spanning Agility & Plans, Business & Office, Career & Human Resources, and Data & Forms. With no tricks or surprises, we even tell you up-front which ones you get for each Version.",
-    "paragraph3": "So, pick a version that fits, and every core writing tool opens up – no watermarks, no capped word counts, and no annoying third-party ads. This was built by serious workers for those who want to do serious work, anywhere or everywhere, and anytime.",
+    "paragraph1": "People travel, including us at __GCA__, sometimes locally and sometimes far, and thanks to modern life and business, we often need to stay busy and keep working. Sometimes, we really planned to relax far from work and something came up, and at other times, we fully intended to work, but left tools behind. Even without travel, sketchy internet service, Cloud issues for those working through Cloud, and unexpected work all conclude that you need an App available or installed.",
+    "paragraph2": "Over the years, Word Processing functions went from pre-installed, through having to buy the disks separately for self-installation, to having the very disk drives disappear and people turning steadily to the proprietary Cloud. As we watched, we tired of the available options for those wary of lock-in, with Word Processing market variants heavy on advertising and watermarking, light on functionality, and rushing to get you to and through that paywall. And so, we built our own Word Processing Application, and Suite of related tools. More recently, we see Clouds going down, hacked apart, and glitching out, which justifies our early concerns and doubts.",
+    "paragraph3": "__BRAND__ as we built it, is your local first / mobile first and distraction-free word processing Application with much more. It lives entirely offline and resides on your device, with no need for monthly payments to any ghosting host. Across the 4 available tiers or versions, we pack-in steadily growing piles of open-source fonts, monogrammed paper styles, custom coverpages across 7 categories (reports, books, journals, newsletters, pitch-decks, proposals, reports, and Theses), and over a dozen customized templates, in the 4 categories, below.  Some are short, some are long, but all are backed by hard research including sourcing with acknowledgement from existing publications, well put together, and real-world useful, honouring our belief in providing software __AT__ your service.",
     "bullets": {
       "offline": "Full offline writing on your device",
       "formats": "Anytime export-ready formats (.txt, .html, .rtf, .pdf)",
@@ -377,7 +377,41 @@
       "oneTime": "Single-payment unlock, never a subscription"
     },
     "footNote": "Ready to pick a version? Head back to Versions on the Start Screen.",
-    "backToStart": "Back to Start"
+    "backToStart": "Back to Start",
+    "paragraph4": "With no tricks or surprises, we tell you up-front which templates you get for each Version. Indeed, you might just find yourself boxing-up the desktop, as you find that __BRAND__ on your Tablet or Smartphone does it best, and with far less stress. But, writing is a very consuming task and can take a lot out of you, so to keep it fun, we threw in a 7-option Games Carousel called “__SALIHUB__”, standing for Space, Air, Land, Innards, High Seas, Underwater, and Baby-Bash-a-Germ. Play freely through the twists and surprises galore, and the titles speak for themselves.",
+    "paragraph5": "__BRAND__ was built by serious workers for those who want to do serious work, anywhere or everywhere, and unconstrained, every time. So, pick a version that fits, and every core writing tool opens up – no watermarks, no capped word counts, and no annoying third-party ads.",
+    "categories": {
+      "agility": "Agility & Plans",
+      "business": "Business & Office",
+      "career": "Career & Human Resources",
+      "data": "Data & Forms"
+    },
+    "templates": {
+      "meetingAgenda": "Meeting Agenda",
+      "taskPlanner": "Daily and Weekly Task Planner",
+      "mealPlanner": "Daily and Weekly Meal Planner",
+      "crisis": "Corporate Crisis Management Checklist",
+      "memo": "Memorandum",
+      "minutes": "Meeting Minutes",
+      "competitive": "Competitive Analysis and Market Research",
+      "businessCase": "Business Case with Executive Summary",
+      "boardRes": "Board Resolution",
+      "resume": "Résumé",
+      "coverLetter": "Cover Letter",
+      "interview": "Behavioural Interview Questions",
+      "onboarding": "Employee Onboarding Checklist",
+      "grant": "Grant or Funding Application",
+      "risk": "Project Risk Register",
+      "conduct": "Online Community Code of Conduct",
+      "pops": "Project Organization, Provisioning and Sequencing Checklist"
+    },
+    "versions": {
+      "v1": "English, only",
+      "v2": "adds: French, Portuguese, Spanish",
+      "v3": "adds: Russian and Hindi",
+      "v4": "adds: German and Mandarin"
+    },
+    "versionRowFmt": "Version {{num}}"
   },
   "languages": {
     "screenTitle": "Languages",

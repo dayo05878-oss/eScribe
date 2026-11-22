@@ -1,13 +1,16 @@
 // About — the marketing / brand story page. Reachable via the "About"
 // pill on the Start screen. Static copy, single scroll, one Done pill.
 //
-// Paragraph body lives inline (not in i18n) so we can style fragments
-// — bold `My eScribe Engine™` and `SALIHUB`, a pressable `GCA` link —
-// as nested <Text> spans. The eyebrow, title, summary bullets and
-// footnote remain i18n-driven so other locales still localize those.
+// All prose lives in the i18n catalogs so switching the language
+// profile from the Start screen speaker chip repaints the whole
+// page. Inline styled fragments (bold brand, bold SALIHUB,
+// hyperlinked GCA, italic-underlined AT) are threaded in via
+// placeholder tokens like `{{BRAND}}` that `renderWithTokens`
+// splits on at render time.
 
 import Feather from "@react-native-vector-icons/feather";
 import { router } from "expo-router";
+import { Fragment, ReactNode } from "react";
 import {
   Linking,
   StyleSheet,
@@ -24,8 +27,9 @@ import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
 
 const GCA_URL = "https://www.gcazone.com/solutions.html";
 
-// Small inline fragments reused in the body — kept out of the render
-// tree so each paragraph stays readable as plain prose.
+// Small inline fragments reused throughout the body — kept out of
+// the i18n catalogs because their styling varies (bold / link /
+// italic underline) and i18n-js can't carry styled React spans.
 const Brand = () => <Text style={styles.strong}>My eScribe Engine™</Text>;
 const Salihub = () => <Text style={styles.strong}>SALIHUB</Text>;
 const GcaLink = () => (
@@ -40,71 +44,92 @@ const GcaLink = () => (
     GCA
   </Text>
 );
+const AtEmphasis = () => <Text style={styles.atEmphasis}>AT</Text>;
 
-// Version × language ladder displayed below the SALIHUB paragraph.
-// Each row maps a shipping tier to the speller / UI languages added
-// at that tier — Blueprint is English only, Author adds the first
-// Romance-language set, and so on. Kept here so the card is easy to
-// retune when a new tier ships.
-const VERSION_LANGUAGES: readonly {
-  version: string;
-  tier: string;
-  langs: string;
+// Map of placeholder tokens the i18n strings may contain. Every
+// translated paragraph is split on these tokens at render time and
+// the fragments are re-stitched with the matching styled component
+// in place. Keeps translators free to reorder tokens around the
+// grammar of their language without touching the component.
+const TOKEN_MAP: Record<string, () => ReactNode> = {
+  __BRAND__: () => <Brand />,
+  __GCA__: () => <GcaLink />,
+  __SALIHUB__: () => <Salihub />,
+  __AT__: () => <AtEmphasis />,
+};
+const TOKEN_RE = /(__BRAND__|__GCA__|__SALIHUB__|__AT__)/g;
+
+// Splits a translated string on any placeholder tokens and returns
+// an array of React nodes — plain text segments alternating with
+// styled span components. Safe to drop into a <Text> child list.
+function renderWithTokens(src: string): ReactNode[] {
+  const parts = src.split(TOKEN_RE);
+  return parts.map((part, i) => {
+    const Component = TOKEN_MAP[part];
+    if (Component) {
+      return <Fragment key={i}>{Component()}</Fragment>;
+    }
+    // Plain text segments stay as strings so the parent <Text>
+    // can line-break and wrap them normally.
+    return part;
+  });
+}
+
+// Keys for the two translated-text panels on the page. Pulling
+// labels out as arrays keeps the render tidy and makes it obvious
+// which i18n keys feed which row.
+const CATEGORY_KEYS: readonly {
+  labelKey: string;
+  itemKeys: readonly string[];
 }[] = [
-  { version: "1.00", tier: "Blueprint", langs: "English, only" },
   {
-    version: "2.00",
-    tier: "Author",
-    langs: "adds: French, Portuguese, Spanish",
+    labelKey: "about.categories.agility",
+    itemKeys: [
+      "about.templates.meetingAgenda",
+      "about.templates.taskPlanner",
+      "about.templates.mealPlanner",
+      "about.templates.crisis",
+    ],
   },
-  { version: "3.00", tier: "Studio", langs: "adds: Russian and Hindi" },
-  { version: "4.00", tier: "Carpet", langs: "adds: German and Mandarin" },
+  {
+    labelKey: "about.categories.business",
+    itemKeys: [
+      "about.templates.memo",
+      "about.templates.minutes",
+      "about.templates.competitive",
+      "about.templates.businessCase",
+      "about.templates.boardRes",
+    ],
+  },
+  {
+    labelKey: "about.categories.career",
+    itemKeys: [
+      "about.templates.resume",
+      "about.templates.coverLetter",
+      "about.templates.interview",
+      "about.templates.onboarding",
+    ],
+  },
+  {
+    labelKey: "about.categories.data",
+    itemKeys: [
+      "about.templates.grant",
+      "about.templates.risk",
+      "about.templates.conduct",
+      "about.templates.pops",
+    ],
+  },
 ];
 
-// Category lists in the body paragraph. Rendered as grouped bullet
-// rows so the four template categories read like they do in the
-// mockup — a small eyebrow label + indented bullets.
-const TEMPLATE_CATEGORIES: readonly {
-  label: string;
-  items: readonly string[];
+const VERSION_ROWS: readonly {
+  num: string;
+  tier: string;
+  langsKey: string;
 }[] = [
-  {
-    label: "Agility & Plans",
-    items: [
-      "Meeting Agenda",
-      "Daily and Weekly Task Planner",
-      "Daily and Weekly Meal Planner",
-      "Corporate Crisis Management Checklist",
-    ],
-  },
-  {
-    label: "Business & Office",
-    items: [
-      "Memorandum",
-      "Meeting Minutes",
-      "Competitive Analysis and Market Research",
-      "Business Case with Executive Summary",
-      "Board Resolution",
-    ],
-  },
-  {
-    label: "Career & Human Resources",
-    items: [
-      "Résumé",
-      "Cover Letter",
-      "Behavioural Interview Questions",
-      "Employee Onboarding Checklist",
-    ],
-  },
-  {
-    label: "Data & Forms",
-    items: [
-      "Grant or Funding Application",
-      "Project Risk Register",
-      "Online Community Code of Conduct",
-      "Project Organization, Provisioning and Sequencing Checklist",
-    ],
-  },
+  { num: "1.00", tier: "Blueprint", langsKey: "about.versions.v1" },
+  { num: "2.00", tier: "Author", langsKey: "about.versions.v2" },
+  { num: "3.00", tier: "Studio", langsKey: "about.versions.v3" },
+  { num: "4.00", tier: "Carpet", langsKey: "about.versions.v4" },
 ];
 
 export default function AboutScreen() {
@@ -157,54 +182,25 @@ export default function AboutScreen() {
 
         <View style={styles.body}>
           <Text style={styles.paragraph}>
-            People travel, including us at <GcaLink />, sometimes locally and
-            sometimes far, and thanks to modern life and business, we often
-            need to stay busy and keep working. Sometimes, we really planned
-            to relax far from work and something came up, and at other times,
-            we fully intended to work, but left tools behind. Even without
-            travel, sketchy internet service, Cloud issues for those working
-            through Cloud, and unexpected work all conclude that you need an
-            App available or installed.
+            {renderWithTokens(t("about.paragraph1"))}
           </Text>
 
           <Text style={styles.paragraph}>
-            Over the years, Word Processing functions went from pre-installed,
-            through having to buy the disks separately for self-installation,
-            to having the very disk drives disappear and people turning
-            steadily to the proprietary Cloud. As we watched, we tired of the
-            available options for those wary of lock-in, with Word Processing
-            market variants heavy on advertising and watermarking, light on
-            functionality, and rushing to get you to and through that paywall.
-            And so, we built our own Word Processing Application, and Suite of
-            related tools. More recently, we see Clouds going down, hacked
-            apart, and glitching out, which justifies our early concerns and
-            doubts.
+            {renderWithTokens(t("about.paragraph2"))}
           </Text>
 
           <Text style={styles.paragraph}>
-            <Brand /> as we built it, is your local first / mobile first and
-            distraction-free word processing Application with much more. It
-            lives entirely offline and resides on your device, with no need
-            for monthly payments to any ghosting host. Across the 4 available
-            tiers or versions, we pack-in steadily growing piles of open-source
-            fonts, monogrammed paper styles, custom coverpages across 7
-            categories (reports, books, journals, newsletters, pitch-decks,
-            proposals, reports, and Theses), and over a dozen customized
-            templates, in the 4 categories, below.  Some are short, some are
-            long, but all are backed by hard research including sourcing with
-            acknowledgement from existing publications, well put together, and
-            real-world useful, honouring our belief in providing software{" "}
-            <Text style={styles.atEmphasis}>AT</Text> your service.
+            {renderWithTokens(t("about.paragraph3"))}
           </Text>
 
           <View style={styles.categoryBox}>
-            {TEMPLATE_CATEGORIES.map((cat) => (
-              <View key={cat.label} style={styles.category}>
-                <Text style={styles.categoryLabel}>{cat.label}</Text>
-                {cat.items.map((item) => (
-                  <View key={item} style={styles.categoryRow}>
+            {CATEGORY_KEYS.map((cat) => (
+              <View key={cat.labelKey} style={styles.category}>
+                <Text style={styles.categoryLabel}>{t(cat.labelKey)}</Text>
+                {cat.itemKeys.map((itemKey) => (
+                  <View key={itemKey} style={styles.categoryRow}>
                     <Text style={styles.categoryBullet}>•</Text>
-                    <Text style={styles.categoryItem}>{item}</Text>
+                    <Text style={styles.categoryItem}>{t(itemKey)}</Text>
                   </View>
                 ))}
               </View>
@@ -212,39 +208,27 @@ export default function AboutScreen() {
           </View>
 
           <Text style={styles.paragraph}>
-            With no tricks or surprises, we tell you up-front which templates
-            you get for each Version. Indeed, you might just find yourself
-            boxing-up the desktop, as you find that <Brand /> on your Tablet
-            or Smartphone does it best, and with far less stress. But, writing
-            is a very consuming task and can take a lot out of you, so to keep
-            it fun, we threw in a 7-option Games Carousel called &ldquo;
-            <Salihub />&rdquo;, standing for Space, Air, Land, Innards, High
-            Seas, Underwater, and Baby-Bash-a-Germ. Play freely through the
-            twists and surprises galore, and the titles speak for themselves.
+            {renderWithTokens(t("about.paragraph4"))}
           </Text>
 
           {/* Version × language ladder — four rows, each a bold label +
               a plain-colour "adds:" tail. Lives inside the same cream
               card as the templates panel so the two feel paired. */}
           <View style={styles.versionBox}>
-            {VERSION_LANGUAGES.map((v) => (
-              <View key={v.version} style={styles.versionRow}>
+            {VERSION_ROWS.map((v) => (
+              <View key={v.num} style={styles.versionRow}>
                 <Text style={styles.versionLabel}>
-                  Version {v.version}
+                  {t("about.versionRowFmt", { num: v.num })}
                   <Text style={styles.versionSeparator}>  –  </Text>
                   <Text style={styles.versionTier}>{v.tier}</Text>
                 </Text>
-                <Text style={styles.versionLangs}>({v.langs})</Text>
+                <Text style={styles.versionLangs}>({t(v.langsKey)})</Text>
               </View>
             ))}
           </View>
 
           <Text style={styles.paragraph}>
-            <Brand /> was built by serious workers for those who want to do
-            serious work, anywhere or everywhere, and unconstrained, every
-            time. So, pick a version that fits, and every core writing tool
-            opens up – no watermarks, no capped word counts, and no annoying
-            third-party ads.
+            {renderWithTokens(t("about.paragraph5"))}
           </Text>
         </View>
 
