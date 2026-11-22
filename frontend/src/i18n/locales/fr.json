@@ -118,9 +118,9 @@
     "start": "Démarrer",
     "loading": "Chargement…",
     "checkingKit": "Vérification de votre kit",
-    "jumpIntoHome": "Accéder à l’accueil",
     "pickVersion": "Choisir une version",
-    "documentation": "Documentation"
+    "documentation": "Documentation",
+    "kickStart": "Démarrage rapide"
   },
   "onboarding": {
     "skip": "Passer",

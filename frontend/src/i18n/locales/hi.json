@@ -118,9 +118,9 @@
     "start": "शुरू करें",
     "loading": "लोड हो रहा है…",
     "checkingKit": "आपकी किट जाँची जा रही है",
-    "jumpIntoHome": "होम पर जाएँ",
     "pickVersion": "एक संस्करण चुनें",
-    "documentation": "दस्तावेज़"
+    "documentation": "दस्तावेज़",
+    "kickStart": "शुरू करें"
   },
   "onboarding": {
     "skip": "छोड़ें",

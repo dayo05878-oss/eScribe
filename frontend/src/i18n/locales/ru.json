@@ -118,9 +118,9 @@
     "start": "Начать",
     "loading": "Загрузка…",
     "checkingKit": "Проверяем ваш набор",
-    "jumpIntoHome": "Перейти на главную",
     "pickVersion": "Выбрать версию",
-    "documentation": "Документация"
+    "documentation": "Документация",
+    "kickStart": "Поехали"
   },
   "onboarding": {
     "skip": "Пропустить",

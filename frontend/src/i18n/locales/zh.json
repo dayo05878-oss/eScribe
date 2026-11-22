@@ -118,9 +118,9 @@
     "start": "开始",
     "loading": "加载中…",
     "checkingKit": "正在检查你的工具包",
-    "jumpIntoHome": "进入主页",
     "pickVersion": "选择版本",
-    "documentation": "使用说明"
+    "documentation": "使用说明",
+    "kickStart": "启动"
   },
   "onboarding": {
     "skip": "跳过",

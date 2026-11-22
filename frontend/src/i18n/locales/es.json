@@ -118,9 +118,9 @@
     "start": "Empezar",
     "loading": "Cargando…",
     "checkingKit": "Comprobando tu kit",
-    "jumpIntoHome": "Ir a Inicio",
     "pickVersion": "Elige una versión",
-    "documentation": "Documentación"
+    "documentation": "Documentación",
+    "kickStart": "Arrancar"
   },
   "onboarding": {
     "skip": "Omitir",

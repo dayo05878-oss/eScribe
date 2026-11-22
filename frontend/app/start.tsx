@@ -133,10 +133,26 @@ export default function StartScreen() {
 
   const goStart = () => {
     // First-time writers have no license — send them into the buy
-    // flow. Returning writers with a license jump straight to Home.
+    // flow (Versions). Returning writers with a license have the
+    // engine already running, so "Start" fires them straight into
+    // Drive (the template picker) — pick a template → Go.
     if (lic.loading) return;
     if (lic.hasLicense) {
       router.replace("/(tabs)");
+    } else {
+      router.push("/versions?firstRun=1" as any);
+    }
+  };
+
+  // "Kick Start" (middle centre pill) is for licensed writers who
+  // want to jump past the template picker and go straight to their
+  // existing documents — the Documents tab is step 1 of the tab
+  // row. Without a license we fall back to the version-pick flow
+  // for parity with goStart().
+  const goKickStart = () => {
+    if (lic.loading) return;
+    if (lic.hasLicense) {
+      router.replace("/(tabs)/documents");
     } else {
       router.push("/versions?firstRun=1" as any);
     }
@@ -195,7 +211,7 @@ export default function StartScreen() {
   const startPillHint = lic.loading
     ? t("start.checkingKit")
     : lic.hasLicense
-      ? t("start.jumpIntoHome")
+      ? t("start.kickStart")
       : t("start.pickVersion");
 
   return (
@@ -311,17 +327,19 @@ export default function StartScreen() {
             </TouchableOpacity>
           </View>
 
-          {/* Middle centre pill — "Jump into Home" now tappable
-              (was a non-interactive hint). Mirrors the primary
-              Start pill: fires goStart() so the one-liner is a
-              real shortcut, not just descriptive copy. Hidden
+          {/* Middle centre pill — "Kick Start". A fast-lane for
+              returning writers who want to jump past the template
+              picker and land in their existing Documents tab (step
+              1) instead of Drive (template selection). The engine
+              metaphor: Start = turn the key → Drive. Kick Start =
+              skip the warm-up, straight to your library. Hidden
               while the licence check is in flight. */}
           {!lic.loading ? (
             <TouchableOpacity
               style={styles.pillCentre}
-              onPress={goStart}
+              onPress={goKickStart}
               hitSlop={6}
-              testID="start-pill-jump"
+              testID="start-pill-kick-start"
               accessibilityRole="button"
               accessibilityLabel={startPillHint}
             >
@@ -827,7 +845,7 @@ const styles = StyleSheet.create({
     lineHeight: 26,
     marginTop: -6, // lift the balloon a touch so it reads as speech
   },
-  // Centre-line single-pill chip. Used by "Jump into Home" (middle)
+  // Centre-line single-pill chip. Used by "Kick Start" (middle)
   // and "Documentation" (bottom) so the Start screen reads as
   // 3 single pills alternating with 2 rows of 2. Smaller than the
   // primary pills so it clearly ranks as a secondary affordance.

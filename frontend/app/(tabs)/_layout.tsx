@@ -104,11 +104,11 @@ export default function TabLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: "Home",
+          title: "Drive",
           tabBarIcon: ({ color, size }) => (
             <Feather name="home" color={color} size={size} />
           ),
-          tabBarButtonTestID: "tab-home",
+          tabBarButtonTestID: "tab-drive",
         }}
       />
       <Tabs.Screen

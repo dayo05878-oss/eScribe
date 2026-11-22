@@ -118,9 +118,9 @@
     "start": "Starten",
     "loading": "Lädt…",
     "checkingKit": "Ihr Paket wird geprüft",
-    "jumpIntoHome": "Zu Home wechseln",
     "pickVersion": "Version auswählen",
-    "documentation": "Dokumentation"
+    "documentation": "Dokumentation",
+    "kickStart": "Schnellstart"
   },
   "onboarding": {
     "skip": "Überspringen",
