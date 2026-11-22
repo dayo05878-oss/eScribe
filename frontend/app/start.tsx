@@ -37,7 +37,6 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Alert,
   BackHandler,
   Linking,
   Modal,
@@ -52,6 +51,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LogoWithTm } from "@/src/components/logo-with-tm";
+import { LanguageProfilePicker } from "@/src/components/language-profile-picker";
 import { TIER_INFO } from "@/src/lib/iap";
 import { useLicense } from "@/src/lib/license";
 import { tierVersion } from "@/src/lib/tier";
@@ -97,6 +97,8 @@ export default function StartScreen() {
   const [unlocked, setUnlocked] = useState(false);
   const [unlockOpen, setUnlockOpen] = useState(false);
   const [exitArmed, setExitArmed] = useState(false);
+  // Language profile picker — opened by the speaking-head chip.
+  const [showLangPicker, setShowLangPicker] = useState(false);
 
   const version =
     (Constants.expoConfig?.version ??
@@ -266,14 +268,9 @@ export default function StartScreen() {
               placeholder alert until the writer specifies. */}
           <TouchableOpacity
             style={styles.pillSpeaker}
-            onPress={() =>
-              Alert.alert(
-                "Narrator",
-                "A spoken-voice feature for this screen is coming in a future release.",
-              )
-            }
+            onPress={() => setShowLangPicker(true)}
             hitSlop={8}
-            accessibilityLabel="Narrator"
+            accessibilityLabel="Change language profile"
             testID="start-pill-speaker"
           >
             {/* Pairing a human-face emoji with a speech balloon so
@@ -366,6 +363,14 @@ export default function StartScreen() {
           setSec(await readSecurity());
         }}
         onConfigChange={async () => setSec(await readSecurity())}
+      />
+
+      {/* Language profile picker — opened by the speaking-head
+          chip above the Start/About row. Mounts here so it
+          appears above every other Start-screen affordance. */}
+      <LanguageProfilePicker
+        visible={showLangPicker}
+        onClose={() => setShowLangPicker(false)}
       />
     </View>
   );
