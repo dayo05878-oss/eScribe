@@ -12,8 +12,10 @@ export {
   TAP_BRIDGE_SCRIPT,
   buildReplacePillScript,
   extractEditRequest,
+  extractFootnotePreview,
   stripEditRequest,
   type EditRequest,
+  type FootnotePreview,
 } from "./tap-bridge";
 
 export const PAGE_HEIGHT_FOR_SIZE: Record<string, number> = {

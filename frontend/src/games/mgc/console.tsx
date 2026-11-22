@@ -643,6 +643,34 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
     score: 0,
     lives: 3,
   });
+  // Pulses the LIVES counter red for ~1s every time `hud.lives`
+  // decreases. Initial mount (lives = 3) does NOT fire; only real
+  // hits do. Owned here so every game that drives setHud gets the
+  // feedback for free.
+  const livesPulseAnim = useRef(new Animated.Value(0)).current;
+  const lastLivesRef = useRef(hud.lives);
+  useEffect(() => {
+    if (hud.lives < lastLivesRef.current) {
+      livesPulseAnim.stopAnimation();
+      livesPulseAnim.setValue(1);
+      Animated.timing(livesPulseAnim, {
+        toValue: 0,
+        duration: 1000,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: false, // color interpolation
+      }).start();
+    }
+    lastLivesRef.current = hud.lives;
+  }, [hud.lives, livesPulseAnim]);
+  // Colors used for the pulse — normal muted → vivid red.
+  const livesColor = livesPulseAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [colors.muted, "#EF4444"],
+  });
+  const livesScale = livesPulseAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 1.18],
+  });
 
   // Flasher for the hand-swap gesture.
   const flashAnim = useRef(new Animated.Value(0)).current;
@@ -965,7 +993,17 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
             <View style={styles.hudRight}>
               {/* Games push into these via `ref.setHud({...})` */}
               <Text style={styles.hudStat}>SCORE {hud.score}</Text>
-              <Text style={styles.hudStat}>LIVES {hud.lives}</Text>
+              <Animated.Text
+                style={[
+                  styles.hudStat,
+                  {
+                    color: livesColor,
+                    transform: [{ scale: livesScale }],
+                  },
+                ]}
+              >
+                LIVES {hud.lives}
+              </Animated.Text>
             </View>
           )}
           <View style={styles.hudCenter}>
@@ -982,7 +1020,17 @@ export const MGCConsole = forwardRef<MGCGameRef, MGCConsoleProps>(function MGCCo
             <View style={styles.hudRight}>
               {/* Games push into these via `ref.setHud({...})` */}
               <Text style={styles.hudStat}>SCORE {hud.score}</Text>
-              <Text style={styles.hudStat}>LIVES {hud.lives}</Text>
+              <Animated.Text
+                style={[
+                  styles.hudStat,
+                  {
+                    color: livesColor,
+                    transform: [{ scale: livesScale }],
+                  },
+                ]}
+              >
+                LIVES {hud.lives}
+              </Animated.Text>
             </View>
           ) : (
             <TouchableOpacity

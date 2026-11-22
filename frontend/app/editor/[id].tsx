@@ -85,13 +85,20 @@ import {
   buildPaginatorScript,
   buildReplacePillScript,
   extractEditRequest,
+  extractFootnotePreview,
   PAGE_HEIGHT_FOR_SIZE,
   PAGE_WIDTH_FOR_SIZE,
   PAGINATOR_CSS,
   stripEditRequest,
   TAP_BRIDGE_SCRIPT,
   type EditRequest,
+  type FootnotePreview,
 } from "@/src/lib/editor-paginator";
+import { FootnotePreviewPopover } from "@/src/components/editor/footnote-preview-popover";
+import {
+  SectionJumpList,
+  buildScrollToPillScript,
+} from "@/src/components/editor/section-jump-list";
 import { PublisherToolsModal } from "@/src/components/editor/modals/publisher-tools-modal";
 import { useCustomFonts } from "@/src/lib/custom-fonts";
 import { storage } from "@/src/utils/storage";
@@ -306,6 +313,11 @@ export default function EditorScreen() {
   // the tapped pill's values; on commit, the editor replaces that pill
   // in-place instead of inserting a new one at the caret.
   const [editingPill, setEditingPill] = useState<EditRequest | null>(null);
+  // Footnote tap preview (popover with Edit/Delete).
+  const [fnPreview, setFnPreview] = useState<FootnotePreview | null>(null);
+  // Snapshot of HTML used by the section jump list; kept in state so
+  // the strip re-renders when sections are added, renamed or removed.
+  const [htmlSnapshot, setHtmlSnapshot] = useState<string>("");
   const [showSpellcheck, setShowSpellcheck] = useState(false);
   const [showImport, setShowImport] = useState(false);
   const [showSaveAsTemplate, setShowSaveAsTemplate] = useState(false);
@@ -417,6 +429,9 @@ export default function EditorScreen() {
     setFontFamily(doc.font_family);
     setFontSize(doc.font_size);
     latestHtml.current = doc.content_html || "";
+    // Seed the section-jump snapshot so chips appear immediately for
+    // docs that already contain eScribe section pills.
+    setHtmlSnapshot(doc.content_html || "");
     const text = doc.content_text || htmlToText(doc.content_html || "");
     setCharCount(text.length);
     setWordCount(text.trim() ? text.trim().split(/\s+/).length : 0);
@@ -498,6 +513,21 @@ export default function EditorScreen() {
           else editorRef.current?.setContentHTML?.(finalHtml);
         } catch {}
       }
+      // Footnote tap-to-preview: lighter path than the full modal.
+      const fnReq = extractFootnotePreview(finalHtml);
+      if (fnReq) {
+        setFnPreview(fnReq);
+        const cleaned = stripEditRequest(finalHtml);
+        try {
+          if (isWeb) webEditorRef.current?.setContentHTML?.(cleaned);
+          else
+            editorRef.current?.injectJavascript?.(
+              `document.querySelectorAll('[data-mee-fn-preview]').forEach(function(p){p.removeAttribute('data-mee-fn-preview');});true;`,
+            );
+        } catch {}
+        latestHtml.current = cleaned;
+        return;
+      }
       // Pill tap-to-edit bridge: when a pill carries the edit-request
       // flag, open the eScribe modal pre-filled and strip the flag so
       // nothing gets saved. See src/lib/editor-paginator/tap-bridge.ts.
@@ -517,6 +547,25 @@ export default function EditorScreen() {
         return;
       }
       latestHtml.current = finalHtml;
+      // Refresh the section jump snapshot ONLY when the number or
+      // identity of section/header pills changes, so chip taps stay
+      // responsive while heavy typing still flows through.
+      setHtmlSnapshot((prev) => {
+        if (!prev) return finalHtml;
+        const prevSigMatch = prev.match(/data-mee-cmd="section"/gi);
+        const nextSigMatch = finalHtml.match(/data-mee-cmd="section"/gi);
+        if ((prevSigMatch?.length ?? 0) !== (nextSigMatch?.length ?? 0))
+          return finalHtml;
+        // Also refresh on title edits.
+        const prevTitles = Array.from(prev.matchAll(/data-mee-title="([^"]*)"/gi))
+          .map((x) => x[1])
+          .join("|");
+        const nextTitles = Array.from(finalHtml.matchAll(/data-mee-title="([^"]*)"/gi))
+          .map((x) => x[1])
+          .join("|");
+        if (prevTitles !== nextTitles) return finalHtml;
+        return prev;
+      });
       const text = htmlToText(finalHtml);
       setCharCount(text.length);
       setWordCount(text.trim() ? text.trim().split(/\s+/).length : 0);
@@ -1687,6 +1736,22 @@ export default function EditorScreen() {
         </>
       ) : null}
 
+      {/* Section jump strip — horizontal list of every eScribe
+          section pill in the doc. Tap a chip to scroll the editor
+          to that pill. Renders nothing when the doc has no sections. */}
+      {!READING_THEMES[readingTheme].hideChrome ? (
+        <SectionJumpList
+          html={htmlSnapshot}
+          onJump={(pillId) => {
+            const script = buildScrollToPillScript(pillId);
+            try {
+              if (isWeb) webEditorRef.current?.injectJavascript?.(script);
+              else editorRef.current?.injectJavascript?.(script);
+            } catch {}
+          }}
+        />
+      ) : null}
+
       {showFindReplace && !READING_THEMES[readingTheme].hideChrome ? (
         <View style={styles.findBar} testID="editor-find-bar">
           <TextInput
@@ -2333,6 +2398,42 @@ export default function EditorScreen() {
           // Nudge the paginator so running headers / section resets
           // reflow immediately.
           setTimeout(() => applyPageBreakMarkers(), 180);
+        }}
+      />
+      <FootnotePreviewPopover
+        visible={!!fnPreview}
+        num={fnPreview?.num ?? ""}
+        text={fnPreview?.text ?? ""}
+        onClose={() => setFnPreview(null)}
+        onEdit={() => {
+          if (!fnPreview) return;
+          // Switch into full eScribe edit mode for this footnote.
+          setEditingPill({
+            pillId: fnPreview.pillId,
+            cmd: "footnote",
+            text: fnPreview.text,
+          });
+          setFnPreview(null);
+          setShowPublisherTools(true);
+        }}
+        onDelete={() => {
+          if (!fnPreview) return;
+          const script = `(() => {
+            try {
+              var el = document.querySelector('[data-mee-pill-id="${fnPreview.pillId}"]');
+              if (el && el.parentNode) {
+                el.parentNode.removeChild(el);
+                document.body.dispatchEvent(new Event('input', { bubbles: true }));
+              }
+            } catch (e) {}
+            true;
+          })();`;
+          try {
+            if (isWeb) webEditorRef.current?.injectJavascript?.(script);
+            else editorRef.current?.injectJavascript?.(script);
+          } catch {}
+          setFnPreview(null);
+          setTimeout(() => applyPageBreakMarkers(), 160);
         }}
       />
 

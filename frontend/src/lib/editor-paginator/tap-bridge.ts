@@ -43,38 +43,122 @@ export const TAP_BRIDGE_SCRIPT = `(() => {
     }
     ensureIds();
 
-    document.addEventListener('click', function(e){
-      var el = e.target;
-      // Walk up the ancestor chain looking for an eScribe pill.
+    // Resolve the nearest eScribe pill up the ancestor chain for an
+    // event target. Returns {el, cmd} or null.
+    function pillAt(target) {
+      var el = target;
       while (el && el !== document.body) {
         if (el.getAttribute) {
           var cmd = el.getAttribute('data-mee-cmd');
           if (cmd === 'section' || cmd === 'header' ||
               cmd === 'footnote' || cmd === 'density') {
-            e.preventDefault();
-            e.stopPropagation();
-            // Clear stale markers from previous taps.
-            var olds = document.querySelectorAll('[data-mee-edit-request]');
-            olds.forEach(function(p){ p.removeAttribute('data-mee-edit-request'); });
-            // Stamp this pill as the one under edit; input event wakes
-            // pell's onChange to flush the HTML up to React.
-            ensureIds();
-            el.setAttribute('data-mee-edit-request', '1');
-            // Find the nearest contentEditable ancestor (or body if we're
-            // inside pell-rich-editor's iframe body) and dispatch an
-            // input event there — that's what React/pell listens to.
-            var surface = el;
-            while (surface && surface !== document.body) {
-              if (surface.isContentEditable) break;
-              surface = surface.parentNode;
-            }
-            if (!surface || !surface.dispatchEvent) surface = document.body;
-            surface.dispatchEvent(new Event('input', { bubbles: true }));
-            return;
+            return { el: el, cmd: cmd };
           }
         }
         el = el.parentNode;
       }
+      return null;
+    }
+
+    // Finds the nearest contentEditable surface for input event dispatch.
+    function surfaceFor(el) {
+      var s = el;
+      while (s && s !== document.body) {
+        if (s.isContentEditable) return s;
+        s = s.parentNode;
+      }
+      return document.body;
+    }
+    function fireInput(el) {
+      var s = surfaceFor(el);
+      s.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    // -------- Long-press to delete --------
+    // Holding a pill for ~500ms removes it entirely. A tiny inline
+    // affordance (red ring) fades in during the hold so the writer
+    // knows the deletion is primed. Any pointer movement > 6px
+    // cancels the hold (treat as scroll, not a press).
+    var pressTimer = null;
+    var pressTarget = null;
+    var pressStart = null;
+    var affordance = null;
+
+    function clearAffordance() {
+      if (affordance && affordance.parentNode) {
+        affordance.parentNode.removeChild(affordance);
+      }
+      affordance = null;
+      if (pressTarget) pressTarget.style.boxShadow = '';
+      pressTarget = null;
+      pressStart = null;
+      if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; }
+    }
+
+    function primeDelete(pill) {
+      // Visual: red ring on the pill plus a floating "hold to delete" chip.
+      pill.style.boxShadow = '0 0 0 2px #EF4444, 0 0 10px rgba(239,68,68,0.5)';
+    }
+
+    function deletePill(pill) {
+      ensureIds();
+      // Flash fade before removal for visual confirmation.
+      pill.style.transition = 'opacity 150ms ease';
+      pill.style.opacity = '0';
+      setTimeout(function(){
+        if (pill.parentNode) pill.parentNode.removeChild(pill);
+        fireInput(document.body);
+      }, 160);
+    }
+
+    document.addEventListener('pointerdown', function(e){
+      var found = pillAt(e.target);
+      if (!found) return;
+      pressTarget = found.el;
+      pressStart = { x: e.clientX, y: e.clientY };
+      pressTimer = setTimeout(function(){
+        if (pressTarget === found.el) {
+          primeDelete(found.el);
+          // Fire deletion a short beat after the ring shows.
+          pressTimer = setTimeout(function(){
+            deletePill(found.el);
+            clearAffordance();
+          }, 160);
+        }
+      }, 420);
+    }, true);
+
+    document.addEventListener('pointermove', function(e){
+      if (!pressStart) return;
+      var dx = e.clientX - pressStart.x;
+      var dy = e.clientY - pressStart.y;
+      if (dx * dx + dy * dy > 36) clearAffordance();
+    }, true);
+
+    document.addEventListener('pointerup', function(){ clearAffordance(); }, true);
+    document.addEventListener('pointercancel', function(){ clearAffordance(); }, true);
+
+    // -------- Short tap → open eScribe modal OR footnote preview --------
+    document.addEventListener('click', function(e){
+      var found = pillAt(e.target);
+      if (!found) return;
+      e.preventDefault();
+      e.stopPropagation();
+      // Clear stale markers from previous taps.
+      var olds = document.querySelectorAll('[data-mee-edit-request],[data-mee-fn-preview]');
+      olds.forEach(function(p){
+        p.removeAttribute('data-mee-edit-request');
+        p.removeAttribute('data-mee-fn-preview');
+      });
+      ensureIds();
+      // Footnotes get a dedicated preview flag so React can open a
+      // lightweight popover rather than the full eScribe modal.
+      if (found.cmd === 'footnote') {
+        found.el.setAttribute('data-mee-fn-preview', '1');
+      } else {
+        found.el.setAttribute('data-mee-edit-request', '1');
+      }
+      fireInput(found.el);
     }, true);
 
     // Run ensureIds on content mutations so freshly inserted pills
@@ -174,5 +258,32 @@ export function buildReplacePillScript(pillId: string, newHtml: string): string 
 // Strip the transient edit-request flag from an HTML string so
 // scheduled saves don't persist the tap marker.
 export function stripEditRequest(html: string): string {
-  return html.replace(/\s+data-mee-edit-request="1"/gi, "");
+  return html
+    .replace(/\s+data-mee-edit-request="1"/gi, "")
+    .replace(/\s+data-mee-fn-preview="1"/gi, "");
+}
+
+// Footnote tap: extract pill id + note body so React can show a
+// lightweight popover instead of opening the full eScribe modal.
+export interface FootnotePreview {
+  pillId: string;
+  text: string;
+  num: string;
+}
+
+export function extractFootnotePreview(html: string): FootnotePreview | null {
+  if (!/data-mee-fn-preview="1"/.test(html)) return null;
+  const re = /<sup[^>]*data-mee-fn-preview="1"[^>]*>([\s\S]*?)<\/sup>/i;
+  const m = html.match(re);
+  if (!m) return null;
+  const tag = m[0];
+  const idMatch = tag.match(/data-mee-pill-id="([^"]+)"/i);
+  const textMatch = tag.match(/data-mee-text="([^"]*)"/i);
+  const numMatch = tag.match(/data-mee-num="([^"]*)"/i);
+  if (!idMatch) return null;
+  return {
+    pillId: idMatch[1],
+    text: textMatch ? decode(textMatch[1]) : "",
+    num: numMatch?.[1] ?? (m[1] || "").replace(/<[^>]+>/g, ""),
+  };
 }

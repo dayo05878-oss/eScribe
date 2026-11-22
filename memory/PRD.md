@@ -170,3 +170,24 @@ eScribe pill tap-to-edit + live header preview (Iteration 93o):
    - Non-matching tabs are visually dimmed and non-tappable in edit mode so writers edit the exact pill they tapped.
    - Section tab now shows a left-accent preview strip — "Running header" — that reflects (a) the entered title, or (b) the chapter autofill from `autofillPreview(currentHtml, pillId)` when the title is blank. Hint underneath reads "from next heading · edit title to override".
 4. Print renderer mirror: `autofillHeadingTitle(html)` ensures PDF / HTML exports resolve the running header the same way the editor does, so print output matches what writers see.
+
+Jump list · Footnote preview · Long-press delete · Lives pulse (Iteration 93p):
+
+1. New `SectionJumpList` component (`src/components/editor/section-jump-list.tsx`):
+   - Horizontal chip rail rendered right under the editor title strip. Each chip shows the section index, title (or chapter autofill), and the numbering style label (e.g. "i,ii,iii").
+   - Companion `buildScrollToPillScript(pillId)` injects JS into the WebView that calls `scrollIntoView` and flashes a brand-coloured glow on the target pill for ~1.2s so writers can see where they landed.
+   - `extractSectionList(html)` parses the section pills + applies the same autofill rule as the paginator (next heading in scope).
+   - Editor maintains `htmlSnapshot` state that only updates when section count / titles change, keeping typing cheap.
+
+2. New `FootnotePreviewPopover` (`src/components/editor/footnote-preview-popover.tsx`):
+   - Lightweight centered popover opened when a writer taps a footnote superscript. Shows [fn] chip, body text with brand-accent left border, and two actions: Edit note (opens full eScribe modal pre-filled) and Delete (removes the sup inline via injectJavascript).
+
+3. Tap bridge expanded (`src/lib/editor-paginator/tap-bridge.ts`):
+   - Short tap on a footnote pill now stamps `data-mee-fn-preview="1"` (not `data-mee-edit-request`) so the editor opens the lightweight popover instead of the full modal. All other pill types still go through edit mode.
+   - `extractFootnotePreview(html)` returns pill id + note text + sequence number.
+   - Pointer-level long-press: holding any pill for ~420ms flashes a red ring around it, and continuing to hold ~160ms longer removes the pill entirely with a quick fade. Pointer movement > 6px cancels the hold so scrolling doesn't accidentally destroy a pill.
+
+4. Space mini-game Lives Pulse (`src/games/mgc/console.tsx`):
+   - `livesPulseAnim` Animated.Value watches `hud.lives`; when the value DECREASES, animates from 1→0 over 1000ms (ease-out quad). Initial mount / resets don't fire.
+   - Both left and right HUD readouts now render LIVES via `Animated.Text` interpolating colour between the muted theme muted and vivid red (#EF4444), with a 1.0→1.18 scale bump so the counter visibly thumps on every hit.
+   - Benefits every mini-game (space, land, air, high-seas, bonus, innards, underwater) that drives `mgc.setHud({ lives })`; no per-game plumbing required.
