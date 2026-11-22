@@ -632,7 +632,7 @@ export default function HomeScreen() {
                           { color: tierPalette.onBrandPrimary },
                         ]}
                       >
-                        {t("home.versionsPill", { tier: TIER_INFO[ent.tier].name })}
+                        {t("home.versionsPill", { tier: TIER_INFO[ent.effectiveTier].name })}
                       </Text>
                       <Feather
                         name="chevron-right"

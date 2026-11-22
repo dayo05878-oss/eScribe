@@ -219,6 +219,82 @@ export default function SettingsScreen() {
             </View>
             <Feather name="chevron-right" size={16} color={colors.muted} />
           </TouchableOpacity>
+          {/* "Preview as…" quick toggle — shown when the writer is
+              currently previewing a lower tier than they own. One tap
+              puts them back on their real highest tier. */}
+          {ent.activeOverride && ent.activeOverride !== ent.highestOwned ? (
+            <>
+              <View style={styles.rowDivider} />
+              <TouchableOpacity
+                style={styles.row}
+                onPress={async () => {
+                  await ent.setActiveTier(null);
+                  Alert.alert(
+                    "Preview cleared",
+                    `You're back on ${TIER_INFO[ent.highestOwned].name}.`,
+                  );
+                }}
+                testID="setting-clear-preview-tier"
+              >
+                <Feather name="eye-off" size={16} color={colors.brandPrimary} />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowLabel}>
+                    Previewing as {TIER_INFO[ent.activeOverride].name}
+                  </Text>
+                  <Text style={styles.rowSubtitle}>
+                    Tap to return to {TIER_INFO[ent.highestOwned].name}.
+                  </Text>
+                </View>
+                <Feather name="chevron-right" size={16} color={colors.muted} />
+              </TouchableOpacity>
+            </>
+          ) : null}
+          {/* Dev-only: wipe the local paid/trial/override store so
+              the paywall flow, first-run picker and tier-preview
+              switch can be replayed from a clean slate. Hidden in
+              production builds (__DEV__ === false). */}
+          {__DEV__ ? (
+            <>
+              <View style={styles.rowDivider} />
+              <TouchableOpacity
+                style={styles.row}
+                onPress={() => {
+                  Alert.alert(
+                    "Reset tier state?",
+                    "Clears your mock paid tier, any active trial, and the preview-as-tier override. The paywall demo will replay from Blueprint on next launch.",
+                    [
+                      { text: "Cancel", style: "cancel" },
+                      {
+                        text: "Reset",
+                        style: "destructive",
+                        onPress: async () => {
+                          await iap._devReset();
+                          Alert.alert(
+                            "Tier reset",
+                            "You're back on Blueprint. Open Versions to pick again.",
+                          );
+                        },
+                      },
+                    ],
+                  );
+                }}
+                testID="setting-dev-reset-tier"
+              >
+                <Feather
+                  name="rotate-ccw"
+                  size={16}
+                  color={colors.error ?? colors.onSurface}
+                />
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.rowLabel}>Reset tier (dev only)</Text>
+                  <Text style={styles.rowSubtitle}>
+                    Replays the paywall demo from Blueprint.
+                  </Text>
+                </View>
+                <Feather name="chevron-right" size={16} color={colors.muted} />
+              </TouchableOpacity>
+            </>
+          ) : null}
         </View>
 
         <Text style={styles.sectionTitle}>{t("settings.sectionSecurity")}</Text>

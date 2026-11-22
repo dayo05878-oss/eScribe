@@ -161,11 +161,17 @@ export function hasFeature(current: Tier, feature: FeatureKey): boolean {
 }
 
 // React hook — subscribes to IAP state and exposes the effective tier
-// (paid tier OR active trial tier, whichever is higher).
+// (paid tier OR active trial tier, whichever is higher). When the
+// writer has set a preview "active tier" override (used so Carpet
+// owners can preview Blueprint/Author/Studio UI without losing
+// their purchase), the override wins — but only if it's <= the
+// highest tier they actually own, so the override can never
+// unlock features the writer hasn't paid for.
 export function useEntitlements() {
   const [tier, setTier] = useState<Tier>("blueprint");
   const [trialTier, setTrialTier] = useState<Tier | null>(null);
   const [trialEndsAt, setTrialEndsAt] = useState<number | null>(null);
+  const [activeOverride, setActiveOverride] = useState<Tier | null>(null);
   const [loading, setLoading] = useState(true);
   const prevPaidRef = useRef<Tier | null>(null);
 
@@ -174,6 +180,7 @@ export function useEntitlements() {
     try {
       const paid = await iap.getPaidTier();
       const trial = await iap.getActiveTrial();
+      const override = await iap.getActiveTierOverride();
       // Reset preview slot when paid tier upgrades (so the newly-paid
       // tier's templates aren't gated by the old preview slot and the
       // slot is refreshed for future trial-tier previews).
@@ -185,6 +192,7 @@ export function useEntitlements() {
       setTier(paid);
       setTrialTier(trial?.tier ?? null);
       setTrialEndsAt(trial?.endsAt ?? null);
+      setActiveOverride(override);
     } finally {
       setLoading(false);
     }
@@ -196,17 +204,43 @@ export function useEntitlements() {
     return unsub;
   }, [refresh]);
 
-  const effectiveTier: Tier = (() => {
+  // Highest tier the writer has access to (paid or currently-running
+  // trial). The override is clamped against this so it can never
+  // escalate — a Blueprint writer setting override=carpet still
+  // resolves to Blueprint.
+  const highestOwned: Tier = (() => {
     if (!trialTier || !trialEndsAt) return tier;
     if (Date.now() > trialEndsAt) return tier;
     return tierRank(trialTier) > tierRank(tier) ? trialTier : tier;
   })();
+
+  const effectiveTier: Tier =
+    activeOverride && tierRank(activeOverride) <= tierRank(highestOwned)
+      ? activeOverride
+      : highestOwned;
+
+  const setActiveTier = useCallback(
+    async (next: Tier | null) => {
+      // A `null` or same-as-highest value clears the override — we
+      // never want a sticky override when the writer is already on
+      // their highest tier.
+      if (next === null || next === highestOwned) {
+        await iap.setActiveTierOverride(null);
+      } else {
+        await iap.setActiveTierOverride(next);
+      }
+    },
+    [highestOwned],
+  );
 
   return {
     tier,
     trialTier,
     trialEndsAt,
     effectiveTier,
+    activeOverride,
+    highestOwned,
+    setActiveTier,
     loading,
     refresh,
     has: (feature: FeatureKey) => hasFeature(effectiveTier, feature),

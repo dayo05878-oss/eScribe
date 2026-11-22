@@ -226,3 +226,44 @@ Outline drag-reorder · Collapse-expand (Iteration 93r):
    - All eScribe / paginator / tap-bridge consumers now go through this helper; the web editor exposes `runScript`, not `injectJavascript`, so the previous `injectJavascript?.()` calls were silently no-oping on web. This single helper restores pill scrolling, outline jumps, pill delete, pill replace and section reorder on the web preview.
 
 5. Snapshot pipeline now invalidates on heading inserts too (not just section/header pills), ensuring the outline re-renders when writers add or rename H1/H2 blocks — the panel's hierarchy tracks live edits.
+
+Outline sticky header · Inline rename · Collapse all (Iteration 93s):
+
+1. Sticky header: The Outline title, meta line, Collapse/Expand all button and close ✕ live OUTSIDE the DraggableFlatList's scrollable area. On long docs the writer keeps the "Outline · N sections · M headings · Long-press ≡ to drag · Double-tap a title to rename" meta visible as they scroll through hundreds of entries.
+
+2. Collapse all / Expand all:
+   - New pill button next to the panel close icon — label swaps between "Collapse all" / "Expand all" based on `allCollapsed` derived from the live `collapsed` Set.
+   - Icon flips `chevrons-up` ↔ `chevrons-down`.
+   - Toggle fills (or clears) `collapsed` with every section key that has children; sections with zero headings never pollute the set.
+
+3. Inline section rename:
+   - Double-tap a section row (two taps within 350ms on the same key) opens an inline `<TextInput>` in place of the section title. The heading-count badge is replaced with ✓ (save) + ✕ (cancel) icons.
+   - Commit via Return key, blur, or tapping ✓ fires `onRenameSection(pillId, newTitle)` — Trim first; empty string clears the title so chapter autofill picks a new running header.
+   - A `pendingJumpRef` debounces the first tap by 320ms so a quick second tap can cancel the jump; writers can still single-tap to jump.
+   - Editor-side: new `buildRenameSectionScript(pillId, newTitle)` mutates the pill's `data-mee-title` (or removes it when blank) and rebuilds the visible label from the pill's numbering + reset state, then fires a bubbling input event so pell/pell-web pick up the change.
+
+Active-tier override · Dev reset (Iteration 93t):
+
+1. Root fix for the long-standing "Carpet is permanently selected no matter which version I say to continue with" complaint — the mock IAP in preview/web is write-once-upgrade-only, so once a tier was "bought" the whole UI (Home hero, Start chip, Versions pill, Preview Gallery) read the highest-paid tier forever.
+
+2. New preview-only "active tier override":
+   - `iap.mock.ts` persists `iap.active_tier_override` alongside the paid tier. `iap.ts` exposes `getActiveTierOverride()` / `setActiveTierOverride(tier | null)` passthroughs.
+   - `useEntitlements()` now resolves `effectiveTier` as `override && tierRank(override) <= tierRank(highestOwned) ? override : highestOwned`. Clamp guarantees an override can never unlock features the writer hasn't paid for. Exposes `activeOverride`, `highestOwned`, and `setActiveTier(tier | null)` — passing `null` or the highest-owned value clears the override automatically.
+   - `useLicense()` (which backs /start's "Owned" chip and version label) mirrors the same clamping so first-launch copy reflects the preview.
+
+3. Versions screen (`/app/frontend/app/versions.tsx`):
+   - Default selection is now `ent.effectiveTier` (not raw paid tier), so a writer previewing as Studio sees Studio pre-selected on reopen.
+   - `proceed()` always calls `ent.setActiveTier(selected)` — whether the tier was already owned ("Continue with X" sets the override) or freshly purchased (purchase clears any stale override so the UI jumps to the new tier).
+   - Preview palette chip in the intro block falls back to `ent.effectiveTier` instead of `ent.tier`.
+
+4. Settings screen (`/app/frontend/app/(tabs)/settings.tsx`):
+   - "Previewing as X — Tap to return to Y" row appears under Restore Purchases whenever `activeOverride !== highestOwned`. One-tap clears the override with a short Alert confirmation.
+   - "Reset tier (dev only)" row (gated by `__DEV__`) calls `iap._devReset()` with a confirm dialog, wiping paid tier + trial + override so QA can replay the paywall demo from Blueprint.
+
+5. Home tab (`/app/frontend/app/(tabs)/index.tsx`):
+   - Versions pill label now reads `TIER_INFO[ent.effectiveTier].name` so it tracks the preview ("Versions · Blueprint") instead of being stuck on the paid tier.
+
+6. Verified end-to-end in web preview with paid tier forced to Carpet:
+   - Setting override to Blueprint → Home hero repaints to the Blueprint palette, Versions pill says "Versions · Blueprint", /start chip says "BLUEPRINT · OWNED · v1.00".
+   - Flipping override to Studio → Settings shows "Previewing as Studio", /start chip updates to "STUDIO · OWNED · v3.00".
+   - Reset tier button wipes storage and drops the writer back to Blueprint.

@@ -221,6 +221,20 @@ export const iap = {
     }
   },
 
+  // Preview-only "active tier" override. Always device-local — the
+  // real RevenueCat entitlement never changes, we just paint the UI
+  // as if the writer were on the chosen owned tier. Routes through
+  // the mock in every build so the override survives Expo Go, web
+  // preview, and real native builds alike.
+  async getActiveTierOverride(): Promise<Tier | null> {
+    return mockIap.getActiveTierOverride();
+  },
+
+  async setActiveTierOverride(tier: Tier | null): Promise<void> {
+    await mockIap.setActiveTierOverride(tier);
+    emit();
+  },
+
   async _devReset(): Promise<void> {
     return mockIap._devReset();
   },

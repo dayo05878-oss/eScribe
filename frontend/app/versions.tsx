@@ -148,8 +148,10 @@ export default function VersionsScreen() {
 
   // Default selection = the tier the user would most likely want:
   //   • First run  → Blueprint (starter)
-  //   • Otherwise  → the tier they already own, so "Continue" is one tap.
-  const initialSelection: Tier = isFirstRun ? "blueprint" : ent.tier;
+  //   • Otherwise  → the tier they're currently previewing as (which
+  //                  is the active override if any, else their owned
+  //                  tier) so "Continue" is one tap.
+  const initialSelection: Tier = isFirstRun ? "blueprint" : ent.effectiveTier;
   const [selected, setSelected] = useState<Tier | null>(initialSelection);
   const [busy, setBusy] = useState(false);
   // "What does Restore Purchases do?" — small explainer popover
@@ -170,8 +172,12 @@ export default function VersionsScreen() {
     setBusy(true);
     try {
       if (selectionOwned) {
-        // Already own it — no purchase needed. First-run flow moves
-        // on to the EULA gate; returning users just close.
+        // Already own it — no purchase needed. Also set the "active
+        // tier" override so the Home hero, versions pill, preview
+        // gallery and tier-gated features all repaint as this tier.
+        // Tapping the highest-owned tier clears the override, which
+        // puts the writer back on their real tier.
+        await ent.setActiveTier(selected);
         if (isFirstRun) {
           router.replace({ pathname: "/eula", params: { mode: "gate" } });
         } else {
@@ -187,6 +193,10 @@ export default function VersionsScreen() {
         );
         return;
       }
+      // A fresh purchase always makes this the active tier — clear
+      // any stale preview override that would otherwise pin the UI
+      // to a lower version.
+      await ent.setActiveTier(selected);
       Alert.alert(
         t("versions.alerts.unlockedTitle"),
         t("versions.alerts.unlockedBody", { tier: TIER_INFO[selected].name }),
@@ -199,7 +209,7 @@ export default function VersionsScreen() {
     } finally {
       setBusy(false);
     }
-  }, [selected, selectionOwned, isFirstRun, busy, t]);
+  }, [selected, selectionOwned, isFirstRun, busy, t, ent]);
 
   const restore = useCallback(async () => {
     if (busy) return;
@@ -243,9 +253,10 @@ export default function VersionsScreen() {
 
   // Live "preview tier" — the whole intro block re-paints in this
   // tier's palette the moment a writer taps a card. Falls back to
-  // the owned tier only when no selection exists (which is rare —
-  // we pre-seed `selected` to `ent.tier` or blueprint on mount).
-  const previewTier: Tier = selected ?? ent.tier ?? "blueprint";
+  // their currently-active (possibly-overridden) tier when no
+  // selection exists — in practice we pre-seed `selected` on mount
+  // so this is a belt-and-braces fallback.
+  const previewTier: Tier = selected ?? ent.effectiveTier ?? "blueprint";
   const previewPalette = TIER_PALETTES[previewTier];
   const previewName = TIER_INFO[previewTier].name;
   const previewVersion = tierVersion(previewTier);

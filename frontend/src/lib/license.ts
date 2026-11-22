@@ -100,11 +100,22 @@ export interface LicenseSnapshot {
 }
 
 async function computeSnapshot(): Promise<LicenseSnapshot> {
-  const paidTier = await iap.getPaidTier();
+  const ownedTier = await iap.getPaidTier();
+  const override = await iap.getActiveTierOverride();
   const basicTrial = await readBasicTrial();
 
+  // The displayed "paid tier" tracks the writer's active-tier
+  // override when it's set to an owned tier — same clamping rule as
+  // `useEntitlements`. The underlying purchase is untouched; the
+  // chip + version label on /start simply follow the preview.
+  const paidTier: Tier =
+    override &&
+    OWNED_RANK[override] <= OWNED_RANK[ownedTier]
+      ? override
+      : ownedTier;
+
   // Any paid tier — Blueprint through Carpet — counts as a valid licence.
-  const hasPurchased = paidTier && (await hasAnyPurchase());
+  const hasPurchased = ownedTier && (await hasAnyPurchase());
   if (hasPurchased) {
     return {
       loading: false,
@@ -125,6 +136,16 @@ async function computeSnapshot(): Promise<LicenseSnapshot> {
     reason: "no_license",
   };
 }
+
+// Tier ranking table mirrored locally to keep this module from
+// pulling in the `./tier` import cycle. Kept in sync with
+// `TIER_ORDER` — add new tiers here when the ladder grows.
+const OWNED_RANK: Record<Tier, number> = {
+  blueprint: 0,
+  author: 1,
+  studio: 2,
+  carpet: 3,
+};
 
 // Distinguishing "bought Basic" from "default state of Basic" is a
 // tri-state problem — iap.getPaidTier() returns "blueprint" in both cases

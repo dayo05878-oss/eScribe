@@ -32,6 +32,13 @@ const PAID_TIER_KEY = "iap.paid_tier";
 const TRIAL_TIER_KEY = "iap.trial_tier";
 const TRIAL_STARTED_KEY = "iap.trial_started";
 const DEVICE_ID_KEY = "device.id";
+// "Active tier" override — set when a writer who owns multiple
+// versions (e.g. Carpet) wants to preview the app as if they were
+// on a lower tier (Blueprint/Author/Studio). Purely cosmetic: the
+// paid tier never changes, but `effectiveTier` resolves to this
+// instead when it's set AND it isn't higher than the highest
+// tier they actually own/trial. `null` = no override.
+const ACTIVE_TIER_KEY = "iap.active_tier_override";
 
 // Blueprint tier: 10-day trial. Upgrade tiers (author/studio/carpet):
 // same 10-day gift so writers can genuinely stress-test them.
@@ -68,6 +75,20 @@ async function getStoredTier(): Promise<Tier> {
 
 async function setStoredTier(t: Tier): Promise<void> {
   await storage.setItem(PAID_TIER_KEY, t);
+}
+
+async function getStoredActiveTier(): Promise<Tier | null> {
+  const v = (await storage.getItem<string>(ACTIVE_TIER_KEY, "")) as Tier | "" | null;
+  if (v && TIER_ORDER.includes(v as Tier)) return v as Tier;
+  return null;
+}
+
+async function setStoredActiveTier(t: Tier | null): Promise<void> {
+  if (t === null) {
+    await storage.removeItem(ACTIVE_TIER_KEY);
+  } else {
+    await storage.setItem(ACTIVE_TIER_KEY, t);
+  }
 }
 
 // ---------- Public API ----------
@@ -176,12 +197,26 @@ export const iap = {
     return { ok: true, tier: t };
   },
 
+  // Preview-only "active tier" override. A writer who owns Carpet
+  // can tap Blueprint on the versions screen and have the whole UI
+  // repaint as Blueprint without losing their purchase. The paid
+  // tier stays put; only the cosmetic effective tier shifts.
+  async getActiveTierOverride(): Promise<Tier | null> {
+    return getStoredActiveTier();
+  },
+
+  async setActiveTierOverride(tier: Tier | null): Promise<void> {
+    await setStoredActiveTier(tier);
+    emit();
+  },
+
   // Dev-only helper to reset local state so the paywall demo can be
   // replayed. Wired to a hidden button in Settings when __DEV__.
   async _devReset(): Promise<void> {
     await storage.removeItem(PAID_TIER_KEY);
     await storage.removeItem(TRIAL_TIER_KEY);
     await storage.removeItem(TRIAL_STARTED_KEY);
+    await storage.removeItem(ACTIVE_TIER_KEY);
     emit();
   },
 };

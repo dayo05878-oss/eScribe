@@ -20,12 +20,13 @@
 // long chapter lists.
 
 import Feather from "@react-native-vector-icons/feather";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import {
   Modal,
   Pressable,
   ScrollView,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from "react-native";
@@ -249,6 +250,43 @@ export function buildReorderSectionsScript(newOrder: string[]): string {
   })();`;
 }
 
+/**
+ * Injectable JS that renames the section pill with `pillId`. Updates
+ * both the visible label text AND the `data-mee-title` attribute so
+ * the paginator / running-header rules pick up the new chapter name
+ * on the next tick. Preserves numbering style and reset flags.
+ */
+export function buildRenameSectionScript(pillId: string, newTitle: string): string {
+  const safeTitle = String(newTitle ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/"/g, "&quot;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+  const safeJs = safeTitle.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+  return `(() => {
+    try {
+      var el = document.querySelector('[data-mee-pill-id="${pillId}"][data-mee-cmd="section"]');
+      if (!el) return;
+      var newTitle = '${safeJs}';
+      if (newTitle) el.setAttribute('data-mee-title', newTitle);
+      else el.removeAttribute('data-mee-title');
+      // Rebuild the pill's visible label: "§ Section · <title> · Pages <style> · <reset-info>"
+      var numbering = el.getAttribute('data-mee-numbering') || '1';
+      var reset = el.getAttribute('data-mee-reset') === '1';
+      var startAt = el.getAttribute('data-mee-start');
+      var styleLabels = { '1': '1, 2, 3…', 'i': 'i, ii, iii…', 'I': 'I, II, III…',
+                          'a': 'a, b, c…', 'A': 'A, B, C…' };
+      var parts = ['§ Section'];
+      if (newTitle) parts.push(newTitle);
+      parts.push('Pages ' + (styleLabels[numbering] || styleLabels['1']));
+      if (reset) parts.push(startAt ? ('restart at ' + startAt) : 'restart at 1');
+      el.textContent = parts.join(' · ');
+      document.body.dispatchEvent(new Event('input', { bubbles: true }));
+    } catch (e) { /* non-fatal */ }
+    true;
+  })();`;
+}
+
 export interface DocOutlinePanelProps {
   visible: boolean;
   html: string;
@@ -257,6 +295,8 @@ export interface DocOutlinePanelProps {
   onJump: (script: string) => void;
   /** Called when the writer reorders sections — list of pill ids. */
   onReorderSections?: (newOrder: string[]) => void;
+  /** Called when the writer renames a section inline from the outline. */
+  onRenameSection?: (pillId: string, newTitle: string) => void;
 }
 
 export function DocOutlinePanel({
@@ -265,6 +305,7 @@ export function DocOutlinePanel({
   onClose,
   onJump,
   onReorderSections,
+  onRenameSection,
 }: DocOutlinePanelProps) {
   const styles = useStyles();
   const { colors } = useTheme();
@@ -283,10 +324,72 @@ export function DocOutlinePanel({
       return next;
     });
   };
+  // All-collapsed when every section with children is in the set.
+  const collapsibleKeys = useMemo(
+    () => outline.filter((g) => g.children.length > 0).map((g) => g.key),
+    [outline],
+  );
+  const allCollapsed =
+    collapsibleKeys.length > 0 &&
+    collapsibleKeys.every((k) => collapsed.has(k));
+  const toggleAll = () => {
+    setCollapsed(allCollapsed ? new Set() : new Set(collapsibleKeys));
+  };
+
+  // Inline rename state. `editingKey` is the DraggableFlatList key of
+  // the section row currently in rename mode; `draft` holds the live
+  // text the writer is typing. Double-tap on a section row enters
+  // this mode; Enter / blur commits; Escape cancels.
+  const [editingKey, setEditingKey] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
+  const lastTapRef = useRef<{ key: string; t: number } | null>(null);
+  const pendingJumpRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function jump(entry: OutlineEntry) {
+    if (editingKey) return; // Don't scroll away while renaming.
     onJump(buildScrollToEntryScript(entry));
     onClose();
+  }
+  function handleSectionTap(group: OutlineNode) {
+    // Double-tap (two taps within 350ms) on a REAL section opens the
+    // inline rename editor; a single tap jumps — but only AFTER the
+    // double-tap window has elapsed, so the second tap can cancel it.
+    const now = Date.now();
+    const last = lastTapRef.current;
+    const isDouble =
+      last && last.key === group.key && now - last.t < 350;
+    lastTapRef.current = { key: group.key, t: now };
+    if (isDouble && group.header.pillId && onRenameSection) {
+      // Cancel the pending jump from the FIRST tap; open rename mode.
+      if (pendingJumpRef.current) {
+        clearTimeout(pendingJumpRef.current);
+        pendingJumpRef.current = null;
+      }
+      setEditingKey(group.key);
+      setDraft(
+        group.header.text === "Untitled section" ? "" : group.header.text,
+      );
+      return;
+    }
+    // First tap — schedule a jump; a quick second tap cancels it.
+    if (pendingJumpRef.current) clearTimeout(pendingJumpRef.current);
+    pendingJumpRef.current = setTimeout(() => {
+      pendingJumpRef.current = null;
+      jump(group.header);
+    }, 320);
+  }
+  function commitRename(group: OutlineNode) {
+    if (!editingKey || editingKey !== group.key) return;
+    const next = draft.trim();
+    if (group.header.pillId) {
+      onRenameSection?.(group.header.pillId, next);
+    }
+    setEditingKey(null);
+    setDraft("");
+  }
+  function cancelRename() {
+    setEditingKey(null);
+    setDraft("");
   }
 
   // Pin the "Document" synthetic group (if any) out of the drag list;
@@ -325,22 +428,56 @@ export function DocOutlinePanel({
             />
           </TouchableOpacity>
           <TouchableOpacity
-            onPress={() => jump(item.header)}
+            onPress={() => handleSectionTap(item)}
             style={styles.section}
             testID={`doc-outline-section-${item.key}`}
-            disabled={!item.header.pillId}
+            disabled={!item.header.pillId && !editingKey}
           >
             <Feather
               name={item.header.pillId ? "bookmark" : "file-text"}
               size={13}
               color={colors.brandPrimary}
             />
-            <Text style={styles.sectionText} numberOfLines={1}>
-              {item.header.text}
-            </Text>
-            <Text style={styles.sectionCount}>
-              {item.children.length > 0 ? `${item.children.length}` : ""}
-            </Text>
+            {editingKey === item.key ? (
+              <TextInput
+                value={draft}
+                onChangeText={setDraft}
+                onBlur={() => commitRename(item)}
+                onSubmitEditing={() => commitRename(item)}
+                autoFocus
+                returnKeyType="done"
+                placeholder="Section title"
+                placeholderTextColor={colors.muted}
+                style={styles.renameInput}
+                testID={`doc-outline-rename-${item.key}`}
+              />
+            ) : (
+              <Text style={styles.sectionText} numberOfLines={1}>
+                {item.header.text}
+              </Text>
+            )}
+            {editingKey === item.key ? (
+              <View style={styles.renameActions}>
+                <TouchableOpacity
+                  onPress={() => commitRename(item)}
+                  hitSlop={8}
+                  testID={`doc-outline-rename-save-${item.key}`}
+                >
+                  <Feather name="check" size={14} color={colors.brandPrimary} />
+                </TouchableOpacity>
+                <TouchableOpacity
+                  onPress={cancelRename}
+                  hitSlop={8}
+                  testID={`doc-outline-rename-cancel-${item.key}`}
+                >
+                  <Feather name="x" size={14} color={colors.muted} />
+                </TouchableOpacity>
+              </View>
+            ) : (
+              <Text style={styles.sectionCount}>
+                {item.children.length > 0 ? `${item.children.length}` : ""}
+              </Text>
+            )}
           </TouchableOpacity>
           {/* Drag handle — only present for real sections, never the
               Document bucket (we pin it at position zero). */}
@@ -405,6 +542,25 @@ export function DocOutlinePanel({
           <View style={styles.header}>
             <Feather name="list" size={16} color={colors.onSurface} />
             <Text style={styles.title}>Outline</Text>
+            {collapsibleKeys.length > 0 ? (
+              <TouchableOpacity
+                onPress={toggleAll}
+                style={styles.collapseAllBtn}
+                testID="doc-outline-toggle-all"
+                accessibilityLabel={
+                  allCollapsed ? "Expand all sections" : "Collapse all sections"
+                }
+              >
+                <Feather
+                  name={allCollapsed ? "chevrons-down" : "chevrons-up"}
+                  size={13}
+                  color={colors.onSurfaceSecondary}
+                />
+                <Text style={styles.collapseAllText}>
+                  {allCollapsed ? "Expand all" : "Collapse all"}
+                </Text>
+              </TouchableOpacity>
+            ) : null}
             <TouchableOpacity
               onPress={onClose}
               hitSlop={10}
@@ -417,6 +573,7 @@ export function DocOutlinePanel({
             {totalSections} section{totalSections === 1 ? "" : "s"} ·{" "}
             {totalHeadings} heading{totalHeadings === 1 ? "" : "s"}
             {sectionGroups.length > 1 ? "  ·  Long-press ≡ to drag" : ""}
+            {"  ·  Double-tap a title to rename"}
           </Text>
 
           {outline.length === 0 ? (
@@ -497,6 +654,40 @@ const useStyles = makeStyles((colors) => ({
     fontSize: 18,
     fontWeight: "700",
     letterSpacing: -0.3,
+  },
+  collapseAllBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: colors.surfaceSecondary,
+  },
+  collapseAllText: {
+    color: colors.onSurfaceSecondary,
+    fontSize: 10,
+    fontWeight: "700",
+    letterSpacing: 0.5,
+  },
+  renameInput: {
+    flex: 1,
+    paddingHorizontal: 6,
+    paddingVertical: 4,
+    minHeight: 32,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    borderRadius: 3,
+    backgroundColor: colors.surface,
+    color: colors.onSurface,
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  renameActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginLeft: 4,
   },
   meta: {
     color: colors.muted,

@@ -96,7 +96,7 @@ import {
   type FootnotePreview,
 } from "@/src/lib/editor-paginator";
 import { FootnotePreviewPopover } from "@/src/components/editor/footnote-preview-popover";
-import { DocOutlinePanel, buildReorderSectionsScript } from "@/src/components/editor/doc-outline-panel";
+import { DocOutlinePanel, buildReorderSectionsScript, buildRenameSectionScript } from "@/src/components/editor/doc-outline-panel";
 import {
   SectionJumpList,
   buildScrollToPillScript,
@@ -2557,6 +2557,14 @@ export default function EditorScreen() {
           // break markers follow the new arrangement.
           injectEditorScript(buildReorderSectionsScript(newOrder));
           setTimeout(() => applyPageBreakMarkers(), 220);
+        }}
+        onRenameSection={(pillId, newTitle) => {
+          // Mutate the section pill's data-mee-title (+ visible label)
+          // in-place. The paginator reads the new title on its next
+          // sweep so chapter autofill and running headers follow
+          // without a round-trip through the eScribe modal.
+          injectEditorScript(buildRenameSectionScript(pillId, newTitle));
+          setTimeout(() => applyPageBreakMarkers(), 180);
         }}
       />
 
