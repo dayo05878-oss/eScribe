@@ -267,3 +267,23 @@ Active-tier override · Dev reset (Iteration 93t):
    - Setting override to Blueprint → Home hero repaints to the Blueprint palette, Versions pill says "Versions · Blueprint", /start chip says "BLUEPRINT · OWNED · v1.00".
    - Flipping override to Studio → Settings shows "Previewing as Studio", /start chip updates to "STUDIO · OWNED · v3.00".
    - Reset tier button wipes storage and drops the writer back to Blueprint.
+
+Editor file refactor · toolbars + hooks extraction (Iteration 93u):
+
+1. Carved `app/editor/[id].tsx` (2638 lines → 2355 lines, -283) into six focused single-purpose modules so the editor screen is easier to navigate and test, without touching render output or state semantics.
+
+2. New modules:
+   - `src/lib/editor-save-sanitizer.ts` — pure `undoTableSplits` + `stripDocLegend` save-time HTML cleanup. No React, unit-testable in isolation. Call it from any future export pipeline the same way.
+   - `src/components/editor/hooks/use-pinch-zoom.ts` — wraps the Reanimated shared values + `Gesture.Pinch()` config; returns `{ pageScale, paperAnimatedStyle, pinchGesture, resetZoom }`. Keeps `runOnJS`, `useSharedValue`, `withTiming` out of the screen file.
+   - `src/components/editor/hooks/use-heading-markers.ts` — web-only contentEditable scanner that returns `[0..1]` fractions of every H1/H2/H3 for the chunky-scrollbar notches. Noop on native.
+   - `src/components/editor/hooks/use-save-status-label.ts` — owns the 5s re-render timer AND the "Saved · Xs ago" i18n formatting. Also exports a pure `describeTitleValidation(title)` helper so the warn row no longer needs the regex inline.
+   - `src/components/editor/toolbars/editor-top-bar.tsx` — sticky back / title input / theme / file-ops bar. `memo()`-wrapped so unrelated state changes don't re-render it.
+   - `src/components/editor/toolbars/editor-sub-bar.tsx` — row of utility pills (font, eScribe, Chapter, active running-header chip, rotation, numbering), word-count meta, saved indicator and the title validation warn row. All state injected via props.
+
+3. Editor screen clean-ups:
+   - Removed six imports that are now encapsulated inside the hooks (`useSharedValue`, `withTiming`, `runOnJS`, `useAnimatedStyle` from reanimated; `Gesture` from gesture-handler).
+   - `useSaveStatusLabel` MUST sit before the loading early-return so React hook-order stays consistent across renders (regression fixed on first mount).
+   - `findMatchCount` memo dep swapped from the retired `now` state to the existing `htmlSnapshot` — the find-replace counter now ticks when the HTML actually changes, not every 5s.
+   - Replaced the two biggest JSX blocks (top bar + sub bar, 101 lines combined) with one-line component calls, which makes the render tree readable top-to-bottom.
+
+4. Verified end-to-end in the web preview: opening a saved document ("Meeting Minutes") renders the top bar, sub bar, section jump strip, outline pill, running-header override chip, saved indicator ("Saved · just now") and the eScribe + Chapter + font pills. No hook-order warnings, no hooks-rendered-mismatch crash.

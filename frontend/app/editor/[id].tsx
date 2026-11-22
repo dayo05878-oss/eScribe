@@ -13,13 +13,8 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from "react-native";
 import { RichEditor, RichToolbar, actions } from "react-native-pell-rich-editor";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-  runOnJS,
-} from "react-native-reanimated";
+import { GestureDetector } from "react-native-gesture-handler";
+import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useT } from "@/src/i18n";
@@ -102,90 +97,24 @@ import {
   buildScrollToPillScript,
 } from "@/src/components/editor/section-jump-list";
 import { PublisherToolsModal } from "@/src/components/editor/modals/publisher-tools-modal";
+import { EditorTopBar } from "@/src/components/editor/toolbars/editor-top-bar";
+import { EditorSubBar } from "@/src/components/editor/toolbars/editor-sub-bar";
+import { useHeadingMarkers } from "@/src/components/editor/hooks/use-heading-markers";
+import { usePinchZoom } from "@/src/components/editor/hooks/use-pinch-zoom";
+import {
+  describeTitleValidation,
+  useSaveStatusLabel,
+} from "@/src/components/editor/hooks/use-save-status-label";
+import { stripDocLegend } from "@/src/lib/editor-save-sanitizer";
 import { useCustomFonts } from "@/src/lib/custom-fonts";
 import { storage } from "@/src/utils/storage";
 import { useTheme } from "@/src/theme";
 import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
 
 // Strips the non-printing doc-state legend chip AND page-break markers
-// out of a document's HTML before we persist or export it. Both are
-// view-only annotations injected at runtime; they must never land in
-// the saved content or exports.
-// Merges any runtime-split tables back into a single table before
-// persistence. The editor paginator splits a long table into an
-// origin + continuation pair (the continuation carries data-mee-split-
-// continuation=X; the origin carries data-mee-split-origin=X) so page
-// breaks can land between rows. Those duplicates must not leak into
-// saves or exports — this pass restores the original single table.
-//
-// Implementation note: we parse row-group open/close positions by
-// string scan rather than wiring up a full HTML parser. Templates we
-// support use well-formed `<tbody>` or implicit tbody; both cases
-// handled.
-function undoTableSplits(html: string): string {
-  if (!html || html.indexOf("data-mee-split-continuation") === -1) return html;
-  // For each continuation table, extract its <tr> rows and append
-  // them to the origin table's last tbody. Then remove the entire
-  // continuation table from the string.
-  const contRe = /<table[^>]*data-mee-split-continuation="([^"]+)"[^>]*>([\s\S]*?)<\/table>/gi;
-  const rowsBySplitId = new Map<string, string>();
-  let withoutCont = html.replace(contRe, (_full, id: string, inner: string) => {
-    // Extract the inner <tr>…</tr> rows (ignore thead/tfoot wrappers
-    // since the thead was cloned from the origin).
-    const trRe = /<tr[\s\S]*?<\/tr>/gi;
-    const bodyMatch = inner.match(/<tbody[^>]*>([\s\S]*?)<\/tbody>/i);
-    const source = bodyMatch ? bodyMatch[1] : inner;
-    const rows = source.match(trRe) || [];
-    rowsBySplitId.set(id, rows.join(""));
-    return "";
-  });
-  if (rowsBySplitId.size === 0) return withoutCont;
-  // Append the recovered rows to the matching origin table.
-  rowsBySplitId.forEach((rows, id) => {
-    const originRe = new RegExp(
-      `(<table[^>]*data-mee-split-origin="${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"[^>]*>)([\\s\\S]*?)(<\\/table>)`,
-      "i",
-    );
-    withoutCont = withoutCont.replace(originRe, (_m, open, inner, close) => {
-      // Try to insert inside the last </tbody>, else before </table>.
-      const tbodyClose = inner.lastIndexOf("</tbody>");
-      let patched;
-      if (tbodyClose >= 0) {
-        patched = inner.slice(0, tbodyClose) + rows + inner.slice(tbodyClose);
-      } else {
-        patched = inner + rows;
-      }
-      return open + patched + close;
-    });
-  });
-  return withoutCont;
-}
-
-function stripDocLegend(html: string): string {
-  if (!html) return html;
-  // First merge split tables back, THEN strip view-only chips so the
-  // stored HTML is a complete, publishable document.
-  let out = undoTableSplits(html);
-  out = out
-    .replace(/<div\s+[^>]*class="[^"]*mee-doc-legend[^"]*"[^>]*>[\s\S]*?<\/div>\s*/gi, "")
-    .replace(/<div\s+[^>]*data-mee-legend[^>]*>[\s\S]*?<\/div>\s*/gi, "")
-    .replace(/<div\s+[^>]*class="[^"]*mee-page-break-marker[^"]*"[^>]*>[\s\S]*?<\/div>\s*/gi, "")
-    .replace(/<div\s+[^>]*class="[^"]*mee-running-header[^"]*"[^>]*>[\s\S]*?<\/div>\s*/gi, "")
-    .replace(/<div\s+[^>]*class="[^"]*mee-footnotes[^"]*"[^>]*>[\s\S]*?<\/div>\s*/gi, "")
-    .replace(/\s+data-mee-split-(?:origin|continuation)="[^"]*"/gi, "")
-    .replace(/\s+data-mee-density-tagged="[^"]*"/gi, "")
-    .replace(/\s+data-mee-edit-request="[^"]*"/gi, "");
-  // Also unwrap any density-tagged classes added as transient scopes
-  // (they live on the writer's actual blocks, not injected siblings).
-  out = out.replace(
-    / class="([^"]*)\bmee-density-(?:compact|comfortable|roomy)\b([^"]*)"/gi,
-    (_m, before: string, after: string) => {
-      const cleaned = `${before} ${after}`.replace(/\s+/g, " ").trim();
-      return cleaned ? ` class="${cleaned}"` : "";
-    },
-  );
-  return out;
-}
+// out of a document's HTML before we persist or export it. The
+// implementation lives in `@/src/lib/editor-save-sanitizer` so pure
+// save-time cleanup logic stays unit-testable and out of this file.
 
 export default function EditorScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -215,70 +144,11 @@ export default function EditorScreen() {
   const [charCount, setCharCount] = useState(0);
   const [saving, setSaving] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState<Date | null>(null);
-  // Heading-break markers for the orange scrollbar. On web we scan the
-  // contentEditable surface for H1/H2/H3 after each edit and map their
-  // offsets to [0..1] fractions of the scroll range, which the chunky
-  // scrollbar paints as dark notches on its orange track so writers
-  // can see where every chapter lives at a glance.
-  const [headingMarkers, setHeadingMarkers] = useState<number[]>([]);
-  useEffect(() => {
-    if (Platform.OS !== "web") return;
-    let rafId = 0;
-    const scan = () => {
-      try {
-        const surface = document.querySelector<HTMLDivElement>(
-          '[data-testid="web-editor-surface"]',
-        );
-        // Walk upward to find the nearest scrollable ancestor — that's
-        // the ScrollView the chunky bar is attached to and the frame
-        // we want percentages against.
-        let scrollEl: HTMLElement | null = surface;
-        while (scrollEl && scrollEl !== document.body) {
-          const s = window.getComputedStyle(scrollEl);
-          if (
-            (s.overflowY === "auto" || s.overflowY === "scroll") &&
-            scrollEl.scrollHeight > scrollEl.clientHeight
-          )
-            break;
-          scrollEl = scrollEl.parentElement;
-        }
-        if (!surface || !scrollEl || scrollEl === document.body) {
-          setHeadingMarkers([]);
-          return;
-        }
-        const total = scrollEl.scrollHeight - scrollEl.clientHeight;
-        if (total <= 0) {
-          setHeadingMarkers([]);
-          return;
-        }
-        const scrollRect = scrollEl.getBoundingClientRect();
-        const heads = Array.from(
-          surface.querySelectorAll<HTMLElement>("h1,h2,h3"),
-        );
-        const next = heads
-          .map((h) => {
-            const r = h.getBoundingClientRect();
-            const offsetFromTop =
-              r.top - scrollRect.top + scrollEl.scrollTop;
-            return Math.max(0, Math.min(1, offsetFromTop / total));
-          })
-          .filter((v, i, arr) => arr.indexOf(v) === i);
-        setHeadingMarkers(next);
-      } catch {
-        setHeadingMarkers([]);
-      }
-    };
-    const schedule = () => {
-      cancelAnimationFrame(rafId);
-      rafId = requestAnimationFrame(scan);
-    };
-    schedule();
-    const t = setTimeout(schedule, 400);
-    return () => {
-      cancelAnimationFrame(rafId);
-      clearTimeout(t);
-    };
-  }, [latestHtml.current]);
+  // Heading-break markers for the orange scrollbar. The hook scans
+  // the contentEditable surface on web and returns [0..1] scroll
+  // fractions for every H1/H2/H3; the chunky scrollbar paints them
+  // as dark notches on its orange track. Noop on native.
+  const headingMarkers = useHeadingMarkers(latestHtml.current);
   const [showMore, setShowMore] = useState(false);
   const [showFileOps, setShowFileOps] = useState(false);
   // Ref-latched repaginator so scheduleSave can trigger it without
@@ -369,57 +239,14 @@ export default function EditorScreen() {
   const [coverAuthor, setCoverAuthor] = useState("");
 
   // ----- Page zoom (pinch to scale the paper) -----
-  // pageScale is the "committed" scale used by React for the zoom pill;
-  // pinchScale is the live gesture value driving the Animated transform.
-  const MIN_SCALE = 0.5;
-  const MAX_SCALE = 3.0;
-  const [pageScale, setPageScale] = useState(1);
-  const pinchScale = useSharedValue(1);
-  const baseScale = useSharedValue(1);
-
-  const commitScale = useCallback((s: number) => {
-    setPageScale(Math.round(s * 100) / 100);
-  }, []);
-
-  const pinchGesture = useMemo(
-    () =>
-      Gesture.Pinch()
-        // runOnJS keeps the gesture coexisting reliably with the
-        // RichEditor's internal WebView touch handling on Android.
-        .runOnJS(true)
-        .onStart(() => {
-          baseScale.value = pinchScale.value;
-        })
-        .onUpdate((e) => {
-          const next = Math.max(
-            MIN_SCALE,
-            Math.min(MAX_SCALE, baseScale.value * e.scale),
-          );
-          pinchScale.value = next;
-        })
-        .onEnd(() => {
-          runOnJS(commitScale)(pinchScale.value);
-        }),
-    [baseScale, pinchScale, commitScale],
-  );
-
-  const paperAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: pinchScale.value }],
-  }));
-
-  const resetZoom = useCallback(() => {
-    pinchScale.value = withTiming(1, { duration: 180 });
-    baseScale.value = 1;
-    setPageScale(1);
-  }, [pinchScale, baseScale]);
+  // `usePinchZoom` wraps the Reanimated shared values and Gesture
+  // config; the hook returns the committed scale (safe for React),
+  // an animated style to apply to <Animated.View>, the gesture to
+  // attach via <GestureDetector>, and a tap-to-reset helper.
+  const { pageScale, paperAnimatedStyle, pinchGesture, resetZoom } =
+    usePinchZoom();
 
 
-  // ----- Now timer for "Saved · Xs ago" -----
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 5000);
-    return () => clearInterval(t);
-  }, []);
   const ent = useEntitlements();
   const { bg: appBg } = useBackground();
 
@@ -1225,7 +1052,7 @@ export default function EditorScreen() {
       count: (chunk.match(re) || []).length,
     }));
     return count;
-  }, [findText, findCaseSensitive, now]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [findText, findCaseSensitive, htmlSnapshot]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onReplaceAll = () => {
     if (!findText) return;
@@ -1686,6 +1513,12 @@ export default function EditorScreen() {
     [t, showWordCount, showToolbar, showFontSelectorPill, showGuides, prefs.pageWidthLock, prefs.setPageWidthLock],
   );
 
+  // Translated "Saved · Xs ago" label — the hook owns the 5s timer
+  // so the parent doesn't have to re-render the whole component.
+  // MUST sit before the loading early-return so React's hook order
+  // stays consistent across renders.
+  const savedLabel = useSaveStatusLabel({ saving, lastSavedAt, t });
+
   if (isLoading || !doc) {
     return (
       <View style={[styles.container, styles.centered]}>
@@ -1694,20 +1527,9 @@ export default function EditorScreen() {
     );
   }
 
-  const savedLabel = (() => {
-    if (saving) return t("editor.saveStatus.saving");
-    if (!lastSavedAt) return t("editor.saveStatus.allSaved");
-    const secs = Math.max(0, Math.floor((now - lastSavedAt.getTime()) / 1000));
-    if (secs < 5) return t("editor.saveStatus.justNow");
-    if (secs < 60) return t("editor.saveStatus.secondsAgo", { secs });
-    const mins = Math.floor(secs / 60);
-    if (mins < 60) return t("editor.saveStatus.minutesAgo", { mins });
-    return t("editor.saveStatus.at", { time: lastSavedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
-  })();
-
-  // Title validation — flag OS-reserved characters that break file export
-  const titleInvalidChars = title.match(/[<>:"/\\|?*]/g);
-  const titleTooLong = title.length > 120;
+  // Title validation — flag OS-reserved characters that break file export.
+  const { invalidChars: titleInvalidChars, tooLong: titleTooLong } =
+    describeTitleValidation(title);
 
   return (
     <View style={[styles.container, { backgroundColor: appBg, paddingTop: insets.top }]}>
@@ -1718,141 +1540,36 @@ export default function EditorScreen() {
         topInset={insets.top}
       />
       {/* Sticky top mini toolbar */}
-      <View style={styles.topBar}>
-        <TouchableOpacity onPress={() => router.back()} hitSlop={12} testID="editor-back">
-          <Feather name="chevron-left" size={26} color={colors.onSurface} />
-        </TouchableOpacity>
-        <TextInput
-          value={title}
-          onChangeText={(v) => onTitleChange(v.slice(0, 120))}
-          maxLength={120}
-          style={styles.titleInput}
-          placeholder={t("editor.titlePlaceholder")}
-          placeholderTextColor={colors.muted}
-          testID="editor-title"
-        />
-        <TouchableOpacity
-          onPress={() => setShowThemePicker(true)}
-          hitSlop={12}
-          style={styles.iconBtn}
-          testID="editor-theme-toggle"
-        >
-          <Feather name={READING_THEMES[readingTheme].icon as any} size={20} color={colors.onSurface} />
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={() => setShowFileOps(true)}
-          hitSlop={12}
-          style={styles.iconBtn}
-          testID="editor-more"
-          accessibilityLabel={t("editor.fileMenuAccessibility")}
-        >
-          <Feather name="more-vertical" size={22} color={colors.onSurface} />
-        </TouchableOpacity>
-      </View>
+      <EditorTopBar
+        title={title}
+        onTitleChange={onTitleChange}
+        readingTheme={readingTheme}
+        onBack={() => router.back()}
+        onOpenThemePicker={() => setShowThemePicker(true)}
+        onOpenFileOps={() => setShowFileOps(true)}
+      />
 
       {!READING_THEMES[readingTheme].hideChrome ? (
         <>
-          <View style={styles.subBar}>
-            {showFontSelectorPill ? (
-              <TouchableOpacity
-                onPress={() => setShowFontPicker(true)}
-                style={styles.fontPill}
-                testID="editor-font-pill"
-              >
-                <Feather name="type" size={12} color={colors.onBrandTertiary} />
-                <Text style={styles.fontPillText}>{fontFamily}</Text>
-              </TouchableOpacity>
-            ) : (
-              <View style={{ flex: 0 }} />
-            )}
-            {/* eScribe Tools shortcut — always available so writers
-                can drop section breaks, running headers and footnotes
-                without diving into the overflow menu. */}
-            <TouchableOpacity
-              onPress={() => setShowPublisherTools(true)}
-              style={styles.cmdPill}
-              testID="editor-escribe-pill"
-              accessibilityLabel="eScribe Tools"
-            >
-              <Feather name="menu" size={12} color={colors.onBrandTertiary} />
-              <Text style={styles.cmdPillText}>eScribe</Text>
-            </TouchableOpacity>
-            {/* New chapter shortcut — drops a Section pill with roman
-                numbering reset to 1 (matches "body resets to 1" habit)
-                plus a fresh H1 the writer can immediately overwrite. */}
-            <TouchableOpacity
-              onPress={handleInsertNewChapter}
-              style={styles.cmdPill}
-              testID="editor-new-chapter-pill"
-              accessibilityLabel="Insert new chapter"
-            >
-              <Feather name="plus" size={12} color={colors.onBrandTertiary} />
-              <Text style={styles.cmdPillText}>Chapter</Text>
-            </TouchableOpacity>
-            {/* Active running-header override chip — shown ONLY when a
-                writer-defined header pill is in effect. One tap clears
-                it, restoring the paginator's chapter-autofill behaviour. */}
-            {activeHeader && activeHeader.text ? (
-              <TouchableOpacity
-                onPress={() => clearActiveHeader(activeHeader.pillId)}
-                style={[styles.cmdPill, styles.cmdPillHeader]}
-                testID="editor-active-header-chip"
-                accessibilityLabel={`Running header: ${activeHeader.text}. Tap to clear.`}
-              >
-                <Feather name="menu" size={12} color={colors.onBrandPrimary} />
-                <Text style={styles.cmdPillHeaderText} numberOfLines={1}>
-                  {activeHeader.text}
-                </Text>
-                <Feather name="x" size={11} color={colors.onBrandPrimary} />
-              </TouchableOpacity>
-            ) : null}
-            {prefs.pageRotation ? (
-              <TouchableOpacity
-                onPress={() => setShowRotationMenu(true)}
-                style={styles.cmdPill}
-                testID="editor-rotation-pill"
-              >
-                <Feather name="rotate-cw" size={12} color={colors.onBrandTertiary} />
-                <Text style={styles.cmdPillText}>{t("editor.pills.rotation")}</Text>
-              </TouchableOpacity>
-            ) : null}
-            {prefs.pageNumbers ? (
-              <TouchableOpacity
-                onPress={() => setShowNumberingMenu(true)}
-                style={styles.cmdPill}
-                testID="editor-numbering-pill"
-              >
-                <Feather name="hash" size={12} color={colors.onBrandTertiary} />
-                <Text style={styles.cmdPillText}>{t("editor.pills.numbering")}</Text>
-              </TouchableOpacity>
-            ) : null}
-            {showWordCount ? (
-              <Text style={styles.subBarMeta}>
-                {t("editor.stats", { words: wordCount, chars: charCount })}
-              </Text>
-            ) : (
-              <View style={{ flex: 1 }} />
-            )}
-            <Text
-              style={styles.savedLabel}
-              accessibilityLabel={savedLabel}
-              testID="editor-saved-indicator"
-            >
-              {savedLabel}
-            </Text>
-          </View>
-          {titleInvalidChars || titleTooLong ? (
-            <View style={styles.titleWarn} testID="editor-title-warn">
-              <Feather name="alert-triangle" size={12} color={colors.warning} />
-              <Text style={styles.titleWarnText}>
-                {titleTooLong
-                  ? t("editor.titleWarnTrim")
-                  : titleInvalidChars!.length > 1
-                    ? t("editor.titleWarnInvalidMany", { chars: titleInvalidChars!.join(" ") })
-                    : t("editor.titleWarnInvalidOne", { chars: titleInvalidChars!.join(" ") })}
-              </Text>
-            </View>
-          ) : null}
+          <EditorSubBar
+            fontFamily={fontFamily}
+            showFontSelectorPill={showFontSelectorPill}
+            showWordCount={showWordCount}
+            wordCount={wordCount}
+            charCount={charCount}
+            savedLabel={savedLabel}
+            activeHeader={activeHeader}
+            pageRotation={!!prefs.pageRotation}
+            pageNumbers={!!prefs.pageNumbers}
+            titleInvalidChars={titleInvalidChars}
+            titleTooLong={titleTooLong}
+            onOpenFontPicker={() => setShowFontPicker(true)}
+            onOpenPublisherTools={() => setShowPublisherTools(true)}
+            onInsertNewChapter={handleInsertNewChapter}
+            onClearActiveHeader={clearActiveHeader}
+            onOpenRotationMenu={() => setShowRotationMenu(true)}
+            onOpenNumberingMenu={() => setShowNumberingMenu(true)}
+          />
         </>
       ) : null}
 
