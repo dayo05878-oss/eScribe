@@ -287,3 +287,28 @@ Editor file refactor · toolbars + hooks extraction (Iteration 93u):
    - Replaced the two biggest JSX blocks (top bar + sub bar, 101 lines combined) with one-line component calls, which makes the render tree readable top-to-bottom.
 
 4. Verified end-to-end in the web preview: opening a saved document ("Meeting Minutes") renders the top bar, sub bar, section jump strip, outline pill, running-header override chip, saved indicator ("Saved · just now") and the eScribe + Chapter + font pills. No hook-order warnings, no hooks-rendered-mismatch crash.
+
+## Backlog · v5 (Extant) tier — multi-device manuscript casting
+
+Parked for the v5 release ("Extant · $59.99") — not for v1-v4.
+
+User concept: cross between screen-casting software and a dockstation
+multi-screen setup. The writer works primarily on one device (tablet)
+and can cast sections or pages to other devices (two bluetoothed
+smartphones) and drag content back and forth while continuing to work
+on the main device.
+
+Technical answer parked for future reference:
+- Bluetooth is NOT the right transport — bandwidth too low for live
+  render + edit traffic. Wi-Fi (local peer-to-peer or cloud-mediated)
+  is the industry path.
+- eScribe must be installed on every participating device; no
+  "receiver-less" casting primitive exists on iOS/Android.
+- Three-phase roadmap when v5 lands:
+  A. Account sync so the same writer can open the same manuscript on
+     multiple of their own devices with auto-sync (foundation).
+  B. "Send to my other device" via short link / QR code, opening the
+     page in a web view (quick win, lighter touch).
+  C. Live multi-device editing with drag-and-drop handoff between
+     devices on the same account — needs a CRDT sync layer (Yjs /
+     Automerge) and device-discovery UX.
