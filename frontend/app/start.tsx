@@ -37,6 +37,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import RetroCarIcon from "@/src/components/retro-car-icon";
 import { hapticHorn } from "@/src/games/space/haptics";
+import { useEngineChime } from "@/src/utils/engine-chime";
 import {
   ActivityIndicator,
   BackHandler,
@@ -101,6 +102,9 @@ export default function StartScreen() {
   const [exitArmed, setExitArmed] = useState(false);
   // Language profile picker — opened by the speaking-head chip.
   const [showLangPicker, setShowLangPicker] = useState(false);
+  // Engine-start chime player — the audio half of the retro-car
+  // Start pill tap ritual. Paired with `hapticHorn()` below.
+  const playEngineChime = useEngineChime();
 
   const version =
     (Constants.expoConfig?.version ??
@@ -139,11 +143,13 @@ export default function StartScreen() {
     // engine already running, so "Start" fires them straight into
     // Drive (the template picker) — pick a template → Go.
     if (lic.loading) return;
-    // Beep-beep! The retro-car pill lives on this handler, so we
-    // fire the horn haptic every tap. Writers without a license
-    // still get the horn — treat it as "the engine's ready, time
-    // to buy a tier so you can actually drive it."
+    // Beep-beep + vroom! The retro-car pill lives on this handler,
+    // so we fire the horn haptic AND the short engine-start chime
+    // every tap. Writers without a license still get the full
+    // ritual — treat it as "the engine's ready, time to buy a tier
+    // so you can actually drive it."
     hapticHorn();
+    playEngineChime();
     if (lic.hasLicense) {
       router.replace("/(tabs)");
     } else {
