@@ -5,8 +5,8 @@
 // document. Bump `EULA_VERSION` whenever the wording changes so
 // writers see the new terms on next launch and must re-accept.
 
-export const EULA_VERSION = "1.2.0";
-export const EULA_LAST_UPDATED = "June 1, 2026";
+export const EULA_VERSION = "1.1.0";
+export const EULA_LAST_UPDATED = "November 22, 2026";
 
 export const EULA_TITLE =
   "My eScribe Engine™ (MEE™) Software End-User Licence Agreement";
