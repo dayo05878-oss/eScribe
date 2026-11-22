@@ -418,7 +418,7 @@ export default function VersionsScreen() {
         <Text style={styles.title}>
           {isFirstRun ? t("versions.titleFirstRun") : previewName}
         </Text>
-        <Text style={styles.subtitle}>
+        <Text style={styles.subtitle} numberOfLines={2}>
           {isFirstRun
             ? t("versions.subtitleFirstRun")
             : // Returning user: subtitle now reflects the SELECTED tier's
@@ -493,7 +493,10 @@ export default function VersionsScreen() {
                       </View>
                     ) : null}
                   </View>
-                  <Text style={styles.tagline}>{t(TIER_TAGLINE_KEY[tier])}</Text>
+                  {/* Tagline moved out of the card — the intro block
+                      above already shows the selected tier's tagline
+                      as its subtitle, so repeating it here only
+                      stretched the card off-screen on Blueprint. */}
                 </View>
                 <View style={styles.priceBox}>
                   <Text
@@ -607,16 +610,19 @@ export default function VersionsScreen() {
                       ? t("versions.templatesIncluded", { version: version.toUpperCase() })
                       : t("versions.newTemplates", { version: version.toUpperCase() })}
                   </Text>
-                  {templateKeys.map((nameKey) => (
-                    <View key={nameKey} style={styles.templateRow}>
-                      <Feather
-                        name={owned ? "check-circle" : "lock"}
-                        size={11}
-                        color={owned ? palette.brandPrimary : colors.muted}
-                      />
-                      <Text style={styles.templateText}>{t(nameKey)}</Text>
-                    </View>
-                  ))}
+                  <View style={styles.templatesGrid}>
+                    {templateKeys.map((nameKey) => (
+                      <View key={nameKey} style={styles.templateRow}>
+                        <Feather
+                          name={owned ? "check-circle" : "lock"}
+                          size={11}
+                          color={owned ? palette.brandPrimary : colors.muted}
+                          style={styles.templateIcon}
+                        />
+                        <Text style={styles.templateText}>{t(nameKey)}</Text>
+                      </View>
+                    ))}
+                  </View>
                 </View>
               ) : null}
             </TouchableOpacity>
@@ -771,7 +777,7 @@ const styles = StyleSheet.create({
     marginLeft: -6,
   },
   introBlock: {
-    marginBottom: 12,
+    marginBottom: 8,
   },
   // Live preview chip that re-paints in the currently-selected tier's
   // palette. Gives writers an instant visual confirmation that their
@@ -785,7 +791,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 4,
     borderRadius: 999,
-    marginBottom: 8,
+    marginBottom: 6,
     maxWidth: "100%",
   },
   previewChipDot: {
@@ -808,15 +814,15 @@ const styles = StyleSheet.create({
   },
   title: {
     color: colors.onSurface,
-    fontSize: 24,
+    fontSize: 20,
     fontWeight: "700",
-    letterSpacing: -0.4,
+    letterSpacing: -0.3,
   },
   subtitle: {
     color: colors.muted,
-    fontSize: 13,
-    lineHeight: 18,
-    marginTop: 4,
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: 2,
   },
   scroll: {
     flex: 1,
@@ -829,8 +835,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 10,
-    padding: 14,
-    marginBottom: 12,
+    padding: 12,
+    marginBottom: 10,
     backgroundColor: "rgba(255,255,255,0.55)",
   },
   cardSelected: {
@@ -913,8 +919,8 @@ const styles = StyleSheet.create({
     letterSpacing: 1,
   },
   bulletBox: {
-    marginTop: 10,
-    gap: 6,
+    marginTop: 8,
+    gap: 4,
   },
   bulletRow: {
     flexDirection: "row",
@@ -923,21 +929,21 @@ const styles = StyleSheet.create({
   },
   bulletText: {
     color: colors.onSurfaceSecondary,
-    fontSize: 13,
+    fontSize: 12,
+    lineHeight: 16,
     flex: 1,
     flexWrap: "wrap",
   },
   bulletLink: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "900",
     textDecorationLine: "underline",
   },
   templatesBox: {
-    marginTop: 12,
-    paddingTop: 10,
+    marginTop: 10,
+    paddingTop: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.divider,
-    gap: 4,
   },
   templatesLabel: {
     color: colors.brandPrimary,
@@ -946,12 +952,21 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     marginBottom: 4,
   },
+  // Two-column grid for the templates list — keeps the Blueprint
+  // card above the fold on a 390×844 phone. Each cell takes just
+  // under half the width (48% leaves breathing room for the
+  // row gap) and rows stagger naturally via marginBottom.
+  templatesGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+  },
   sectionBox: {
-    marginTop: 14,
-    paddingTop: 10,
+    marginTop: 10,
+    paddingTop: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.divider,
-    gap: 6,
+    gap: 4,
   },
   sectionLabel: {
     color: colors.brandPrimary,
@@ -961,13 +976,19 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   templateRow: {
+    width: "48%",
     flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
+    alignItems: "flex-start",
+    gap: 6,
+    marginBottom: 4,
+  },
+  templateIcon: {
+    marginTop: 2,
   },
   templateText: {
     color: colors.onSurfaceSecondary,
-    fontSize: 12,
+    fontSize: 11,
+    lineHeight: 15,
     flex: 1,
     flexWrap: "wrap",
   },
