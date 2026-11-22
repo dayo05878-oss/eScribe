@@ -311,6 +311,26 @@ export default function StartScreen() {
             </TouchableOpacity>
           </View>
 
+          {/* Middle centre pill — "Jump into Home" now tappable
+              (was a non-interactive hint). Mirrors the primary
+              Start pill: fires goStart() so the one-liner is a
+              real shortcut, not just descriptive copy. Hidden
+              while the licence check is in flight. */}
+          {!lic.loading ? (
+            <TouchableOpacity
+              style={styles.pillCentre}
+              onPress={goStart}
+              hitSlop={6}
+              testID="start-pill-jump"
+              accessibilityRole="button"
+              accessibilityLabel={startPillHint}
+            >
+              <Text style={styles.pillCentreText}>{startPillHint}</Text>
+            </TouchableOpacity>
+          ) : (
+            <Text style={styles.pillHint}> </Text>
+          )}
+
           {/* Row 2 — Versions · Exit */}
           <View style={styles.pillRow}>
             <TouchableOpacity
@@ -347,11 +367,26 @@ export default function StartScreen() {
               </Text>
             </TouchableOpacity>
           </View>
-        </View>
 
-        <Text style={styles.pillHint}>
-          {lic.loading ? " " : startPillHint}
-        </Text>
+          {/* Bottom centre pill — Documentation / user manual.
+              Opens /docs, which renders the English manual and
+              lets writers download it as a .txt. Localized label
+              per profile so every writer, regardless of tier,
+              can find the manual in their own language. */}
+          <TouchableOpacity
+            style={styles.pillCentre}
+            onPress={() => router.push("/docs" as any)}
+            hitSlop={6}
+            testID="start-pill-docs"
+            accessibilityRole="button"
+            accessibilityLabel={t("start.documentation")}
+          >
+            <Feather name="book-open" size={12} color={colors.onSurface} />
+            <Text style={styles.pillCentreText}>
+              {t("start.documentation")}
+            </Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       <UnlockSheet
@@ -791,6 +826,28 @@ const styles = StyleSheet.create({
     fontSize: 16,
     lineHeight: 26,
     marginTop: -6, // lift the balloon a touch so it reads as speech
+  },
+  // Centre-line single-pill chip. Used by "Jump into Home" (middle)
+  // and "Documentation" (bottom) so the Start screen reads as
+  // 3 single pills alternating with 2 rows of 2. Smaller than the
+  // primary pills so it clearly ranks as a secondary affordance.
+  pillCentre: {
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  pillCentreText: {
+    color: colors.onSurface,
+    fontSize: 12,
+    fontWeight: "700",
+    letterSpacing: 0.3,
   },
   pillRow: {
     flexDirection: "row",

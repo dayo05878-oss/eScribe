@@ -119,7 +119,8 @@
     "loading": "Загрузка…",
     "checkingKit": "Проверяем ваш набор",
     "jumpIntoHome": "Перейти на главную",
-    "pickVersion": "Выбрать версию"
+    "pickVersion": "Выбрать версию",
+    "documentation": "Документация"
   },
   "onboarding": {
     "skip": "Пропустить",
@@ -660,5 +661,13 @@
     "acceptLabel": "Я прочёл(-ла) и принимаю",
     "scrollHint": "Прочитайте и пролистайте до конца, чтобы принять",
     "done": "Готово"
+  },
+  "docs": {
+    "eyebrow": "РУКОВОДСТВО ПОЛЬЗОВАТЕЛЯ",
+    "title": "Как пользоваться My eScribe Engine™",
+    "versionLine": "Версия {{version}}, обновлено {{date}}",
+    "preparing": "Подготовка…",
+    "downloadShare": "Скачать / поделиться",
+    "done": "Закрыть"
   }
 }

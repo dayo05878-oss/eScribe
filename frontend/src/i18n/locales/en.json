@@ -119,7 +119,8 @@
     "loading": "Loading…",
     "checkingKit": "Checking your kit",
     "jumpIntoHome": "Jump into Home",
-    "pickVersion": "Pick a version"
+    "pickVersion": "Pick a version",
+    "documentation": "Documentation"
   },
   "onboarding": {
     "skip": "Skip",
@@ -660,5 +661,13 @@
     "acceptLabel": "I have read and accept",
     "scrollHint": "Read and scroll to the end to accept",
     "done": "Done"
+  },
+  "docs": {
+    "eyebrow": "USER MANUAL",
+    "title": "How to use My eScribe Engine™",
+    "versionLine": "Version {{version}}, Last updated {{date}}",
+    "preparing": "Preparing…",
+    "downloadShare": "Download / share",
+    "done": "Close"
   }
 }

@@ -119,7 +119,8 @@
     "loading": "加载中…",
     "checkingKit": "正在检查你的工具包",
     "jumpIntoHome": "进入主页",
-    "pickVersion": "选择版本"
+    "pickVersion": "选择版本",
+    "documentation": "使用说明"
   },
   "onboarding": {
     "skip": "跳过",
@@ -660,5 +661,13 @@
     "acceptLabel": "我已阅读并接受",
     "scrollHint": "阅读并滚动到末尾以接受",
     "done": "完成"
+  },
+  "docs": {
+    "eyebrow": "用户手册",
+    "title": "如何使用 My eScribe Engine™",
+    "versionLine": "版本 {{version}},最后更新 {{date}}",
+    "preparing": "正在准备…",
+    "downloadShare": "下载 / 分享",
+    "done": "关闭"
   }
 }

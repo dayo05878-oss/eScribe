@@ -119,7 +119,8 @@
     "loading": "A carregar…",
     "checkingKit": "A verificar o seu kit",
     "jumpIntoHome": "Ir para o início",
-    "pickVersion": "Escolher uma versão"
+    "pickVersion": "Escolher uma versão",
+    "documentation": "Documentação"
   },
   "onboarding": {
     "skip": "Saltar",
@@ -660,5 +661,13 @@
     "acceptLabel": "Li e aceito",
     "scrollHint": "Leia e role até o fim para aceitar",
     "done": "Concluído"
+  },
+  "docs": {
+    "eyebrow": "MANUAL DO USUÁRIO",
+    "title": "Como usar o My eScribe Engine™",
+    "versionLine": "Versão {{version}}, atualizada em {{date}}",
+    "preparing": "Preparando…",
+    "downloadShare": "Baixar / compartilhar",
+    "done": "Fechar"
   }
 }

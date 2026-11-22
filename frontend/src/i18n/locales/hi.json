@@ -119,7 +119,8 @@
     "loading": "लोड हो रहा है…",
     "checkingKit": "आपकी किट जाँची जा रही है",
     "jumpIntoHome": "होम पर जाएँ",
-    "pickVersion": "एक संस्करण चुनें"
+    "pickVersion": "एक संस्करण चुनें",
+    "documentation": "दस्तावेज़"
   },
   "onboarding": {
     "skip": "छोड़ें",
@@ -660,5 +661,13 @@
     "acceptLabel": "मैंने पढ़ा और स्वीकार करता/करती हूँ",
     "scrollHint": "स्वीकार करने के लिए पढ़ें और अंत तक स्क्रॉल करें",
     "done": "संपन्न"
+  },
+  "docs": {
+    "eyebrow": "उपयोगकर्ता मार्गदर्शिका",
+    "title": "My eScribe Engine™ का उपयोग कैसे करें",
+    "versionLine": "संस्करण {{version}}, अंतिम अद्यतन {{date}}",
+    "preparing": "तैयार हो रहा है…",
+    "downloadShare": "डाउनलोड / साझा करें",
+    "done": "बंद करें"
   }
 }
