@@ -20,6 +20,7 @@
 import Feather from "@react-native-vector-icons/feather";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
+import { useT } from "@/src/i18n";
 import type { ForgivenessMode } from "@/src/lib/forgiveness";
 import { colors } from "@/src/theme";
 
@@ -42,6 +43,7 @@ export default function ForgivenessToggle({
   hint,
   testID = "forgiveness-toggle",
 }: Props) {
+  const t = useT();
   const isHigh = mode === "high";
   const isLow = mode === "low";
   const isMixed = mode === "mixed";
@@ -66,7 +68,7 @@ export default function ForgivenessToggle({
           testID={`${testID}-high`}
           accessibilityRole="button"
           accessibilityState={{ selected: isHigh }}
-          accessibilityLabel="High forgiveness, three lives with crash forgiveness"
+          accessibilityLabel={t("forgiveness.a11yHigh")}
         >
           <Feather
             name="heart"
@@ -80,7 +82,7 @@ export default function ForgivenessToggle({
               { color: isHigh ? "#fff" : accent },
             ]}
           >
-            High · 3 lives
+            {t("forgiveness.high")}
           </Text>
         </Pressable>
         <View style={[styles.sep, { backgroundColor: accent }]} />
@@ -95,7 +97,7 @@ export default function ForgivenessToggle({
           testID={`${testID}-low`}
           accessibilityRole="button"
           accessibilityState={{ selected: isLow }}
-          accessibilityLabel="Low forgiveness, one life, instant reset"
+          accessibilityLabel={t("forgiveness.a11yLow")}
         >
           <Feather
             name="zap"
@@ -109,7 +111,7 @@ export default function ForgivenessToggle({
               { color: isLow ? "#fff" : accent },
             ]}
           >
-            Low · 1 life
+            {t("forgiveness.low")}
           </Text>
         </Pressable>
       </View>
@@ -118,7 +120,7 @@ export default function ForgivenessToggle({
         <View style={styles.mixedChip} testID={`${testID}-mixed-chip`}>
           <Feather name="shuffle" size={10} color={colors.muted} />
           <Text style={styles.mixedChipText}>
-            Mixed — tap a side to set every game
+            {t("forgiveness.mixed")}
           </Text>
         </View>
       ) : null}

@@ -361,7 +361,28 @@
     "play": "Spielen",
     "slotsFullInfo": "Alle Ihre Auswahlplätze sind belegt.",
     "slotEmpty": "Leer",
-    "tapToLock": "Zum Fixieren tippen"
+    "tapToLock": "Zum Fixieren tippen",
+    "heroEyebrow": "AUSZEIT · KRITZELEIEN",
+    "heroTitle": "Sieben Spiele, eins pro Buchstabe",
+    "heroSubtitle": "Eine Tasche leichter Spielmomente für die Lücken zwischen Absätzen. Wählen Sie die Kritzeleien, die Sie ansprechen — blättern Sie die Kurzbeschreibungen oder lassen Sie das Rad entscheiden.",
+    "rulesHeader": "So funktioniert die Auswahl",
+    "ruleV1": "bei V.1 Blueprint",
+    "ruleAuthor": "bei Author",
+    "ruleStudio": "bei Studio",
+    "ruleCarpet": "bei Carpet",
+    "rulesFootPermanent": "Jede Wahl ist endgültig — eine Kritzelei lässt sich nach dem Belegen des Platzes nicht tauschen.",
+    "rulesFootTwoWays": "Zwei Wege zur Auswahl: Tippen Sie eine Scheibe für die Kurzbeschreibung, oder lassen Sie das Rad für Sie entscheiden.",
+    "debriefOpen": "SALIHUB-Debrief öffnen",
+    "a11ySpin": "Rad drehen, um ein zufälliges Spiel zu wählen",
+    "a11ySpinAgain": "Rad erneut drehen",
+    "a11yCloseNoPick": "Schließen ohne Auswahl",
+    "a11yDismissResult": "Ergebnis schließen",
+    "a11yCloseDescriptor": "Beschreibung schließen",
+    "debriefSub": "L10-L12 freischalten oder Plätze auffüllen — mit einem Tipp.",
+    "forgivenessHeader": "Nachsicht · jedes Spiel",
+    "forgivenessHint": "Hoch: 3 Leben mit kurzem Schonfenster nach jedem Crash. Niedrig: ein Leben — ein Crash beendet den Lauf. Flippen Sie ein Spiel einzeln vom Startbildschirm, wenn es herausstechen soll.",
+    "futureHint": "+1 Platz öffnet bei jeder bezahlten Stufe",
+    "footerCopy": "Jede Kritzelei ist auf jeder Stufe wählbar — nehmen Sie, was Sie anspricht. Die Wahl ist endgültig; jede bezahlte Stufe öffnet einen weiteren Platz zusätzlich zu den bereits belegten."
   },
   "about": {
     "screenTitle": "Über",
@@ -576,5 +597,59 @@
       "plannersFailed": "Planer konnten nicht erstellt werden",
       "plannersFailedBody": "Beim Erstellen der fortlaufenden Kopien ist etwas schiefgelaufen."
     }
+  },
+  "salihubGame": {
+    "unknownTitle": "Unbekannter Platz",
+    "unknownCopy": "Dieser Buchstabe steht noch nicht auf der SALIHUB-Liste.",
+    "backToHub": "Zurück zu SALIHUB",
+    "howItPlays": "SO SPIELT ES SICH",
+    "highScores": "BESTENLISTE",
+    "bestLevel": "BESTE · L{{level}}",
+    "noRunsYet": "Noch keine Läufe — Ihr erster Start holt sich die Tafel.",
+    "forgivenessFor": "Nachsicht für {{title}}",
+    "play": "Spielen",
+    "comingSoon": "Demnächst",
+    "lockedForNow": "Vorerst gesperrt",
+    "unlockedNotShipped": "Der Hub ist bereit; diese Kritzelei liegt noch auf dem Werkstattpult. Wir legen den Schalter in einem künftigen Update um.",
+    "lockedUpgradeLine": "Diese finden Sie, wenn Sie auf {{tier}} umsteigen.",
+    "previewMgc": "Multi-Game Console als Vorschau öffnen",
+    "seeTierUnlocks": "Sehen, was {{tier}} freischaltet"
+  },
+  "saliGame": {
+    "space": {
+      "tagline": "Kritzelei in Schwerelosigkeit",
+      "hero": "Ein Überlebensspiel in Schwerelosigkeit durch Asteroidengürtel, Ereignishorizonte und weitere Gefahren."
+    },
+    "air": {
+      "tagline": "Einsitziger Jet, neun Stufen",
+      "hero": "Ein Überlebensspiel durch kühne Akrobatik, Bedrohungen aus der Luft und technische Pannen."
+    },
+    "land": {
+      "tagline": "Hochgeschwindigkeits-F1 im Stift-Stil",
+      "hero": "Ein Rennspiel mit tückischen Strecken und noch tückischeren Konkurrenten."
+    },
+    "innards": {
+      "tagline": "Pillenkamera-Expedition",
+      "hero": "Eine erkundende Mini-Tour per Pillenkamera durch den Bio-Korridor, mit Überraschungen in Hülle und Fülle."
+    },
+    "high-seas": {
+      "tagline": "Aquarell-Rennboot",
+      "hero": "Ein Spiel, in dem Surfkrieg zum Revierkrieg wird — Überleben allein ist schon ein hoher Score."
+    },
+    "underwater": {
+      "tagline": "Mini-U-Boot-Abstieg",
+      "hero": "Ein Überlebensspiel unter Meeresjägern und den aufeinanderfolgenden Gefahren der Tiefsee."
+    },
+    "bonus": {
+      "tagline": "Künftiger Hygienebeamter im Einsatz",
+      "hero": "BabyBashaGerm, ein künftiger Hygienebeamter mit Windel und Schnuller, kämpft gegen die Keime im Haushalt."
+    }
+  },
+  "forgiveness": {
+    "high": "Hoch · 3 Leben",
+    "low": "Niedrig · 1 Leben",
+    "mixed": "Gemischt — tippen Sie eine Seite, um alle anzugleichen",
+    "a11yHigh": "Hohe Nachsicht, drei Leben mit Schonfenster nach Crash",
+    "a11yLow": "Niedrige Nachsicht, ein Leben, sofortiger Neustart"
   }
 }

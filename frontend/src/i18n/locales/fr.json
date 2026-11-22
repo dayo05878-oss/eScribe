@@ -361,7 +361,28 @@
     "play": "Jouer",
     "slotsFullInfo": "Tous vos emplacements de choix sont remplis.",
     "slotEmpty": "Vide",
-    "tapToLock": "Touchez pour verrouiller"
+    "tapToLock": "Touchez pour verrouiller",
+    "heroEyebrow": "DÉTENTE · GRIBOUILLIS",
+    "heroTitle": "Sept jeux, un par lettre",
+    "heroSubtitle": "Une bulle de jeu léger pour les respirations entre deux paragraphes. Choisissez les gribouillis qui vous parlent — parcourez les résumés ou laissez la roue décider.",
+    "rulesHeader": "Comment choisir",
+    "ruleV1": "au niveau V.1 Blueprint",
+    "ruleAuthor": "au niveau Author",
+    "ruleStudio": "au niveau Studio",
+    "ruleCarpet": "au niveau Carpet",
+    "rulesFootPermanent": "Chaque choix est définitif — impossible d’échanger un gribouillis une fois la case remplie.",
+    "rulesFootTwoWays": "Deux façons de choisir : touchez une tranche pour lire son résumé, ou lancez la roue pour laisser le hasard décider.",
+    "debriefOpen": "Ouvrir le débrief SALIHUB",
+    "a11ySpin": "Lancer la roue pour choisir un jeu au hasard",
+    "a11ySpinAgain": "Relancer la roue",
+    "a11yCloseNoPick": "Fermer sans choisir",
+    "a11yDismissResult": "Fermer le résultat",
+    "a11yCloseDescriptor": "Fermer le descriptif",
+    "debriefSub": "Débloquer L10-L12 ou recharger des emplacements — en un geste.",
+    "forgivenessHeader": "Indulgence · pour tous les jeux",
+    "forgivenessHint": "Élevée : 3 vies et une courte fenêtre de grâce après chaque crash. Basse : une seule vie, un crash met fin à la partie. Basculez un jeu seul depuis son écran de démarrage pour un réglage à part.",
+    "futureHint": "+1 emplacement s’ouvre à chaque palier payant",
+    "footerCopy": "Chaque gribouillis est choisissable à tout palier — prenez ceux dont la description vous parle. Les choix sont définitifs ; chaque palier payant ouvre un emplacement de plus, en plus de ceux déjà verrouillés."
   },
   "about": {
     "screenTitle": "À propos",
@@ -576,5 +597,59 @@
       "plannersFailed": "Impossible de créer les planificateurs",
       "plannersFailedBody": "Un problème est survenu lors de la création des copies futures."
     }
+  },
+  "salihubGame": {
+    "unknownTitle": "Case inconnue",
+    "unknownCopy": "Cette lettre n’est pas encore inscrite au tableau de SALIHUB.",
+    "backToHub": "Retour à SALIHUB",
+    "howItPlays": "COMMENT JOUER",
+    "highScores": "MEILLEURS SCORES",
+    "bestLevel": "MEILLEUR · N{{level}}",
+    "noRunsYet": "Aucune partie pour l’instant — votre premier essai prendra le haut du tableau.",
+    "forgivenessFor": "Indulgence pour {{title}}",
+    "play": "Jouer",
+    "comingSoon": "Bientôt disponible",
+    "lockedForNow": "Verrouillé pour l’instant",
+    "unlockedNotShipped": "Le hub est prêt ; ce gribouillis est encore sur l’établi du designer. On activera l’interrupteur dans une prochaine mise à jour.",
+    "lockedUpgradeLine": "Vous trouverez celui-ci en passant à {{tier}}.",
+    "previewMgc": "Aperçu de la Multi-Game Console",
+    "seeTierUnlocks": "Voir ce que {{tier}} débloque"
+  },
+  "saliGame": {
+    "space": {
+      "tagline": "Gribouillis en apesanteur",
+      "hero": "Un jeu de survie en apesanteur à travers ceintures d’astéroïdes, horizons des événements et autres dangers."
+    },
+    "air": {
+      "tagline": "Chasseur monoplace, neuf niveaux",
+      "hero": "Un jeu de survie entre acrobaties audacieuses, menaces aériennes et pannes techniques."
+    },
+    "land": {
+      "tagline": "F1 de vitesse en crayonné",
+      "hero": "Un jeu de course sur circuits trompeurs, avec des concurrents encore plus trompeurs."
+    },
+    "innards": {
+      "tagline": "Expedition en pilule-caméra",
+      "hero": "Une mini-exploration en pilule-caméra au fond du corridor biologique, avec son lot de surprises."
+    },
+    "high-seas": {
+      "tagline": "Hors-bord à l’aquarelle",
+      "hero": "Un jeu de guerre du surf en guerre des eaux, où survivre vaut déjà un bon score."
+    },
+    "underwater": {
+      "tagline": "Descente en mini-sous-marin",
+      "hero": "Un jeu de survie parmi les prédateurs marins et les dangers successifs des grands fonds."
+    },
+    "bonus": {
+      "tagline": "Futur agent d’hygiène à l’œuvre",
+      "hero": "BabyBashaGerm, un futur agent d’hygiène en couche et tétine, combat les germes de la maison."
+    }
+  },
+  "forgiveness": {
+    "high": "Élevée · 3 vies",
+    "low": "Basse · 1 vie",
+    "mixed": "Mixte — touchez un côté pour tout caler",
+    "a11yHigh": "Indulgence élevée, trois vies avec fenêtre de grâce",
+    "a11yLow": "Indulgence basse, une vie, redémarrage immédiat"
   }
 }

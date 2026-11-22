@@ -361,7 +361,28 @@
     "play": "Jugar",
     "slotsFullInfo": "Todas tus casillas de elección están llenas.",
     "slotEmpty": "Vacía",
-    "tapToLock": "Toca para fijar"
+    "tapToLock": "Toca para fijar",
+    "heroEyebrow": "DESCANSO · GARABATOS",
+    "heroTitle": "Siete juegos, uno por letra",
+    "heroSubtitle": "Un rincón de juego liviano para los huecos entre párrafos. Elige los garabatos que te hablen — mira los resúmenes o deja que la rueda decida.",
+    "rulesHeader": "Cómo se elige",
+    "ruleV1": "en V.1 Blueprint",
+    "ruleAuthor": "en Author",
+    "ruleStudio": "en Studio",
+    "ruleCarpet": "en Carpet",
+    "rulesFootPermanent": "Cada elección es permanente: no puedes cambiar un garabato una vez ocupada la casilla.",
+    "rulesFootTwoWays": "Dos formas de elegir: toca una porción para leer su resumen o haz girar la rueda y deja que la suerte elija por ti.",
+    "debriefOpen": "Abrir el informe de SALIHUB",
+    "a11ySpin": "Girar la rueda para elegir un juego al azar",
+    "a11ySpinAgain": "Girar de nuevo",
+    "a11yCloseNoPick": "Cerrar sin elegir",
+    "a11yDismissResult": "Cerrar el resultado",
+    "a11yCloseDescriptor": "Cerrar el descriptor",
+    "debriefSub": "Desbloquear L10-L12 o recargar ranuras — en un toque.",
+    "forgivenessHeader": "Indulgencia · todos los juegos",
+    "forgivenessHint": "Alta: 3 vidas con una breve ventana de gracia tras cada choque. Baja: una vida y el choque termina la partida. Cambia un juego por separado desde su pantalla de inicio si quieres que destaque.",
+    "futureHint": "+1 ranura se abre en cada nivel de pago",
+    "footerCopy": "Cada garabato se puede elegir en cualquier nivel — toma los que te hablen. Las elecciones son permanentes; cada nivel de pago abre una ranura más sobre las ya fijadas."
   },
   "about": {
     "screenTitle": "Acerca de",
@@ -576,5 +597,59 @@
       "plannersFailed": "No se han podido crear los planificadores",
       "plannersFailedBody": "Algo salió mal al crear las copias posteriores."
     }
+  },
+  "salihubGame": {
+    "unknownTitle": "Casilla desconocida",
+    "unknownCopy": "Esa letra aún no está en el equipo de SALIHUB.",
+    "backToHub": "Volver a SALIHUB",
+    "howItPlays": "CÓMO SE JUEGA",
+    "highScores": "PUNTUACIONES",
+    "bestLevel": "MEJOR · N{{level}}",
+    "noRunsYet": "Aún no hay partidas — tu primer intento se quedará con la tabla.",
+    "forgivenessFor": "Indulgencia para {{title}}",
+    "play": "Jugar",
+    "comingSoon": "Pronto disponible",
+    "lockedForNow": "Bloqueado por ahora",
+    "unlockedNotShipped": "El hub está listo; este garabato sigue en el banco del diseñador. Activaremos el interruptor en una próxima actualización.",
+    "lockedUpgradeLine": "Encontrarás este al pasar a {{tier}}.",
+    "previewMgc": "Vista previa de la Multi-Game Console",
+    "seeTierUnlocks": "Ver qué desbloquea {{tier}}"
+  },
+  "saliGame": {
+    "space": {
+      "tagline": "Garabato en gravedad cero",
+      "hero": "Un juego de supervivencia a gravedad cero por cinturones de asteroides, horizontes de sucesos y otros peligros."
+    },
+    "air": {
+      "tagline": "Reactor monoplaza, nueve niveles",
+      "hero": "Un juego de supervivencia entre acrobacias atrevidas, amenazas aéreas y fallos técnicos."
+    },
+    "land": {
+      "tagline": "F1 a lápiz de alta velocidad",
+      "hero": "Un juego de carreras con pistas traicioneras y rivales aún más traicioneros."
+    },
+    "innards": {
+      "tagline": "Expedición en píldora-cámara",
+      "hero": "Un pequeño recorrido explorador en píldora-cámara por el corredor biológico, con sorpresas a raudales."
+    },
+    "high-seas": {
+      "tagline": "Lancha de carreras en acuarela",
+      "hero": "Un juego de guerra del surf vuelta guerra de aguas, donde sobrevivir ya vale una buena marca."
+    },
+    "underwater": {
+      "tagline": "Descenso en minisubmarino",
+      "hero": "Un juego de supervivencia entre depredadores marinos y peligros sucesivos de las profundidades."
+    },
+    "bonus": {
+      "tagline": "Futuro agente de higiene en acción",
+      "hero": "BabyBashaGerm, un futuro agente de higiene con pañal y chupete, combate los gérmenes del hogar."
+    }
+  },
+  "forgiveness": {
+    "high": "Alta · 3 vidas",
+    "low": "Baja · 1 vida",
+    "mixed": "Mixta — toca un lado para igualar todo",
+    "a11yHigh": "Indulgencia alta, tres vidas con margen tras choque",
+    "a11yLow": "Indulgencia baja, una vida, reinicio inmediato"
   }
 }

@@ -635,13 +635,9 @@ export default function SalihubScreen() {
             own card below so writers can read them at a glance
             instead of parsing a wall of text. */}
         <View style={styles.hero}>
-          <Text style={styles.eyebrow}>DOWNTIME · DOODLES</Text>
-          <Text style={styles.title}>Seven games, one per letter</Text>
-          <Text style={styles.subtitle}>
-            A pocket of low-stakes play for the gaps between
-            paragraphs. Pick the doodles that speak to you —
-            browse the summaries or let the wheel decide.
-          </Text>
+          <Text style={styles.eyebrow}>{t("salihub.heroEyebrow")}</Text>
+          <Text style={styles.title}>{t("salihub.heroTitle")}</Text>
+          <Text style={styles.subtitle}>{t("salihub.heroSubtitle")}</Text>
         </View>
 
         {/* How picks work — rules card. Blueprint = 2, +1 per paid
@@ -650,26 +646,24 @@ export default function SalihubScreen() {
         <View style={styles.rulesCard} testID="salihub-rules">
           <View style={styles.rulesHeaderRow}>
             <Feather name="info" size={12} color={colors.brandPrimary} />
-            <Text style={styles.rulesHeader}>How picks work</Text>
+            <Text style={styles.rulesHeader}>{t("salihub.rulesHeader")}</Text>
           </View>
           <View style={styles.rulesGrid}>
-            <RuleRow count="2" label="at V.1 Blueprint" active={picksApi.slotCount >= 2} />
-            <RuleRow count="+1" label="at Author" active={picksApi.slotCount >= 3} />
-            <RuleRow count="+1" label="at Studio" active={picksApi.slotCount >= 4} />
-            <RuleRow count="+1" label="at Carpet" active={picksApi.slotCount >= 5} />
+            <RuleRow count="2" label={t("salihub.ruleV1")} active={picksApi.slotCount >= 2} />
+            <RuleRow count="+1" label={t("salihub.ruleAuthor")} active={picksApi.slotCount >= 3} />
+            <RuleRow count="+1" label={t("salihub.ruleStudio")} active={picksApi.slotCount >= 4} />
+            <RuleRow count="+1" label={t("salihub.ruleCarpet")} active={picksApi.slotCount >= 5} />
           </View>
           <View style={styles.rulesFootRow}>
             <Feather name="lock" size={10} color={colors.muted} />
             <Text style={styles.rulesFootText}>
-              Every pick is permanent — you can&apos;t swap a doodle
-              out once a slot is filled.
+              {t("salihub.rulesFootPermanent")}
             </Text>
           </View>
           <View style={styles.rulesFootRow}>
             <Feather name="zap" size={10} color={colors.muted} />
             <Text style={styles.rulesFootText}>
-              Two ways to pick: tap a slice to read its summary,
-              or spin the wheel to let fate pick for you.
+              {t("salihub.rulesFootTwoWays")}
             </Text>
           </View>
         </View>
@@ -920,7 +914,7 @@ export default function SalihubScreen() {
                 },
               ]}
               testID="salihub-spin-button"
-              accessibilityLabel="Spin the wheel to pick a random game"
+              accessibilityLabel={t("salihub.a11ySpin")}
             >
               <Feather
                 name={spinPhase === "spinning" ? "loader" : "refresh-cw"}
@@ -968,14 +962,14 @@ export default function SalihubScreen() {
                 ? "Elite · all unlocked"
                 : elu.unlocks.length > 0
                   ? `Elite · ${elu.unlocks.length}/7 unlocked`
-                  : "Open SALIHUB Debrief"}
+                  : t("salihub.debriefOpen")}
             </Text>
             <Text style={styles.debriefBody}>
               {unusedEluCount > 0
                 ? `${unusedEluCount} Elite unlock${unusedEluCount === 1 ? "" : "s"} waiting — pick to play`
                 : elu.unlocks.length === 7
                   ? "L10-L12 open across every game. Tap to review."
-                  : "Unlock L10-L12 or top up pick slots — one tap."}
+                  : t("salihub.debriefSub")}
             </Text>
           </View>
           {unusedEluCount > 0 ? (
@@ -1095,7 +1089,7 @@ export default function SalihubScreen() {
                 </View>
               ))}
               <Text style={styles.futureHint}>
-                +1 slot opens at each paid tier
+                {t("salihub.futureHint")}
               </Text>
             </View>
           ) : null}
@@ -1108,7 +1102,7 @@ export default function SalihubScreen() {
           <View style={styles.forgivenessHeaderRow}>
             <Feather name="heart" size={12} color={colors.brandPrimary} />
             <Text style={styles.forgivenessHeader}>
-              Forgiveness · every game
+              {t("salihub.forgivenessHeader")}
             </Text>
           </View>
           <ForgivenessToggle
@@ -1116,7 +1110,7 @@ export default function SalihubScreen() {
             onChange={(m) => {
               void forgivenessApi.setAll(m);
             }}
-            hint="High gives 3 lives with a brief grace window after each crash. Low is one life; a crash ends the run. Flip a single game from its start screen if you want it to stand out."
+            hint={t("salihub.forgivenessHint")}
             testID="salihub-forgiveness-toggle"
           />
         </View>
@@ -1167,10 +1161,7 @@ export default function SalihubScreen() {
 
         <View style={styles.footerCopy}>
           <Text style={styles.footerText}>
-            Every doodle is pickable at every tier — pick the ones
-            whose descriptions speak to you. Picks are permanent;
-            each paid tier opens one more slot on top of the ones
-            you&apos;ve already locked in.
+            {t("salihub.footerCopy")}
           </Text>
         </View>
       </ScrollView>
@@ -1367,7 +1358,7 @@ function SpinResultCard({
       <Pressable
         style={StyleSheet.absoluteFill}
         onPress={onDismiss}
-        accessibilityLabel="Dismiss result"
+        accessibilityLabel={t("salihub.a11yDismissResult")}
       />
       <Animated.View
         style={[
@@ -1441,7 +1432,7 @@ function SpinResultCard({
                 { opacity: pressed ? 0.75 : 1 },
               ]}
               testID="salihub-result-respin"
-              accessibilityLabel="Spin the wheel again"
+              accessibilityLabel={t("salihub.a11ySpinAgain")}
             >
               <Feather
                 name="refresh-cw"
@@ -1465,7 +1456,7 @@ function SpinResultCard({
           onPress={onDismiss}
           style={styles.resultClose}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          accessibilityLabel="Close without picking"
+          accessibilityLabel={t("salihub.a11yCloseNoPick")}
           testID="salihub-result-close"
         >
           <Feather name="x" size={14} color="#fff" />
@@ -1542,7 +1533,7 @@ function DescriptorCard({
             onPress={onClose}
             style={styles.descriptorClose}
             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            accessibilityLabel="Close descriptor"
+            accessibilityLabel={t("salihub.a11yCloseDescriptor")}
             testID="salihub-descriptor-close"
           >
             <Feather name="x" size={14} color="#fff" />

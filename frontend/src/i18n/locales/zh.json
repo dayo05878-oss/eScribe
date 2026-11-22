@@ -361,7 +361,28 @@
     "play": "游玩",
     "slotsFullInfo": "你的所有选择位置已满。",
     "slotEmpty": "空",
-    "tapToLock": "轻点锁定"
+    "tapToLock": "轻点锁定",
+    "heroEyebrow": "休憩 · 涂鸦",
+    "heroTitle": "七款游戏,每个字母一款",
+    "heroSubtitle": "为段落之间的间隙准备的小口袋低负担游戏。挑选触动你的涂鸦 —— 浏览简介,或让转盘决定。",
+    "rulesHeader": "挑选规则",
+    "ruleV1": "V.1 Blueprint 档",
+    "ruleAuthor": "Author 档",
+    "ruleStudio": "Studio 档",
+    "ruleCarpet": "Carpet 档",
+    "rulesFootPermanent": "每次挑选都是永久的 —— 位置一旦填上,涂鸦就无法更换。",
+    "rulesFootTwoWays": "两种挑法:点一片扇区读取简介,或旋转转盘让命运替你决定。",
+    "debriefOpen": "打开 SALIHUB 复盘",
+    "a11ySpin": "旋转转盘以随机挑选一款游戏",
+    "a11ySpinAgain": "再转一次",
+    "a11yCloseNoPick": "不挑选并关闭",
+    "a11yDismissResult": "关闭结果",
+    "a11yCloseDescriptor": "关闭简介",
+    "debriefSub": "解锁 L10-L12 或补充挑选名额 — 一键完成。",
+    "forgivenessHeader": "宽容度 · 所有游戏",
+    "forgivenessHint": "高:3 条命,每次撞毁后有短暂宽限;低:1 条命,撞毁即结束。想让某款游戏单独突出,从该游戏的开始屏幕切换即可。",
+    "futureHint": "每个付费档位再开 1 个名额",
+    "footerCopy": "每个涂鸦都可在任意档位挑选 — 挑中那些描述戳到你的。挑选是永久的;每个付费档位在你已锁定的基础上再开 1 个名额。"
   },
   "about": {
     "screenTitle": "关于",
@@ -576,5 +597,59 @@
       "plannersFailed": "无法创建计划表",
       "plannersFailedBody": "创建后续副本时出现问题。"
     }
+  },
+  "salihubGame": {
+    "unknownTitle": "未知位置",
+    "unknownCopy": "这个字母还不在 SALIHUB 名单里。",
+    "backToHub": "返回 SALIHUB",
+    "howItPlays": "玩法",
+    "highScores": "最高分",
+    "bestLevel": "最佳 · L{{level}}",
+    "noRunsYet": "还没有记录 —— 你的第一次挑战将占据榜单。",
+    "forgivenessFor": "{{title}} 的宽容度",
+    "play": "开始",
+    "comingSoon": "即将推出",
+    "lockedForNow": "暂时锁定",
+    "unlockedNotShipped": "枢纽已就绪;这款涂鸦本体还在设计师的工作台上。我们将在后续更新中打开开关。",
+    "lockedUpgradeLine": "升级到 {{tier}} 后就能找到这款。",
+    "previewMgc": "预览 Multi-Game Console",
+    "seeTierUnlocks": "看看 {{tier}} 解锁哪些内容"
+  },
+  "saliGame": {
+    "space": {
+      "tagline": "零重力涂鸦",
+      "hero": "在小行星带、事件视界与其他险境中零重力求生的游戏。"
+    },
+    "air": {
+      "tagline": "单座喷气,九关",
+      "hero": "在大胆的特技、空中威胁和机械故障中求生的游戏。"
+    },
+    "land": {
+      "tagline": "钢笔速写极速 F1",
+      "hero": "赛道凶险、对手更凶险的赛车游戏。"
+    },
+    "innards": {
+      "tagline": "胶囊相机探险",
+      "hero": "一次沿生物走廊的胶囊相机微型探访,惊喜不断。"
+    },
+    "high-seas": {
+      "tagline": "水彩风快艇",
+      "hero": "一场把冲浪战变成地盘战的游戏 —— 能活下来本身就是高分。"
+    },
+    "underwater": {
+      "tagline": "迷你潜艇下潜",
+      "hero": "在海洋掠食者与接踵而至的深海危险中求生的游戏。"
+    },
+    "bonus": {
+      "tagline": "未来的卫生专员在值勤",
+      "hero": "BabyBashaGerm,一位带着尿布与奶嘴的未来卫生专员,与家居细菌作战。"
+    }
+  },
+  "forgiveness": {
+    "high": "高 · 3 条命",
+    "low": "低 · 1 条命",
+    "mixed": "混合 — 点一边把所有游戏对齐",
+    "a11yHigh": "高宽容度,三条命,撞毁后有宽限窗口",
+    "a11yLow": "低宽容度,一条命,立即重置"
   }
 }

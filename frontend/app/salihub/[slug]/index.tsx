@@ -46,6 +46,7 @@ import {
   type BBGRun,
 } from "@/src/games/bonus/highscores";
 import ForgivenessToggle from "@/src/components/forgiveness-toggle";
+import { useT } from "@/src/i18n";
 import { useEntitlements } from "@/src/lib/entitlements";
 import { useForgiveness } from "@/src/lib/forgiveness";
 import type { Tier } from "@/src/lib/tier";
@@ -92,6 +93,7 @@ function relativeDate(iso: string): string {
 }
 
 export default function SalihubGameScreen() {
+  const t = useT();
   const { slug } = useLocalSearchParams<{ slug: string }>();
   const ent = useEntitlements();
   const game = gameBySlug(String(slug ?? ""));
@@ -160,19 +162,19 @@ export default function SalihubGameScreen() {
   if (!game) {
     return (
       <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
-        <Stack.Screen options={{ title: "Not found" }} />
+        <Stack.Screen options={{ title: t("salihubGame.unknownTitle") }} />
         <View style={styles.missing}>
           <Feather name="help-circle" size={28} color={colors.muted} />
-          <Text style={styles.missingTitle}>Unknown slot</Text>
+          <Text style={styles.missingTitle}>{t("salihubGame.unknownTitle")}</Text>
           <Text style={styles.missingCopy}>
-            That letter isn&apos;t on the SALIHUB roster yet.
+            {t("salihubGame.unknownCopy")}
           </Text>
           <TouchableOpacity
             style={styles.backBtn}
             onPress={() => router.replace("/salihub" as any)}
           >
             <Feather name="chevron-left" size={14} color={colors.brandPrimary} />
-            <Text style={styles.backBtnText}>Back to SALIHUB</Text>
+            <Text style={styles.backBtnText}>{t("salihubGame.backToHub")}</Text>
           </TouchableOpacity>
         </View>
       </SafeAreaView>
@@ -239,7 +241,7 @@ export default function SalihubGameScreen() {
           <Text style={[styles.title, { color: game.accent }]}>
             {game.title}
           </Text>
-          <Text style={styles.tagline}>{game.tagline}</Text>
+          <Text style={styles.tagline}>{t(`saliGame.${game.slug}.tagline`)}</Text>
           <View style={styles.tierChip}>
             <Feather
               name={unlocked ? "unlock" : "lock"}
@@ -259,8 +261,8 @@ export default function SalihubGameScreen() {
 
         {/* Hero copy */}
         <View style={styles.copyBlock}>
-          <Text style={styles.copyEyebrow}>HOW IT PLAYS</Text>
-          <Text style={styles.copyBody}>{game.hero}</Text>
+          <Text style={styles.copyEyebrow}>{t("salihubGame.howItPlays")}</Text>
+          <Text style={styles.copyBody}>{t(`saliGame.${game.slug}.hero`)}</Text>
         </View>
 
         {/* Local high scores — Space + Air both persist runs. Shows
@@ -271,11 +273,11 @@ export default function SalihubGameScreen() {
             <View style={styles.bestHeaderRow}>
               <Feather name="award" size={13} color={game.accent} />
               <Text style={[styles.bestLabel, { color: game.accent }]}>
-                HIGH SCORES
+                {t("salihubGame.highScores")}
               </Text>
               {bestRun ? (
                 <Text style={styles.bestHeaderMeta}>
-                  BEST · L{bestRun.maxLevel}
+                  {t("salihubGame.bestLevel", { level: bestRun.maxLevel })}
                 </Text>
               ) : null}
             </View>
@@ -326,7 +328,7 @@ export default function SalihubGameScreen() {
               </View>
             ) : (
               <Text style={styles.hsEmpty}>
-                No runs yet — your first launch will claim the board.
+                {t("salihubGame.noRunsYet")}
               </Text>
             )}
           </View>
@@ -342,7 +344,7 @@ export default function SalihubGameScreen() {
             <View style={styles.forgivenessHeaderInline}>
               <Feather name="heart" size={11} color={game.accent} />
               <Text style={[styles.forgivenessInlineLabel, { color: game.accent }]}>
-                Forgiveness for {game.title}
+                {t("salihubGame.forgivenessFor", { title: game.title })}
               </Text>
             </View>
             <ForgivenessToggle
@@ -368,20 +370,20 @@ export default function SalihubGameScreen() {
               testID={`salihub-play-${game.slug}`}
             >
               <Feather name="play" size={16} color="#fff" />
-              <Text style={styles.playBtnText}>Play</Text>
+              <Text style={styles.playBtnText}>{t("salihubGame.play")}</Text>
             </TouchableOpacity>
           ) : (
             <View style={styles.comingBlock}>
               <View style={styles.comingPill}>
                 <Feather name="clock" size={12} color={colors.muted} />
                 <Text style={styles.comingPillText}>
-                  {unlocked ? "Coming soon" : "Locked for now"}
+                  {unlocked ? t("salihubGame.comingSoon") : t("salihubGame.lockedForNow")}
                 </Text>
               </View>
               <Text style={styles.comingCopy}>
                 {unlocked
-                  ? "The hub is ready; this doodle itself is still on the designer's workbench. We'll flip the switch in a future update."
-                  : `You'll find this one when you upgrade to ${tierLabel(game.tier)}.`}
+                  ? t("salihubGame.unlockedNotShipped")
+                  : t("salihubGame.lockedUpgradeLine", { tier: tierLabel(game.tier) })}
               </Text>
               {/* When the slot is unlocked by tier but the game
                   surface isn't shipped yet, let the writer open the
@@ -397,7 +399,7 @@ export default function SalihubGameScreen() {
                 >
                   <Feather name="tool" size={13} color={game.accent} />
                   <Text style={[styles.previewBtnText, { color: game.accent }]}>
-                    Preview the Multi-Game Console
+                    {t("salihubGame.previewMgc")}
                   </Text>
                 </TouchableOpacity>
               ) : null}
@@ -409,7 +411,7 @@ export default function SalihubGameScreen() {
                 >
                   <Feather name="arrow-right" size={13} color={game.accent} />
                   <Text style={[styles.upgradeBtnText, { color: game.accent }]}>
-                    See what {tierLabel(game.tier)} unlocks
+                    {t("salihubGame.seeTierUnlocks", { tier: tierLabel(game.tier) })}
                   </Text>
                 </TouchableOpacity>
               ) : null}
@@ -423,7 +425,7 @@ export default function SalihubGameScreen() {
           onPress={() => router.replace("/salihub" as any)}
         >
           <Feather name="chevron-left" size={14} color={colors.brandPrimary} />
-          <Text style={styles.backHubText}>Back to SALIHUB</Text>
+          <Text style={styles.backHubText}>{t("salihubGame.backToHub")}</Text>
         </TouchableOpacity>
       </ScrollView>
     </SafeAreaView>

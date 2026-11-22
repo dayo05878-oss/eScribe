@@ -361,7 +361,28 @@
     "play": "Jogar",
     "slotsFullInfo": "Todos os seus espaços de escolha estão preenchidos.",
     "slotEmpty": "Vazio",
-    "tapToLock": "Toque para bloquear"
+    "tapToLock": "Toque para bloquear",
+    "heroEyebrow": "DESCANSO · RABISCOS",
+    "heroTitle": "Sete jogos, um por letra",
+    "heroSubtitle": "Um cantinho de jogo leve para os intervalos entre parágrafos. Escolha os rabiscos que te falam — leia os resumos ou deixe a roda decidir.",
+    "rulesHeader": "Como se escolhe",
+    "ruleV1": "na V.1 Blueprint",
+    "ruleAuthor": "na Author",
+    "ruleStudio": "no Studio",
+    "ruleCarpet": "no Carpet",
+    "rulesFootPermanent": "Cada escolha é permanente — não dá para trocar um rabisco depois que a vaga está preenchida.",
+    "rulesFootTwoWays": "Duas formas de escolher: toque numa fatia para ler o resumo, ou gire a roda e deixe o acaso decidir por você.",
+    "debriefOpen": "Abrir o balanço do SALIHUB",
+    "a11ySpin": "Girar a roda para escolher um jogo ao acaso",
+    "a11ySpinAgain": "Girar de novo",
+    "a11yCloseNoPick": "Fechar sem escolher",
+    "a11yDismissResult": "Fechar o resultado",
+    "a11yCloseDescriptor": "Fechar o descritor",
+    "debriefSub": "Desbloquear L10-L12 ou repor vagas — num toque.",
+    "forgivenessHeader": "Tolerância · cada jogo",
+    "forgivenessHint": "Alta: 3 vidas e uma breve janela de graça após cada choque. Baixa: uma vida — o choque encerra a corrida. Mude um único jogo pela sua tela de início se quiser destacá-lo.",
+    "futureHint": "+1 vaga abre a cada nível pago",
+    "footerCopy": "Cada rabisco pode ser escolhido em qualquer nível — escolha os que te falam. Escolhas são permanentes; cada nível pago abre mais uma vaga além das já fixadas."
   },
   "about": {
     "screenTitle": "Sobre",
@@ -576,5 +597,59 @@
       "plannersFailed": "Não foi possível criar os planeadores",
       "plannersFailedBody": "Ocorreu um erro ao criar as cópias seguintes."
     }
+  },
+  "salihubGame": {
+    "unknownTitle": "Vaga desconhecida",
+    "unknownCopy": "Essa letra ainda não está no elenco do SALIHUB.",
+    "backToHub": "Voltar ao SALIHUB",
+    "howItPlays": "COMO SE JOGA",
+    "highScores": "PONTUAÇÕES",
+    "bestLevel": "MELHOR · N{{level}}",
+    "noRunsYet": "Ainda não há partidas — seu primeiro lance assume a tabela.",
+    "forgivenessFor": "Tolerância para {{title}}",
+    "play": "Jogar",
+    "comingSoon": "Em breve",
+    "lockedForNow": "Bloqueado por enquanto",
+    "unlockedNotShipped": "O hub está pronto; este rabisco ainda está na bancada do designer. Vamos ligar o interruptor numa atualização futura.",
+    "lockedUpgradeLine": "Você encontra esse quando passar para {{tier}}.",
+    "previewMgc": "Prévia da Multi-Game Console",
+    "seeTierUnlocks": "Ver o que {{tier}} desbloqueia"
+  },
+  "saliGame": {
+    "space": {
+      "tagline": "Rabisco em gravidade zero",
+      "hero": "Um jogo de sobrevivência em gravidade zero por cinturões de asteroides, horizontes de eventos e outros perigos."
+    },
+    "air": {
+      "tagline": "Jato de assento único, nove níveis",
+      "hero": "Um jogo de sobrevivência com acrobacias ousadas, ameaças aéreas e falhas técnicas."
+    },
+    "land": {
+      "tagline": "F1 de velocidade a lápis",
+      "hero": "Um jogo de corrida com pistas traicioeiras e rivais ainda mais traicioeiros."
+    },
+    "innards": {
+      "tagline": "Expedição em pílula-câmera",
+      "hero": "Um passeio explorador em pílula-câmera pelo corredor biológico, com surpresas aos montes."
+    },
+    "high-seas": {
+      "tagline": "Lancha rápida em aquarela",
+      "hero": "Um jogo de guerra do surfe virando guerra de águas, em que sobreviver já vale a pontuação."
+    },
+    "underwater": {
+      "tagline": "Descida em mini-submarino",
+      "hero": "Um jogo de sobrevivência entre predadores oceânicos e perigos sucessivos das profundezas."
+    },
+    "bonus": {
+      "tagline": "Futuro agente de higiene em ação",
+      "hero": "BabyBashaGerm, um futuro agente de higiene com fralda e chupeta, combate os germes de casa."
+    }
+  },
+  "forgiveness": {
+    "high": "Alta · 3 vidas",
+    "low": "Baixa · 1 vida",
+    "mixed": "Mista — toque um lado para alinhar todos",
+    "a11yHigh": "Tolerância alta, três vidas com janela de graça",
+    "a11yLow": "Tolerância baixa, uma vida, reinício imediato"
   }
 }

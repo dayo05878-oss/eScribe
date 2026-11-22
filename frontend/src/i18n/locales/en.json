@@ -361,7 +361,28 @@
     "play": "Play",
     "slotsFullInfo": "All your pick slots are full.",
     "slotEmpty": "Empty",
-    "tapToLock": "Tap to lock"
+    "tapToLock": "Tap to lock",
+    "heroEyebrow": "DOWNTIME · DOODLES",
+    "heroTitle": "Seven games, one per letter",
+    "heroSubtitle": "A pocket of low-stakes play for the gaps between paragraphs. Pick the doodles that speak to you — browse the summaries or let the wheel decide.",
+    "rulesHeader": "How picks work",
+    "ruleV1": "at V.1 Blueprint",
+    "ruleAuthor": "at Author",
+    "ruleStudio": "at Studio",
+    "ruleCarpet": "at Carpet",
+    "rulesFootPermanent": "Every pick is permanent — you can’t swap a doodle out once a slot is filled.",
+    "rulesFootTwoWays": "Two ways to pick: tap a slice to read its summary, or spin the wheel to let fate pick for you.",
+    "debriefOpen": "Open SALIHUB Debrief",
+    "a11ySpin": "Spin the wheel to pick a random game",
+    "a11ySpinAgain": "Spin the wheel again",
+    "a11yCloseNoPick": "Close without picking",
+    "a11yDismissResult": "Dismiss result",
+    "a11yCloseDescriptor": "Close descriptor",
+    "debriefSub": "Unlock L10-L12 or top up pick slots — one tap.",
+    "forgivenessHeader": "Forgiveness · every game",
+    "forgivenessHint": "High gives 3 lives with a brief grace window after each crash. Low is one life; a crash ends the run. Flip a single game from its start screen if you want it to stand out.",
+    "futureHint": "+1 slot opens at each paid tier",
+    "footerCopy": "Every doodle is pickable at every tier — pick the ones whose descriptions speak to you. Picks are permanent; each paid tier opens one more slot on top of the ones you’ve already locked in."
   },
   "about": {
     "screenTitle": "About",
@@ -576,5 +597,59 @@
       "plannersFailed": "Couldn't create planners",
       "plannersFailedBody": "Something went wrong while creating the forward copies."
     }
+  },
+  "salihubGame": {
+    "unknownTitle": "Unknown slot",
+    "unknownCopy": "That letter isn’t on the SALIHUB roster yet.",
+    "backToHub": "Back to SALIHUB",
+    "howItPlays": "HOW IT PLAYS",
+    "highScores": "HIGH SCORES",
+    "bestLevel": "BEST · L{{level}}",
+    "noRunsYet": "No runs yet — your first launch will claim the board.",
+    "forgivenessFor": "Forgiveness for {{title}}",
+    "play": "Play",
+    "comingSoon": "Coming soon",
+    "lockedForNow": "Locked for now",
+    "unlockedNotShipped": "The hub is ready; this doodle itself is still on the designer’s workbench. We’ll flip the switch in a future update.",
+    "lockedUpgradeLine": "You’ll find this one when you upgrade to {{tier}}.",
+    "previewMgc": "Preview the Multi-Game Console",
+    "seeTierUnlocks": "See what {{tier}} unlocks"
+  },
+  "saliGame": {
+    "space": {
+      "tagline": "Zero-gravity doodle",
+      "hero": "A game of zero gravity survival through asteroid belts, event horizons, and other hazards."
+    },
+    "air": {
+      "tagline": "Single-seat jet, nine levels",
+      "hero": "A game of survival through daring acrobatics, airborne threats, and technical issues."
+    },
+    "land": {
+      "tagline": "Pen-sketch landspeed F1",
+      "hero": "A racing game with treacherous tracks and even more treacherous competitors."
+    },
+    "innards": {
+      "tagline": "Pill-cam expedition",
+      "hero": "An exploratory pill-cam tiny tour down the bio corridor, with surprises galore in store."
+    },
+    "high-seas": {
+      "tagline": "Watercolour speedboat",
+      "hero": "A game of surf war as turf war, where survival alone is worth the high score."
+    },
+    "underwater": {
+      "tagline": "Mini-sub descent",
+      "hero": "A game of survival amongst ocean predators and successive deep-sea dangers."
+    },
+    "bonus": {
+      "tagline": "Future hygiene officer at work",
+      "hero": "BabyBashaGerm, a future hygiene officer with diaper and pacifier battles household germs."
+    }
+  },
+  "forgiveness": {
+    "high": "High · 3 lives",
+    "low": "Low · 1 life",
+    "mixed": "Mixed — tap a side to set every game",
+    "a11yHigh": "High forgiveness, three lives with crash forgiveness",
+    "a11yLow": "Low forgiveness, one life, instant reset"
   }
 }
