@@ -36,6 +36,7 @@ import Constants from "expo-constants";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import RetroCarIcon from "@/src/components/retro-car-icon";
+import { hapticHorn } from "@/src/games/space/haptics";
 import {
   ActivityIndicator,
   BackHandler,
@@ -138,6 +139,11 @@ export default function StartScreen() {
     // engine already running, so "Start" fires them straight into
     // Drive (the template picker) — pick a template → Go.
     if (lic.loading) return;
+    // Beep-beep! The retro-car pill lives on this handler, so we
+    // fire the horn haptic every tap. Writers without a license
+    // still get the horn — treat it as "the engine's ready, time
+    // to buy a tier so you can actually drive it."
+    hapticHorn();
     if (lic.hasLicense) {
       router.replace("/(tabs)");
     } else {
