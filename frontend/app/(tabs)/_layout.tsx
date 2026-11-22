@@ -1,5 +1,6 @@
 import Feather from "@react-native-vector-icons/feather";
 import { Tabs } from "expo-router";
+import RetroCarIcon from "@/src/components/retro-car-icon";
 import { Platform, StyleSheet, Text, View } from "react-native";
 
 import { useBackground } from "@/src/lib/background";
@@ -106,7 +107,7 @@ export default function TabLayout() {
         options={{
           title: "Drive",
           tabBarIcon: ({ color, size }) => (
-            <Feather name="home" color={color} size={size} />
+            <RetroCarIcon size={size} color={color} />
           ),
           tabBarButtonTestID: "tab-drive",
         }}

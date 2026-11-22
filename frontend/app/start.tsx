@@ -35,6 +35,7 @@ import Feather from "@react-native-vector-icons/feather";
 import Constants from "expo-constants";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
+import RetroCarIcon from "@/src/components/retro-car-icon";
 import {
   ActivityIndicator,
   BackHandler,
@@ -310,11 +311,15 @@ export default function StartScreen() {
               disabled={lic.loading}
               testID="start-pill-start"
             >
-              <Feather
-                name={lic.hasLicense ? "home" : "arrow-right"}
-                size={13}
-                color={colors.onBrandPrimary}
-              />
+              {lic.hasLicense ? (
+                <RetroCarIcon size={16} color={colors.onBrandPrimary} />
+              ) : (
+                <Feather
+                  name="arrow-right"
+                  size={13}
+                  color={colors.onBrandPrimary}
+                />
+              )}
               <Text style={styles.pillPrimaryText}>{startPillLabel}</Text>
             </TouchableOpacity>
             <TouchableOpacity
