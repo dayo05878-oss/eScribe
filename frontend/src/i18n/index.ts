@@ -102,3 +102,20 @@ export function useT() {
     return t;
   }, []);
 }
+
+// Subscribes to locale changes and returns the active locale code.
+// Use this when a screen needs to pick between fully-translated bodies
+// (e.g. the EULA screen's English vs translated prose) — a plain
+// `useT()` call rebuilds strings via i18n keys but doesn't expose the
+// current locale value itself.
+export function useLocale(): Locale {
+  const [locale, setLocale] = useState<Locale>(getAppLocale());
+  useEffect(() => {
+    const fn = () => setLocale(getAppLocale());
+    listeners.add(fn);
+    return () => {
+      listeners.delete(fn);
+    };
+  }, []);
+  return locale;
+}

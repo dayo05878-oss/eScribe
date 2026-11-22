@@ -223,7 +223,7 @@ export default function StartScreen() {
           <View style={styles.ownedChip} testID="start-owned-chip">
             <Feather name="check" size={10} color={colors.onSuccess} />
             <Text style={styles.ownedChipText}>
-              {TIER_INFO[lic.paidTier].name} · Owned
+              {TIER_INFO[lic.paidTier].name} · {t("versions.ownedChip")}
             </Text>
           </View>
         ) : null}

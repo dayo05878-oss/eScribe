@@ -651,5 +651,14 @@
     "mixed": "混合 — 点一边把所有游戏对齐",
     "a11yHigh": "高宽容度,三条命,撞毁后有宽限窗口",
     "a11yLow": "低宽容度,一条命,立即重置"
+  },
+  "eula": {
+    "gateEyebrow": "首次使用前请阅读",
+    "viewEyebrow": "法律",
+    "preparing": "正在准备…",
+    "downloadShare": "下载 / 分享",
+    "acceptLabel": "我已阅读并接受",
+    "scrollHint": "阅读并滚动到末尾以接受",
+    "done": "完成"
   }
 }

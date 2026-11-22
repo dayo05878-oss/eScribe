@@ -169,7 +169,7 @@
     "subtitleFirstRun": "Chaque version est un paiement unique — jamais d’abonnement. Vous pourrez passer à une version supérieure plus tard depuis Accueil › Versions.",
     "subtitleReturning": "Vous utilisez {{tier}} ({{version}}). Touchez une carte pour comparer ou améliorer.",
     "currentChip": "ACTUELLE",
-    "ownedChip": "POSSÉDÉE",
+    "ownedChip": "ACQUIS",
     "starterChip": "DÉMARRAGE",
     "oneTime": "achat unique",
     "templatesIncluded": "MODÈLES INCLUS DANS {{version}}",
@@ -285,7 +285,7 @@
     "heroSubtitle": "{{count}} modèles dans votre formule. Touchez-en un, puis suivez les étapes 2, 3, 4, 5, 6 pour démarrer.",
     "versionsPill": "Versions · {{tier}}",
     "coverPill": "Couverture · {{label}}",
-    "ownedMini": "POSSÉDÉ",
+    "ownedMini": "ACQUIS",
     "landscape": "PAYSAGE",
     "myTemplatesHead": "MES MODÈLES · {{count}}",
     "deleteCount": "Supprimer {{count}}",
@@ -651,5 +651,14 @@
     "mixed": "Mixte — touchez un côté pour tout caler",
     "a11yHigh": "Indulgence élevée, trois vies avec fenêtre de grâce",
     "a11yLow": "Indulgence basse, une vie, redémarrage immédiat"
+  },
+  "eula": {
+    "gateEyebrow": "À LIRE AVANT LA PREMIÈRE UTILISATION",
+    "viewEyebrow": "JURIDIQUE",
+    "preparing": "Préparation…",
+    "downloadShare": "Télécharger / partager",
+    "acceptLabel": "J’ai lu et j’accepte",
+    "scrollHint": "Lisez et faites défiler jusqu’à la fin pour accepter",
+    "done": "Terminé"
   }
 }

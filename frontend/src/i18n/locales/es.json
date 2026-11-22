@@ -169,7 +169,7 @@
     "subtitleFirstRun": "Cada versión se paga una sola vez — sin suscripciones, nunca. Puedes mejorar más tarde desde Inicio › Versiones.",
     "subtitleReturning": "Tienes {{tier}} ({{version}}). Toca una tarjeta para comparar o mejorar.",
     "currentChip": "ACTUAL",
-    "ownedChip": "EN PROPIEDAD",
+    "ownedChip": "ADQUIRIDO",
     "starterChip": "INICIAL",
     "oneTime": "pago único",
     "templatesIncluded": "PLANTILLAS INCLUIDAS EN {{version}}",
@@ -285,7 +285,7 @@
     "heroSubtitle": "{{count}} plantillas en tu nivel. Toca una y sigue los pasos 2, 3, 4, 5 y 6 para Ir.",
     "versionsPill": "Versiones · {{tier}}",
     "coverPill": "Portada · {{label}}",
-    "ownedMini": "EN PROPIEDAD",
+    "ownedMini": "ADQUIRIDO",
     "landscape": "HORIZONTAL",
     "myTemplatesHead": "MIS PLANTILLAS · {{count}}",
     "deleteCount": "Eliminar {{count}}",
@@ -651,5 +651,14 @@
     "mixed": "Mixta — toca un lado para igualar todo",
     "a11yHigh": "Indulgencia alta, tres vidas con margen tras choque",
     "a11yLow": "Indulgencia baja, una vida, reinicio inmediato"
+  },
+  "eula": {
+    "gateEyebrow": "LEA ANTES DEL PRIMER USO",
+    "viewEyebrow": "LEGAL",
+    "preparing": "Preparando…",
+    "downloadShare": "Descargar / compartir",
+    "acceptLabel": "He leído y acepto",
+    "scrollHint": "Lee y desplaza hasta el final para aceptar",
+    "done": "Listo"
   }
 }

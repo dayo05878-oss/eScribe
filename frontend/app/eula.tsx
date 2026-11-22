@@ -17,22 +17,39 @@ import { Platform, StyleSheet, Text, TouchableOpacity, View, type NativeScrollEv
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { LogoWithTm } from "@/src/components/logo-with-tm";
+import { useT, useLocale } from "@/src/i18n";
 import {
   EULA_LAST_UPDATED,
   EULA_TEXT,
   EULA_VERSION,
 } from "@/src/lib/eula";
+import { EULA_TRANSLATIONS } from "@/src/lib/eula.translations";
 import { markEulaAccepted } from "@/src/lib/eula-storage";
 import { colors } from "@/src/theme";
 import { AppScrollView as ScrollView } from "@/src/components/app-scroll-view";
 
 export default function EulaScreen() {
   const insets = useSafeAreaInsets();
+  const t = useT();
+  const locale = useLocale();
   const params = useLocalSearchParams<{ mode?: string }>();
   const isGate = (params?.mode ?? "view") === "gate";
   const [reachedEnd, setReachedEnd] = useState(false);
   const [sharing, setSharing] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
+
+  // Pick the right body for the writer's active language profile.
+  // English always falls through to the authoritative EULA_TEXT;
+  // other locales use the machine-assisted translation. The screen
+  // also substitutes the version + date placeholders so translated
+  // bodies pick up the latest meta without a re-translation.
+  const displayedBody = (() => {
+    const tr = locale !== "en" ? EULA_TRANSLATIONS[locale] : undefined;
+    const raw = tr ?? EULA_TEXT;
+    return raw
+      .replace(/\$\{EULA_VERSION\}/g, EULA_VERSION)
+      .replace(/\$\{EULA_LAST_UPDATED\}/g, EULA_LAST_UPDATED);
+  })();
 
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { layoutMeasurement, contentOffset, contentSize } = e.nativeEvent;
@@ -57,12 +74,12 @@ export default function EulaScreen() {
     try {
       if (Platform.OS === "web") {
         // Web fallback — trigger a download via a Blob URL.
-        const blob = new Blob([EULA_TEXT], { type: "text/plain" });
+        const blob = new Blob([displayedBody], { type: "text/plain" });
         const w: any = globalThis as any;
         const url = w.URL.createObjectURL(blob);
         const a = w.document.createElement("a");
         a.href = url;
-        a.download = `mee-eula-v${EULA_VERSION}.txt`;
+        a.download = `mee-eula-v${EULA_VERSION}-${locale}.txt`;
         w.document.body.appendChild(a);
         a.click();
         setTimeout(() => {
@@ -73,8 +90,8 @@ export default function EulaScreen() {
       }
       const dir = FileSystem.cacheDirectory ?? FileSystem.documentDirectory;
       if (!dir) return;
-      const uri = `${dir}mee-eula-v${EULA_VERSION}.txt`;
-      await FileSystem.writeAsStringAsync(uri, EULA_TEXT, {
+      const uri = `${dir}mee-eula-v${EULA_VERSION}-${locale}.txt`;
+      await FileSystem.writeAsStringAsync(uri, displayedBody, {
         encoding: FileSystem.EncodingType.UTF8,
       });
       const canShare = await Sharing.isAvailableAsync();
@@ -114,7 +131,7 @@ export default function EulaScreen() {
 
       <View style={styles.metaBlock}>
         <Text style={styles.eyebrow}>
-          {isGate ? "PLEASE READ BEFORE FIRST USE" : "LEGAL"}
+          {isGate ? t("eula.gateEyebrow") : t("eula.viewEyebrow")}
         </Text>
         <Text style={styles.titleLine1}>My eScribe Engine™ (MEE™)</Text>
         <Text style={styles.titleLine2}>Software End-User Licence Agreement</Text>
@@ -132,7 +149,7 @@ export default function EulaScreen() {
         scrollEventThrottle={64}
         testID="eula-scroll"
       >
-        <Text style={styles.body}>{EULA_TEXT}</Text>
+        <Text style={styles.body}>{displayedBody}</Text>
       </ScrollView>
 
       <View style={styles.footer}>
@@ -144,7 +161,7 @@ export default function EulaScreen() {
         >
           <Feather name="download" size={13} color={colors.onSurface} />
           <Text style={styles.exportBtnText}>
-            {sharing ? "Preparing…" : "Download / share"}
+            {sharing ? t("eula.preparing") : t("eula.downloadShare")}
           </Text>
         </TouchableOpacity>
 
@@ -167,8 +184,8 @@ export default function EulaScreen() {
               ]}
             >
               {reachedEnd
-                ? "I have read and accept"
-                : "Read and scroll to the end to accept"}
+                ? t("eula.acceptLabel")
+                : t("eula.scrollHint")}
             </Text>
           </TouchableOpacity>
         ) : (
@@ -177,7 +194,7 @@ export default function EulaScreen() {
             onPress={() => router.back()}
             testID="eula-done"
           >
-            <Text style={styles.doneBtnText}>Done</Text>
+            <Text style={styles.doneBtnText}>{t("eula.done")}</Text>
           </TouchableOpacity>
         )}
       </View>

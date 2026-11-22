@@ -651,5 +651,14 @@
     "mixed": "Mixed — tap a side to set every game",
     "a11yHigh": "High forgiveness, three lives with crash forgiveness",
     "a11yLow": "Low forgiveness, one life, instant reset"
+  },
+  "eula": {
+    "gateEyebrow": "PLEASE READ BEFORE FIRST USE",
+    "viewEyebrow": "LEGAL",
+    "preparing": "Preparing…",
+    "downloadShare": "Download / share",
+    "acceptLabel": "I have read and accept",
+    "scrollHint": "Read and scroll to the end to accept",
+    "done": "Done"
   }
 }

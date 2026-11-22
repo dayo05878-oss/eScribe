@@ -651,5 +651,14 @@
     "mixed": "Mista — toque um lado para alinhar todos",
     "a11yHigh": "Tolerância alta, três vidas com janela de graça",
     "a11yLow": "Tolerância baixa, uma vida, reinício imediato"
+  },
+  "eula": {
+    "gateEyebrow": "LEIA ANTES DO PRIMEIRO USO",
+    "viewEyebrow": "JURÍDICO",
+    "preparing": "Preparando…",
+    "downloadShare": "Baixar / compartilhar",
+    "acceptLabel": "Li e aceito",
+    "scrollHint": "Leia e role até o fim para aceitar",
+    "done": "Concluído"
   }
 }

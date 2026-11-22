@@ -169,7 +169,7 @@
     "subtitleFirstRun": "Jede Version ist eine Einmalzahlung — niemals Abos. Sie können später über Home › Versionen upgraden.",
     "subtitleReturning": "Sie nutzen {{tier}} ({{version}}). Tippen Sie auf eine Karte, um zu vergleichen oder upzugraden.",
     "currentChip": "AKTUELL",
-    "ownedChip": "BESITZT",
+    "ownedChip": "ERWORBEN",
     "starterChip": "STARTER",
     "oneTime": "einmalig",
     "templatesIncluded": "IN {{version}} ENTHALTENE VORLAGEN",
@@ -285,7 +285,7 @@
     "heroSubtitle": "{{count}} Vorlagen in Ihrer Stufe. Tippen Sie eine an und folgen Sie dann den Schritten 2, 3, 4, 5, 6 zu Los.",
     "versionsPill": "Versionen · {{tier}}",
     "coverPill": "Cover · {{label}}",
-    "ownedMini": "BESITZT",
+    "ownedMini": "ERWORBEN",
     "landscape": "QUERFORMAT",
     "myTemplatesHead": "MEINE VORLAGEN · {{count}}",
     "deleteCount": "{{count}} löschen",
@@ -651,5 +651,14 @@
     "mixed": "Gemischt — tippen Sie eine Seite, um alle anzugleichen",
     "a11yHigh": "Hohe Nachsicht, drei Leben mit Schonfenster nach Crash",
     "a11yLow": "Niedrige Nachsicht, ein Leben, sofortiger Neustart"
+  },
+  "eula": {
+    "gateEyebrow": "VOR ERSTER NUTZUNG LESEN",
+    "viewEyebrow": "RECHTLICHES",
+    "preparing": "Wird vorbereitet…",
+    "downloadShare": "Herunterladen / teilen",
+    "acceptLabel": "Ich habe gelesen und stimme zu",
+    "scrollHint": "Lesen und bis zum Ende scrollen, um zuzustimmen",
+    "done": "Fertig"
   }
 }
