@@ -276,8 +276,15 @@ export default function StartScreen() {
             accessibilityLabel="Narrator"
             testID="start-pill-speaker"
           >
+            {/* Pairing a human-face emoji with a speech balloon so
+                the chip reads unambiguously as a human head with
+                words coming out, not the abstract Unicode
+                "Speaking Head" silhouette. */}
             <Text style={styles.pillSpeakerEmoji} accessibilityElementsHidden>
-              🗣️
+              🧑‍💼
+            </Text>
+            <Text style={styles.pillSpeakerBubble} accessibilityElementsHidden>
+              💬
             </Text>
           </TouchableOpacity>
 
@@ -754,23 +761,30 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   // Centered speaking-head chip sitting above the gap between
-  // Start and About. Smaller than the ladder pills so it reads as
-  // a secondary affordance, not a third primary row.
+  // Start and About. Wider than the ladder pills (fits the human
+  // + speech-balloon pairing) but still smaller so it reads as a
+  // secondary affordance, not a third primary row.
   pillSpeaker: {
     alignSelf: "center",
-    width: 48,
-    height: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
     marginBottom: 2,
   },
   pillSpeakerEmoji: {
-    fontSize: 24,
-    lineHeight: 28,
+    fontSize: 22,
+    lineHeight: 26,
+  },
+  pillSpeakerBubble: {
+    fontSize: 16,
+    lineHeight: 26,
+    marginTop: -6, // lift the balloon a touch so it reads as speech
   },
   pillRow: {
     flexDirection: "row",
