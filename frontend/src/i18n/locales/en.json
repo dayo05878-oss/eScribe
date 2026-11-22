@@ -223,6 +223,18 @@
       "carpet1": "+8 Covers (34 total) — unlocks every shipping cover",
       "carpet2": "+5 Monogram Paper Motifs (20 total) — complete motif set"
     },
+    "sections": {
+      "escribeLabel": "ESCRIBE TOOLS · PRO PAGINATION",
+      "escribe1": "Section breaks — custom numbering style, restart at any number, per-section titles",
+      "escribe2": "Running headers — live preview strip, chapter autofill from the next heading",
+      "escribe3": "Footnotes — superscript in-line, per-page notes block gathered on export",
+      "escribe4": "Mid-document density changes at the caret",
+      "escribe5": "Tap any eScribe pill to edit it in place; long-press to delete",
+      "navigationLabel": "NAVIGATION",
+      "navigation1": "Doc Outline Panel — slide-in list of every section and heading, tap-to-jump",
+      "navigation2": "Section Jump Rail — chip strip under the title bar, one tap scrolls to any section",
+      "navigation3": "Drag-reorder sections · collapse / expand"
+    },
     "templates": {
       "blueprint1": "Freestyle Document",
       "blueprint2": "Meeting Agenda",

@@ -139,6 +139,40 @@ const TIER_TEMPLATE_KEYS: Record<Tier, string[]> = {
   ],
 };
 
+// Mid-card sub-sections (under baseline bullets, above the templates
+// list). Each entry is a label key + ordered bullet keys. Only
+// Blueprint carries these today — they advertise eScribe Tools and
+// Navigation that ship at the baseline tier, so writers can see the
+// "fat" they get on day one instead of assuming those are paid extras.
+type TierSection = {
+  labelKey: string;
+  bulletKeys: string[];
+};
+
+const TIER_SECTIONS: Partial<Record<Tier, TierSection[]>> = {
+  blueprint: [
+    {
+      labelKey: "versions.sections.escribeLabel",
+      bulletKeys: [
+        "versions.sections.escribe1",
+        "versions.sections.escribe2",
+        "versions.sections.escribe3",
+        "versions.sections.escribe4",
+        "versions.sections.escribe5",
+      ],
+    },
+    {
+      labelKey: "versions.sections.navigationLabel",
+      bulletKeys: [
+        "versions.sections.navigation1",
+        "versions.sections.navigation2",
+        "versions.sections.navigation3",
+      ],
+    },
+  ],
+};
+
+
 export default function VersionsScreen() {
   const insets = useSafeAreaInsets();
   const t = useT();
@@ -339,6 +373,7 @@ export default function VersionsScreen() {
           const bullets = TIER_FEATURES[tier] ?? [];
           const baselineKeys = TIER_BASELINE_KEYS[tier] ?? [];
           const templateKeys = TIER_TEMPLATE_KEYS[tier] ?? [];
+          const sections = TIER_SECTIONS[tier] ?? [];
           const version = tierVersion(tier);
           const price = TIER_INFO[tier].priceUSD?.toFixed(2) ?? "";
           // Per-tier palette drives every accent on this card — the
@@ -469,6 +504,29 @@ export default function VersionsScreen() {
                   ))}
                 </View>
               ) : null}
+
+              {sections.map((section) => (
+                <View key={section.labelKey} style={styles.sectionBox}>
+                  <Text
+                    style={[
+                      styles.sectionLabel,
+                      { color: palette.brandPrimary },
+                    ]}
+                  >
+                    {t(section.labelKey)}
+                  </Text>
+                  {section.bulletKeys.map((bKey) => (
+                    <View key={bKey} style={styles.bulletRow}>
+                      <Feather
+                        name="check"
+                        size={13}
+                        color={palette.brandPrimary}
+                      />
+                      <Text style={styles.bulletText}>{t(bKey)}</Text>
+                    </View>
+                  ))}
+                </View>
+              ))}
 
               {templateKeys.length > 0 ? (
                 <View style={styles.templatesBox}>
@@ -820,6 +878,20 @@ const styles = StyleSheet.create({
     letterSpacing: 1.5,
     fontWeight: "700",
     marginBottom: 4,
+  },
+  sectionBox: {
+    marginTop: 14,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.divider,
+    gap: 6,
+  },
+  sectionLabel: {
+    color: colors.brandPrimary,
+    fontSize: 10,
+    letterSpacing: 1.5,
+    fontWeight: "700",
+    marginBottom: 2,
   },
   templateRow: {
     flexDirection: "row",
