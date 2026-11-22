@@ -1478,304 +1478,10 @@ export default function SpaceCanvas({ state, onExit }: SpaceCanvasProps) {
       }
     }
 
-    // --- L10 "The Long Dark" — audio-only micrometeorite swarms ---
-    if (spec.theme === "long-dark") {
-      // Accumulate distance (used for the end-of-level score). This
-      // is the raw metric the recap bonus multiplies against the
-      // no-overcorrect multiplier.
-      l10DistanceRef.current += effectiveThrottle * dt;
-
-      const sw = l10SwarmRef.current;
-      // Schedule the next swarm when we're idle.
-      if (!sw.active && elapsedRef.current >= l10NextSwarmAtRef.current) {
-        const seed = nextSpriteIdRef.current++;
-        const dir: 1 | -1 = pseudo(seed * 19) > 0.5 ? 1 : -1;
-        sw.active = true;
-        sw.firedAt = elapsedRef.current;
-        sw.dir = dir;
-        sw.resolved = false;
-        sw.outcome = null;
-        l10SwarmActiveRef.current = true;
-        setL10SwarmDir(dir);
-        setL10SwarmFlash((v) => v + 1);
-        beeps.play("warn");
-      }
-
-      // Resolve the swarm when the telegraph window expires.
-      if (sw.active && !sw.resolved) {
-        const sinceFire = elapsedRef.current - sw.firedAt;
-        if (sinceFire >= L10_TELEGRAPH_SEC) {
-          sw.resolved = true;
-          // Correct dodge: bank sign is OPPOSITE the incoming side.
-          // dir=+1 means swarm from the LEFT → bank must be POSITIVE
-          // (right) to dodge. Magnitude ≥ 0.35 counts as committed.
-          const b = c.bank;
-          const correct = Math.sign(b) === sw.dir && Math.abs(b) >= 0.35;
-          // Overcorrect: bank hard in the WRONG direction, or far
-          // past 0.75 in either direction (writer panicked and jammed).
-          const overcorrect =
-            (Math.sign(b) === -sw.dir && Math.abs(b) >= 0.5) ||
-            Math.abs(b) >= 0.85;
-          if (correct) {
-            sw.outcome = "dodged";
-            l10DodgedRef.current += 1;
-            // Perfect dodge pays a small bonus the recap aggregates.
-            scoreRef.current += 6;
-            beeps.play("chime");
-          } else {
-            // Took the hit. Yank the ship visually, cost a life.
-            sw.outcome = "miss";
-            l10HitRef.current += 1;
-            shipXRef.current = clamp(
-              0.08,
-              shipXRef.current + sw.dir * L10_SWARM_DISPLACE,
-              0.92,
-            );
-            if (invulnRef.current <= 0) {
-              livesRef.current = Math.max(0, livesRef.current - L10_SWARM_LIFE_COST);
-              invulnRef.current = INVULN_SECONDS;
-              beeps.play("warn");
-              const st = statsRef.current.get(levelN);
-              if (st) st.livesLost += L10_SWARM_LIFE_COST;
-              if (livesRef.current <= 0) {
-                triggerGameOver("Hull shredded in the dark.");
-              }
-            }
-          }
-          if (overcorrect) l10OvercorrectsRef.current += 1;
-        }
-      }
-
-      // Close the swarm 0.35s after it resolves so the red flash
-      // overlay has a visible tail.
-      if (sw.active && sw.resolved &&
-          elapsedRef.current - sw.firedAt > L10_TELEGRAPH_SEC + 0.35) {
-        sw.active = false;
-        l10SwarmActiveRef.current = false;
-        l10NextSwarmAtRef.current =
-          elapsedRef.current + L10_SWARM_EVERY_MIN
-          + pseudo(elapsedRef.current * 7) * (L10_SWARM_EVERY_MAX - L10_SWARM_EVERY_MIN);
-      }
-    }
-
-    // --- L11 "The Tagon Hive" — heat / wake / slingshot -----------
-    if (spec.theme === "tagon-hive") {
-      // Heat accumulates when the writer burns above the floor.
-      // Coasting at or below the floor bleeds heat away.
-      const aboveFloor = Math.max(0, effectiveThrottle - floor);
-      if (aboveFloor > 0.01) {
-        heatRef.current = Math.min(1, heatRef.current + L11_HEAT_GAIN_K * aboveFloor * dt);
-      } else {
-        heatRef.current = Math.max(0, heatRef.current - L11_HEAT_IDLE_DECAY * dt);
-        // Silence seconds count only when the player is actually
-        // staying quiet (throttle at the floor AND heat is calm).
-        if (heatRef.current < L11_HEAT_ALERT) {
-          l11SilenceSecondsRef.current += dt;
-        }
-      }
-
-      // Wake the cluster when heat crosses the threshold.
-      if (heatRef.current >= L11_HEAT_WAKE && l11WokeAtRef.current === null) {
-        l11WokeAtRef.current = elapsedRef.current;
-        l11NextDrillAtRef.current = elapsedRef.current + 0.6;
-        beeps.play("warn");
-        flashMechanicBanner("CLUSTER AWAKE");
-      }
-
-      // If woken, drop drill-tagons on the canopy periodically. They
-      // leech lives like a mini L5/L6 drill, but shake-off is handled
-      // by the existing creature code (we're borrowing that system).
-      if (l11WokeAtRef.current !== null) {
-        const sinceWake = elapsedRef.current - l11WokeAtRef.current;
-        const stillAngry = sinceWake < L11_WAKE_LINGER || heatRef.current >= L11_HEAT_ALERT;
-        if (stillAngry && creaturesRef.current.length === 0
-            && elapsedRef.current >= l11NextDrillAtRef.current) {
-          const side: "left" | "right" | "top" =
-            pseudo(elapsedRef.current * 3) > 0.5 ? "left" : "right";
-          creaturesRef.current = [
-            { id: nextSpriteIdRef.current++, side, born: elapsedRef.current },
-          ];
-          shakeEnergyRef.current = 0;
-          shakeNeededRef.current = SHAKE_THRESHOLD_L5;
-          setEvasiveActive(true);
-          beeps.play("warn");
-          l11NextDrillAtRef.current = elapsedRef.current + L11_WAKE_DROP_EVERY;
-        }
-        // Once heat drops back below the alert line AND the linger
-        // window has fully expired, the cluster goes dormant again.
-        if (!stillAngry && heatRef.current < L11_HEAT_ALERT * 0.6) {
-          l11WokeAtRef.current = null;
-        }
-      }
-
-      // Slingshot window — opens once per level, late enough that
-      // the player's been coasting for a while. Driven by
-      // levelTimerRef so the window still opens cleanly when the
-      // writer reaches L11 well after liftoff (elapsedRef would
-      // already have blown past 14 by then).
-      const slingshotOpen =
-        levelTimerRef.current >= L11_SLINGSHOT_AT
-        && levelTimerRef.current < L11_SLINGSHOT_AT + L11_SLINGSHOT_WINDOW + 10
-        && l11SlingshotResultRef.current === null;
-      if (slingshotOpen) {
-        if (l11SlingshotStartRef.current === null && levelTimerRef.current >= L11_SLINGSHOT_AT) {
-          l11SlingshotStartRef.current = elapsedRef.current;
-          beeps.play("alert");
-          flashMechanicBanner("SLINGSHOT · BURN NOW");
-        }
-        if (l11SlingshotStartRef.current !== null) {
-          const since = elapsedRef.current - l11SlingshotStartRef.current;
-          if (c.throttle > l11SlingshotPeakRef.current) {
-            l11SlingshotPeakRef.current = c.throttle;
-          }
-          if (since >= L11_SLINGSHOT_WINDOW) {
-            // Grade the burn.
-            const peak = l11SlingshotPeakRef.current;
-            if (peak >= L11_SLINGSHOT_TARGET) {
-              l11SlingshotResultRef.current = "clean";
-              scoreRef.current += 60 + Math.floor((peak - L11_SLINGSHOT_TARGET) * 200);
-              beeps.play("chime");
-              flashMechanicBanner("CLEAN BURN");
-            } else if (peak >= 0.65) {
-              l11SlingshotResultRef.current = "weak";
-              scoreRef.current += 18;
-              flashMechanicBanner("WEAK BURN");
-            } else {
-              l11SlingshotResultRef.current = "late";
-              flashMechanicBanner("MISSED THE WINDOW");
-            }
-          }
-        }
-      }
-    }
-
-    // --- L12 "Home Coordinates" — corridor / plasma / scan --------
-    if (spec.theme === "home-coords") {
-      const branch = l12BranchActiveRef.current === true;
-      // Fuel burns proportional to effective throttle — running the
-      // corridor efficiently preserves the end bonus.
-      l12FuelRef.current = Math.max(
-        0,
-        l12FuelRef.current - L12_FUEL_BURN_PER_SEC * (0.5 + effectiveThrottle) * dt,
-      );
-      if (l12FuelRef.current <= 0) {
-        triggerGameOver("Fuel exhausted on re-entry.");
-      }
-
-      // Corridor target drifts slowly up and down. Unlocked branch
-      // drifts a little faster, so the writer has to fight harder —
-      // not twice as fast (that was unplayable in testing), just
-      // enough to feel noticeably off.
-      const driftHz = branch ? L12_CORRIDOR_DRIFT_HZ : L12_CORRIDOR_DRIFT_HZ * 1.3;
-      l12CorridorYRef.current = 0.5 + Math.sin(elapsedRef.current * driftHz * Math.PI * 2) * 0.22;
-
-      // Accuracy tick: 1 when centered, fades to 0 outside the
-      // corridor half-width.
-      const halfW = branch ? L12_CORRIDOR_WIDTH_LOCKED : L12_CORRIDOR_WIDTH_UNLOCKED;
-      const offset = Math.abs(shipYRef.current - l12CorridorYRef.current);
-      const insideness = Math.max(0, 1 - offset / halfW);
-      l12AccuracySumRef.current += insideness * dt;
-      l12AccuracyTicksRef.current += dt;
-      // Punish being sustainedly outside the corridor — track
-      // out-of-corridor time and only bleed a life once we've
-      // spent 1.5s drifted all the way out, instead of every
-      // single tick below the threshold (which was killing writers
-      // in 3s).
-      if (insideness <= 0) {
-        l12OutOfCorridorRef.current += dt;
-        if (l12OutOfCorridorRef.current > 1.5 && invulnRef.current <= 0) {
-          l12OutOfCorridorRef.current = 0;
-          livesRef.current = Math.max(0, livesRef.current - 1);
-          invulnRef.current = INVULN_SECONDS;
-          beeps.play("warn");
-          mgc.setHud({ lives: livesRef.current });
-          const st = statsRef.current.get(levelN);
-          if (st) st.livesLost += 1;
-          if (livesRef.current <= 0) {
-            triggerGameOver("Lost the corridor during re-entry.");
-          }
-        }
-      } else {
-        // Decay the out-of-corridor timer when we return inside so
-        // repeated small excursions don't accumulate into an
-        // undeserved life loss.
-        l12OutOfCorridorRef.current = Math.max(0, l12OutOfCorridorRef.current - dt * 2);
-      }
-
-      // Unlocked branch only: scan for the continent silhouette.
-      // Writer must hold ship X near a moving target zone — simulates
-      // reading the land mass below. Finishing the scan unlocks a
-      // modest end bonus.
-      if (!branch) {
-        l12ScanTargetTimerRef.current -= dt;
-        if (l12ScanTargetTimerRef.current <= 0) {
-          l12ScanTargetRef.current = 0.2 + pseudo(elapsedRef.current * 11) * 0.6;
-          l12ScanTargetTimerRef.current = 2.2 + pseudo(elapsedRef.current * 13) * 1.5;
-        }
-        const scanOffset = Math.abs(shipXRef.current - l12ScanTargetRef.current);
-        if (scanOffset < L12_SCAN_TARGET_WINDOW) {
-          l12ScanProgressRef.current = Math.min(
-            L12_SCAN_NEEDED,
-            l12ScanProgressRef.current + dt * 0.35,
-          );
-        }
-      }
-
-      // Plasma sheath: once at L12_PLASMA_AT seconds into the level,
-      // occlude the HUD and drop a single tagon on the canopy. Writer
-      // has to shake it off on feel alone. Fire-once latched so a
-      // shaken-off tagon doesn't retrigger a brand-new plasma loop.
-      if (!l12PlasmaActiveRef.current
-          && !l12PlasmaFiredRef.current
-          && levelTimerRef.current >= L12_PLASMA_AT
-          && l12TagonBoardedAtRef.current === null) {
-        l12PlasmaFiredRef.current = true;
-        l12PlasmaActiveRef.current = true;
-        l12PlasmaStartedAtRef.current = elapsedRef.current;
-        l12TagonBoardedAtRef.current = elapsedRef.current;
-        setL12PlasmaOn(true);
-        setEvasiveActive(true);
-        creaturesRef.current = [
-          { id: nextSpriteIdRef.current++, side: "top", born: elapsedRef.current },
-        ];
-        shakeEnergyRef.current = 0;
-        shakeNeededRef.current = L12_SHAKE_THRESHOLD;
-        // Note: creature drill damage is handled by the generic
-        // block above; we just skip evasiveActive to hide the HUD.
-        beeps.play("warn");
-        flashMechanicBanner("PLASMA SHEATH");
-      }
-      // End plasma sheath after duration.
-      if (l12PlasmaActiveRef.current
-          && elapsedRef.current - l12PlasmaStartedAtRef.current > L12_PLASMA_DURATION) {
-        l12PlasmaActiveRef.current = false;
-        setL12PlasmaOn(false);
-      }
-      // If the tagon is still clinging past the shake window, cost
-      // a life and force it off so the run can end naturally.
-      if (l12TagonBoardedAtRef.current !== null
-          && creaturesRef.current.length > 0
-          && elapsedRef.current - l12TagonBoardedAtRef.current > L12_SHAKE_WINDOW) {
-        creaturesRef.current = [];
-        setEvasiveActive(false);
-        if (invulnRef.current <= 0) {
-          livesRef.current = Math.max(0, livesRef.current - 1);
-          invulnRef.current = INVULN_SECONDS;
-          beeps.play("warn");
-          if (livesRef.current <= 0) {
-            triggerGameOver("Couldn't shake the plasma rider.");
-          }
-        }
-      }
-      // If the creature is gone (player shook it loose), clear the
-      // boarded marker so the shake banner closes cleanly.
-      if (l12TagonBoardedAtRef.current !== null && creaturesRef.current.length === 0) {
-        // Credit the writer: successful L12 shake adds to stats.
-        const st = statsRef.current.get(levelN);
-        if (st) st.creaturesShaken += 1;
-        l12TagonBoardedAtRef.current = null;
-      }
-    }
+    // --- Per-level scripted ticks --------------------------------
+    if (spec.theme === "long-dark") tickL10(dt, effectiveThrottle, c, levelN);
+    if (spec.theme === "tagon-hive") tickL11(dt, effectiveThrottle, c, floor);
+    if (spec.theme === "home-coords") tickL12(dt, effectiveThrottle, c, levelN);
 
     // Update bursts + cull
     const safe = size ?? { w: 1, h: 1 };
@@ -1956,6 +1662,328 @@ export default function SpaceCanvas({ state, onExit }: SpaceCanvasProps) {
         && !fatalMsgRef.current) {
       applyEliteLevelEndBonus(12);
       triggerGameOver("Touchdown. Home coordinates matched.");
+    }
+  }
+
+  // ─────────────────────────────────────────────────────────────── //
+  // Per-level scripted-mechanic ticks — extracted from step() to     //
+  // keep the game loop focused on universal physics. Each tick runs  //
+  // only when its level's theme is active. All refs/setters/haptics  //
+  // are closed over from the component scope; the caller passes just //
+  // the per-frame locals that step() has already computed.           //
+  // ─────────────────────────────────────────────────────────────── //
+
+  // L10 "The Long Dark" — audio-only micrometeorite swarms
+  function tickL10(
+    dt: number,
+    effectiveThrottle: number,
+    c: MGCControlState,
+    levelN: number,
+  ) {
+    // Accumulate distance (used for the end-of-level score). This
+    // is the raw metric the recap bonus multiplies against the
+    // no-overcorrect multiplier.
+    l10DistanceRef.current += effectiveThrottle * dt;
+
+    const sw = l10SwarmRef.current;
+    // Schedule the next swarm when we're idle.
+    if (!sw.active && elapsedRef.current >= l10NextSwarmAtRef.current) {
+      const seed = nextSpriteIdRef.current++;
+      const dir: 1 | -1 = pseudo(seed * 19) > 0.5 ? 1 : -1;
+      sw.active = true;
+      sw.firedAt = elapsedRef.current;
+      sw.dir = dir;
+      sw.resolved = false;
+      sw.outcome = null;
+      l10SwarmActiveRef.current = true;
+      setL10SwarmDir(dir);
+      setL10SwarmFlash((v) => v + 1);
+      beeps.play("warn");
+    }
+
+    // Resolve the swarm when the telegraph window expires.
+    if (sw.active && !sw.resolved) {
+      const sinceFire = elapsedRef.current - sw.firedAt;
+      if (sinceFire >= L10_TELEGRAPH_SEC) {
+        sw.resolved = true;
+        // Correct dodge: bank sign is OPPOSITE the incoming side.
+        // dir=+1 means swarm from the LEFT → bank must be POSITIVE
+        // (right) to dodge. Magnitude ≥ 0.35 counts as committed.
+        const b = c.bank;
+        const correct = Math.sign(b) === sw.dir && Math.abs(b) >= 0.35;
+        // Overcorrect: bank hard in the WRONG direction, or far
+        // past 0.75 in either direction (writer panicked and jammed).
+        const overcorrect =
+          (Math.sign(b) === -sw.dir && Math.abs(b) >= 0.5) ||
+          Math.abs(b) >= 0.85;
+        if (correct) {
+          sw.outcome = "dodged";
+          l10DodgedRef.current += 1;
+          // Perfect dodge pays a small bonus the recap aggregates.
+          scoreRef.current += 6;
+          beeps.play("chime");
+        } else {
+          // Took the hit. Yank the ship visually, cost a life.
+          sw.outcome = "miss";
+          l10HitRef.current += 1;
+          shipXRef.current = clamp(
+            0.08,
+            shipXRef.current + sw.dir * L10_SWARM_DISPLACE,
+            0.92,
+          );
+          if (invulnRef.current <= 0) {
+            livesRef.current = Math.max(0, livesRef.current - L10_SWARM_LIFE_COST);
+            invulnRef.current = INVULN_SECONDS;
+            beeps.play("warn");
+            const st = statsRef.current.get(levelN);
+            if (st) st.livesLost += L10_SWARM_LIFE_COST;
+            if (livesRef.current <= 0) {
+              triggerGameOver("Hull shredded in the dark.");
+            }
+          }
+        }
+        if (overcorrect) l10OvercorrectsRef.current += 1;
+      }
+    }
+
+    // Close the swarm 0.35s after it resolves so the red flash
+    // overlay has a visible tail.
+    if (sw.active && sw.resolved &&
+        elapsedRef.current - sw.firedAt > L10_TELEGRAPH_SEC + 0.35) {
+      sw.active = false;
+      l10SwarmActiveRef.current = false;
+      l10NextSwarmAtRef.current =
+        elapsedRef.current + L10_SWARM_EVERY_MIN
+        + pseudo(elapsedRef.current * 7) * (L10_SWARM_EVERY_MAX - L10_SWARM_EVERY_MIN);
+    }
+  }
+
+  // L11 "The Tagon Hive" — heat / wake / slingshot
+  function tickL11(
+    dt: number,
+    effectiveThrottle: number,
+    c: MGCControlState,
+    floor: number,
+  ) {
+    // Heat accumulates when the writer burns above the floor.
+    // Coasting at or below the floor bleeds heat away.
+    const aboveFloor = Math.max(0, effectiveThrottle - floor);
+    if (aboveFloor > 0.01) {
+      heatRef.current = Math.min(1, heatRef.current + L11_HEAT_GAIN_K * aboveFloor * dt);
+    } else {
+      heatRef.current = Math.max(0, heatRef.current - L11_HEAT_IDLE_DECAY * dt);
+      // Silence seconds count only when the player is actually
+      // staying quiet (throttle at the floor AND heat is calm).
+      if (heatRef.current < L11_HEAT_ALERT) {
+        l11SilenceSecondsRef.current += dt;
+      }
+    }
+
+    // Wake the cluster when heat crosses the threshold.
+    if (heatRef.current >= L11_HEAT_WAKE && l11WokeAtRef.current === null) {
+      l11WokeAtRef.current = elapsedRef.current;
+      l11NextDrillAtRef.current = elapsedRef.current + 0.6;
+      beeps.play("warn");
+      flashMechanicBanner("CLUSTER AWAKE");
+    }
+
+    // If woken, drop drill-tagons on the canopy periodically. They
+    // leech lives like a mini L5/L6 drill, but shake-off is handled
+    // by the existing creature code (we're borrowing that system).
+    if (l11WokeAtRef.current !== null) {
+      const sinceWake = elapsedRef.current - l11WokeAtRef.current;
+      const stillAngry = sinceWake < L11_WAKE_LINGER || heatRef.current >= L11_HEAT_ALERT;
+      if (stillAngry && creaturesRef.current.length === 0
+          && elapsedRef.current >= l11NextDrillAtRef.current) {
+        const side: "left" | "right" | "top" =
+          pseudo(elapsedRef.current * 3) > 0.5 ? "left" : "right";
+        creaturesRef.current = [
+          { id: nextSpriteIdRef.current++, side, born: elapsedRef.current },
+        ];
+        shakeEnergyRef.current = 0;
+        shakeNeededRef.current = SHAKE_THRESHOLD_L5;
+        setEvasiveActive(true);
+        beeps.play("warn");
+        l11NextDrillAtRef.current = elapsedRef.current + L11_WAKE_DROP_EVERY;
+      }
+      // Once heat drops back below the alert line AND the linger
+      // window has fully expired, the cluster goes dormant again.
+      if (!stillAngry && heatRef.current < L11_HEAT_ALERT * 0.6) {
+        l11WokeAtRef.current = null;
+      }
+    }
+
+    // Slingshot window — opens once per level, late enough that
+    // the player's been coasting for a while. Driven by
+    // levelTimerRef so the window still opens cleanly when the
+    // writer reaches L11 well after liftoff (elapsedRef would
+    // already have blown past 14 by then).
+    const slingshotOpen =
+      levelTimerRef.current >= L11_SLINGSHOT_AT
+      && levelTimerRef.current < L11_SLINGSHOT_AT + L11_SLINGSHOT_WINDOW + 10
+      && l11SlingshotResultRef.current === null;
+    if (slingshotOpen) {
+      if (l11SlingshotStartRef.current === null && levelTimerRef.current >= L11_SLINGSHOT_AT) {
+        l11SlingshotStartRef.current = elapsedRef.current;
+        beeps.play("alert");
+        flashMechanicBanner("SLINGSHOT · BURN NOW");
+      }
+      if (l11SlingshotStartRef.current !== null) {
+        const since = elapsedRef.current - l11SlingshotStartRef.current;
+        if (c.throttle > l11SlingshotPeakRef.current) {
+          l11SlingshotPeakRef.current = c.throttle;
+        }
+        if (since >= L11_SLINGSHOT_WINDOW) {
+          // Grade the burn.
+          const peak = l11SlingshotPeakRef.current;
+          if (peak >= L11_SLINGSHOT_TARGET) {
+            l11SlingshotResultRef.current = "clean";
+            scoreRef.current += 60 + Math.floor((peak - L11_SLINGSHOT_TARGET) * 200);
+            beeps.play("chime");
+            flashMechanicBanner("CLEAN BURN");
+          } else if (peak >= 0.65) {
+            l11SlingshotResultRef.current = "weak";
+            scoreRef.current += 18;
+            flashMechanicBanner("WEAK BURN");
+          } else {
+            l11SlingshotResultRef.current = "late";
+            flashMechanicBanner("MISSED THE WINDOW");
+          }
+        }
+      }
+    }
+  }
+
+  // L12 "Home Coordinates" — corridor / plasma / scan
+  function tickL12(
+    dt: number,
+    effectiveThrottle: number,
+    c: MGCControlState,
+    levelN: number,
+  ) {
+    const branch = l12BranchActiveRef.current === true;
+    // Fuel burns proportional to effective throttle — running the
+    // corridor efficiently preserves the end bonus.
+    l12FuelRef.current = Math.max(
+      0,
+      l12FuelRef.current - L12_FUEL_BURN_PER_SEC * (0.5 + effectiveThrottle) * dt,
+    );
+    if (l12FuelRef.current <= 0) {
+      triggerGameOver("Fuel exhausted on re-entry.");
+    }
+
+    // Corridor target drifts slowly up and down. Unlocked branch
+    // drifts a little faster, so the writer has to fight harder —
+    // not twice as fast (that was unplayable in testing), just
+    // enough to feel noticeably off.
+    const driftHz = branch ? L12_CORRIDOR_DRIFT_HZ : L12_CORRIDOR_DRIFT_HZ * 1.3;
+    l12CorridorYRef.current = 0.5 + Math.sin(elapsedRef.current * driftHz * Math.PI * 2) * 0.22;
+
+    // Accuracy tick: 1 when centered, fades to 0 outside the
+    // corridor half-width.
+    const halfW = branch ? L12_CORRIDOR_WIDTH_LOCKED : L12_CORRIDOR_WIDTH_UNLOCKED;
+    const offset = Math.abs(shipYRef.current - l12CorridorYRef.current);
+    const insideness = Math.max(0, 1 - offset / halfW);
+    l12AccuracySumRef.current += insideness * dt;
+    l12AccuracyTicksRef.current += dt;
+    // Punish being sustainedly outside the corridor — track
+    // out-of-corridor time and only bleed a life once we've
+    // spent 1.5s drifted all the way out, instead of every
+    // single tick below the threshold (which was killing writers
+    // in 3s).
+    if (insideness <= 0) {
+      l12OutOfCorridorRef.current += dt;
+      if (l12OutOfCorridorRef.current > 1.5 && invulnRef.current <= 0) {
+        l12OutOfCorridorRef.current = 0;
+        livesRef.current = Math.max(0, livesRef.current - 1);
+        invulnRef.current = INVULN_SECONDS;
+        beeps.play("warn");
+        mgc.setHud({ lives: livesRef.current });
+        const st = statsRef.current.get(levelN);
+        if (st) st.livesLost += 1;
+        if (livesRef.current <= 0) {
+          triggerGameOver("Lost the corridor during re-entry.");
+        }
+      }
+    } else {
+      // Decay the out-of-corridor timer when we return inside so
+      // repeated small excursions don't accumulate into an
+      // undeserved life loss.
+      l12OutOfCorridorRef.current = Math.max(0, l12OutOfCorridorRef.current - dt * 2);
+    }
+
+    // Unlocked branch only: scan for the continent silhouette.
+    // Writer must hold ship X near a moving target zone — simulates
+    // reading the land mass below. Finishing the scan unlocks a
+    // modest end bonus.
+    if (!branch) {
+      l12ScanTargetTimerRef.current -= dt;
+      if (l12ScanTargetTimerRef.current <= 0) {
+        l12ScanTargetRef.current = 0.2 + pseudo(elapsedRef.current * 11) * 0.6;
+        l12ScanTargetTimerRef.current = 2.2 + pseudo(elapsedRef.current * 13) * 1.5;
+      }
+      const scanOffset = Math.abs(shipXRef.current - l12ScanTargetRef.current);
+      if (scanOffset < L12_SCAN_TARGET_WINDOW) {
+        l12ScanProgressRef.current = Math.min(
+          L12_SCAN_NEEDED,
+          l12ScanProgressRef.current + dt * 0.35,
+        );
+      }
+    }
+
+    // Plasma sheath: once at L12_PLASMA_AT seconds into the level,
+    // occlude the HUD and drop a single tagon on the canopy. Writer
+    // has to shake it off on feel alone. Fire-once latched so a
+    // shaken-off tagon doesn't retrigger a brand-new plasma loop.
+    if (!l12PlasmaActiveRef.current
+        && !l12PlasmaFiredRef.current
+        && levelTimerRef.current >= L12_PLASMA_AT
+        && l12TagonBoardedAtRef.current === null) {
+      l12PlasmaFiredRef.current = true;
+      l12PlasmaActiveRef.current = true;
+      l12PlasmaStartedAtRef.current = elapsedRef.current;
+      l12TagonBoardedAtRef.current = elapsedRef.current;
+      setL12PlasmaOn(true);
+      setEvasiveActive(true);
+      creaturesRef.current = [
+        { id: nextSpriteIdRef.current++, side: "top", born: elapsedRef.current },
+      ];
+      shakeEnergyRef.current = 0;
+      shakeNeededRef.current = L12_SHAKE_THRESHOLD;
+      // Note: creature drill damage is handled by the generic
+      // block above; we just skip evasiveActive to hide the HUD.
+      beeps.play("warn");
+      flashMechanicBanner("PLASMA SHEATH");
+    }
+    // End plasma sheath after duration.
+    if (l12PlasmaActiveRef.current
+        && elapsedRef.current - l12PlasmaStartedAtRef.current > L12_PLASMA_DURATION) {
+      l12PlasmaActiveRef.current = false;
+      setL12PlasmaOn(false);
+    }
+    // If the tagon is still clinging past the shake window, cost
+    // a life and force it off so the run can end naturally.
+    if (l12TagonBoardedAtRef.current !== null
+        && creaturesRef.current.length > 0
+        && elapsedRef.current - l12TagonBoardedAtRef.current > L12_SHAKE_WINDOW) {
+      creaturesRef.current = [];
+      setEvasiveActive(false);
+      if (invulnRef.current <= 0) {
+        livesRef.current = Math.max(0, livesRef.current - 1);
+        invulnRef.current = INVULN_SECONDS;
+        beeps.play("warn");
+        if (livesRef.current <= 0) {
+          triggerGameOver("Couldn't shake the plasma rider.");
+        }
+      }
+    }
+    // If the creature is gone (player shook it loose), clear the
+    // boarded marker so the shake banner closes cleanly.
+    if (l12TagonBoardedAtRef.current !== null && creaturesRef.current.length === 0) {
+      // Credit the writer: successful L12 shake adds to stats.
+      const st = statsRef.current.get(levelN);
+      if (st) st.creaturesShaken += 1;
+      l12TagonBoardedAtRef.current = null;
     }
   }
 
