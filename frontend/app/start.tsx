@@ -100,7 +100,7 @@ export default function StartScreen() {
   const [unlocked, setUnlocked] = useState(false);
   const [unlockOpen, setUnlockOpen] = useState(false);
   const [exitArmed, setExitArmed] = useState(false);
-  // Language profile picker — opened by the speaking-head chip.
+  // Language profile picker — opened by the globe chip.
   const [showLangPicker, setShowLangPicker] = useState(false);
   // Engine-start chime player — the audio half of the retro-car
   // Start pill tap ritual. Paired with `hapticHorn()` below.
@@ -293,26 +293,23 @@ export default function StartScreen() {
         ) : null}
 
         <View style={styles.pillGrid}>
-          {/* Row 0 — centered speaking-head chip sitting above the
-              gap between Start and About. Action TBD; wired to a
-              placeholder alert until the writer specifies. */}
+          {/* Row 0 — centered language chip sitting above the gap
+              between Start and About. A simple globe icon is the
+              universally recognized affordance for "change
+              language" (seen in browsers, OS keyboards, and nearly
+              every multi-language app on the planet). */}
           <TouchableOpacity
             style={styles.pillSpeaker}
             onPress={() => setShowLangPicker(true)}
             hitSlop={8}
             accessibilityLabel="Change language profile"
-            testID="start-pill-speaker"
+            testID="start-pill-globe"
           >
-            {/* Pairing a human-face emoji with a speech balloon so
-                the chip reads unambiguously as a human head with
-                words coming out, not the abstract Unicode
-                "Speaking Head" silhouette. */}
-            <Text style={styles.pillSpeakerEmoji} accessibilityElementsHidden>
-              🧑‍💼
-            </Text>
-            <Text style={styles.pillSpeakerBubble} accessibilityElementsHidden>
-              💬
-            </Text>
+            <Feather
+              name="globe"
+              size={22}
+              color={colors.brandPrimary}
+            />
           </TouchableOpacity>
 
           {/* Row 1 — Start (primary) · About */}
@@ -436,8 +433,8 @@ export default function StartScreen() {
         onConfigChange={async () => setSec(await readSecurity())}
       />
 
-      {/* Language profile picker — opened by the speaking-head
-          chip above the Start/About row. Mounts here so it
+      {/* Language profile picker — opened by the globe chip
+          above the Start/About row. Mounts here so it
           appears above every other Start-screen affordance. */}
       <LanguageProfilePicker
         visible={showLangPicker}
@@ -836,31 +833,20 @@ const styles = StyleSheet.create({
   pillGrid: {
     gap: 10,
   },
-  // Centered speaking-head chip sitting above the gap between
-  // Start and About. Wider than the ladder pills (fits the human
-  // + speech-balloon pairing) but still smaller so it reads as a
-  // secondary affordance, not a third primary row.
+  // Centered globe chip sitting above the gap between Start
+  // and About. A circular affordance so it reads as the
+  // universal "change language" icon, not as a ladder pill.
   pillSpeaker: {
     alignSelf: "center",
-    flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    justifyContent: "center",
+    width: 40,
+    height: 40,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.surface,
     marginBottom: 2,
-  },
-  pillSpeakerEmoji: {
-    fontSize: 22,
-    lineHeight: 26,
-  },
-  pillSpeakerBubble: {
-    fontSize: 16,
-    lineHeight: 26,
-    marginTop: -6, // lift the balloon a touch so it reads as speech
   },
   // Centre-line single-pill chip. Used by "Kick Start" (middle)
   // and "Documentation" (bottom) so the Start screen reads as

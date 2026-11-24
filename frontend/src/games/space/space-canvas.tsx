@@ -1331,66 +1331,9 @@ export default function SpaceCanvas({ state, onExit }: SpaceCanvasProps) {
     const targetRot = c.bank * 28;
     shipRotRef.current += (targetRot - shipRotRef.current) * clamp01(dt * 18);
 
-    // L9: gravity pull drags the ship toward the black hole (which
-    // sits at 0.72/0.5). Throttle fights the pull, bank nudges
-    // vertically off-axis. The run ends when the ship crosses the
-    // event horizon — i.e. when the Euclidean distance from the BH
-    // center drops under a small threshold.
-    if (spec.theme === "black-hole") {
-      const dx = BH_CENTER_NX - shipXRef.current;
-      const dy = BH_CENTER_NY - shipYRef.current;
-      // Softened squared distance (keeps pull finite near the core).
-      const d2 = dx * dx + dy * dy + 0.05;
-      const invD = 1 / Math.sqrt(d2);
-      // Ramp the pull in over `BH_RAMP_SEC` seconds so the writer gets
-      // a moment to read the field before being yanked. After ramp,
-      // the pull magnitude is also capped so it can't exceed what a
-      // full-throttle resist can beat.
-      const l9Time = l9SurvivedRef.current;
-      const ramp = clamp01(l9Time / BH_RAMP_SEC);
-      const rawPull = BH_GRAV_STRENGTH * ramp / Math.max(d2, 0.02);
-      const pullMag = Math.min(rawPull, BH_PULL_MAX);
-      // Pull vector points from ship → BH center.
-      const pullX = (dx * invD) * pullMag;
-      const pullY = (dy * invD) * pullMag;
-      // Resist points AWAY from BH. Only throttle ABOVE the level's
-      // throttle floor contributes — otherwise passive players (sitting
-      // at the floor) get free resist and never die.
-      const throttleAboveFloor = clamp01(
-        (effectiveThrottle - floor) / Math.max(0.001, 1 - floor),
-      );
-      const resistMag = throttleAboveFloor * BH_RESIST_STRENGTH;
-      const resistX = (-dx * invD) * resistMag;
-      const resistY = (-dy * invD) * resistMag;
-      shipXRef.current = clamp(
-        0.05,
-        shipXRef.current + (pullX + resistX) * dt,
-        0.95,
-      );
-      shipYRef.current = clamp(
-        0.05,
-        shipYRef.current + (pullY + resistY) * dt,
-        0.95,
-      );
-      // Measure distance after the update for the fatal check +
-      // closest-approach recap stat.
-      const distFromBh = Math.hypot(
-        BH_CENTER_NX - shipXRef.current,
-        BH_CENTER_NY - shipYRef.current,
-      );
-      if (distFromBh < bhClosestXRef.current) {
-        bhClosestXRef.current = distFromBh;
-      }
-      // Survival bonus accrues each tick we're alive on L9 (accrues
-      // first so the final bonus isn't always 0 on near-instant ends).
-      l9SurvivedRef.current += dt;
-      const bonus = L9_BONUS_PER_SEC * effectiveThrottle * dt;
-      l9BonusRef.current += bonus;
-      scoreRef.current += bonus;
-      if (distFromBh < L9_HORIZON_RADIUS) {
-        triggerGameOver("Crossed the event horizon.");
-      }
-    }
+    // --- L9 gravity --------------------------------------------
+    if (spec.theme === "black-hole") tickBlackHoleGravity(dt, effectiveThrottle, floor);
+
 
     // Invuln cooldown
     if (invulnRef.current > 0) invulnRef.current = Math.max(0, invulnRef.current - dt);
@@ -1400,56 +1343,8 @@ export default function SpaceCanvas({ state, onExit }: SpaceCanvasProps) {
     mgc.setHud({ score: Math.floor(scoreRef.current) });
 
     // --- Creature drill (L5 / L6) --------------------------------
-    if (creaturesRef.current.length > 0) {
-      // Oxygen leaks faster per creature.
-      const leak = OXYGEN_LEAK_PER_SEC * creaturesRef.current.length;
-      oxygenRef.current = Math.max(0, oxygenRef.current - leak * dt);
-      if (oxygenRef.current <= 0) {
-        triggerGameOver("Oxygen depleted. Mission end.");
-      }
-      // Build shake-energy from control deltas.
-      const dP = Math.abs(c.pitch - lastCtrlRef.current.pitch);
-      const dB = Math.abs(c.bank - lastCtrlRef.current.bank);
-      shakeEnergyRef.current = Math.max(
-        0,
-        shakeEnergyRef.current + (dP + dB) * SHAKE_GAIN - SHAKE_DECAY_PER_SEC * dt,
-      );
-      if (shakeEnergyRef.current >= shakeNeededRef.current) {
-        // Shake the critter(s) loose.
-        const shakenCount = creaturesRef.current.length;
-        creaturesRef.current = [];
-        shakeEnergyRef.current = 0;
-        setEvasiveActive(false);
-        beeps.play("chime");
-        // Short recovery bonus + oxygen refill begins next frame.
-        scoreRef.current += 20;
-        mgc.setHud({ score: Math.floor(scoreRef.current) });
-        const st = statsRef.current.get(levelN);
-        if (st) st.creaturesShaken += shakenCount;
-      }
-    } else if (oxygenRef.current < 1) {
-      // Auto-repair kicks in once no creatures remain.
-      oxygenRef.current = Math.min(1, oxygenRef.current + OXYGEN_REFILL_PER_SEC * dt);
-    }
+    tickCreatureDrill(dt, c, levelN);
 
-    // Oxygen incident tracking — a single incident is "O₂ dropped
-    // below 50% then recovered above 70%", so two separate dips in
-    // the same level count as two incidents.
-    if (oxygenRef.current < 0.5 && o2IncidentArmedRef.current) {
-      o2IncidentArmedRef.current = false;
-      const st = statsRef.current.get(levelN);
-      if (st) {
-        st.o2Low = true;
-        st.o2Incidents += 1;
-      }
-    } else if (oxygenRef.current > 0.7 && !o2IncidentArmedRef.current) {
-      o2IncidentArmedRef.current = true;
-    }
-
-    // Closest approach to the black hole — surfaces as a best moment.
-    // (moved into the gravity block; this stub remains for clarity.)
-
-    lastCtrlRef.current = { pitch: c.pitch, bank: c.bank };
 
     // NOTE: a legacy L9 closest-approach tracker used to live here
     // and compared `shipXRef.current` against `bhClosestXRef.current`
@@ -1459,210 +1354,348 @@ export default function SpaceCanvas({ state, onExit }: SpaceCanvasProps) {
     // black-hole block above (around line 729).
 
     // --- Quasar bursts (L7) --------------------------------------
-    if (spec.theme === "quasar") {
-      if (elapsedRef.current >= quasarTimerRef.current) {
-        // Spawn a cluster of projectiles from the upper-right glow.
-        for (let i = 0; i < QUASAR_PROJECTILES_PER_BURST; i++) {
-          const spread = (i - 1) * 0.12;
-          burstsRef.current.push({
-            id: nextSpriteIdRef.current++,
-            x: 0.95,
-            y: 0.08 + pseudo(nextSpriteIdRef.current * 7) * 0.15,
-            vx: -(0.35 + pseudo(nextSpriteIdRef.current * 11) * 0.2),
-            vy: 0.2 + spread + pseudo(nextSpriteIdRef.current * 13) * 0.1,
-            born: elapsedRef.current,
-          });
-        }
-        beeps.play("warn");
-        quasarTimerRef.current = elapsedRef.current + QUASAR_BURST_EVERY;
-      }
-    }
+    if (spec.theme === "quasar") tickQuasarBursts();
 
     // --- Per-level scripted ticks --------------------------------
     if (spec.theme === "long-dark") tickL10(dt, effectiveThrottle, c, levelN);
     if (spec.theme === "tagon-hive") tickL11(dt, effectiveThrottle, c, floor);
     if (spec.theme === "home-coords") tickL12(dt, effectiveThrottle, c, levelN);
 
-    // Update bursts + cull
-    const safe = size ?? { w: 1, h: 1 };
-    const shipPxX = shipXRef.current * safe.w;
-    const shipPxY = shipYRef.current * safe.h;
-    const nextBursts: Burst[] = [];
-    let burstHits = 0;
-    for (const b of burstsRef.current) {
-      b.x += b.vx * dt;
-      b.y += b.vy * dt;
-      if (b.x < -0.1 || b.y > 1.1 || elapsedRef.current - b.born > 6) continue;
-      const bx = b.x * safe.w;
-      const by = b.y * safe.h;
-      const dx = bx - shipPxX;
-      const dy = by - shipPxY;
-      if (dx * dx + dy * dy < (SHIP_RADIUS + 10) * (SHIP_RADIUS + 10)) {
-        if (invulnRef.current <= 0) {
-          burstHits += 1;
-          invulnRef.current = INVULN_SECONDS;
-          triggerLifeLoss("QUASAR BURST");
-          continue;
-        }
-      }
-      nextBursts.push(b);
-    }
-    burstsRef.current = nextBursts;
+    // --- Bursts update + cull --------------------------------
+    const burstHits = updateBurstsAndCull(dt);
 
     // --- Spawn regular sprites -----------------------------------
-    if (worldDir > 0 && effectiveThrottle > 0.05 && spec.sprites) {
-      // GIANT sprites — these fill the viewport so the writer can
-      // actually see what they're dodging: big rocks 130–180 px,
-      // small rocks 65–90 px, satellites 75–105 px, debris 48–68 px.
-      // Collision radii follow sp.size automatically.
-      // Hazard sprite sizes reduced so no obstacle at peak scale
-      // exceeds ~1/3 of the viewport height. With the perspective
-      // render multiplier capped at 1.3, these mins/maxes keep
-      // every asteroid / debris at <= ~110 px on a 390 px tall
-      // viewport, leaving room on either side for the ship to
-      // weave through.
-      maybeSpawn("inkwell", spec.sprites.inkwell, 10, "ink", 18);
-      maybeSpawn("asteroidLarge", spec.sprites.asteroidLarge, 65, "rock-l", 85);
-      maybeSpawn("asteroidSmall", spec.sprites.asteroidSmall, 32, "rock-s", 46);
-      maybeSpawn("satellite", spec.sprites.satellite, 42, "sat", 58);
-      maybeSpawn("debris", spec.sprites.debris, 28, "debris", 40);
-    }
+    spawnRegularSprites();
 
     // --- Collide + cull sprites ----------------------------------
-    const nextSprites: Sprite[] = [];
-    let hudScoreDelta = 0;
-    let hudLivesDelta = -burstHits;
-
-    for (const sp of spritesRef.current) {
-      if (sp.kind === "sat") sp.y += sp.satVy * dt;
-      const screenNx = sp.wx - scrollRef.current;
-      // Perspective mapping: things far ahead (screenNx near 1.6
-      // at spawn) read as small specks near the horizon line; as
-      // the ship closes the gap (screenNx → 0) they rush downward
-      // and swell to full size. Matches the render path below so
-      // collision radii line up with what the writer actually sees.
-      const depth = Math.max(0, 1 - screenNx);         // 0 far → 1 at ship, >1 past
-      const perspY = Math.pow(Math.max(0, depth), 1.9); // non-linear rush
-      const sx = sp.y * safe.w;
-      const sy = perspY * safe.h;
-      // Scale from a tiny speck at spawn up to full sp.size at the
-      // ship, with a touch of over-shoot for sprites that drift
-      // past so they look like they whooshed by.
-      const scale = 0.12 + Math.min(1.3, depth * 1.25);
-      if (
-        sy < -60 ||
-        sy > safe.h + 60 ||
-        sp.y < -0.1 ||
-        sp.y > 1.1
-      ) continue;
-      if (elapsedRef.current - sp.born > 14) continue;
-
-      // Danger ping — the first time a hazard enters the visible
-      // viewport fire a soft alert so the writer gets an audio
-      // heads-up a beat before their eye catches the silhouette.
-      // Inkwells are score pickups, not hazards; skip them.
-      if (
-        !sp.pinged
-        && sp.kind !== "ink"
-        && screenNx < 1.0
-        && screenNx > 0.6
-      ) {
-        sp.pinged = true;
-        beeps.play("alert");
-      }
-
-      const dx = sx - shipPxX;
-      const dy = sy - shipPxY;
-      const d2 = dx * dx + dy * dy;
-      const onScreenR = sp.size * scale;
-      const hitR = SHIP_RADIUS + onScreenR - 4;
-      if (d2 < hitR * hitR) {
-        if (sp.kind === "ink") {
-          hudScoreDelta += 1;
-          continue;
-        }
-        if (invulnRef.current <= 0) {
-          hudLivesDelta -= 1;
-          invulnRef.current = INVULN_SECONDS;
-          triggerLifeLoss(
-            sp.kind === "rock-l"
-              ? "LARGE ASTEROID"
-              : sp.kind === "rock-s"
-                ? "ASTEROID"
-                : sp.kind === "sat"
-                  ? "SATELLITE"
-                  : "SPACE DEBRIS",
-          );
-          continue;
-        }
-      }
-      nextSprites.push(sp);
-    }
-    spritesRef.current = nextSprites;
-
-    if (hudScoreDelta !== 0 || hudLivesDelta !== 0) {
-      scoreRef.current += hudScoreDelta;
-      livesRef.current = Math.max(0, livesRef.current + hudLivesDelta);
-      if (hudLivesDelta < 0) beeps.play("warn");
-      if (hudScoreDelta > 0) beeps.play("chime");
-      mgc.setHud({
-        score: Math.floor(scoreRef.current),
-        lives: livesRef.current,
-      });
-      // Credit per-level counters so the mission replay card shows
-      // accurate ink/lives numbers.
-      const statHit = statsRef.current.get(levelN);
-      if (statHit) {
-        if (hudScoreDelta > 0) statHit.inkCollected += hudScoreDelta;
-        if (hudLivesDelta < 0) statHit.livesLost += -hudLivesDelta;
-      }
-      if (livesRef.current <= 0) {
-        triggerGameOver("Hull breach — mission end.");
-      }
-    }
+    collideAndCullSprites(burstHits, levelN);
 
     // --- Rolling per-level score ----------------------------------
-    // Keeps `stat.score` up-to-date each tick so if we end the run
-    // mid-level the recap still shows the real value we accrued
-    // inside that level (not just the levels we finished cleanly).
-    const rollingStat = statsRef.current.get(levelN);
-    if (rollingStat) {
-      rollingStat.score = Math.max(
-        0,
-        scoreRef.current - levelScoreStartRef.current,
-      );
-    }
+    updateRollingLevelScore(levelN);
 
     // --- Auto-advance ---------------------------------------------
-    // Hold the player on L5/L6/L11/L12 until creatures are gone so
-    // the drill plays out before we skip forward.
-    const stuckOnCreature =
-      (levelN === 5 || levelN === 6 || levelN === 11 || levelN === 12)
-        && creaturesRef.current.length > 0;
-    if (
-      !stuckOnCreature &&
-      levelTimerRef.current >= LEVEL_DURATION &&
-      levelN < LEVELS.length
-    ) {
-      // Elite end-of-level bonuses — applied once, on the tick we
-      // decide to advance. See the recap moments block for how they
-      // surface on the Mission Replay card.
-      applyEliteLevelEndBonus(levelN);
-      levelTimerRef.current = 0;
-      spritesRef.current = [];
-      burstsRef.current = [];
-      setLevelN((l) => Math.min(LEVELS.length, l + 1));
+    autoAdvanceLevel(levelN);
+  }
+
+  // ─────────────────────────────────────────────────────────── //
+  // Stage-3 extracted frame helpers — the rest of the game loop //
+  // broken out so step() reads as a pure orchestration layer.   //
+  // All refs/setters are closed over from the component scope.  //
+  // ─────────────────────────────────────────────────────────── //
+
+  function tickBlackHoleGravity(dt: number, effectiveThrottle: number, floor: number) {
+    const dx = BH_CENTER_NX - shipXRef.current;
+    const dy = BH_CENTER_NY - shipYRef.current;
+    // Softened squared distance (keeps pull finite near the core).
+    const d2 = dx * dx + dy * dy + 0.05;
+    const invD = 1 / Math.sqrt(d2);
+    // Ramp the pull in over `BH_RAMP_SEC` seconds so the writer gets
+    // a moment to read the field before being yanked. After ramp,
+    // the pull magnitude is also capped so it can't exceed what a
+    // full-throttle resist can beat.
+    const l9Time = l9SurvivedRef.current;
+    const ramp = clamp01(l9Time / BH_RAMP_SEC);
+    const rawPull = BH_GRAV_STRENGTH * ramp / Math.max(d2, 0.02);
+    const pullMag = Math.min(rawPull, BH_PULL_MAX);
+    // Pull vector points from ship → BH center.
+    const pullX = (dx * invD) * pullMag;
+    const pullY = (dy * invD) * pullMag;
+    // Resist points AWAY from BH. Only throttle ABOVE the level's
+    // throttle floor contributes — otherwise passive players (sitting
+    // at the floor) get free resist and never die.
+    const throttleAboveFloor = clamp01(
+      (effectiveThrottle - floor) / Math.max(0.001, 1 - floor),
+    );
+    const resistMag = throttleAboveFloor * BH_RESIST_STRENGTH;
+    const resistX = (-dx * invD) * resistMag;
+    const resistY = (-dy * invD) * resistMag;
+    shipXRef.current = clamp(
+      0.05,
+      shipXRef.current + (pullX + resistX) * dt,
+      0.95,
+    );
+    shipYRef.current = clamp(
+      0.05,
+      shipYRef.current + (pullY + resistY) * dt,
+      0.95,
+    );
+    // Measure distance after the update for the fatal check +
+    // closest-approach recap stat.
+    const distFromBh = Math.hypot(
+      BH_CENTER_NX - shipXRef.current,
+      BH_CENTER_NY - shipYRef.current,
+    );
+    if (distFromBh < bhClosestXRef.current) {
+      bhClosestXRef.current = distFromBh;
+    }
+    // Survival bonus accrues each tick we're alive on L9 (accrues
+    // first so the final bonus isn't always 0 on near-instant ends).
+    l9SurvivedRef.current += dt;
+    const bonus = L9_BONUS_PER_SEC * effectiveThrottle * dt;
+    l9BonusRef.current += bonus;
+    scoreRef.current += bonus;
+    if (distFromBh < L9_HORIZON_RADIUS) {
+      triggerGameOver("Crossed the event horizon.");
+    }
+  }
+
+  function tickCreatureDrill(dt: number, c: MGCControlState, levelN: number) {
+  if (creaturesRef.current.length > 0) {
+    // Oxygen leaks faster per creature.
+    const leak = OXYGEN_LEAK_PER_SEC * creaturesRef.current.length;
+    oxygenRef.current = Math.max(0, oxygenRef.current - leak * dt);
+    if (oxygenRef.current <= 0) {
+      triggerGameOver("Oxygen depleted. Mission end.");
+    }
+    // Build shake-energy from control deltas.
+    const dP = Math.abs(c.pitch - lastCtrlRef.current.pitch);
+    const dB = Math.abs(c.bank - lastCtrlRef.current.bank);
+    shakeEnergyRef.current = Math.max(
+      0,
+      shakeEnergyRef.current + (dP + dB) * SHAKE_GAIN - SHAKE_DECAY_PER_SEC * dt,
+    );
+    if (shakeEnergyRef.current >= shakeNeededRef.current) {
+      // Shake the critter(s) loose.
+      const shakenCount = creaturesRef.current.length;
+      creaturesRef.current = [];
+      shakeEnergyRef.current = 0;
+      setEvasiveActive(false);
       beeps.play("chime");
+      // Short recovery bonus + oxygen refill begins next frame.
+      scoreRef.current += 20;
+      mgc.setHud({ score: Math.floor(scoreRef.current) });
+      const st = statsRef.current.get(levelN);
+      if (st) st.creaturesShaken += shakenCount;
     }
-    // L12 is the last level — when the timer runs out and we're
-    // still alive, the mission is a success. Trigger the game-over
-    // path with a win-flavoured message so the recap still fires.
-    if (levelN === 12 && levelTimerRef.current >= LEVEL_DURATION
-        && creaturesRef.current.length === 0
-        && !fatalMsgRef.current) {
-      applyEliteLevelEndBonus(12);
-      triggerGameOver("Touchdown. Home coordinates matched.");
+  } else if (oxygenRef.current < 1) {
+    // Auto-repair kicks in once no creatures remain.
+    oxygenRef.current = Math.min(1, oxygenRef.current + OXYGEN_REFILL_PER_SEC * dt);
+  }
+
+  // Oxygen incident tracking — a single incident is "O₂ dropped
+  // below 50% then recovered above 70%", so two separate dips in
+  // the same level count as two incidents.
+  if (oxygenRef.current < 0.5 && o2IncidentArmedRef.current) {
+    o2IncidentArmedRef.current = false;
+    const st = statsRef.current.get(levelN);
+    if (st) {
+      st.o2Low = true;
+      st.o2Incidents += 1;
     }
+  } else if (oxygenRef.current > 0.7 && !o2IncidentArmedRef.current) {
+    o2IncidentArmedRef.current = true;
+  }
+
+  // Closest approach to the black hole — surfaces as a best moment.
+  // (moved into the gravity block; this stub remains for clarity.)
+
+  lastCtrlRef.current = { pitch: c.pitch, bank: c.bank };
+  }
+
+  function tickQuasarBursts() {
+    if (elapsedRef.current >= quasarTimerRef.current) {
+      // Spawn a cluster of projectiles from the upper-right glow.
+      for (let i = 0; i < QUASAR_PROJECTILES_PER_BURST; i++) {
+        const spread = (i - 1) * 0.12;
+        burstsRef.current.push({
+          id: nextSpriteIdRef.current++,
+          x: 0.95,
+          y: 0.08 + pseudo(nextSpriteIdRef.current * 7) * 0.15,
+          vx: -(0.35 + pseudo(nextSpriteIdRef.current * 11) * 0.2),
+          vy: 0.2 + spread + pseudo(nextSpriteIdRef.current * 13) * 0.1,
+          born: elapsedRef.current,
+        });
+      }
+      beeps.play("warn");
+      quasarTimerRef.current = elapsedRef.current + QUASAR_BURST_EVERY;
+    }
+  }
+
+  function updateBurstsAndCull(dt: number): number {
+  const safe = size ?? { w: 1, h: 1 };
+  const shipPxX = shipXRef.current * safe.w;
+  const shipPxY = shipYRef.current * safe.h;
+  const nextBursts: Burst[] = [];
+  let burstHits = 0;
+  for (const b of burstsRef.current) {
+    b.x += b.vx * dt;
+    b.y += b.vy * dt;
+    if (b.x < -0.1 || b.y > 1.1 || elapsedRef.current - b.born > 6) continue;
+    const bx = b.x * safe.w;
+    const by = b.y * safe.h;
+    const dx = bx - shipPxX;
+    const dy = by - shipPxY;
+    if (dx * dx + dy * dy < (SHIP_RADIUS + 10) * (SHIP_RADIUS + 10)) {
+      if (invulnRef.current <= 0) {
+        burstHits += 1;
+        invulnRef.current = INVULN_SECONDS;
+        triggerLifeLoss("QUASAR BURST");
+        continue;
+      }
+    }
+    nextBursts.push(b);
+  }
+  burstsRef.current = nextBursts;
+    return burstHits;
+  }
+
+  function spawnRegularSprites() {
+  if (worldDir > 0 && effectiveThrottle > 0.05 && spec.sprites) {
+    // GIANT sprites — these fill the viewport so the writer can
+    // actually see what they're dodging: big rocks 130–180 px,
+    // small rocks 65–90 px, satellites 75–105 px, debris 48–68 px.
+    // Collision radii follow sp.size automatically.
+    // Hazard sprite sizes reduced so no obstacle at peak scale
+    // exceeds ~1/3 of the viewport height. With the perspective
+    // render multiplier capped at 1.3, these mins/maxes keep
+    // every asteroid / debris at <= ~110 px on a 390 px tall
+    // viewport, leaving room on either side for the ship to
+    // weave through.
+    maybeSpawn("inkwell", spec.sprites.inkwell, 10, "ink", 18);
+    maybeSpawn("asteroidLarge", spec.sprites.asteroidLarge, 65, "rock-l", 85);
+    maybeSpawn("asteroidSmall", spec.sprites.asteroidSmall, 32, "rock-s", 46);
+    maybeSpawn("satellite", spec.sprites.satellite, 42, "sat", 58);
+    maybeSpawn("debris", spec.sprites.debris, 28, "debris", 40);
+  }
+  }
+
+  function collideAndCullSprites(burstHits: number, levelN: number) {
+  const nextSprites: Sprite[] = [];
+  let hudScoreDelta = 0;
+  let hudLivesDelta = -burstHits;
+
+  for (const sp of spritesRef.current) {
+    if (sp.kind === "sat") sp.y += sp.satVy * dt;
+    const screenNx = sp.wx - scrollRef.current;
+    // Perspective mapping: things far ahead (screenNx near 1.6
+    // at spawn) read as small specks near the horizon line; as
+    // the ship closes the gap (screenNx → 0) they rush downward
+    // and swell to full size. Matches the render path below so
+    // collision radii line up with what the writer actually sees.
+    const depth = Math.max(0, 1 - screenNx);         // 0 far → 1 at ship, >1 past
+    const perspY = Math.pow(Math.max(0, depth), 1.9); // non-linear rush
+    const sx = sp.y * safe.w;
+    const sy = perspY * safe.h;
+    // Scale from a tiny speck at spawn up to full sp.size at the
+    // ship, with a touch of over-shoot for sprites that drift
+    // past so they look like they whooshed by.
+    const scale = 0.12 + Math.min(1.3, depth * 1.25);
+    if (
+      sy < -60 ||
+      sy > safe.h + 60 ||
+      sp.y < -0.1 ||
+      sp.y > 1.1
+    ) continue;
+    if (elapsedRef.current - sp.born > 14) continue;
+
+    // Danger ping — the first time a hazard enters the visible
+    // viewport fire a soft alert so the writer gets an audio
+    // heads-up a beat before their eye catches the silhouette.
+    // Inkwells are score pickups, not hazards; skip them.
+    if (
+      !sp.pinged
+      && sp.kind !== "ink"
+      && screenNx < 1.0
+      && screenNx > 0.6
+    ) {
+      sp.pinged = true;
+      beeps.play("alert");
+    }
+
+    const dx = sx - shipPxX;
+    const dy = sy - shipPxY;
+    const d2 = dx * dx + dy * dy;
+    const onScreenR = sp.size * scale;
+    const hitR = SHIP_RADIUS + onScreenR - 4;
+    if (d2 < hitR * hitR) {
+      if (sp.kind === "ink") {
+        hudScoreDelta += 1;
+        continue;
+      }
+      if (invulnRef.current <= 0) {
+        hudLivesDelta -= 1;
+        invulnRef.current = INVULN_SECONDS;
+        triggerLifeLoss(
+          sp.kind === "rock-l"
+            ? "LARGE ASTEROID"
+            : sp.kind === "rock-s"
+              ? "ASTEROID"
+              : sp.kind === "sat"
+                ? "SATELLITE"
+                : "SPACE DEBRIS",
+        );
+        continue;
+      }
+    }
+    nextSprites.push(sp);
+  }
+  spritesRef.current = nextSprites;
+
+  if (hudScoreDelta !== 0 || hudLivesDelta !== 0) {
+    scoreRef.current += hudScoreDelta;
+    livesRef.current = Math.max(0, livesRef.current + hudLivesDelta);
+    if (hudLivesDelta < 0) beeps.play("warn");
+    if (hudScoreDelta > 0) beeps.play("chime");
+    mgc.setHud({
+      score: Math.floor(scoreRef.current),
+      lives: livesRef.current,
+    });
+    // Credit per-level counters so the mission replay card shows
+    // accurate ink/lives numbers.
+    const statHit = statsRef.current.get(levelN);
+    if (statHit) {
+      if (hudScoreDelta > 0) statHit.inkCollected += hudScoreDelta;
+      if (hudLivesDelta < 0) statHit.livesLost += -hudLivesDelta;
+    }
+    if (livesRef.current <= 0) {
+      triggerGameOver("Hull breach — mission end.");
+    }
+  }
+  }
+
+  function updateRollingLevelScore(levelN: number) {
+  // Keeps `stat.score` up-to-date each tick so if we end the run
+  // mid-level the recap still shows the real value we accrued
+  // inside that level (not just the levels we finished cleanly).
+  const rollingStat = statsRef.current.get(levelN);
+  if (rollingStat) {
+    rollingStat.score = Math.max(
+      0,
+      scoreRef.current - levelScoreStartRef.current,
+    );
+  }
+  }
+
+  function autoAdvanceLevel(levelN: number) {
+  // Hold the player on L5/L6/L11/L12 until creatures are gone so
+  // the drill plays out before we skip forward.
+  const stuckOnCreature =
+    (levelN === 5 || levelN === 6 || levelN === 11 || levelN === 12)
+      && creaturesRef.current.length > 0;
+  if (
+    !stuckOnCreature &&
+    levelTimerRef.current >= LEVEL_DURATION &&
+    levelN < LEVELS.length
+  ) {
+    // Elite end-of-level bonuses — applied once, on the tick we
+    // decide to advance. See the recap moments block for how they
+    // surface on the Mission Replay card.
+    applyEliteLevelEndBonus(levelN);
+    levelTimerRef.current = 0;
+    spritesRef.current = [];
+    burstsRef.current = [];
+    setLevelN((l) => Math.min(LEVELS.length, l + 1));
+    beeps.play("chime");
+  }
+  // L12 is the last level — when the timer runs out and we're
+  // still alive, the mission is a success. Trigger the game-over
+  // path with a win-flavoured message so the recap still fires.
+  if (levelN === 12 && levelTimerRef.current >= LEVEL_DURATION
+      && creaturesRef.current.length === 0
+      && !fatalMsgRef.current) {
+    applyEliteLevelEndBonus(12);
+    triggerGameOver("Touchdown. Home coordinates matched.");
+  }
   }
 
   // ─────────────────────────────────────────────────────────────── //
