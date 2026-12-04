@@ -468,12 +468,21 @@ export default function EditorScreen() {
       } else {
         runEditorScript(fontFamilyScript(family, googleFontCssUrl(family)));
       }
+      // Update local state so the rail's "Font" chip + the family
+      // menu's active check-mark reflect the writer's pick — whether
+      // they had text selected or not. If they DID have a selection
+      // the body-wide family doesn't literally change, but the rail
+      // should still surface "you just picked Fraunces".
+      setFontFamily(family);
     },
     [runEditorScript, customFonts],
   );
   const applySizeToSelection = useCallback(
     (px: number) => {
       runEditorScript(fontSizeScript(px));
+      // Same reasoning as applyFamilyToSelection — keep the rail's
+      // "Size" chip + size menu's active row in sync with the pick.
+      setFontSize(px);
     },
     [runEditorScript],
   );
@@ -1781,6 +1790,7 @@ export default function EditorScreen() {
           {/* Left-rail selection formatter (font + size + import on selected text) */}
           <SelectionFormatter
             currentFamily={fontFamily}
+            currentSize={fontSize}
             extraFonts={customFonts.map((f) => f.family)}
             onApplyFamily={applyFamilyToSelection}
             onApplySize={applySizeToSelection}

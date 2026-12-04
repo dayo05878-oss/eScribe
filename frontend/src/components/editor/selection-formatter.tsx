@@ -57,6 +57,7 @@ type Props = {
   onImportHtml?: (html: string, position: ImportPosition) => void;
   onApplyPaperTint?: (color: string | null, strength?: number) => void;
   currentFamily?: string;  // highlights the currently applied family
+  currentSize?: number;    // highlights the currently applied size
   extraFonts?: string[];   // writer-uploaded fonts (Carpet)
   topInset?: number;       // pushes the rail below any header
 };
@@ -82,6 +83,7 @@ export function SelectionFormatter({
   onImportHtml,
   onApplyPaperTint,
   currentFamily,
+  currentSize,
   extraFonts = [],
   topInset = 0,
 }: Props) {
@@ -456,7 +458,9 @@ export function SelectionFormatter({
             >
               <View style={styles.dropdownLabelWrap}>
                 <Text style={styles.dropdownLabel}>Size</Text>
-                <Text style={styles.dropdownValue} numberOfLines={1}>Choose…</Text>
+                <Text style={styles.dropdownValue} numberOfLines={1}>
+                  {currentSize ? `${currentSize} px` : "Choose…"}
+                </Text>
               </View>
               <Feather name="chevron-down" size={16} color={colors.muted} />
             </TouchableOpacity>
@@ -705,34 +709,49 @@ export function SelectionFormatter({
             <AppFlatList
               data={FONT_SIZE_STEPS}
               keyExtractor={(item) => String(item)}
+              extraData={currentSize}
               style={{ maxHeight: 460 }}
               thickScrollbar
-              renderItem={({ item }) => (
-                <TouchableOpacity
-                  style={styles.sizeRow}
-                  onPress={() => {
-                    onApplySize(item);
-                    closeMenu();
-                  }}
-                  testID={`selection-formatter-size-${item}`}
-                >
-                  <Text
+              renderItem={({ item }) => {
+                const isCurrent = currentSize === item;
+                return (
+                  <TouchableOpacity
                     style={[
-                      styles.sizePreview,
-                      {
-                        // Clamp preview so super-large sizes don't blow
-                        // the modal, but keep the visual proportion.
-                        fontSize: Math.min(item, 44),
-                        color: colors.onSurface,
-                      },
+                      styles.sizeRow,
+                      isCurrent && styles.menuRowActive,
                     ]}
-                    numberOfLines={1}
+                    onPress={() => {
+                      onApplySize(item);
+                      closeMenu();
+                    }}
+                    testID={`selection-formatter-size-${item}`}
                   >
-                    Aa
-                  </Text>
-                  <Text style={styles.sizeLabel}>{item} px</Text>
-                </TouchableOpacity>
-              )}
+                    <Text
+                      style={[
+                        styles.sizePreview,
+                        {
+                          // Clamp preview so super-large sizes don't blow
+                          // the modal, but keep the visual proportion.
+                          fontSize: Math.min(item, 44),
+                          color: colors.onSurface,
+                        },
+                      ]}
+                      numberOfLines={1}
+                    >
+                      Aa
+                    </Text>
+                    <Text style={styles.sizeLabel}>{item} px</Text>
+                    {isCurrent ? (
+                      <Feather
+                        name="check"
+                        size={14}
+                        color={colors.brandPrimary}
+                        style={{ marginLeft: 8 }}
+                      />
+                    ) : null}
+                  </TouchableOpacity>
+                );
+              }}
             />
           </Pressable>
         </Pressable>
