@@ -35,6 +35,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   LayoutChangeEvent,
   Pressable,
+  StyleSheet,
   Text,
   TouchableOpacity,
   View,

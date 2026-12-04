@@ -1337,6 +1337,9 @@ function SpinResultCard({
   onSpinAgain,
   onDismiss,
 }: SpinResultCardProps) {
+  // Translation is scoped to this child — the parent's `t` can't
+  // be closed over cleanly, so re-grab it here.
+  const t = useT();
   // Simple pop-in animation so the card feels dropped into place
   // rather than hard-cut after the spin settles.
   const pop = useRef(new Animated.Value(0)).current;
