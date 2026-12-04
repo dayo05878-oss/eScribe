@@ -84,13 +84,42 @@ export function fontFamilyScript(
       document.execCommand("fontName", false, "${safe}");
     } else {
       // Fallback: nothing highlighted → apply to the whole typing
-      // surface. Writers tapping the font picker without a selection
-      // reasonably expect "change the document font", so we set
-      // body.style.fontFamily. Any inline font-family spans the
-      // writer explicitly chose earlier still win (that's intended
-      // — they're explicit overrides).
-      document.body.style.fontFamily = '"' + ${JSON.stringify(safe)} +
+      // surface. On native (react-native-pell-rich-editor) the
+      // typing surface is a [contenteditable=true] child of body,
+      // not body itself — so setting body.style here is invisible.
+      // On the web WebEditor we target the same element and it
+      // lands correctly too. Falls back to body when neither is
+      // present (defensive).
+      var _editable =
+        document.querySelector('[contenteditable=true]') ||
+        document.body;
+      var _fam = '"' + ${JSON.stringify(safe)} +
         '", -apple-system, Georgia, serif';
+      try { _editable.style.fontFamily = _fam; } catch (e) {}
+      // Also set on body so inherited contexts (e.g. the editor's
+      // own placeholder paragraph before any typing) pick it up.
+      try { document.body.style.fontFamily = _fam; } catch (e) {}
+      // Strip any inline font-family on the direct children of the
+      // editable area so the new document-wide family actually
+      // shows through on the empty/placeholder paragraph the
+      // writer is about to type into. Deeper writer-set families
+      // (an explicit span they picked earlier) are left alone.
+      try {
+        var _topParas = _editable.querySelectorAll(
+          ':scope > p, :scope > div, :scope > section > p'
+        );
+        for (var _pi = 0; _pi < _topParas.length; _pi++) {
+          var _pp = _topParas[_pi];
+          if (_pp && _pp.style && _pp.style.fontFamily) {
+            _pp.style.fontFamily = '';
+            if (!_pp.getAttribute('style')) _pp.removeAttribute('style');
+          }
+        }
+      } catch (e) {}
+      // Mark the editor dirty so the native/web onChange persists.
+      try {
+        _editable.dispatchEvent(new Event('input', { bubbles: true }));
+      } catch (e) {}
     }
   `);
 }
@@ -129,29 +158,38 @@ export function fontSizeScript(px: number): string {
     var hasSelection = sel && sel.rangeCount > 0 && !sel.getRangeAt(0).collapsed && sel.toString().length > 0;
     if (!hasSelection) {
       // Fallback: nothing highlighted → treat this as "change the
-      // print size of the whole document". Writers tapping the size
-      // picker without a selection reasonably expect that behaviour.
-      // Apply at the body root so unsized text inherits; any inline
-      // font-size span the writer explicitly picked earlier still
-      // wins (that's intended — explicit overrides are respected).
-      try {
-        document.body.style.fontSize = "${size}px";
-      } catch (e) {}
+      // print size of the whole document". On native (react-native-
+      // pell-rich-editor) the typing surface is a
+      // [contenteditable=true] child of body, not body itself — so
+      // setting body.style was invisible there. Target the actual
+      // editable element on both surfaces, and also set body as a
+      // belt-and-braces fallback.
+      var _editable =
+        document.querySelector('[contenteditable=true]') ||
+        document.body;
+      try { _editable.style.fontSize = "${size}px"; } catch (e) {}
+      try { document.body.style.fontSize = "${size}px"; } catch (e) {}
       // Also strip any font-size inline styles from the PLACEHOLDER
-      // typing paragraphs (direct <p> children of the body or of our
-      // tamed cover's wrapper) so the body-level size actually shows
-      // up. Writer-added font-size wrappers deeper in the tree are
-      // left alone.
-      var topParas = document.body.querySelectorAll(
-        ":scope > p, :scope > section > p"
-      );
-      for (var pi = 0; pi < topParas.length; pi++) {
-        var pp = topParas[pi];
-        if (pp && pp.style && pp.style.fontSize) {
-          pp.style.fontSize = "";
-          if (!pp.getAttribute("style")) pp.removeAttribute("style");
+      // typing paragraphs (direct children of the editable element
+      // or of our tamed cover's wrapper) so the body-level size
+      // actually shows up. Writer-added font-size wrappers deeper
+      // in the tree are left alone.
+      try {
+        var topParas = _editable.querySelectorAll(
+          ":scope > p, :scope > div, :scope > section > p"
+        );
+        for (var pi = 0; pi < topParas.length; pi++) {
+          var pp = topParas[pi];
+          if (pp && pp.style && pp.style.fontSize) {
+            pp.style.fontSize = "";
+            if (!pp.getAttribute("style")) pp.removeAttribute("style");
+          }
         }
-      }
+      } catch (e) {}
+      // Mark the editor dirty so the native/web onChange persists.
+      try {
+        _editable.dispatchEvent(new Event("input", { bubbles: true }));
+      } catch (e) {}
       return;
     }
     var range = sel.getRangeAt(0);
