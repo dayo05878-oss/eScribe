@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -68,69 +69,84 @@ export function RenameDocumentSheet({
       animationType={Platform.OS === "ios" ? "slide" : "fade"}
       onRequestClose={onClose}
     >
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable style={styles.sheet} onPress={() => {}}>
-          <View style={styles.header}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.eyebrow}>DOCUMENTS</Text>
-              <Text style={styles.title}>Rename document</Text>
+      {/* KeyboardAvoidingView lifts the sheet above the software
+          keyboard. On iOS "padding" is the only behaviour that
+          actually shifts a bottom sheet up; Android handles it via
+          adjustResize in app.json so "height" is enough there. */}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={styles.avoider}
+        pointerEvents="box-none"
+      >
+        <Pressable style={styles.backdrop} onPress={onClose}>
+          <Pressable style={styles.sheet} onPress={() => {}}>
+            <View style={styles.header}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.eyebrow}>DOCUMENTS</Text>
+                <Text style={styles.title}>Rename document</Text>
+              </View>
+              <TouchableOpacity onPress={onClose} hitSlop={12}>
+                <Feather name="x" size={20} color={colors.onSurface} />
+              </TouchableOpacity>
             </View>
-            <TouchableOpacity onPress={onClose} hitSlop={12}>
-              <Feather name="x" size={20} color={colors.onSurface} />
-            </TouchableOpacity>
-          </View>
 
-          <Text style={styles.copy}>
-            Give this document a name you&apos;ll recognise later. You
-            can rename it any time from the Documents tab or from the
-            editor&apos;s title bar.
-          </Text>
+            <Text style={styles.copy}>
+              Give this document a name you&apos;ll recognise later. You
+              can rename it any time from the Documents tab or from the
+              editor&apos;s title bar.
+            </Text>
 
-          <Text style={styles.label}>Document name</Text>
-          <TextInput
-            value={name}
-            onChangeText={setName}
-            placeholder="e.g. Weekly Standup Notes"
-            placeholderTextColor={colors.muted}
-            style={styles.input}
-            maxLength={120}
-            autoFocus
-            selectTextOnFocus
-            testID="rename-doc-input"
-          />
+            <Text style={styles.label}>Document name</Text>
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              placeholder="e.g. Weekly Standup Notes"
+              placeholderTextColor={colors.muted}
+              style={styles.input}
+              maxLength={120}
+              autoFocus
+              selectTextOnFocus
+              returnKeyType="done"
+              onSubmitEditing={submit}
+              testID="rename-doc-input"
+            />
 
-          <View style={styles.actions}>
-            <TouchableOpacity
-              onPress={onClose}
-              disabled={busy}
-              style={styles.cancelBtn}
-              testID="rename-doc-cancel"
-            >
-              <Text style={styles.cancelBtnText}>Cancel</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              onPress={submit}
-              disabled={busy}
-              style={[styles.primaryBtn, busy && { opacity: 0.6 }]}
-              testID="rename-doc-submit"
-            >
-              {busy ? (
-                <ActivityIndicator size="small" color={colors.onBrandPrimary} />
-              ) : (
-                <>
-                  <Feather name="check" size={14} color={colors.onBrandPrimary} />
-                  <Text style={styles.primaryBtnText}>Rename</Text>
-                </>
-              )}
-            </TouchableOpacity>
-          </View>
+            <View style={styles.actions}>
+              <TouchableOpacity
+                onPress={onClose}
+                disabled={busy}
+                style={styles.cancelBtn}
+                testID="rename-doc-cancel"
+              >
+                <Text style={styles.cancelBtnText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={submit}
+                disabled={busy}
+                style={[styles.primaryBtn, busy && { opacity: 0.6 }]}
+                testID="rename-doc-submit"
+              >
+                {busy ? (
+                  <ActivityIndicator size="small" color={colors.onBrandPrimary} />
+                ) : (
+                  <>
+                    <Feather name="check" size={14} color={colors.onBrandPrimary} />
+                    <Text style={styles.primaryBtnText}>Rename</Text>
+                  </>
+                )}
+              </TouchableOpacity>
+            </View>
+          </Pressable>
         </Pressable>
-      </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  avoider: {
+    flex: 1,
+  },
   backdrop: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.5)",

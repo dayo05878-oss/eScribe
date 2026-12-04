@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -81,7 +82,16 @@ export function SaveAsTemplateSheet({
       animationType={Platform.OS === "ios" ? "slide" : "fade"}
       onRequestClose={onClose}
     >
-      <Pressable style={styles.backdrop} onPress={onClose}>
+      {/* KeyboardAvoidingView lifts the sheet above the software
+          keyboard so the submit button / description field never
+          get hidden under it on iOS. Android handles this via
+          windowSoftInputMode=adjustResize in app.json. */}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={styles.avoider}
+        pointerEvents="box-none"
+      >
+        <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={styles.sheet} onPress={() => {}}>
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
@@ -141,11 +151,15 @@ export function SaveAsTemplateSheet({
           </TouchableOpacity>
         </Pressable>
       </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  avoider: {
+    flex: 1,
+  },
   backdrop: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.5)",
