@@ -49,6 +49,14 @@ export function combineCoverAndBody(
   customisedCoverHtml: string,
   bodyHtml: string,
 ): string {
+  // Body might be empty (Freestyle Document returns `""`) — inject a
+  // placeholder paragraph so the writer always has a typable spot
+  // after the cover. Without this the editor opens with a cover
+  // page and literally nothing below it: the cover-pick flow
+  // appears to have swallowed the writing surface.
+  const safeBody = bodyHtml && bodyHtml.trim() !== ""
+    ? bodyHtml
+    : "<p>&nbsp;</p>";
   if (!coverRepeatsOnEveryPage(coverId)) {
     // Tame the cover's `min-height:100vh` for editor display. On a
     // tablet that literally means "fill the whole visible viewport",
@@ -62,18 +70,13 @@ export function combineCoverAndBody(
       /min-height\s*:\s*100vh/gi,
       "min-height:820px",
     );
-    return tamedCover + bodyHtml;
+    return tamedCover + safeBody;
   }
   const palette = extractPalette(customisedCoverHtml);
   const bg = palette.bg ?? "#FFFDF7";
   const ink = palette.ink ?? "#1B1B1A";
   const accent = palette.accent ?? "#111318";
   const muted = palette.muted ?? "#8A8A82";
-  // Body might be empty (Freestyle) — inject a placeholder paragraph so the
-  // themed frame is actually visible even before the writer types.
-  const safeBody = bodyHtml && bodyHtml.trim() !== ""
-    ? bodyHtml
-    : "<p>&nbsp;</p>";
   // Same `min-height:100vh` taming for the repeating-cover path so the
   // writer immediately sees the CONTINUED frame + body content when
   // they scroll down from the cover.

@@ -28,6 +28,10 @@ const PAGE_ROTATION_KEY = "writer.page_rotation";
 const COVER_OPTION_KEY = "writer.cover_option";
 const COVER_CONFIG_KEY = "writer.cover_config";
 const COVER_STEP_DONE_KEY = "writer.cover_step_done";
+// Monogram motif chosen from the Drive-tab bottom strip. Empty
+// string = no monogram. Treated as a decorative page that slots
+// in between the cover and the body on Go.
+const MONOGRAM_PAPER_KEY = "writer.monogram_paper_id";
 const DENSITY_KEY = "writer.density";
 const PAGE_WIDTH_LOCK_KEY = "writer.page_width_lock";
 
@@ -140,6 +144,10 @@ type WriterPrefs = {
   // a cover or by tapping "No cover option" / "Skip / Clear". Used by
   // the Home step-5 pill to light up ("your template is waiting").
   coverStepDone: boolean;
+  // Monogram motif chosen from the Drive-tab bottom strip. "" means
+  // no monogram picked. On Go the motif is inserted as a decorative
+  // page between the cover (if any) and the body.
+  monogramPaperId: string;
   density: Density;
   pageWidthLock: boolean;
   setFontFamily: (v: string) => void;
@@ -154,6 +162,7 @@ type WriterPrefs = {
   setCoverOptionId: (v: string) => void;
   setCoverConfig: (v: CoverConfig) => void;
   setCoverStepDone: (v: boolean) => void;
+  setMonogramPaperId: (v: string) => void;
   setDensity: (v: Density) => void;
   setPageWidthLock: (v: boolean) => void;
   ready: boolean;
@@ -177,6 +186,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
     defaultCoverConfig(),
   );
   const [coverStepDone, setCoverStepDoneState] = useState<boolean>(false);
+  const [monogramPaperId, setMonogramPaperIdState] = useState<string>("");
   const [density, setDensityState] = useState<Density>("comfortable");
   const [pageWidthLock, setPageWidthLockState] = useState<boolean>(false);
   const [ready, setReady] = useState(false);
@@ -198,6 +208,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
         defaultCoverConfig(),
       );
       const covStep = await storage.getItem<boolean>(COVER_STEP_DONE_KEY, false);
+      const mono = await storage.getItem<string>(MONOGRAM_PAPER_KEY, "");
       const dn = await storage.getItem<string>(DENSITY_KEY, "comfortable");
       const pwl = await storage.getItem<boolean>(PAGE_WIDTH_LOCK_KEY, false);
       if (f) setFontFamilyState(f);
@@ -222,6 +233,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       } else if (cov) {
         setCoverStepDoneState(true);
       }
+      if (typeof mono === "string") setMonogramPaperIdState(mono);
       if (dn && (DENSITIES as readonly string[]).includes(dn)) {
         setDensityState(dn as Density);
       }
@@ -285,6 +297,10 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
     setCoverStepDoneState(v);
     await storage.setItem(COVER_STEP_DONE_KEY, v);
   }, []);
+  const setMonogramPaperId = useCallback(async (v: string) => {
+    setMonogramPaperIdState(v);
+    await storage.setItem(MONOGRAM_PAPER_KEY, v);
+  }, []);
   const setDensity = useCallback(async (v: Density) => {
     setDensityState(v);
     await storage.setItem(DENSITY_KEY, v);
@@ -308,6 +324,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       coverOptionId,
       coverConfig,
       coverStepDone,
+      monogramPaperId,
       density,
       pageWidthLock,
       setFontFamily,
@@ -322,6 +339,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       setCoverOptionId,
       setCoverConfig,
       setCoverStepDone,
+      setMonogramPaperId,
       setDensity,
       setPageWidthLock,
       ready,
@@ -339,6 +357,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       coverOptionId,
       coverConfig,
       coverStepDone,
+      monogramPaperId,
       density,
       pageWidthLock,
       setFontFamily,
@@ -353,6 +372,7 @@ export function WriterPrefsProvider({ children }: { children: React.ReactNode })
       setCoverOptionId,
       setCoverConfig,
       setCoverStepDone,
+      setMonogramPaperId,
       setDensity,
       setPageWidthLock,
       ready,
@@ -380,6 +400,7 @@ export function useWriterPrefs(): WriterPrefs {
       coverOptionId: "",
       coverConfig: defaultCoverConfig(),
       coverStepDone: false,
+      monogramPaperId: "",
       density: "comfortable",
       pageWidthLock: false,
       setFontFamily: () => {},
@@ -394,6 +415,7 @@ export function useWriterPrefs(): WriterPrefs {
       setCoverOptionId: () => {},
       setCoverConfig: () => {},
       setCoverStepDone: () => {},
+      setMonogramPaperId: () => {},
       setDensity: () => {},
       setPageWidthLock: () => {},
       ready: false,

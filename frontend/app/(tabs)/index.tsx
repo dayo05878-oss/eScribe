@@ -303,6 +303,43 @@ export default function HomeScreen() {
         }
       }
 
+      // Monogram paper motif (step 5 — new in Dec 2026). Writers pick
+      // a decorative motif from the Drive-tab bottom strip; on Go we
+      // fetch the motif's HTML and slot it in between the cover and
+      // the body. Same `min-height:100vh` taming trick as the cover
+      // path so the editor shows the motif without hiding the typing
+      // surface behind a viewport-tall wall of empty paper.
+      if (
+        prefs.monogramPaperId &&
+        prefs.monogramPaperId !== prefs.coverOptionId &&
+        prefs.monogramPaperId !== tplIdUsed
+      ) {
+        try {
+          const mono = await api.getTemplate(prefs.monogramPaperId);
+          if (mono.html && mono.html.trim() !== "") {
+            const tamedMono = mono.html.replace(
+              /min-height\s*:\s*100vh/gi,
+              "min-height:820px",
+            );
+            // Place the motif AFTER the cover (if any) and BEFORE the
+            // body. The existing html at this point is either
+            //   [coverHtml + body]  (cover picked)
+            //   [body]              (no cover)
+            // We insert the motif right before the body text so the
+            // writer sees: cover → motif → paper to type on.
+            const lastDivider = html.lastIndexOf("</section>");
+            if (lastDivider >= 0 && prefs.coverOptionId) {
+              const after = lastDivider + "</section>".length;
+              html = html.slice(0, after) + tamedMono + html.slice(after);
+            } else {
+              html = tamedMono + html;
+            }
+          }
+        } catch {
+          // Monogram fetch failed — proceed without the motif.
+        }
+      }
+
       const contentText = html
         ? html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()
         : "";
@@ -937,27 +974,53 @@ export default function HomeScreen() {
                       {t("home.monogramHint")}
                     </Text>
                     <View style={styles.monogramGrid}>
-                      {monogramPapers.map((mp) => (
-                        <View
-                          key={mp.id}
-                          style={styles.monogramChip}
-                          testID={`home-monogram-${mp.id}`}
-                        >
-                          <View style={styles.monogramChipIcon}>
-                            <Feather
-                              name={(mp.icon as any) ?? "droplet"}
-                              size={14}
-                              color={colors.brandPrimary}
-                            />
-                          </View>
-                          <Text
-                            style={styles.monogramChipName}
-                            numberOfLines={1}
+                      {monogramPapers.map((mp) => {
+                        // Selection state: a chip is "picked" when
+                        // its id matches prefs.monogramPaperId. Tap
+                        // to pick, tap again to clear.
+                        const picked = prefs.monogramPaperId === mp.id;
+                        return (
+                          <TouchableOpacity
+                            key={mp.id}
+                            style={[
+                              styles.monogramChip,
+                              picked && styles.monogramChipPicked,
+                            ]}
+                            onPress={() =>
+                              prefs.setMonogramPaperId(picked ? "" : mp.id)
+                            }
+                            testID={`home-monogram-${mp.id}`}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected: picked }}
+                            accessibilityLabel={`${mp.name}${picked ? " (selected)" : ""}`}
                           >
-                            {mp.name}
-                          </Text>
-                        </View>
-                      ))}
+                            <View style={styles.monogramChipIcon}>
+                              <Feather
+                                name={(mp.icon as any) ?? "droplet"}
+                                size={14}
+                                color={colors.brandPrimary}
+                              />
+                            </View>
+                            <Text
+                              style={[
+                                styles.monogramChipName,
+                                picked && { color: colors.onBrandPrimary },
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {mp.name}
+                            </Text>
+                            {picked ? (
+                              <Feather
+                                name="check"
+                                size={12}
+                                color={colors.onBrandPrimary}
+                                style={styles.monogramChipCheck}
+                              />
+                            ) : null}
+                          </TouchableOpacity>
+                        );
+                      })}
                     </View>
                   </View>
                 ) : null}
@@ -1572,6 +1635,16 @@ const useStyles = makeStyles((colors) => ({
     backgroundColor: colors.brandTertiary,
     borderWidth: 1,
     borderColor: colors.border,
+  },
+  // Selected monogram motif — brand-primary fill with a check pin.
+  // Mirrors the way picked covers are highlighted on the Covers tab
+  // so the tactile language stays consistent across steps 4 and 5.
+  monogramChipPicked: {
+    backgroundColor: colors.brandPrimary,
+    borderColor: colors.brandPrimary,
+  },
+  monogramChipCheck: {
+    marginLeft: 2,
   },
   monogramChipIcon: {
     width: 24,
