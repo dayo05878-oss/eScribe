@@ -110,7 +110,7 @@ export function useBoatSounds() {
   const play = useCallback((name: OneShotName) => {
     try {
       const p = oneShotRef.current[name];
-      p.seekTo(0);
+      p.seekTo(0).catch(() => {});
       p.play();
     } catch {
       // audio must never block gameplay

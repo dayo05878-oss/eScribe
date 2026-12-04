@@ -162,7 +162,7 @@ export function useSubSounds() {
   const play = useCallback((name: UWOneShot) => {
     try {
       const p = oneShotRef.current[name];
-      p.seekTo(0);
+      p.seekTo(0).catch(() => {});
       p.play();
     } catch {
       // audio must never block gameplay

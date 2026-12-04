@@ -23,7 +23,10 @@ export function useEngineChime() {
     try {
       // Reset first so rapid repeat taps don't silently fail
       // (the player ignores play() while already at the tail).
-      player.seekTo(0);
+      // seekTo returns a Promise and can reject async while the
+      // player is still loading — swallow so a cold tap of Start
+      // never red-screens the app.
+      player.seekTo(0).catch(() => {});
       player.play();
     } catch {
       // never fatal — audio is decorative here, not required.

@@ -59,8 +59,8 @@ export function useEngineAudio() {
       right.volume = 0;
       left.pause();
       right.pause();
-      left.seekTo(0);
-      right.seekTo(0);
+      left.seekTo(0).catch(() => {});
+      right.seekTo(0).catch(() => {});
     } catch {
       // ignore
     }

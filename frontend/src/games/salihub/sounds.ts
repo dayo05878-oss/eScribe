@@ -40,13 +40,16 @@ export function useSalihubSounds() {
           const pool = [click0, click1, click2];
           const p = pool[nextClickIdx.current];
           nextClickIdx.current = (nextClickIdx.current + 1) % pool.length;
-          p.seekTo(0);
+          // seekTo() returns a Promise and rejects async if the
+          // player is still loading. Silently swallow so the first
+          // few peg-clicks on a cold spin never crash the app.
+          p.seekTo(0).catch(() => {});
           p.play();
           // Light tick haptic — intentionally very subtle so a
           // long spin doesn't feel like a drumroll in the palm.
           hapticSelection();
         } else {
-          landed.seekTo(0);
+          landed.seekTo(0).catch(() => {});
           landed.play();
           haptic("success");
         }

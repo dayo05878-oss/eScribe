@@ -39,7 +39,7 @@ export function useBeeps() {
       try {
         // Reset to 0 so rapid repeats re-fire instead of silently
         // being ignored.
-        p.seekTo(0);
+        p.seekTo(0).catch(() => {});
         p.play();
       } catch {
         // audio failures are never fatal

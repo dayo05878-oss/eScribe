@@ -30,7 +30,7 @@ export function useBBGSounds() {
       const p =
         name === "squeak" ? squeak : name === "giggle" ? giggle : cleanse;
       try {
-        p.seekTo(0);
+        p.seekTo(0).catch(() => {});
         p.play();
       } catch {
         // swallow — audio failures are never fatal

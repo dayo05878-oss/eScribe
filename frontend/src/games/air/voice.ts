@@ -120,7 +120,7 @@ export function useAirVoice() {
         }
         const p = players[name];
         try {
-          p.seekTo(0);
+          p.seekTo(0).catch(() => {});
         } catch {
           // ignore
         }
