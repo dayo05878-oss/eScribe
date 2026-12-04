@@ -47,9 +47,10 @@ export function fontFamilyScript(
   const customUri = customFontUri ? JSON.stringify(customFontUri) : "null";
   return wrapIIFE(`
     var _sel = window.getSelection && window.getSelection();
-    if (!_sel || _sel.rangeCount === 0) return;
-    // Lazy-load the Google Fonts CSS for this family. Idempotent via a
-    // data-attribute key derived from the family name.
+    var _hasSelection = _sel && _sel.rangeCount > 0 && !_sel.getRangeAt(0).collapsed && _sel.toString().length > 0;
+    // Lazy-load the Google Fonts CSS for this family (runs regardless
+    // of selection state so the font actually renders when applied
+    // document-wide below). Idempotent via a data-attribute key.
     var href = ${cssHref};
     var customUri = ${customUri};
     var key = "gf-" + ${JSON.stringify(safe)}.replace(/[^a-z0-9]/gi, "-").toLowerCase();
@@ -75,8 +76,22 @@ export function fontFamilyScript(
         document.head.appendChild(s);
       }
     }
-    document.execCommand("styleWithCSS", false, "true");
-    document.execCommand("fontName", false, "${safe}");
+    if (_hasSelection) {
+      // Fast path: writer highlighted text first. Apply to the
+      // selection only via execCommand — leaves surrounding content
+      // alone.
+      document.execCommand("styleWithCSS", false, "true");
+      document.execCommand("fontName", false, "${safe}");
+    } else {
+      // Fallback: nothing highlighted → apply to the whole typing
+      // surface. Writers tapping the font picker without a selection
+      // reasonably expect "change the document font", so we set
+      // body.style.fontFamily. Any inline font-family spans the
+      // writer explicitly chose earlier still win (that's intended
+      // — they're explicit overrides).
+      document.body.style.fontFamily = '"' + ${JSON.stringify(safe)} +
+        '", -apple-system, Georgia, serif';
+    }
   `);
 }
 
@@ -111,10 +126,35 @@ export function fontSizeScript(px: number): string {
   const size = Math.max(6, Math.min(400, Math.round(px)));
   return wrapIIFE(`
     var sel = window.getSelection && window.getSelection();
-    if (!sel || sel.rangeCount === 0) return;
+    var hasSelection = sel && sel.rangeCount > 0 && !sel.getRangeAt(0).collapsed && sel.toString().length > 0;
+    if (!hasSelection) {
+      // Fallback: nothing highlighted → treat this as "change the
+      // print size of the whole document". Writers tapping the size
+      // picker without a selection reasonably expect that behaviour.
+      // Apply at the body root so unsized text inherits; any inline
+      // font-size span the writer explicitly picked earlier still
+      // wins (that's intended — explicit overrides are respected).
+      try {
+        document.body.style.fontSize = "${size}px";
+      } catch (e) {}
+      // Also strip any font-size inline styles from the PLACEHOLDER
+      // typing paragraphs (direct <p> children of the body or of our
+      // tamed cover's wrapper) so the body-level size actually shows
+      // up. Writer-added font-size wrappers deeper in the tree are
+      // left alone.
+      var topParas = document.body.querySelectorAll(
+        ":scope > p, :scope > section > p"
+      );
+      for (var pi = 0; pi < topParas.length; pi++) {
+        var pp = topParas[pi];
+        if (pp && pp.style && pp.style.fontSize) {
+          pp.style.fontSize = "";
+          if (!pp.getAttribute("style")) pp.removeAttribute("style");
+        }
+      }
+      return;
+    }
     var range = sel.getRangeAt(0);
-    if (range.collapsed) return;
-    if (sel.toString().length === 0) return;
 
     // Pull the selected content out of the DOM. extractContents
     // intentionally splits any boundary elements so our new wrapper
